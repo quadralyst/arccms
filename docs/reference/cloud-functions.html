@@ -53,6 +53,7 @@
         <tr><td>Every hour, on the hour</td><td><code>sendAdminDigest</code></td><td>Core</td><td>Emails every admin a 24-hour summary when the digest is on, only in the hour the email settings choose.</td></tr>
         <tr><td>Daily, 02:00</td><td><code>scheduledPurgeEmailLogs</code></td><td>Core</td><td>Deletes email logs older than the retention in the email settings (60 days by default).</td></tr>
         <tr><td>Daily, 03:15</td><td><code>cleanUpAi</code></td><td><code>ai</code></td><td>Deletes records older than 60 days with their files, totals older than 24 months, spent allowance counters, and keys whose provider is gone; deletes files left in <code>ai-files/</code> past their purpose's days, test files after a day, and cache entries past their days; reads each provider's balance where its key can.</td></tr>
+        <tr><td>Daily, 03:45</td><td><code>purgePrivateFileActivity</code></td><td>Core</td><td>Deletes entries of the private files record (<code>privateFileActivity</code>) older than 365 days.</td></tr>
         <tr><td>Daily, 06:00</td><td><code>checkMerchantAccounts</code></td><td><code>merchant-payments</code></td><td>Warns of keys ending, tries each account's keys, and clears event records older than 7 days.</td></tr>
         <tr><td>Daily, 08:00</td><td><code>scanExpiredEntitlements</code></td><td><code>payments</code></td><td>Ends subscriptions past their expiry plus a grace period, in case a webhook was missed.</td></tr>
         <tr><td>Daily, 09:00</td><td><code>scanTrialEndings</code></td><td><code>payments</code></td><td>Emails, once, each user whose trial ends soon.</td></tr>
@@ -401,6 +402,17 @@
         <tr><td><code>mediaUsage</code></td><td>Callable</td><td>The media manager's <strong>Delete</strong>, admins only</td><td>Counts the content entries, drafts and published, that use a library image or file, with the first three titles. Reads in pages and stops at 20.</td></tr>
         <tr><td><code>readMediaImage</code></td><td>Callable</td><td>The media manager's <strong>Save cropped copy</strong>, admins only</td><td>Returns an upload's XL file as bytes, so the browser can crop it whatever the bucket's CORS setup.</td></tr>
         <tr><td><code>readMediaFile</code></td><td>Callable</td><td>The media manager's <strong>Take an image</strong> on a library PDF, admins only</td><td>Returns the PDF in 6 MB parts (base64, with the offset and total), so the browser can draw its pages whatever the bucket's CORS setup. PDFs up to 20 MB, from the <code>mediaFiles</code> document only.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Private files</h2>
+    <p>Owned by <a href="../features/private-files.html">Private files</a>. Always deployed. Each checks that the caller is an admin <strong>as the account is now</strong>, reading the <code>arccms_role</code> claim from the account in Firebase Auth rather than from the caller's token, and refuses a disabled account: removing someone's admin role stops these at once.</p>
+    <table>
+      <thead><tr><th>Function</th><th>Kind</th><th>Who or what starts it</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>listPrivateFiles</code></td><td>Callable</td><td>Admin, from Admin, Private files</td><td>Lists one folder level of <code>private/</code>: its subfolders, then its files with name, size, type and date, 100 at a time with a page token. Not recorded.</td></tr>
+        <tr><td><code>openPrivateFile</code></td><td>Callable</td><td>Admin, from <strong>View</strong> and <strong>Download</strong></td><td>Returns a signed read link to one file for 15 minutes; with <code>download</code>, the link saves the file under its own name. Writes a <code>view</code> or <code>download</code> entry to <code>privateFileActivity</code> before it answers, and returns no link when the entry cannot be written. Answers <code>failed-precondition</code> with reason <code>signing-setup</code> and the fix when the server cannot sign links yet.</td></tr>
+        <tr><td><code>deletePrivateFile</code></td><td>Callable</td><td>Admin, from <strong>Delete</strong></td><td>Writes a <code>delete</code> entry to <code>privateFileActivity</code>, then deletes the one file; a delete that fails marks its entry <code>failed</code>.</td></tr>
       </tbody>
     </table>
 

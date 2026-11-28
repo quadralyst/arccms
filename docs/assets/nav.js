@@ -97,6 +97,7 @@ window.ARC_DOCS_NAV = [
       { path: "features/content.html", title: "Content" },
       { path: "features/templates.html", title: "Templates" },
       { path: "features/media.html", title: "Media" },
+      { path: "features/private-files.html", title: "Private files" },
       { path: "features/authors-and-tags.html", title: "Authors and tags" },
       { path: "features/search.html", title: "Search" },
       { path: "features/seo.html", title: "SEO and discoverability" },

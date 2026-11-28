@@ -36,7 +36,7 @@ checked by the first app that uses it).
 | PF-D7 | Admin access | **Three admin callables**, `listPrivateFiles`, `openPrivateFile` and `deletePrivateFile`. Each checks the caller's role **as it is now in Firebase Auth** (`owner.getUser()`: the `arccms_role` claim is `admin` and the account is not disabled), never only the role in the caller's token, so removing someone's admin role stops their access at once. A link already handed out lasts its few minutes. |
 | PF-D8 | The record | **`privateFileActivity`**, a core collection: the admin's Auth uid and email, the action (`view`, `download`, `delete`), the file's path, size and type, and the time (`at`). Written by the functions only; admins read it; nobody edits or deletes an entry from a browser. Browsing folders is not recorded (it shows names and sizes only). |
 | PF-D9 | Record before link | **No file is opened or deleted unrecorded.** `openPrivateFile` signs the link, writes the entry, then answers: when the entry cannot be written, the link is never returned. `deletePrivateFile` writes the entry, then deletes; a delete that fails marks the entry `failed: true`. |
-| PF-D10 | How long the record is kept | **365 days.** A daily core task, `purgePrivateFileActivity` (03:45 site time), deletes older entries. |
+| PF-D10 | How long the record is kept | **365 days.** A daily core task, `purgePrivateFileActivity` (03:45 UTC), deletes older entries. |
 | PF-D11 | Setup problems | **Reported plainly, with the fix.** A signed link fails for the same two reasons as phone sign-in's token: the functions' service account lacks the Service Account Token Creator role, or the IAM Service Account Credentials API is off. The helper names which (`signingProblem()`) and attaches this project's fix command and console link (`signingFix()`, both from `functions/src/auth/signInSetup.ts`) to the error it throws (`code: 'private-files/signing-setup'`). The callables answer `failed-precondition` with reason `signing-setup` and the fix; the page shows it to the admin. |
 | PF-D12 | Deleting from the page | **One file at a time, after a confirmation** that names the file and says it cannot be undone. No folder delete on the page: an app's cleanups use `deletePrivateFolder`. |
 | PF-D13 | Listing | **One folder level at a time**, subfolders then files (name, size, type, date), 100 per page, with a page token for **Load more**. Paths in and out of the callables are written from `private/`; the upload folder never shows. |
@@ -105,12 +105,44 @@ await deletePrivateFolder('private/invoices/2026');
 
 ## 6. The emulator (step 9)
 
-See the finding below once it has been checked.
+Checked 2026-11-28 with the Storage emulator of Firebase CLI 15.24 and the Admin SDK
+(`@google-cloud/storage` 7.22), no service account key:
+
+- **Signing fails.** `getSignedUrl()` and `generateSignedPostPolicyV4()` both throw
+  `SigningError: Cannot sign data without client_email`: with local credentials there is nothing to
+  sign with, and the emulator offers no signing of its own.
+- **The Firebase address checks the rules.** `GET /v0/b/{bucket}/o/{path}?alt=media` answers 403
+  for `private/...` (the rules refuse it), so a plain Firebase link cannot stand in.
+- **The Cloud Storage address does not.** `GET /storage/v1/b/{bucket}/o/{path}?alt=media` (and
+  `/download/storage/v1/...`, and `/{bucket}/{path}`) serves the file with no rules and no auth,
+  and answers CORS for a local page. It serves the file as `attachment`.
+- **The upload form works unsigned.** A `multipart/form-data` POST to `/{bucket}` with `key`,
+  `Content-Type` and `file` stores the file (204) with that type, the same shape as the signed V4
+  form. The emulator checks no policy, so neither the type nor the size is enforced there.
+
+So, as PF-D14 says, with `FUNCTIONS_EMULATOR=true` and `FIREBASE_STORAGE_EMULATOR_HOST` set the
+helper returns `http://{host}/storage/v1/b/{bucket}/o/{path}?alt=media` (with
+`response-content-disposition` for a download) and the unsigned form at `http://{host}/{bucket}`.
+Deployed functions never have `FUNCTIONS_EMULATOR`, so they always sign. An app's local
+development works the same as deployed except that uploads are not limited and links do not end.
 
 ## 7. Core check (step 10)
 
-Nothing in core lists or serves the bucket in a way that reaches `private/`: see the finding
-below once it has been checked.
+Every place core lists, serves, copies or deletes a bucket file, checked on this branch:
+
+| Where | Reaches `private/`? |
+|---|---|
+| Media library (`media`, `mediaFiles` in Firestore; `media-files.service.ts`) | No: it lists Firestore, never Storage. |
+| `readMediaImage`, `readMediaFile` (admin callables) | No: only `{prefix}mediaImages/{name}` or `{prefix}mediaFiles/{name}`, from the media document, one level deep. |
+| Data, Export files | No: the media library's documents and their paths only. |
+| Data, Import files (browser upload to a typed folder) | No: the rules refuse every write under `private/`. |
+| Feedback, Email logs, Settings AI (browser `getDownloadURL` / `getBlob`) | No: their own folders, and the rules refuse `private/` to every browser. |
+| Account deletion (`onUserDelete`) | No: deletes `{prefix}users/{id}/` and `avatars/{uid}/` only. An app deletes its own private files (docs say so). |
+| AI cleanup (`cleanUpAi`, `purgeAiFiles`, the cache) | No: `ai-files/`, `ai-calls/` and the paths its own records name. |
+| `readAiFile` (admin callable, Settings AI) | **Was yes**: it served any file an `AiCalls` record names, so a purpose whose `saveTo` is in `private/` (or a file moved there with `moveAiFile`) opened for an admin with no record. Fixed: it refuses a path in a folder named `private` (first or second level, as the rules), pointing to Private files. Test: `functions/src/__tests__/privateFolderReach.spec.ts`. |
+| `askAi` input files, `sendAppEmail` attachments, `moveAiFile` | Only when the app's own functions name a private path. That is the app's choice on the server; an email attachment is then copied to `email-logs/`, which admins read in Email logs. |
+
+Nothing in core lists the bucket root or walks it.
 
 ## 8. Upgrade note
 
