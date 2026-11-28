@@ -154,22 +154,25 @@ describe('PrivateFilesPage', () => {
         await fixture.componentInstance.view(PDF);
         await render();
         expect(service.open).toHaveBeenCalledWith(PDF.path, false);
-        expect(root().querySelector('.pf-viewer iframe')).not.toBeNull();
+        expect(document.querySelector('.pf-viewer iframe')).not.toBeNull();
+        // In the overlay container on <body>, not inside the page, which the admin menu stacks above.
+        expect(root().querySelector('.pf-viewer')).toBeNull();
+        expect(document.querySelector('.cdk-overlay-container .pf-viewer')).not.toBeNull();
         // Focus moves into the viewer, stays there and comes back on close (the CDK focus trap;
         // jsdom has no layout, so the move itself is not seen here).
-        expect(root().querySelector('.pf-viewer')!.hasAttribute('cdktrapfocus')).toBe(true);
+        expect(document.querySelector('.pf-viewer')!.hasAttribute('cdktrapfocus')).toBe(true);
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await render();
-        expect(root().querySelector('.pf-viewer')).toBeNull();
+        expect(document.querySelector('.pf-viewer')).toBeNull();
     });
 
     it('shows no frame for a link that is not Cloud Storage\'s', async () => {
         service.open.mockResolvedValueOnce({ url: 'https://evil.example/x.pdf', expiresAt: '', name: 'x', contentType: 'application/pdf', size: 1 });
         await fixture.componentInstance.view(PDF);
         await render();
-        expect(root().querySelector('.pf-viewer')).not.toBeNull();
-        expect(root().querySelector('.pf-viewer iframe')).toBeNull();
-        expect(root().querySelector('.pf-viewer')!.textContent).toContain('cannot be shown here');
+        expect(document.querySelector('.pf-viewer')).not.toBeNull();
+        expect(document.querySelector('.pf-viewer iframe')).toBeNull();
+        expect(document.querySelector('.pf-viewer')!.textContent).toContain('cannot be shown here');
     });
 
     it('asks for a download link for Download', async () => {
@@ -259,5 +262,50 @@ describe('PrivateFilesPage', () => {
 
         fixture.componentInstance.setFilter({ action: 'delete' });
         expect(service.activity).toHaveBeenLastCalledWith({ action: 'delete' }, null);
+    });
+
+    it('starts the record again from the newest entry when the one Load more continued after is gone', async () => {
+        const row = { id: 'e1', uid: 'u1', email: 'ada@x.com', action: 'view' as const, path: 'private/a.pdf', size: 1, contentType: 'application/pdf', at: '2026-11-20T10:00:00Z' };
+        service.activity.mockResolvedValueOnce({ entries: [row], next: 'e1' });
+        fixture.componentInstance.selectTab(1);
+        await render();
+        service.activity.mockRejectedValueOnce({ details: { reason: 'gone' } }).mockResolvedValueOnce({ entries: [row], next: null });
+        await fixture.componentInstance.loadActivity(true);
+        await render();
+        expect(notify.info).toHaveBeenCalledWith('admin.private_files.activity_reloaded');
+        expect(service.activity).toHaveBeenLastCalledWith({}, null);
+        expect(fixture.componentInstance.activityError()).toBe(false);
+        expect(fixture.componentInstance.activityLoading()).toBe(false);
+        expect(fixture.componentInstance.moreActivity()).toBe(false);
+    });
+
+    it('calls nobody a former admin until the admin list has answered', async () => {
+        service.admins.mockRejectedValueOnce(new Error('offline'));
+        service.activity.mockResolvedValueOnce({
+            entries: [{ id: 'e1', uid: 'u1', email: 'ada@x.com', action: 'view', path: 'private/a.pdf', size: 1, contentType: 'application/pdf', at: '2026-11-20T10:00:00Z' }],
+            next: null,
+        });
+        fixture.componentInstance.selectTab(1);
+        await render();
+        expect(fixture.componentInstance.formerAdmins()).toEqual([]);
+        expect(root().textContent).not.toContain('no longer an admin');
+    });
+
+    it('says the upload folder setting is why the folder did not load', async () => {
+        service.list.mockRejectedValueOnce({ details: { reason: 'upload-folder' } });
+        await fixture.componentInstance.loadFolder();
+        await render();
+        expect(root().querySelector('[role="alert"]')!.textContent).toContain('upload folder setting (ARC_STORAGE_PREFIX)');
+    });
+
+    it('closes the viewer when the file it shows is gone at Download', async () => {
+        await fixture.componentInstance.view(PDF);
+        await render();
+        expect(fixture.componentInstance.viewing()).not.toBeNull();
+        service.open.mockRejectedValueOnce({ details: { reason: 'gone' } });
+        await fixture.componentInstance.download(PDF);
+        await render();
+        expect(fixture.componentInstance.viewing()).toBeNull();
+        expect(notify.error).toHaveBeenCalledWith('admin.private_files.gone');
     });
 });

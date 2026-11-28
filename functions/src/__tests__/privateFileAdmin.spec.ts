@@ -314,6 +314,17 @@ describe('listPrivateFiles (PF-D13)', () => {
         expect(page.files.map((f: { name: string; openable: boolean }) => [f.name, f.openable])).toEqual([['a\u0007.pdf', false], ['ok.pdf', true]]);
     });
 
+    it('says the upload folder is the problem, for every file callable, before touching the bucket', async () => {
+        process.env['ARC_STORAGE_PREFIX'] = 'users';
+        for (const [fn, data] of [[listPrivateFiles, {}], [openPrivateFile, { path: 'private/a.pdf' }], [deletePrivateFile, { path: 'private/a.pdf' }]] as const) {
+            await expect(call(fn, data)).rejects.toMatchObject({ code: 'failed-precondition', details: { reason: 'upload-folder', problem: expect.stringMatching(/cannot be users/) } });
+        }
+        expect(h.bucket.getFiles).not.toHaveBeenCalled();
+        expect(h.entries.size).toBe(0);
+        // The record stays readable: it does not live in Storage.
+        await expect(call(listPrivateFileActivity, {})).resolves.toMatchObject({ entries: [] });
+    });
+
     it('refuses a page token that is not one', async () => {
         await expect(call(listPrivateFiles, { pageToken: 42 })).rejects.toMatchObject({ code: 'invalid-argument' });
         await expect(call(listPrivateFiles, { pageToken: 'x'.repeat(2000) })).rejects.toMatchObject({ code: 'invalid-argument' });
@@ -349,6 +360,13 @@ describe('listPrivateFileActivity (PF-D8)', () => {
         const second = await call(listPrivateFileActivity, { after: first.next });
         expect(second.entries.map((e: { id: string }) => e.id)).toEqual(['e09', 'e08', 'e07', 'e06', 'e05', 'e04', 'e03', 'e02', 'e01', 'e00']);
         expect(second.next).toBeNull();
+    });
+
+    it('gives no next page when exactly a page is left, so Load more never comes back empty', async () => {
+        for (let i = 0; i < 50; i++) h.entries.set(`e${String(i).padStart(2, '0')}`, entry('u1', 'view', new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString()));
+        const only = await call(listPrivateFileActivity, {});
+        expect(only.entries).toHaveLength(50);
+        expect(only.next).toBeNull();
     });
 
     it('refuses a filter or a page that is not one, and says when the page to continue after is gone', async () => {

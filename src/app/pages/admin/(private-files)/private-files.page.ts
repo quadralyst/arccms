@@ -6,9 +6,14 @@
  * The browser never reads the folder: each view and download is a 15 minute link the server
  * hands out after recording it, and the page asks for a new one each time.
  */
-import { ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, HostListener, inject, OnDestroy, OnInit, signal, TemplateRef, untracked, viewChild,
+    ViewContainerRef,
+} from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { A11yModule } from '@angular/cdk/a11y';
+import { Overlay, type OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -93,7 +98,7 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
 
                         @if (listError() && !listing()) {
                             <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
-                                <span class="flex-grow-1">{{ 'admin.private_files.load_failed' | transloco }}</span>
+                                <span class="flex-grow-1">{{ listErrorKey() | transloco }}</span>
                                 <button type="button" class="btn btn-sm btn-outline-danger" (click)="retryList()">{{ 'admin.private_files.retry' | transloco }}</button>
                             </div>
                         } @else if (!listing() && !folders().length && !files().length) {
@@ -241,6 +246,8 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
             </mat-tab-group>
         </div>
 
+        <!-- Shown in the CDK overlay container on <body>, so the admin menu never covers it. -->
+        <ng-template #viewerTpl>
         @if (viewing(); as v) {
             <div class="pf-viewer-backdrop" (click)="closeViewer()"></div>
             <!-- Focus moves into the viewer, stays there, and goes back to the View button on close. -->
@@ -266,6 +273,7 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
                 <p class="pf-viewer-note text-muted">{{ 'admin.private_files.link_note' | transloco }}</p>
             </div>
         }
+        </ng-template>
     `,
     styles: [`
         .pf-body { padding: 1rem 0; }
@@ -332,6 +340,8 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
     readonly nextPage = signal<string | null>(null);
     readonly listing = signal(false);
     readonly listError = signal(false);
+    /** What the list error says: the upload folder setting, when that is why. */
+    readonly listErrorKey = signal<'admin.private_files.load_failed' | 'admin.private_files.upload_folder'>('admin.private_files.load_failed');
     private retryMore = false;
 
     /** The files being opened, downloaded or deleted. */
@@ -342,9 +352,12 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
     readonly filter = signal<ActivityFilter>({});
     readonly entries = signal<PrivateFileActivity[]>([]);
     readonly admins = signal<AdminOption[]>([]);
+    /** Whether the admin list answered: until then nobody is called a former admin. */
+    private readonly adminsLoaded = signal(false);
     /** Everyone the record names, from the entries loaded so far: an admin since removed stays filterable. */
     private readonly seen = signal<ReadonlyMap<string, string>>(new Map());
     readonly formerAdmins = computed<AdminOption[]>(() => {
+        if (!this.adminsLoaded()) return [];
         const current = new Set(this.admins().map((a) => a.uid));
         return [...this.seen()]
             .filter(([uid]) => !current.has(uid))
@@ -357,25 +370,36 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
     readonly moreActivity = signal(false);
     private nextAfter: string | null = null;
     private scrollWas: string | null = null;
+    private readonly overlay = inject(Overlay);
+    private readonly viewContainer = inject(ViewContainerRef);
+    private readonly viewerTpl = viewChild.required<TemplateRef<unknown>>('viewerTpl');
+    private viewerRef: OverlayRef | null = null;
 
     constructor() {
-        // The page behind the viewer stays still while it is open.
+        // The viewer goes in the overlay container on <body>: inside the page it would sit under
+        // the admin menu, whose drawer stacks above the page's content. The page behind it stays still.
         effect(() => {
-            const body = this.document.body;
-            if (this.viewing()) {
-                if (this.scrollWas === null) this.scrollWas = body.style.overflow;
-                body.style.overflow = 'hidden';
-            } else {
-                this.restoreScroll();
-            }
+            const open = !!this.viewing();
+            untracked(() => (open ? this.showViewer() : this.hideViewer()));
         });
     }
 
     ngOnDestroy(): void {
-        this.restoreScroll();
+        this.hideViewer();
     }
 
-    private restoreScroll(): void {
+    private showViewer(): void {
+        const body = this.document.body;
+        if (this.scrollWas === null) this.scrollWas = body.style.overflow;
+        body.style.overflow = 'hidden';
+        if (this.viewerRef) return;
+        this.viewerRef = this.overlay.create({ scrollStrategy: this.overlay.scrollStrategies.noop() });
+        this.viewerRef.attach(new TemplatePortal(this.viewerTpl(), this.viewContainer));
+    }
+
+    private hideViewer(): void {
+        this.viewerRef?.dispose();
+        this.viewerRef = null;
         if (this.scrollWas === null) return;
         this.document.body.style.overflow = this.scrollWas;
         this.scrollWas = null;
@@ -395,7 +419,14 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
         this.tab.set(index);
         if (index === 1 && !this.activityLoaded() && !this.activityLoading()) {
             void this.loadActivity();
-            if (!this.admins().length) void this.service.admins().then((a) => this.admins.set(a)).catch((err) => console.error('Private files, admins:', err));
+            if (!this.adminsLoaded()) {
+                void this.service.admins()
+                    .then((a) => {
+                        this.admins.set(a);
+                        this.adminsLoaded.set(true);
+                    })
+                    .catch((err) => console.error('Private files, admins:', err));
+            }
         }
     }
 
@@ -421,6 +452,7 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
             console.error('Private files:', err);
             if (folder !== this.folder()) return;
             this.retryMore = more;
+            this.listErrorKey.set(refusalReason(err) === 'upload-folder' ? 'admin.private_files.upload_folder' : 'admin.private_files.load_failed');
             if (!more) {
                 this.folders.set([]);
                 this.files.set([]);
@@ -527,6 +559,10 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
             this.setup.set(setup);
             return;
         }
+        if (refusalReason(err) === 'upload-folder') {
+            this.notify.error('admin.private_files.upload_folder');
+            return;
+        }
         if (refusalReason(err) === 'gone') {
             this.notify.error('admin.private_files.gone');
             // Only that row goes: the pages loaded with Load more stay.
@@ -562,8 +598,15 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
             this.seen.set(seen);
             this.activityLoaded.set(true);
         } catch (err) {
-            console.error('Private files, activity:', err);
             if (filter !== this.filter()) return;
+            if (more && refusalReason(err) === 'gone') {
+                // The entry this page continued after was cleaned up: start again from the newest.
+                this.notify.info('admin.private_files.activity_reloaded');
+                this.nextAfter = null;
+                await this.loadActivity();
+                return;
+            }
+            console.error('Private files, activity:', err);
             this.retryActivityMore = more;
             if (!more) {
                 this.entries.set([]);

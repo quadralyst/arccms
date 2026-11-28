@@ -69,13 +69,15 @@ export async function readPrivateFileActivity(filter: PrivateFileActivityFilter,
         if (!cursor.exists) throw Object.assign(new Error('The entry to continue after is gone.'), { code: 'gone' });
         q = q.startAfter(cursor);
     }
-    const snap = await q.limit(ACTIVITY_PAGE_SIZE).get();
-    const entries = snap.docs.map((d) => {
+    // One more than a page says whether another page follows, so the last Load more is never empty.
+    const snap = await q.limit(ACTIVITY_PAGE_SIZE + 1).get();
+    const docs = snap.docs.slice(0, ACTIVITY_PAGE_SIZE);
+    const entries = docs.map((d) => {
         const data = d.data() as PrivateFileActivityEntry;
         const at = data.at && typeof data.at.toDate === 'function' ? data.at.toDate().toISOString() : '';
         return { ...data, id: d.id, at };
     });
-    return { entries, next: snap.size === ACTIVITY_PAGE_SIZE ? snap.docs[snap.size - 1].id : null };
+    return { entries, next: snap.size > ACTIVITY_PAGE_SIZE ? docs[docs.length - 1].id : null };
 }
 
 /** The daily task (scheduled/core-tasks.ts): entries older than 365 days go. */

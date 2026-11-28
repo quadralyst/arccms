@@ -2368,6 +2368,7 @@ export type TranslationKey =
     | 'admin.private_files.activity_empty_filtered'
     | 'admin.private_files.activity_failed'
     | 'admin.private_files.activity_note'
+    | 'admin.private_files.activity_reloaded'
     | 'admin.private_files.all_actions'
     | 'admin.private_files.all_admins'
     | 'admin.private_files.close_viewer'
@@ -2411,6 +2412,7 @@ export type TranslationKey =
     | 'admin.private_files.tab_activity'
     | 'admin.private_files.tab_files'
     | 'admin.private_files.title'
+    | 'admin.private_files.upload_folder'
     | 'admin.private_files.view'
     | 'admin.private_files.view_name'
     | 'admin.products.active'
@@ -6981,6 +6983,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.private_files.activity_empty_filtered',
     'admin.private_files.activity_failed',
     'admin.private_files.activity_note',
+    'admin.private_files.activity_reloaded',
     'admin.private_files.all_actions',
     'admin.private_files.all_admins',
     'admin.private_files.close_viewer',
@@ -7024,6 +7027,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.private_files.tab_activity',
     'admin.private_files.tab_files',
     'admin.private_files.title',
+    'admin.private_files.upload_folder',
     'admin.private_files.view',
     'admin.private_files.view_name',
     'admin.products.active',

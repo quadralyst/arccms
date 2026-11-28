@@ -20,7 +20,7 @@ import { isArcAdmin } from '../users/claims.js';
 import { refuse } from '../auth/refusal.js';
 import {
     PRIVATE_FOLDER, SIGNING_SETUP, privateBucket, privateFile, privateFileLink, privateObjectName, privatePathOf,
-    privatePathProblem, type PrivateFileSetupError,
+    privatePathProblem, privatePrefixProblem, type PrivateFileSetupError,
 } from '../app-kit/privateFiles.js';
 import {
     readPrivateFileActivity, recordPrivateFileActivity, type PrivateFileAction, type PrivateFileActivityFilter, type PrivateFileActivityPage,
@@ -31,6 +31,7 @@ export const PRIVATE_PAGE_SIZE = 100;
 export const ADMIN_REQUIRED = 'Admin access required.';
 export const FILE_GONE = 'This file is no longer there.';
 export const SETUP_MISSING = 'The server cannot make links to private files yet.';
+export const UPLOAD_FOLDER_UNUSABLE = 'Private files cannot work with this install\'s upload folder (ARC_STORAGE_PREFIX).';
 
 export interface CurrentAdmin {
     uid: string;
@@ -47,6 +48,17 @@ export async function requireCurrentAdmin(request: CallableRequest): Promise<Cur
     if (!account || account.disabled || !isArcAdmin(account.customClaims)) throw new HttpsError('permission-denied', ADMIN_REQUIRED);
     const tokenEmail = request.auth.token['email'];
     return { uid: account.uid, email: account.email ?? (typeof tokenEmail === 'string' ? tokenEmail : '') };
+}
+
+/**
+ * `failed-precondition` (reason `upload-folder`) when the upload folder is one the private
+ * folder cannot sit under (privatePrefixProblem): the page says so instead of "did not load".
+ */
+function requireUsableUploadFolder(): void {
+    const problem = privatePrefixProblem();
+    if (!problem) return;
+    logger.error(`Private files: ${problem}.`);
+    throw refuse('failed-precondition', 'upload-folder', UPLOAD_FOLDER_UNUSABLE, { problem });
 }
 
 /** A path from the request, checked, or `invalid-argument`. */
@@ -105,6 +117,7 @@ export interface PrivateFolderPage {
 
 export const listPrivateFiles = onCall(async (request): Promise<PrivateFolderPage> => {
     await requireCurrentAdmin(request);
+    requireUsableUploadFolder();
     const raw = request.data?.folder;
     const asked = typeof raw === 'string' && raw.endsWith('/') ? raw.slice(0, -1) : raw;
     const folder = asked === undefined || asked === '' || asked === PRIVATE_FOLDER ? PRIVATE_FOLDER : requestPath(asked, 'folder');
@@ -145,6 +158,7 @@ export interface OpenedPrivateFile { url: string; expiresAt: string; name: strin
 
 export const openPrivateFile = onCall(async (request): Promise<OpenedPrivateFile> => {
     const admin = await requireCurrentAdmin(request);
+    requireUsableUploadFolder();
     const path = requestPath(request.data?.path);
     const download = request.data?.download === true;
     const details = await fileDetails(path);
@@ -172,6 +186,7 @@ export const openPrivateFile = onCall(async (request): Promise<OpenedPrivateFile
 
 export const deletePrivateFile = onCall(async (request): Promise<{ deleted: true }> => {
     const admin = await requireCurrentAdmin(request);
+    requireUsableUploadFolder();
     const path = requestPath(request.data?.path);
     const details = await fileDetails(path);
     const entry = await recordPrivateFileActivity({ uid: admin.uid, email: admin.email, action: 'delete', path, size: details.size, contentType: details.contentType });

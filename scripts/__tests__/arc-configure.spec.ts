@@ -145,6 +145,14 @@ describe('arc-configure', () => {
             expect(errors('../x/')).toHaveLength(1);
         });
 
+        it('refuses an upload folder a core storage rule opens one level down, as the functions do', () => {
+            const errors = (prefix: string) => configure.validateConfig(configure.normalizeConfig({ storagePrefix: prefix }));
+            for (const name of configure.RESERVED_UPLOAD_FOLDERS) expect(errors(`${name}/`), name).toEqual([expect.stringMatching(/cannot be used/)]);
+            const kit = readFileSync(join(ROOT, 'functions/src/app-kit/privateFiles.ts'), 'utf8');
+            const listed = /RESERVED_UPLOAD_FOLDERS = \[([^\]]*)\]/.exec(kit)?.[1] ?? '';
+            expect(listed.split(',').map((n) => n.trim().replace(/'/g, ''))).toEqual(configure.RESERVED_UPLOAD_FOLDERS);
+        });
+
         it('rejects unknown flags', () => {
             expect(() => configure.parseFlags(['--databse=arccms'])).toThrow(/Unknown argument/);
         });

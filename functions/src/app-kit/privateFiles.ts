@@ -102,24 +102,27 @@ export function privateBucket() {
 }
 
 /**
- * Folders a core rule opens to admins one level down (`users/{userDocId}/...`, `email-logs/{logId}/...`):
- * as the upload folder, they would make `{folder}/private/...` readable there.
+ * Folders a core rule opens one level down (`users/{userDocId}/...` and the like to admins,
+ * `avatars/{uid}/...` to the account with that uid): as the upload folder, they would open
+ * `{folder}/private/...` there. scripts/arc-configure.mjs refuses the same names.
  */
-const OPEN_ONE_LEVEL_DOWN = ['users', 'email-logs', 'ai-calls', 'ai-files'];
+export const RESERVED_UPLOAD_FOLDERS = ['users', 'email-logs', 'ai-calls', 'ai-files', 'avatars'];
 
 /**
  * What is wrong with the upload folder (`ARC_STORAGE_PREFIX`) for the private folder, or null.
  * The rules close `private/` in the first two levels only, so the upload folder must be one
- * plain folder name, and not one a core rule opens one level down.
+ * plain folder name (letters, digits, `_` and `-`, as arc-configure takes it), and not one a
+ * core rule opens one level down.
  */
 export function privatePrefixProblem(prefix = arcStoragePrefix()): string | null {
-    if (!prefix) return null;
-    const name = prefix.slice(0, -1);
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) {
-        return `the upload folder (ARC_STORAGE_PREFIX "${prefix}") must be one plain folder name, such as arccms: the rules close the private folder only in the first two levels`;
+    const folder = arcStoragePrefix({ ARC_STORAGE_PREFIX: prefix });
+    if (!folder) return null;
+    const name = folder.slice(0, -1);
+    if (!/^[A-Za-z0-9_-]+$/.test(name)) {
+        return `the upload folder (ARC_STORAGE_PREFIX "${folder}") must be one plain folder name, such as arccms: the rules close the private folder only in the first two levels`;
     }
-    if (OPEN_ONE_LEVEL_DOWN.includes(name)) {
-        return `the upload folder (ARC_STORAGE_PREFIX "${prefix}") cannot be ${name}: a core rule opens ${name}/{folder}/ to admins, which would open ${name}/private/`;
+    if (RESERVED_UPLOAD_FOLDERS.includes(name)) {
+        return `the upload folder (ARC_STORAGE_PREFIX "${folder}") cannot be ${name}: a core rule opens ${name}/{folder}/ one level down, which would open ${name}/private/`;
     }
     return null;
 }

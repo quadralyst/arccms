@@ -93,8 +93,8 @@ describe('paths', () => {
 
     it('refuses an upload folder the rules could not keep the private folder closed under', async () => {
         // Nested: private/ would be the third level, which the rules do not close.
-        // users/, email-logs/, ai-calls/, ai-files/: a core rule opens {folder}/{anything}/ to admins.
-        for (const prefix of ['site/arccms', 'a b', '../x', 'users', 'email-logs', 'ai-calls', 'ai-files']) {
+        // users/, email-logs/, ai-calls/, ai-files/, avatars/: a core rule opens {folder}/{anything}/.
+        for (const prefix of ['site/arccms', 'a b', '../x', 'my.app', 'users', 'email-logs', 'ai-calls', 'ai-files', 'avatars']) {
             process.env['ARC_STORAGE_PREFIX'] = prefix;
             expect(privatePrefixProblem(), prefix).not.toBeNull();
             await expect(privateFileLink('private/a.pdf'), prefix).rejects.toThrow(/Private files: the upload folder \(ARC_STORAGE_PREFIX/);
@@ -103,10 +103,13 @@ describe('paths', () => {
         }
         expect(h.bucket.file).not.toHaveBeenCalled();
         expect(h.bucket.deleteFiles).not.toHaveBeenCalled();
-        for (const prefix of ['', 'arccms', 'arccms/', '/site', 'my-app.files_1']) {
+        for (const prefix of ['', 'arccms', 'arccms/', '/site', 'my-app_files1']) {
             process.env['ARC_STORAGE_PREFIX'] = prefix;
             expect(privatePrefixProblem(), prefix).toBeNull();
         }
+        // A prefix passed in is read as the setting would be: with or without its slash.
+        expect(privatePrefixProblem('arccms')).toBeNull();
+        expect(privatePrefixProblem('avatars')).toMatch(/cannot be avatars/);
     });
 
     it('uses the project\'s default bucket at the root when nothing is configured', async () => {

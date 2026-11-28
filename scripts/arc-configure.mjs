@@ -246,6 +246,13 @@ export function normalizeConfig(raw) {
 }
 
 /** Problems that make the config unsafe to deploy. Empty when it is fine. */
+/**
+ * Upload folders a core storage rule opens one level down (`users/{userDocId}/...` and the
+ * like): the private folder under one would be open there. The same list as
+ * RESERVED_UPLOAD_FOLDERS in functions/src/app-kit/privateFiles.ts (a test keeps them equal).
+ */
+export const RESERVED_UPLOAD_FOLDERS = ['users', 'email-logs', 'ai-calls', 'ai-files', 'avatars'];
+
 export function validateConfig(config, projectId = '') {
     const errors = [];
     if (config.production && !['yes', 'no'].includes(config.production)) {
@@ -297,6 +304,8 @@ export function validateConfig(config, projectId = '') {
     // put uploads in `arccmsusers/...`; `sites/arccms/` would make them public.
     if (config.storagePrefix && !/^[A-Za-z0-9_-]+\/$/.test(config.storagePrefix)) {
         errors.push(`prefix "${config.storagePrefix}" must be one folder ending in a slash, for example "arccms/".`);
+    } else if (config.storagePrefix && RESERVED_UPLOAD_FOLDERS.includes(config.storagePrefix.slice(0, -1))) {
+        errors.push(`prefix "${config.storagePrefix}" cannot be used: a core storage rule opens the folder under it, which would open its private folder. Pick another name, for example "arccms/".`);
     }
     if (config.functionsRegion && !/^[a-z]+-[a-z]+[0-9]+$/.test(config.functionsRegion)) {
         errors.push(`functions-region "${config.functionsRegion}" is not a region, such as asia-south1 or us-central1.`);
