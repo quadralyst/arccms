@@ -101,7 +101,17 @@ await deletePrivateFolder('private/invoices/2026');
 
 ## 5. Baseline (step 2)
 
-`npm run gate` on the untouched branch (b209f2c7): see the note below once it has run.
+`npm run gate` on an untouched worktree of `dev` at b209f2c7 (2026-11-28; the Mac was shared with
+other test runs, load 19.5, and froze for 1077 s during the run): docs checks and type check pass;
+the suite failed 7 of 12300.
+
+- 6 timeouts in specs this work does not touch: `public-content-types.spec.ts`,
+  `notifications.page.spec.ts`, `phone-country.component.spec.ts`, `media.page.ai.spec.ts`,
+  `media.page.files.spec.ts`, `editor-pickers.spec.ts`.
+- 1 assertion: `content-list.component.spec.ts`, "runs the template's scripts again after the cards
+  were drawn, once per draw" (called 2 times, expected 1).
+
+Each was run again on its own afterwards: see the note in the pull request.
 
 ## 6. The emulator (step 9)
 

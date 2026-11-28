@@ -10,6 +10,7 @@ import {
     type QueryConstraint, type QueryDocumentSnapshot,
 } from '@angular/fire/firestore';
 import { arcCallable } from '../../../core/config/arc-functions';
+import type { MomentInput } from '../../../core/time/arc-time';
 
 export interface PrivateFolderEntry { name: string; path: string }
 export interface PrivateFileEntry { name: string; path: string; size: number; contentType: string; updated: string }
@@ -30,7 +31,8 @@ export interface PrivateFileActivity {
     path: string;
     size: number;
     contentType: string;
-    at: unknown;
+    /** A Firestore Timestamp. */
+    at: MomentInput;
     failed?: boolean;
 }
 export interface ActivityFilter { uid?: string; action?: PrivateFileAction }
