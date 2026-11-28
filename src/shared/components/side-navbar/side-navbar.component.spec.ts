@@ -712,6 +712,7 @@ describe("NavbarComponent: the app's menu changes (src/custom/nav-changes.ts)", 
             'Dashboard /admin/dashboard fa-solid fa-gauge-high',
             'Forms /admin/waitlists fa-solid fa-list-alt',
             'Media /admin/media fa-solid fa-images',
+            'Private files /admin/private-files fa-solid fa-lock',
             '---',
             'Content - fa-solid fa-layer-group',
             '---',
@@ -740,9 +741,10 @@ describe("NavbarComponent: the app's menu changes (src/custom/nav-changes.ts)", 
     it('reads changes from src/custom/nav.ts too, before those in nav-changes.ts', () => {
         NAV_FILE_CHANGES.admin = [{ id: 'media', hide: true }, { id: 'dashboard', label: 'Home' }];
         CUSTOM_NAV_CHANGES.admin = [{ id: 'dashboard', route: '/admin/extension-dashboard' }];
-        expect(renderedMenu().slice(0, 3)).toEqual([
+        expect(renderedMenu().slice(0, 4)).toEqual([
             'Home /admin/extension-dashboard fa-solid fa-gauge-high',
             'Forms /admin/waitlists fa-solid fa-list-alt',
+            'Private files /admin/private-files fa-solid fa-lock',
             '---',
         ]);
     });
@@ -757,11 +759,12 @@ describe("NavbarComponent: the app's menu changes (src/custom/nav-changes.ts)", 
             { id: 'logout', hide: true },
         ];
         const rows = renderedMenu();
-        expect(rows.slice(0, 5)).toEqual([
+        expect(rows.slice(0, 6)).toEqual([
             'Settings /admin/settings fa-solid fa-gear',
             'Dashboard /admin/dashboard fa-solid fa-gauge-high',
             'Reports /admin/reports fa-solid fa-chart-line',
             'Forms /admin/waitlists fa-solid fa-list-alt',
+            'Private files /admin/private-files fa-solid fa-lock',
             '---',
         ]);
         expect(rows.filter((r) => r === '---')).toHaveLength(2);

@@ -251,7 +251,7 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
         .pf-body { padding: 1rem 0; }
         .pf-path ol { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; padding: 0; margin: 0 0 1rem; }
         .pf-path li + li::before { content: '/'; margin-right: 0.25rem; color: var(--bs-secondary-color, #6c757d); }
-        .pf-crumb, .pf-folder { background: none; border: 0; padding: 0.25rem 0; color: var(--bs-link-color, #0d6efd); cursor: pointer; text-align: left; }
+        .pf-crumb, .pf-folder { background: none; border: 0; padding: 0.25rem 0; color: var(--arc-admin-accent); cursor: pointer; text-align: left; }
         .pf-crumb:hover, .pf-folder:hover { text-decoration: underline; }
         .pf-folder { font-weight: 500; width: 100%; }
         .pf-folder i { color: var(--bs-warning, #f0ad4e); margin-right: 0.35rem; }
@@ -263,7 +263,7 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
         .pf-filters mat-form-field { min-width: 220px; }
         .pf-setup pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bs-body-bg, #fff); padding: 0.5rem; border-radius: 6px; user-select: all; }
         .pf-badge-view { background: var(--bs-info-bg-subtle, #cff4fc); color: var(--bs-info-text-emphasis, #055160); }
-        .pf-badge-download { background: var(--bs-primary-bg-subtle, #cfe2ff); color: var(--bs-primary-text-emphasis, #052c65); }
+        .pf-badge-download { background: var(--bs-secondary-bg, #e9ecef); color: var(--bs-emphasis-color, #212529); }
         .pf-badge-delete { background: var(--bs-danger-bg-subtle, #f8d7da); color: var(--bs-danger-text-emphasis, #58151c); }
         .pf-viewer-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 1050; }
         .pf-viewer {
