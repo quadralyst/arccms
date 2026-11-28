@@ -55,7 +55,7 @@ match /Lessons/{lessonId} {
     <pre><code>match /private/front-desk/{fileName} {
   allow get: if signedInByApp() &amp;&amp; request.auth.token.staffRole == 'front-desk';
 }</code></pre>
-    <div class="trap"><p>An install that keeps its uploads in a folder (an upload prefix set with <code>npm run arc:configure</code>) stores the per-user folders at <code>{prefix}/users/{userDocId}/</code>. A rule for <code>/users/...</code> alone never matches there. Add the same rule for <code>/{prefix}/users/{userDocId}/...</code>, as the core rules do.</p></div>
+    <div class="trap"><p>An install that keeps its uploads in a folder (an upload prefix set with <code>npm run arc:configure</code>) stores the per-user folders at <code>{prefix}/users/{userDocId}/</code>. A rule for <code>/users/...</code> alone never matches there. Add the same rule for <code>/{prefix}/users/{userDocId}/...</code>, as the core rules do, with <code>!isPrivateFolder(prefix) &amp;&amp;</code> in front of its conditions: <code>{prefix}</code> also matches <code>private</code>, and without that clause the rule would open the private folder. <code>npm run rules:build</code> refuses a <code>/{prefix}/...</code> rule without it.</p></div>
 
     <h2>The helpers you can call</h2>
     <p>Both core files define these for app rules, with the same names and meaning:</p>

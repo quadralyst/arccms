@@ -14,7 +14,7 @@
     <p class="lead">A folder in the site's Storage bucket that no browser can reach, for files your app must keep out of public reach: a customer's documents, recordings, drafts. Admins browse it on Admin, Private files, where every view, download and delete is recorded.</p>
 
     <h2>What it is</h2>
-    <p>Most of the bucket is public by path: anyone who has a file's address can fetch it, which is what the site's images need. The private folder, <code>private/</code> (under the install's upload folder when it has one, such as <code>arccms/private/</code>), is the opposite. The Storage rules give nobody a way in from a browser: not a visitor, not a member, not an editor, not an admin. Nothing in it can be read, listed, written or deleted by path, so no permanent download link to these files can exist.</p>
+    <p>Most of the bucket is public by path: anyone who has a file's address can fetch it, which is what the site's images need. The private folder, <code>private/</code> (under the install's upload folder when it has one, such as <code>arccms/private/</code>), is the opposite. The Storage rules give nobody a way in from a browser: not a visitor, not a member, not an editor, not an admin. Nothing in it can be read, listed, written or deleted by path. One thing skips the rules: a Firebase download token, the <code>&amp;token=</code> link the Firebase console's Storage page and <code>getDownloadURL()</code> give a file. Never upload private files there or call it on them. Opening a file on Private files removes any token it carries.</p>
     <p>Files get there and out again through the server only:</p>
     <ul>
       <li><strong>Your app's functions</strong> save, read and delete them, and hand a person a link that works for a few minutes (<a href="../app/app-kit.html#private-files">The app kit, Private files</a>).</li>
@@ -65,7 +65,7 @@
       <tbody>
         <tr><td>Read, list, write or delete in <code>private/</code> from a browser</td><td>Nobody, admins included, unless the app's own rule opens a path</td></tr>
         <tr><td>Open Private files, browse, view, download, delete</td><td>Admins, as their account is now: the functions read the role from the account in Firebase Auth, not from the sign-in token, so removing someone's admin role stops their access at once. A link they already hold works out its few minutes.</td></tr>
-        <tr><td>Read the record</td><td>Admins. Nobody writes or edits it from a browser.</td></tr>
+        <tr><td>Read the record</td><td>Admins, by the role in their sign-in token: someone whose admin role was just removed can still read it until their token refreshes, within the hour. Nobody writes or edits it from a browser.</td></tr>
         <tr><td>Everything in the bucket</td><td>The project's owners, in the Google Cloud console</td></tr>
       </tbody>
     </table>
