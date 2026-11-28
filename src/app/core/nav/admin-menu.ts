@@ -17,7 +17,7 @@ export function coreAdminItems(): MenuItem[] {
         // Shown as "Forms" (U3, RF5). Route, id and collection unchanged: label only.
         { id: 'signup-forms', icon: 'fa-solid fa-list-alt', label: 'Forms', labelKey: 'admin.nav.signup_forms', route: '/admin/waitlists', allowRoles: [ADMIN], feature: 'forms' },
         { id: 'media', icon: 'fa-solid fa-images', label: 'Media', labelKey: 'admin.nav.media_manager', route: '/admin/media', allowRoles: [ADMIN] },
-        // Admins only, whatever an app's menu changes say: the page and its functions check again.
+        // Admins only. An app's menu changes can show it to another role, but the page and its functions let in admins only.
         { id: 'private-files', icon: 'fa-solid fa-lock', label: 'Private files', labelKey: 'admin.nav.private_files', route: '/admin/private-files', allowRoles: [ADMIN] },
         { id: 'users', icon: 'fa-solid fa-users', label: 'Users', labelKey: 'admin.nav.users', route: '/admin/users', allowRoles: [ADMIN] },
         {

@@ -6,7 +6,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import PrivateFilesPage, { routeMeta } from './private-files.page';
+import PrivateFilesPage, { isStorageLink, routeMeta } from './private-files.page';
 import { crumbs, fileSize, PrivateFilesService, signingSetupOf, viewerKind, type PrivateFileEntry, type PrivateFolderPage } from './private-files.service';
 import { headerTestProviders } from '../../../../test/header-test-providers';
 import { ConfirmService } from '../../../../shared/components/confirmation-popup/confirm.service';
@@ -54,6 +54,14 @@ describe('Private files: helpers', () => {
     it('opens images, video, audio and PDFs on the page, and nothing else', () => {
         for (const t of ['image/png', 'image/jpeg', 'video/mp4', 'audio/mpeg', 'application/pdf']) expect(viewerKind(t), t).not.toBeNull();
         for (const t of ['image/svg+xml', 'text/html', 'application/zip', '']) expect(viewerKind(t), t).toBeNull();
+    });
+
+    it('frames only a link to Cloud Storage or the local emulator', () => {
+        expect(isStorageLink('https://storage.googleapis.com/b/o?X-Goog-Signature=1')).toBe(true);
+        expect(isStorageLink('http://127.0.0.1:9199/storage/v1/b/x/o/p?alt=media')).toBe(true);
+        for (const url of ['javascript:alert(1)', 'https://evil.example/x.pdf', 'https://storage.googleapis.com.evil.example/x', 'http://storage.googleapis.com/x']) {
+            expect(isStorageLink(url), url).toBe(false);
+        }
     });
 
     it('builds the path bar and sizes', () => {
@@ -147,9 +155,21 @@ describe('PrivateFilesPage', () => {
         await render();
         expect(service.open).toHaveBeenCalledWith(PDF.path, false);
         expect(root().querySelector('.pf-viewer iframe')).not.toBeNull();
+        // Focus moves into the viewer, stays there and comes back on close (the CDK focus trap;
+        // jsdom has no layout, so the move itself is not seen here).
+        expect(root().querySelector('.pf-viewer')!.hasAttribute('cdktrapfocus')).toBe(true);
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await render();
         expect(root().querySelector('.pf-viewer')).toBeNull();
+    });
+
+    it('shows no frame for a link that is not Cloud Storage\'s', async () => {
+        service.open.mockResolvedValueOnce({ url: 'https://evil.example/x.pdf', expiresAt: '', name: 'x', contentType: 'application/pdf', size: 1 });
+        await fixture.componentInstance.view(PDF);
+        await render();
+        expect(root().querySelector('.pf-viewer')).not.toBeNull();
+        expect(root().querySelector('.pf-viewer iframe')).toBeNull();
+        expect(root().querySelector('.pf-viewer')!.textContent).toContain('cannot be shown here');
     });
 
     it('asks for a download link for Download', async () => {

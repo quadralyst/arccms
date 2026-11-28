@@ -8,6 +8,7 @@
  */
 import { ChangeDetectionStrategy, Component, HostListener, inject, OnInit, signal } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { A11yModule } from '@angular/cdk/a11y';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -36,12 +37,20 @@ export const routeMeta = {
 
 const ROOT = 'private';
 
+/**
+ * Whether a link is one the server makes for a private file: Cloud Storage's own address, or
+ * the Storage emulator on this computer. Only such a link is shown in a frame.
+ */
+export function isStorageLink(url: string): boolean {
+    return /^https:\/\/storage\.googleapis\.com\//.test(url) || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(url);
+}
+
 interface Viewing { name: string; path: string; url: string; kind: ViewerKind | null; frameUrl: SafeResourceUrl | null }
 
 @Component({
     selector: 'arc-private-files',
     standalone: true,
-    imports: [MatButtonModule, MatFormFieldModule, MatSelectModule, MatTabsModule, TranslocoPipe, PageHeaderComponent, LoaderComponent, ArcTimePipe],
+    imports: [A11yModule, MatButtonModule, MatFormFieldModule, MatSelectModule, MatTabsModule, TranslocoPipe, PageHeaderComponent, LoaderComponent, ArcTimePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { ngSkipHydration: 'true' },
     template: `
@@ -127,12 +136,12 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
                                                 <td class="text-end">
                                                     <div class="pf-actions">
                                                         @if (canView(file)) {
-                                                            <button mat-stroked-button type="button" (click)="view(file)" [disabled]="busy() === file.path"
+                                                            <button mat-stroked-button type="button" (click)="view(file)" [disabled]="isBusy(file.path)"
                                                                 [attr.aria-label]="'admin.private_files.view_name' | transloco: { name: file.name }">{{ 'admin.private_files.view' | transloco }}</button>
                                                         }
-                                                        <button mat-stroked-button type="button" (click)="download(file)" [disabled]="busy() === file.path"
+                                                        <button mat-stroked-button type="button" (click)="download(file)" [disabled]="isBusy(file.path)"
                                                             [attr.aria-label]="'admin.private_files.download_name' | transloco: { name: file.name }">{{ 'admin.private_files.download' | transloco }}</button>
-                                                        <button mat-button color="warn" type="button" (click)="remove(file)" [disabled]="busy() === file.path"
+                                                        <button mat-button color="warn" type="button" (click)="remove(file)" [disabled]="isBusy(file.path)"
                                                             [attr.aria-label]="'admin.private_files.delete_name' | transloco: { name: file.name }">{{ 'common.actions.delete' | transloco }}</button>
                                                     </div>
                                                 </td>
@@ -228,7 +237,9 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
 
         @if (viewing(); as v) {
             <div class="pf-viewer-backdrop" (click)="closeViewer()"></div>
-            <div class="pf-viewer" role="dialog" aria-modal="true" [attr.aria-label]="v.name">
+            <!-- Focus moves into the viewer, stays there, and goes back to the View button on close. -->
+            <div class="pf-viewer" role="dialog" aria-modal="true" [attr.aria-label]="v.name" tabindex="-1"
+                cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
                 <div class="pf-viewer-bar">
                     <strong class="pf-viewer-title">{{ v.name }}</strong>
                     <button mat-stroked-button type="button" (click)="downloadPath(v.path, v.name)">{{ 'admin.private_files.download' | transloco }}</button>
@@ -239,7 +250,10 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
                         @case ('image') { <img [src]="v.url" [alt]="v.name" /> }
                         @case ('video') { <video [src]="v.url" controls autoplay playsinline></video> }
                         @case ('audio') { <audio [src]="v.url" controls autoplay></audio> }
-                        @case ('pdf') { <iframe [src]="v.frameUrl" [title]="v.name"></iframe> }
+                        @case ('pdf') {
+                            @if (v.frameUrl) { <iframe [src]="v.frameUrl" [title]="v.name"></iframe> }
+                            @else { <p>{{ 'admin.private_files.no_preview' | transloco }}</p> }
+                        }
                         @default { <p>{{ 'admin.private_files.no_preview' | transloco }}</p> }
                     }
                 </div>
@@ -312,8 +326,8 @@ export default class PrivateFilesPage implements OnInit {
     readonly listError = signal(false);
     private retryMore = false;
 
-    /** The file being opened, downloaded or deleted. */
-    readonly busy = signal<string | null>(null);
+    /** The files being opened, downloaded or deleted. */
+    readonly busy = signal<ReadonlySet<string>>(new Set());
     readonly viewing = signal<Viewing | null>(null);
     readonly setup = signal<SigningSetupProblem | null>(null);
 
@@ -340,7 +354,7 @@ export default class PrivateFilesPage implements OnInit {
         this.tab.set(index);
         if (index === 1 && !this.activityLoaded() && !this.activityLoading()) {
             void this.loadActivity();
-            void this.service.admins().then((a) => this.admins.set(a)).catch((err) => console.error('Private files, admins:', err));
+            if (!this.admins().length) void this.service.admins().then((a) => this.admins.set(a)).catch((err) => console.error('Private files, admins:', err));
         }
     }
 
@@ -398,7 +412,7 @@ export default class PrivateFilesPage implements OnInit {
         if (!opened) return;
         const kind = viewerKind(opened.contentType || file.contentType);
         // A PDF shows in a frame: the link is the server's own signed Storage address.
-        const frameUrl = kind === 'pdf' && /^https?:\/\//.test(opened.url) ? this.sanitizer.bypassSecurityTrustResourceUrl(opened.url) : null;
+        const frameUrl = kind === 'pdf' && isStorageLink(opened.url) ? this.sanitizer.bypassSecurityTrustResourceUrl(opened.url) : null;
         this.viewing.set({ name: file.name, path: file.path, url: opened.url, kind, frameUrl });
     }
 
@@ -419,17 +433,29 @@ export default class PrivateFilesPage implements OnInit {
 
     /** A fresh link from the server, recorded there first; null after saying what went wrong. */
     private async openLink(path: string, download: boolean) {
-        this.busy.set(path);
+        this.markBusy(path, true);
         try {
             const opened = await this.service.open(path, download);
             this.setup.set(null);
+            // The record has a new entry: the Activity tab reads it again when it opens.
+            this.activityLoaded.set(false);
             return opened;
         } catch (err) {
             this.handleFileError(err, 'admin.private_files.open_failed');
             return null;
         } finally {
-            this.busy.set(null);
+            this.markBusy(path, false);
         }
+    }
+
+    isBusy(path: string): boolean {
+        return this.busy().has(path);
+    }
+
+    private markBusy(path: string, on: boolean): void {
+        const next = new Set(this.busy());
+        if (on) next.add(path); else next.delete(path);
+        this.busy.set(next);
     }
 
     async remove(file: PrivateFileEntry): Promise<void> {
@@ -440,7 +466,7 @@ export default class PrivateFilesPage implements OnInit {
             panelType: 'warn',
         });
         if (!confirmed) return;
-        this.busy.set(file.path);
+        this.markBusy(file.path, true);
         try {
             await this.service.remove(file.path);
             this.files.set(this.files().filter((f) => f.path !== file.path));
@@ -450,7 +476,7 @@ export default class PrivateFilesPage implements OnInit {
         } catch (err) {
             this.handleFileError(err, 'admin.private_files.delete_failed');
         } finally {
-            this.busy.set(null);
+            this.markBusy(file.path, false);
         }
     }
 
