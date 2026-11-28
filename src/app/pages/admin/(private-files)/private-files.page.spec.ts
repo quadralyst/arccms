@@ -164,6 +164,18 @@ describe('PrivateFilesPage', () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await render();
         expect(document.querySelector('.pf-viewer')).toBeNull();
+
+        // The View button had focus when it was pressed, lost it while disabled, and gets it back.
+        const viewButton = root().querySelector<HTMLButtonElement>('button[aria-label="View brief<b>.pdf"]')!;
+        viewButton.focus();
+        const opening = fixture.componentInstance.view(PDF);
+        // A browser takes focus off a button once it is disabled; jsdom does not, so do it here.
+        viewButton.blur();
+        await opening;
+        await render();
+        fixture.componentInstance.closeViewer();
+        await render();
+        expect(document.activeElement).toBe(viewButton);
     });
 
     it('shows no frame for a link that is not Cloud Storage\'s', async () => {

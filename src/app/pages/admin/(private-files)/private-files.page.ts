@@ -374,6 +374,7 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
     private readonly viewContainer = inject(ViewContainerRef);
     private readonly viewerTpl = viewChild.required<TemplateRef<unknown>>('viewerTpl');
     private viewerRef: OverlayRef | null = null;
+    private viewerOpener: HTMLElement | null = null;
 
     constructor() {
         // The viewer goes in the overlay container on <body>: inside the page it would sit under
@@ -398,8 +399,12 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
     }
 
     private hideViewer(): void {
+        const wasOpen = !!this.viewerRef;
         this.viewerRef?.dispose();
         this.viewerRef = null;
+        const opener = this.viewerOpener;
+        this.viewerOpener = null;
+        if (wasOpen && opener?.isConnected) opener.focus();
         if (this.scrollWas === null) return;
         this.document.body.style.overflow = this.scrollWas;
         this.scrollWas = null;
@@ -481,8 +486,12 @@ export default class PrivateFilesPage implements OnInit, OnDestroy {
     }
 
     async view(file: PrivateFileEntry): Promise<void> {
+        // The View button is disabled while the link loads, which takes focus off it: remember it
+        // now, so closing the viewer puts focus back on it.
+        const opener = this.document.activeElement;
         const opened = await this.openLink(file.path, false);
         if (!opened) return;
+        this.viewerOpener = opener instanceof HTMLElement && opener !== this.document.body ? opener : null;
         const kind = viewerKind(opened.contentType || file.contentType);
         // A PDF shows in a frame: the link is the server's own signed Storage address.
         const frameUrl = kind === 'pdf' && isStorageLink(opened.url) ? this.sanitizer.bypassSecurityTrustResourceUrl(opened.url) : null;
