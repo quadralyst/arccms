@@ -13,7 +13,7 @@ import {
     RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { ref, uploadBytes } from 'firebase/storage';
+import { getBytes, ref, uploadBytes } from 'firebase/storage';
 import { injectAppRules } from '../../scripts/arc-rules-build.mjs';
 
 let env: RulesTestEnvironment;
@@ -36,6 +36,9 @@ match /bookings/{file} {
 }
 match /tills/{pos}/{file} {
   allow write: if sessionClaim('pos') == pos;
+}
+match /private/front-desk/{file} {
+  allow get: if signedInByApp() && request.auth.token.staffRole == 'front-desk';
 }`;
 
 const STAFF = 'staff-uid';
@@ -131,5 +134,28 @@ describe('signedInByApp() in an app\'s Storage rules', () => {
 
     it('refuses a visitor who is not signed in', async () => {
         await assertFails(upload(env.unauthenticatedContext()));
+    });
+});
+
+// Core closes private/ to every browser (specs/private-files-spec.md, PF-D3); an app may still
+// open a path of its own there, since a request is allowed when any rule allows it.
+describe('an app rule inside the private folder', () => {
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await uploadBytes(ref(ctx.storage(), 'private/front-desk/rota.pdf'), new Uint8Array([1]), { contentType: 'application/pdf' });
+            await uploadBytes(ref(ctx.storage(), 'private/accounts/ledger.pdf'), new Uint8Array([1]), { contentType: 'application/pdf' });
+        });
+    });
+
+    it('opens the path it names, to the people it names', async () => {
+        await assertSucceeds(getBytes(ref(byApp().storage(), 'private/front-desk/rota.pdf')));
+        await assertFails(getBytes(ref(byGoogle().storage(), 'private/front-desk/rota.pdf')));
+        await assertFails(getBytes(ref(otherStaff().storage(), 'private/front-desk/rota.pdf')));
+        await assertFails(getBytes(ref(env.unauthenticatedContext().storage(), 'private/front-desk/rota.pdf')));
+    });
+
+    it('opens nothing else in the folder, and gives no write', async () => {
+        await assertFails(getBytes(ref(byApp().storage(), 'private/accounts/ledger.pdf')));
+        await assertFails(uploadBytes(ref(byApp().storage(), 'private/front-desk/new.pdf'), new Uint8Array([1]), { contentType: 'application/pdf' }));
     });
 });
