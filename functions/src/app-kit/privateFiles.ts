@@ -72,8 +72,8 @@ export interface PrivateFileSetupError extends Error {
 }
 
 /**
- * What is wrong with a path in the private folder, or null when it is one. A folder may end
- * in `/`. Never the folder itself: `private` and `private/` are refused.
+ * What is wrong with a path in the private folder, or null when it is one. Never the folder
+ * itself (`private`, `private/`), and never a trailing `/`: a caller naming a folder trims it.
  */
 export function privatePathProblem(path: unknown, what = 'path'): string | null {
     if (typeof path !== 'string' || !path) return `${what} must be a path in the private folder, such as private/invoices/a.pdf`;
@@ -116,6 +116,10 @@ export function privatePathOf(objectName: string): string {
 export function safeDownloadName(name: unknown): string {
     if (typeof name !== 'string') return '';
     return name
+        // A lone half of a surrogate pair cannot be encoded for the header.
+        .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
+        // Direction marks could make "exe.pdf" read as "fdp.exe".
+        .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
         // eslint-disable-next-line no-control-regex
         .replace(/[\u0000-\u001f\u007f"\\/:*?<>|;%]/g, '')
         .replace(/\s+/g, ' ')
@@ -150,7 +154,8 @@ const CONTENT_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/;
  */
 export function storageEmulatorOrigin(env: Record<string, string | undefined> = process.env): string {
     if (env['FUNCTIONS_EMULATOR'] !== 'true') return '';
-    const host = env['FIREBASE_STORAGE_EMULATOR_HOST']?.trim() || env['STORAGE_EMULATOR_HOST']?.trim() || '';
+    // Only the Firebase variable: a deployed function cannot set a FIREBASE_ one in its .env.
+    const host = env['FIREBASE_STORAGE_EMULATOR_HOST']?.trim() || '';
     if (!host) return '';
     return /^https?:\/\//.test(host) ? host.replace(/\/+$/, '') : `http://${host}`;
 }
@@ -209,7 +214,7 @@ export async function privateFileLink(path: string, options: PrivateFileLinkOpti
                 // `key` (the name) and `bucket` are fixed by the library; the type must match
                 // exactly, and the size must be in range, or Storage refuses the upload.
                 fields: { 'Content-Type': contentType },
-                conditions: [['content-length-range', 0, maxBytes]],
+                conditions: [['content-length-range', 1, maxBytes]],
             });
             return { action, path, url: policy.url, fields: policy.fields as Record<string, string>, contentType, maxBytes, expiresAt };
         } catch (error) {
@@ -247,7 +252,9 @@ export async function privateFileLink(path: string, options: PrivateFileLinkOpti
 
 /**
  * The file itself, a Cloud Storage `File`, for the app's own functions: save, copy, read,
- * move or delete it on the server. Nothing is checked about the file; only the path is.
+ * move or delete it on the server. Nothing is checked about the file; only the path is. Never
+ * give it a Firebase download token (`getDownloadURL()` from firebase-admin/storage): such a
+ * link skips the rules and never ends.
  */
 export function privateFile(path: string): PrivateStorageFile {
     checkedPath(path, 'privateFile');

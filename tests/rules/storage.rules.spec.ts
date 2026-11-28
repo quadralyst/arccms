@@ -373,6 +373,9 @@ describe('the private folder (specs/private-files-spec.md, PF-D2, PF-D3)', () =>
         { path: 'private/a.pdf', create: 'private/b.pdf', contentType: 'application/pdf' },
         { path: 'private/x/y.mp4', create: 'private/x/z.mp4', contentType: 'video/mp4' },
         { path: 'arccms/private/x.mp4', create: 'arccms/private/y.mp4', contentType: 'video/mp4' },
+        { path: 'arccms/private/x/y.mp4', create: 'arccms/private/x/z.mp4', contentType: 'video/mp4' },
+        // Any folder named private in the second level, not only under the upload folder.
+        { path: 'site/private/a.png', create: 'site/private/b.png', contentType: 'image/png' },
         { path: 'private/mediaFiles/a.pdf', create: 'private/mediaFiles/b.pdf', contentType: 'application/pdf' },
         { path: 'private/users/rec-alice/a.jpg', create: 'private/users/rec-alice/b.jpg', contentType: 'image/jpeg' },
         { path: 'private/users/rec-alice/feedback/f1/screenshot.jpg', create: 'private/users/rec-alice/feedback/f2/screenshot.jpg', contentType: 'image/jpeg' },
@@ -434,6 +437,15 @@ describe('the private folder (specs/private-files-spec.md, PF-D2, PF-D3)', () =>
         await assertSucceeds(uploadBytes(ref(admin(), 'mediaFiles/new-a1b2c3.pdf'), png, { contentType: 'application/pdf' }));
         await assertSucceeds(deleteObject(ref(editor(), 'privates/a.png')));
         await assertSucceeds(deleteObject(ref(admin(), 'private.pdf')));
+        // A file named private at the root is no folder, and stays as it was. In a folder, the rules
+        // cannot tell a file named private from a folder, so it is closed like one (the upgrade note).
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await uploadBytes(ref(ctx.storage(), 'private'), png, asImage);
+            await uploadBytes(ref(ctx.storage(), 'site/private'), png, asImage);
+        });
+        await assertSucceeds(getBytes(ref(anon(), 'private')));
+        await assertFails(getBytes(ref(anon(), 'site/private')));
+        await assertFails(getBytes(ref(admin(), 'site/private')));
         // The bucket root still lists for staff (it shows the folder's name, never what is in it).
         await assertSucceeds(list(ref(admin(), ''), { maxResults: 10 }));
     });

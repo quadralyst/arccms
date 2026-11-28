@@ -63,13 +63,19 @@ function setupRefusal(error: unknown): HttpsError | null {
     });
 }
 
-interface FileMetadata { size?: string | number; contentType?: string; updated?: string; timeCreated?: string }
+interface FileMetadata { size?: string | number; contentType?: string; updated?: string; timeCreated?: string; metadata?: Record<string, unknown> | null }
+
+/** Firebase's download token: a link with it skips the rules and never ends. */
+export const DOWNLOAD_TOKENS = 'firebaseStorageDownloadTokens';
 
 /** The file's details, or `not-found` (reason `gone`) when it is not there. */
-async function fileDetails(path: string): Promise<{ size: number; contentType: string; updated: string }> {
+async function fileDetails(path: string): Promise<{ size: number; contentType: string; updated: string; downloadToken: boolean }> {
     try {
         const [meta] = await privateFile(path).getMetadata() as unknown as [FileMetadata];
-        return { size: Number(meta.size ?? 0) || 0, contentType: meta.contentType ?? '', updated: meta.updated ?? meta.timeCreated ?? '' };
+        return {
+            size: Number(meta.size ?? 0) || 0, contentType: meta.contentType ?? '', updated: meta.updated ?? meta.timeCreated ?? '',
+            downloadToken: !!meta.metadata?.[DOWNLOAD_TOKENS],
+        };
     } catch (error) {
         if (notFound(error)) throw refuse('not-found', 'gone', FILE_GONE);
         throw error;
@@ -101,10 +107,13 @@ export const listPrivateFiles = onCall(async (request): Promise<PrivateFolderPag
     const prefixes = ((response as { prefixes?: string[] } | undefined)?.prefixes ?? []);
     return {
         folder,
-        folders: prefixes.map((p) => {
-            const path = privatePathOf(p).replace(/\/$/, '');
-            return { name: path.split('/').pop() ?? path, path };
-        }),
+        folders: prefixes
+            .map((p) => {
+                const path = privatePathOf(p).replace(/\/$/, '');
+                return { name: path.split('/').pop() ?? path, path };
+            })
+            // A name made outside Arc CMS with an empty part (`private/a//b`) is no folder to open.
+            .filter((f) => !privatePathProblem(f.path)),
         files: files
             // A folder's own marker (an empty object named like the folder) is not a file in it.
             .filter((f) => f.name !== prefix)
@@ -125,6 +134,12 @@ export const openPrivateFile = onCall(async (request): Promise<OpenedPrivateFile
     const download = request.data?.download === true;
     const details = await fileDetails(path);
     const name = path.split('/').pop() ?? path;
+    // A file put here through the Firebase console, or given a token by getDownloadURL(), has a
+    // permanent link that skips the rules: opening it here ends that link.
+    if (details.downloadToken) {
+        await privateFile(path).setMetadata({ metadata: { [DOWNLOAD_TOKENS]: null } });
+        logger.warn(`openPrivateFile: removed the Firebase download token of ${path}`);
+    }
     let link;
     try {
         link = await privateFileLink(path, download ? { downloadName: name } : {});

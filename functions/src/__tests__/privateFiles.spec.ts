@@ -154,6 +154,10 @@ describe('read links', () => {
         expect(safeDownloadName('..\\..\\etc/passwd')).toBe('etcpasswd');
         expect(safeDownloadName('  a   b  ')).toBe('a b');
         expect(safeDownloadName(7)).toBe('');
+        // Direction marks that would show "invoice\u202Efdp.exe" as "invoiceexe.pdf", and a lone surrogate.
+        expect(safeDownloadName('invoice\u202Efdp.exe')).toBe('invoicefdp.exe');
+        expect(safeDownloadName('a\uD800b.pdf')).toBe('ab.pdf');
+        expect(safeDownloadName('\u{1F600} smile.pdf')).toBe('\u{1F600} smile.pdf');
         expect(safeDownloadName('x'.repeat(300))).toHaveLength(200);
     });
 });
@@ -165,7 +169,7 @@ describe('upload links', () => {
         expect(file('private/a.mp4').generateSignedPostPolicyV4).toHaveBeenCalledWith({
             expires: Date.parse('2026-11-28T10:15:00Z'),
             fields: { 'Content-Type': 'video/mp4' },
-            conditions: [['content-length-range', 0, 500_000_000]],
+            conditions: [['content-length-range', 1, 500_000_000]],
         });
         expect(link).toEqual({
             action: 'write', path: 'private/a.mp4', url: 'https://storage.googleapis.com/the-bucket/',
@@ -266,6 +270,13 @@ describe('on the local emulator (PF-D14)', () => {
     it('still checks the path and the options', async () => {
         await expect(privateFileLink('users/a.jpg')).rejects.toThrow('outside the private folder');
         await expect(privateFileLink('private/a.mp4', { action: 'write', contentType: 'video/mp4' })).rejects.toThrow('needs maxBytes');
+    });
+
+    it('never takes STORAGE_EMULATOR_HOST alone, which a deployed .env could set', async () => {
+        delete process.env['FIREBASE_STORAGE_EMULATOR_HOST'];
+        process.env['STORAGE_EMULATOR_HOST'] = 'http://127.0.0.1:9199';
+        await privateFileLink('private/a.pdf');
+        expect(file('private/a.pdf').getSignedUrl).toHaveBeenCalled();
     });
 
     it('signs as usual when only one of the two is set, as in a deployed project', async () => {

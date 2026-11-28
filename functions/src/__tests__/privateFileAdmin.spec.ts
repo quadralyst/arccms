@@ -58,6 +58,7 @@ const h = vi.hoisted(() => {
     const owner = { getUser: vi.fn(async (uid: string) => { const a = accounts[uid]; if (!a) throw Object.assign(new Error('no user'), { code: 'auth/user-not-found' }); return a; }) };
     const fileFor = (name: string) => ({
         name,
+        setMetadata: vi.fn(async (m: Record<string, unknown>) => { events.push(`setMetadata:${JSON.stringify(m)}`); }),
         getMetadata: vi.fn(async () => { if (!state.metadata) throw Object.assign(new Error('No such object'), { code: 404 }); return [state.metadata]; }),
         getSignedUrl: vi.fn(async (cfg: Record<string, unknown>) => {
             if (state.signError) throw state.signError;
@@ -213,6 +214,16 @@ describe('openPrivateFile', () => {
         expect(h.entries.size).toBe(0);
     });
 
+    it('ends a Firebase download token the file carries, before linking it', async () => {
+        h.state.metadata = { size: '1', contentType: 'image/png', metadata: { firebaseStorageDownloadTokens: 'abc-123' } };
+        await call(openPrivateFile, { path: 'private/a.png' });
+        expect(h.events).toEqual(['setMetadata:{"metadata":{"firebaseStorageDownloadTokens":null}}', 'sign', 'record:view']);
+        h.events.length = 0;
+        h.state.metadata = { size: '1', contentType: 'image/png' };
+        await call(openPrivateFile, { path: 'private/a.png' });
+        expect(h.events).toEqual(['sign', 'record:view']);
+    });
+
     it('uses the account\'s email, else the token\'s', async () => {
         delete h.accounts['admin-uid'].email;
         await call(openPrivateFile, { path: 'private/a.pdf' });
@@ -253,7 +264,7 @@ describe('deletePrivateFile', () => {
 describe('listPrivateFiles (PF-D13)', () => {
     it('lists one folder level, subfolders then files, 100 at a time, paths from private/', async () => {
         process.env['ARC_STORAGE_PREFIX'] = 'arccms';
-        h.listing.prefixes = ['arccms/private/clients/c1/', 'arccms/private/clients/c2/'];
+        h.listing.prefixes = ['arccms/private/clients/c1/', 'arccms/private/clients/c2/', 'arccms/private/clients//'];
         h.listing.files = [
             // The folder's own marker is not a file in it.
             { name: 'arccms/private/clients/', metadata: { size: '0' } },
