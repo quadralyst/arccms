@@ -7,6 +7,8 @@
  * - `openPrivateFile`: a read link for 15 minutes, to view the file or (with `download`) to
  *   save it under its own name. Recorded as `view` or `download` before the link is returned.
  * - `deletePrivateFile`: deletes one file, recorded as `delete` first (PF-D9).
+ * - `listPrivateFileActivity`: the record, 50 entries at a time, newest first, by admin and
+ *   action. The browser cannot read the record itself (PF-D8).
  *
  * Each checks the caller is an admin as the account is now in Firebase Auth, not only as the
  * token says (PF-D7), so removing someone's admin role stops their access at once.
@@ -20,7 +22,9 @@ import {
     PRIVATE_FOLDER, SIGNING_SETUP, privateBucket, privateFile, privateFileLink, privateObjectName, privatePathOf,
     privatePathProblem, type PrivateFileSetupError,
 } from '../app-kit/privateFiles.js';
-import { recordPrivateFileActivity, type PrivateFileAction } from './activity.js';
+import {
+    readPrivateFileActivity, recordPrivateFileActivity, type PrivateFileAction, type PrivateFileActivityFilter, type PrivateFileActivityPage,
+} from './activity.js';
 
 /** Files and folders in one page of a folder. */
 export const PRIVATE_PAGE_SIZE = 100;
@@ -83,7 +87,15 @@ async function fileDetails(path: string): Promise<{ size: number; contentType: s
 }
 
 export interface PrivateFolderEntry { name: string; path: string }
-export interface PrivateFileEntry { name: string; path: string; size: number; contentType: string; updated: string }
+export interface PrivateFileEntry {
+    name: string;
+    path: string;
+    size: number;
+    contentType: string;
+    updated: string;
+    /** False for a name made outside Arc CMS that no path here can name (`private/a//b`, a control character). */
+    openable: boolean;
+}
 export interface PrivateFolderPage {
     folder: string;
     folders: PrivateFolderEntry[];
@@ -120,7 +132,10 @@ export const listPrivateFiles = onCall(async (request): Promise<PrivateFolderPag
             .map((f) => {
                 const meta = f.metadata as FileMetadata;
                 const path = privatePathOf(f.name);
-                return { name: path.split('/').pop() ?? path, path, size: Number(meta.size ?? 0) || 0, contentType: meta.contentType ?? '', updated: meta.updated ?? meta.timeCreated ?? '' };
+                return {
+                    name: path.split('/').pop() ?? path, path, size: Number(meta.size ?? 0) || 0, contentType: meta.contentType ?? '',
+                    updated: meta.updated ?? meta.timeCreated ?? '', openable: !privatePathProblem(path),
+                };
             }),
         nextPageToken: (next as { pageToken?: string } | null)?.pageToken ?? null,
     };
@@ -170,4 +185,29 @@ export const deletePrivateFile = onCall(async (request): Promise<{ deleted: true
         throw new HttpsError('internal', 'The file was not deleted. Try again.');
     }
     return { deleted: true };
+});
+
+const ACTIONS: readonly PrivateFileAction[] = ['view', 'download', 'delete'];
+
+export const listPrivateFileActivity = onCall(async (request): Promise<PrivateFileActivityPage> => {
+    await requireCurrentAdmin(request);
+    const { uid, action, after } = (request.data ?? {}) as Record<string, unknown>;
+    const filter: PrivateFileActivityFilter = {};
+    if (uid !== undefined && uid !== null && uid !== '') {
+        if (typeof uid !== 'string' || uid.length > 128) throw new HttpsError('invalid-argument', 'The admin filter is not a user id.');
+        filter.uid = uid;
+    }
+    if (action !== undefined && action !== null && action !== '') {
+        if (!ACTIONS.includes(action as PrivateFileAction)) throw new HttpsError('invalid-argument', 'The action filter must be view, download or delete.');
+        filter.action = action as PrivateFileAction;
+    }
+    if (after !== undefined && after !== null && (typeof after !== 'string' || !/^[A-Za-z0-9]{1,64}$/.test(after))) {
+        throw new HttpsError('invalid-argument', 'The page to continue after is not one this list gave.');
+    }
+    try {
+        return await readPrivateFileActivity(filter, after || null);
+    } catch (error) {
+        if ((error as { code?: unknown })?.code === 'gone') throw refuse('not-found', 'gone', 'The record changed since this page. Load it again.');
+        throw error;
+    }
 });

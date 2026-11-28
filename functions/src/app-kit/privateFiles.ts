@@ -101,14 +101,45 @@ export function privateBucket() {
     return name ? storage.bucket(name) : storage.bucket();
 }
 
+/**
+ * Folders a core rule opens to admins one level down (`users/{userDocId}/...`, `email-logs/{logId}/...`):
+ * as the upload folder, they would make `{folder}/private/...` readable there.
+ */
+const OPEN_ONE_LEVEL_DOWN = ['users', 'email-logs', 'ai-calls', 'ai-files'];
+
+/**
+ * What is wrong with the upload folder (`ARC_STORAGE_PREFIX`) for the private folder, or null.
+ * The rules close `private/` in the first two levels only, so the upload folder must be one
+ * plain folder name, and not one a core rule opens one level down.
+ */
+export function privatePrefixProblem(prefix = arcStoragePrefix()): string | null {
+    if (!prefix) return null;
+    const name = prefix.slice(0, -1);
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) {
+        return `the upload folder (ARC_STORAGE_PREFIX "${prefix}") must be one plain folder name, such as arccms: the rules close the private folder only in the first two levels`;
+    }
+    if (OPEN_ONE_LEVEL_DOWN.includes(name)) {
+        return `the upload folder (ARC_STORAGE_PREFIX "${prefix}") cannot be ${name}: a core rule opens ${name}/{folder}/ to admins, which would open ${name}/private/`;
+    }
+    return null;
+}
+
+/** The upload folder, or an error when the private folder could not be kept closed under it. */
+function checkedPrefix(): string {
+    const prefix = arcStoragePrefix();
+    const problem = privatePrefixProblem(prefix);
+    if (problem) throw new Error(`Private files: ${problem}.`);
+    return prefix;
+}
+
 /** The object's name in the bucket: the upload folder, then the path. */
 export function privateObjectName(path: string): string {
-    return `${arcStoragePrefix()}${path}`;
+    return `${checkedPrefix()}${path}`;
 }
 
 /** A path from `private/`, from an object's name in the bucket (the reverse of privateObjectName). */
 export function privatePathOf(objectName: string): string {
-    const prefix = arcStoragePrefix();
+    const prefix = checkedPrefix();
     return objectName.startsWith(prefix) ? objectName.slice(prefix.length) : objectName;
 }
 

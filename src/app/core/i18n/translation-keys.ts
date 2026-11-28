@@ -2391,11 +2391,13 @@ export type TranslationKey =
     | 'admin.private_files.filter_action'
     | 'admin.private_files.filter_admin'
     | 'admin.private_files.folder'
+    | 'admin.private_files.former_admin'
     | 'admin.private_files.gone'
     | 'admin.private_files.link_note'
     | 'admin.private_files.load_failed'
     | 'admin.private_files.load_more'
     | 'admin.private_files.no_preview'
+    | 'admin.private_files.odd_name'
     | 'admin.private_files.open_failed'
     | 'admin.private_files.open_folder'
     | 'admin.private_files.path_label'
@@ -7002,11 +7004,13 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.private_files.filter_action',
     'admin.private_files.filter_admin',
     'admin.private_files.folder',
+    'admin.private_files.former_admin',
     'admin.private_files.gone',
     'admin.private_files.link_note',
     'admin.private_files.load_failed',
     'admin.private_files.load_more',
     'admin.private_files.no_preview',
+    'admin.private_files.odd_name',
     'admin.private_files.open_failed',
     'admin.private_files.open_folder',
     'admin.private_files.path_label',

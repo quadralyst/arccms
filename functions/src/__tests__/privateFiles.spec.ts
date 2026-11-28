@@ -35,7 +35,7 @@ vi.mock('../auth/signInSetup.js', async (importActual) => {
 });
 
 import {
-    DEFAULT_LINK_SECONDS, MAX_LINK_SECONDS, SIGNING_SETUP, deletePrivateFolder, privateFile, privateFileLink, safeDownloadName,
+    DEFAULT_LINK_SECONDS, MAX_LINK_SECONDS, SIGNING_SETUP, deletePrivateFolder, privateFile, privateFileLink, privatePrefixProblem, safeDownloadName,
 } from '../app-kit/privateFiles.js';
 
 const ENV_KEYS = ['ARC_STORAGE_PREFIX', 'ARC_STORAGE_BUCKET', 'FUNCTIONS_EMULATOR', 'FIREBASE_STORAGE_EMULATOR_HOST', 'STORAGE_EMULATOR_HOST'];
@@ -89,6 +89,24 @@ describe('paths', () => {
         // The path comes back as it was given, from private/.
         expect(link.path).toBe('private/clients/c1/a.mp4');
         expect(privateFile('private/x.pdf').name).toBe('arccms/private/x.pdf');
+    });
+
+    it('refuses an upload folder the rules could not keep the private folder closed under', async () => {
+        // Nested: private/ would be the third level, which the rules do not close.
+        // users/, email-logs/, ai-calls/, ai-files/: a core rule opens {folder}/{anything}/ to admins.
+        for (const prefix of ['site/arccms', 'a b', '../x', 'users', 'email-logs', 'ai-calls', 'ai-files']) {
+            process.env['ARC_STORAGE_PREFIX'] = prefix;
+            expect(privatePrefixProblem(), prefix).not.toBeNull();
+            await expect(privateFileLink('private/a.pdf'), prefix).rejects.toThrow(/Private files: the upload folder \(ARC_STORAGE_PREFIX/);
+            expect(() => privateFile('private/a.pdf'), prefix).toThrow(/Private files: the upload folder/);
+            await expect(deletePrivateFolder('private/x'), prefix).rejects.toThrow(/Private files: the upload folder/);
+        }
+        expect(h.bucket.file).not.toHaveBeenCalled();
+        expect(h.bucket.deleteFiles).not.toHaveBeenCalled();
+        for (const prefix of ['', 'arccms', 'arccms/', '/site', 'my-app.files_1']) {
+            process.env['ARC_STORAGE_PREFIX'] = prefix;
+            expect(privatePrefixProblem(), prefix).toBeNull();
+        }
     });
 
     it('uses the project\'s default bucket at the root when nothing is configured', async () => {

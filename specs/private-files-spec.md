@@ -33,8 +33,8 @@ checked by the first app that uses it).
 | PF-D4 | How long links last | **15 minutes by default, 1 hour at most**, for reading and for uploading. A longer `expiresInSeconds` is cut to 1 hour, whatever the app asks; a value that is not a positive whole number is refused. |
 | PF-D5 | Uploads | **A signed upload form (a V4 POST policy), not a signed address.** The form fixes the exact object name (`key`), the content type (`Content-Type`, an exact match) and the size (`content-length-range`, 1 byte to `maxBytes`), and Storage itself refuses anything else. A plain signed upload address cannot enforce a size, so a leaked one could fill the bucket. `contentType` and `maxBytes` are required for an upload link. |
 | PF-D6 | The app kit's exports | **`privateFileLink(path, options)`**, **`privateFile(path)`** and **`deletePrivateFolder(folder)`**. All refuse any path outside `private/`: a leading `/`, a `\`, empty, `.` or `..` parts, a first part other than `private` (`privatex/y`), a bare `private/`, and control characters. `downloadName` sets the name a download saves as (`Content-Disposition: attachment`), with quotes, slashes, control and other unsafe characters removed; with no usable name left, the file's own name is used. |
-| PF-D7 | Admin access | **Three admin callables**, `listPrivateFiles`, `openPrivateFile` and `deletePrivateFile`. Each checks the caller's role **as it is now in Firebase Auth** (`owner.getUser()`: the `arccms_role` claim is `admin` and the account is not disabled), never only the role in the caller's token, so removing someone's admin role stops their access at once. A link already handed out lasts its few minutes. |
-| PF-D8 | The record | **`privateFileActivity`**, a core collection: the admin's Auth uid and email, the action (`view`, `download`, `delete`), the file's path, size and type, and the time (`at`). Written by the functions only; admins read it; nobody edits or deletes an entry from a browser. Browsing folders is not recorded (it shows names and sizes only). |
+| PF-D7 | Admin access | **Four admin callables**, `listPrivateFiles`, `openPrivateFile`, `deletePrivateFile` and `listPrivateFileActivity`. Each checks the caller's role **as it is now in Firebase Auth** (`owner.getUser()`: the `arccms_role` claim is `admin` and the account is not disabled), never only the role in the caller's token, so removing someone's admin role stops their access at once. A link already handed out lasts its few minutes. |
+| PF-D8 | The record | **`privateFileActivity`**, a core collection: the admin's Auth uid and email, the action (`view`, `download`, `delete`), the file's path, size and type, and the time (`at`). Written by the functions only. Admins read it through `listPrivateFileActivity` (50 per page, by admin and action), which checks the role on the account like the other callables; the rules keep it from every browser, admins included, so a removed admin cannot read it until their token refreshes (low item, 2026-11-29: it was an admin `read` rule). Browsing folders is not recorded (it shows names and sizes only). |
 | PF-D9 | Record before link | **No file is opened or deleted unrecorded.** `openPrivateFile` signs the link, writes the entry, then answers: when the entry cannot be written, the link is never returned. `deletePrivateFile` writes the entry, then deletes; a delete that fails marks the entry `failed: true`. |
 | PF-D10 | How long the record is kept | **365 days.** A daily core task, `purgePrivateFileActivity` (03:45 UTC), deletes older entries. |
 | PF-D11 | Setup problems | **Reported plainly, with the fix.** A signed link fails for the same two reasons as phone sign-in's token: the functions' service account lacks the Service Account Token Creator role, or the IAM Service Account Credentials API is off. The helper names which (`signingProblem()`) and attaches this project's fix command and console link (`signingFix()`, both from `functions/src/auth/signInSetup.ts`) to the error it throws (`code: 'private-files/signing-setup'`). The callables answer `failed-precondition` with reason `signing-setup` and the fix; the page shows it to the admin. |
@@ -44,6 +44,8 @@ checked by the first app that uses it).
 | PF-D15 | The menu | **Private files**, id `private-files`, right below Media, for admins only (`allowRoles: ['admin']`). The route guard admits admins only, and the callables check again: an app that shows the item to editors gives them nothing. |
 | PF-D16 | Viewing | Images, video, audio and PDFs open in a viewer on the page; any other type offers Download only. |
 | PF-D17 | Feature switch | **None.** Like the media library, private files are always there (`admin/private-files` is a core URL). |
+| PF-D19 | The upload folder | The rules close `private` in the first two levels only, and the core rules for `users/`, `email-logs/`, `ai-calls/` and `ai-files/` open the next level to admins. So the helper refuses (every call throws, naming `ARC_STORAGE_PREFIX`) an upload folder that is nested, has characters other than letters, digits, `.`, `_` and `-`, or is one of those four names (2026-11-29). |
+| PF-D20 | Names made outside Arc CMS | `listPrivateFiles` marks a file whose path the callables would refuse (`private/a//b`, a control character) `openable: false`; the page lists it without View, Download or Delete and points to the Cloud console (2026-11-29). |
 | PF-D18 | App rules under the upload folder | An app's Storage rule that starts with a folder wildcard (`match /{prefix}/...`) also matches `private/...`. The rules build (`scripts/arc-rules-build.mjs`, `checkAppRules`) refuses one that grants anything without `!isPrivateFolder(prefix)` in its conditions, naming the line and the clause to add (review, 2026-11-28). |
 
 ---
@@ -60,7 +62,7 @@ checked by the first app that uses it).
 | `private/users/{id}/feedback/{f}/{file}` | Owner creates, admins delete | Nobody |
 | `private/email-logs/...`, `private/ai-calls/...`, `private/ai-files/...` | Admins read | Nobody |
 | `privates/...`, `my-private/...`, `private.pdf`, `mediaFiles/...`, `users/{own}/...` | As before | As before |
-| `privateFileActivity/{id}` (Firestore) | (new) | Admins read; no browser writes |
+| `privateFileActivity/{id}` (Firestore) | (new) | No browser reads or writes, admins included (admins read through `listPrivateFileActivity`) |
 
 An app's own rule in `storage.app.rules` (injected at `@arc-app-rules`) still opens a path in
 `private/` when it says so: shown by `tests/rules/app-rules-helpers.spec.ts`.
@@ -92,10 +94,10 @@ await deletePrivateFolder('private/invoices/2026');
   the user record, editor and admin each cannot get, list, create, update or delete in every path
   shape of section 2; nearby paths keep today's behaviour.
 - `tests/rules/app-rules-helpers.spec.ts`: an app rule opens a path inside `private/`.
-- `tests/rules/firestore.rules.spec.ts`: `privateFileActivity`, admins read, nobody else reads,
-  nobody writes from a browser.
+- `tests/rules/firestore.rules.spec.ts`: `privateFileActivity`, no browser reads or writes it,
+  admins included.
 - `functions/src/__tests__/privateFiles.spec.ts`: the helper, with the bucket stubbed.
-- `functions/src/__tests__/privateFileAdmin.spec.ts`: the callables and the cleanup.
+- `functions/src/__tests__/privateFileAdmin.spec.ts`: the callables (the record's reading too) and the cleanup.
 - `functions/src/__tests__/appKit.spec.ts`: the three exports, in step with `docs/app/app-kit.html`.
 - `src/app/pages/admin/(private-files)/private-files.page.spec.ts`: the page; the menu item and
   the route guard in their own specs.

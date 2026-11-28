@@ -1,19 +1,24 @@
 /**
  * Admin, Private files (docs/features/private-files.html): the page's calls. The browser never
  * reads the private folder itself (storage.rules closes it to everyone): it lists, opens and
- * deletes through the admin callables, and reads the record from `privateFileActivity`.
+ * deletes through the admin callables, and reads the record through one too
+ * (listPrivateFileActivity): firestore.rules keeps `privateFileActivity` from every browser.
  */
 import { inject, Injectable } from '@angular/core';
 import { Functions } from '@angular/fire/functions';
-import {
-    collection, Firestore, getDocs, limit, orderBy, query, startAfter, where,
-    type QueryConstraint, type QueryDocumentSnapshot,
-} from '@angular/fire/firestore';
+import { collection, Firestore, getDocs, limit, query, where } from '@angular/fire/firestore';
 import { arcCallable } from '../../../core/config/arc-functions';
-import type { MomentInput } from '../../../core/time/arc-time';
 
 export interface PrivateFolderEntry { name: string; path: string }
-export interface PrivateFileEntry { name: string; path: string; size: number; contentType: string; updated: string }
+export interface PrivateFileEntry {
+    name: string;
+    path: string;
+    size: number;
+    contentType: string;
+    updated: string;
+    /** False for a name made outside Arc CMS that the server cannot open or delete (`private/a//b`). */
+    openable?: boolean;
+}
 export interface PrivateFolderPage {
     folder: string;
     folders: PrivateFolderEntry[];
@@ -31,8 +36,8 @@ export interface PrivateFileActivity {
     path: string;
     size: number;
     contentType: string;
-    /** A Firestore Timestamp. */
-    at: MomentInput;
+    /** An ISO time. */
+    at: string;
     failed?: boolean;
 }
 export interface ActivityFilter { uid?: string; action?: PrivateFileAction }
@@ -94,8 +99,7 @@ export function crumbs(folder: string): PrivateFolderEntry[] {
     return parts.map((name, i) => ({ name, path: parts.slice(0, i + 1).join('/') }));
 }
 
-export const ACTIVITY_PAGE = 50;
-export const ACTIVITY_COLLECTION = 'privateFileActivity';
+export interface ActivityPage { entries: PrivateFileActivity[]; next: string | null }
 
 @Injectable({ providedIn: 'root' })
 export class PrivateFilesService {
@@ -105,6 +109,7 @@ export class PrivateFilesService {
     private listFn = arcCallable<{ folder: string; pageToken?: string | null }, PrivateFolderPage>(this.functions, 'listPrivateFiles');
     private openFn = arcCallable<{ path: string; download?: boolean }, OpenedPrivateFile>(this.functions, 'openPrivateFile');
     private deleteFn = arcCallable<{ path: string }, { deleted: true }>(this.functions, 'deletePrivateFile');
+    private activityFn = arcCallable<ActivityFilter & { after?: string }, ActivityPage>(this.functions, 'listPrivateFileActivity');
 
     async list(folder: string, pageToken?: string | null): Promise<PrivateFolderPage> {
         return (await this.listFn({ folder, ...(pageToken ? { pageToken } : {}) })).data;
@@ -119,17 +124,9 @@ export class PrivateFilesService {
         await this.deleteFn({ path });
     }
 
-    /** A page of the record, newest first, after `after` when given. */
-    async activity(filter: ActivityFilter, after?: QueryDocumentSnapshot | null): Promise<{ entries: PrivateFileActivity[]; last: QueryDocumentSnapshot | null; more: boolean }> {
-        const constraints: QueryConstraint[] = [];
-        if (filter.uid) constraints.push(where('uid', '==', filter.uid));
-        if (filter.action) constraints.push(where('action', '==', filter.action));
-        constraints.push(orderBy('at', 'desc'));
-        if (after) constraints.push(startAfter(after));
-        constraints.push(limit(ACTIVITY_PAGE));
-        const snap = await getDocs(query(collection(this.db, ACTIVITY_COLLECTION), ...constraints));
-        const entries = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PrivateFileActivity, 'id'>) }));
-        return { entries, last: snap.docs.at(-1) ?? null, more: snap.size === ACTIVITY_PAGE };
+    /** A page of the record, newest first, after the entry `after` when given. */
+    async activity(filter: ActivityFilter, after?: string | null): Promise<ActivityPage> {
+        return (await this.activityFn({ ...filter, ...(after ? { after } : {}) })).data;
     }
 
     /** The admins, for the Activity tab's filter. */

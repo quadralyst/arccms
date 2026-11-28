@@ -413,6 +413,7 @@
         <tr><td><code>listPrivateFiles</code></td><td>Callable</td><td>Admin, from Admin, Private files</td><td>Lists one folder level of <code>private/</code>: its subfolders, then its files with name, size, type and date, 100 at a time with a page token. Not recorded.</td></tr>
         <tr><td><code>openPrivateFile</code></td><td>Callable</td><td>Admin, from <strong>View</strong> and <strong>Download</strong></td><td>Returns a signed read link to one file for 15 minutes; with <code>download</code>, the link saves the file under its own name. Writes a <code>view</code> or <code>download</code> entry to <code>privateFileActivity</code> before it answers, and returns no link when the entry cannot be written. Answers <code>failed-precondition</code> with reason <code>signing-setup</code> and the fix when the server cannot sign links yet.</td></tr>
         <tr><td><code>deletePrivateFile</code></td><td>Callable</td><td>Admin, from <strong>Delete</strong></td><td>Writes a <code>delete</code> entry to <code>privateFileActivity</code>, then deletes the one file; a delete that fails marks its entry <code>failed</code>.</td></tr>
+        <tr><td><code>listPrivateFileActivity</code></td><td>Callable</td><td>Admin, from the <strong>Activity</strong> tab</td><td>Reads <code>privateFileActivity</code>, newest first, 50 entries at a time, by admin (<code>uid</code>) and action, continuing <code>after</code> the last entry's id. The only way to read the record: the rules keep it from every browser, admins included.</td></tr>
       </tbody>
     </table>
 

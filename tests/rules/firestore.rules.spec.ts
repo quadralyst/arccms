@@ -347,13 +347,12 @@ describe('phone and email sign-in fields (item 1: Google and phone sign-in)', ()
         }
     });
 
-    it('lets admins read the private files record, and nobody else read it or anyone write it (specs/private-files-spec.md, PF-D8)', async () => {
+    it('keeps the private files record from every browser, admins included: they read it through the server (specs/private-files-spec.md, PF-D8)', async () => {
         await env.withSecurityRulesDisabled(async (ctx) => {
             await setDoc(doc(ctx.firestore(), 'privateFileActivity', 'e1'), { uid: 'admin-uid', action: 'view', path: 'private/a.pdf' });
         });
-        await assertSucceeds(getDoc(doc(admin(), 'privateFileActivity', 'e1')));
-        await assertSucceeds(getDocs(query(collection(admin(), 'privateFileActivity'), limit(10))));
-        for (const db of [anon(), alice(), editor(), hostAdmin()]) {
+        // Admins read it through listPrivateFileActivity, which checks the role on the account.
+        for (const db of [admin(), anon(), alice(), editor(), hostAdmin()]) {
             await assertFails(getDoc(doc(db, 'privateFileActivity', 'e1')));
             await assertFails(getDocs(query(collection(db, 'privateFileActivity'), limit(10))));
         }

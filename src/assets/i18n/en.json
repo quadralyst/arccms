@@ -3053,7 +3053,7 @@
       "empty_folder": "This folder is empty.",
       "load_failed": "This folder did not load.",
       "retry": "Try again",
-      "gone": "This file is no longer there. The list is up to date again.",
+      "gone": "This file is no longer there, so it is gone from the list.",
       "open_failed": "The file did not open. Try again.",
       "delete_confirm": "Delete <strong>{{ name }}</strong>? This cannot be undone.",
       "deleted": "File deleted.",
@@ -3081,7 +3081,9 @@
       "col_file": "File",
       "activity_empty": "Nothing recorded yet.",
       "activity_empty_filtered": "Nothing recorded for this filter.",
-      "activity_failed": "The record did not load."
+      "activity_failed": "The record did not load.",
+      "odd_name": "Named outside Arc CMS: open or delete it in the Google Cloud console.",
+      "former_admin": "{{ name }} (no longer an admin)"
     },
     "transactions": {
       "title": "Transactions",

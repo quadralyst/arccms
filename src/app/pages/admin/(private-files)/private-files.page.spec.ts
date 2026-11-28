@@ -79,7 +79,7 @@ describe('PrivateFilesPage', () => {
         list: vi.fn(async (): Promise<PrivateFolderPage> => page()),
         open: vi.fn(async () => ({ url: 'https://storage.googleapis.com/signed', expiresAt: '', name: 'x', contentType: 'application/pdf', size: 1 })),
         remove: vi.fn(async () => undefined),
-        activity: vi.fn(async () => ({ entries: [], last: null, more: false })),
+        activity: vi.fn(async () => ({ entries: [], next: null as string | null })),
         admins: vi.fn(async () => []),
     };
     const confirmDialog = { ask: vi.fn(async () => true) };
@@ -179,12 +179,41 @@ describe('PrivateFilesPage', () => {
         expect(click).toHaveBeenCalledTimes(1);
     });
 
-    it('says when a file is gone, and lists the folder again', async () => {
+    it('says when a file is gone, and takes only its row away', async () => {
         service.open.mockRejectedValueOnce({ details: { reason: 'gone' } });
         service.list.mockClear();
         await fixture.componentInstance.view(PDF);
+        await render();
         expect(notify.error).toHaveBeenCalledWith('admin.private_files.gone');
-        expect(service.list).toHaveBeenCalledWith('private', null);
+        // No new listing from page 1: what Load more brought in stays.
+        expect(service.list).not.toHaveBeenCalled();
+        const rows = [...root().querySelectorAll('tbody tr')];
+        expect(rows.map((r) => r.querySelector('.pf-name')!.textContent!.trim())).toEqual(['raw.zip']);
+    });
+
+    it('offers nothing for a file named outside Arc CMS, and says where to open it', async () => {
+        const odd: PrivateFileEntry = { ...ZIP, name: 'a\u0007.zip', path: 'private/a\u0007.zip', openable: false };
+        service.list.mockResolvedValueOnce(page({ files: [odd] }));
+        await fixture.componentInstance.loadFolder();
+        await render();
+        const row = root().querySelector('tbody tr')!;
+        expect(row.querySelectorAll('button')).toHaveLength(0);
+        expect(row.textContent).toContain('Named outside Arc CMS');
+    });
+
+    it('keeps the page behind the viewer from scrolling while it is open', async () => {
+        document.body.style.overflow = 'auto';
+        await fixture.componentInstance.view(PDF);
+        await render();
+        expect(document.body.style.overflow).toBe('hidden');
+        fixture.componentInstance.closeViewer();
+        await render();
+        expect(document.body.style.overflow).toBe('auto');
+        await fixture.componentInstance.view(PDF);
+        await render();
+        fixture.destroy();
+        expect(document.body.style.overflow).toBe('auto');
+        document.body.style.overflow = '';
     });
 
     it('says an empty folder is empty, and a folder that did not load did not, with Try again', async () => {
@@ -207,16 +236,26 @@ describe('PrivateFilesPage', () => {
     });
 
     it('loads the record on the Activity tab, with its filters', async () => {
+        service.admins.mockResolvedValueOnce([{ uid: 'u1', label: 'Ada' }] as never);
         service.activity.mockResolvedValueOnce({
-            entries: [{ id: 'e1', uid: 'u1', email: 'ada@x.com', action: 'download', path: 'private/a.pdf', size: 10, contentType: 'application/pdf', at: '2026-11-20T10:00:00Z' }],
-            last: null, more: false,
-        } as never);
+            entries: [
+                { id: 'e1', uid: 'u1', email: 'ada@x.com', action: 'download', path: 'private/a.pdf', size: 10, contentType: 'application/pdf', at: '2026-11-20T10:00:00Z' },
+                { id: 'e2', uid: 'u9', email: 'gone@x.com', action: 'view', path: 'private/a.pdf', size: 10, contentType: 'application/pdf', at: '2026-11-19T10:00:00Z' },
+            ],
+            next: 'e2',
+        });
         fixture.componentInstance.selectTab(1);
         await render();
         expect(service.activity).toHaveBeenCalledWith({}, null);
         expect(service.admins).toHaveBeenCalled();
         expect(root().textContent).toContain('ada@x.com');
         expect(root().textContent).toContain('Downloaded');
+        // Someone the record names who is no longer an admin can still be picked.
+        expect(fixture.componentInstance.formerAdmins()).toEqual([{ uid: 'u9', label: 'gone@x.com' }]);
+
+        // Load more continues after the last entry.
+        await fixture.componentInstance.loadActivity(true);
+        expect(service.activity).toHaveBeenLastCalledWith({}, 'e2');
 
         fixture.componentInstance.setFilter({ action: 'delete' });
         expect(service.activity).toHaveBeenLastCalledWith({ action: 'delete' }, null);

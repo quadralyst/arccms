@@ -39,9 +39,9 @@
       <li><strong>Download</strong>, for any file: the browser saves it under its own name.</li>
       <li><strong>Delete</strong>, after a confirmation that names the file and says it cannot be undone. One file at a time; a whole folder is deleted by the app that made it.</li>
     </ul>
-    <p>A link works for 15 minutes. Viewing or downloading again asks for a new one, and is recorded again. A file deleted elsewhere since the list loaded says so, and the list loads again.</p>
+    <p>A link works for 15 minutes. Viewing or downloading again asks for a new one, and is recorded again. A file deleted elsewhere since the list loaded says so, and only its row leaves the list. A file named outside Arc CMS with a name no path here can name (an empty part, as in <code>private/a//b.pdf</code>, or a control character) is listed without View, Download or Delete: open or delete it in the Google Cloud console.</p>
     <h3>Activity</h3>
-    <p>The <strong>Activity</strong> tab is the record: every view, download and delete, newest first, with the admin, the file's path and its size, 50 at a time. Filter it by admin and by action. A delete that was recorded but did not go through shows as <strong>Delete failed</strong>. Browsing folders is not recorded: it shows names and sizes only.</p>
+    <p>The <strong>Activity</strong> tab is the record: every view, download and delete, newest first, with the admin, the file's path and its size, 50 at a time. Filter it by admin and by action; someone the loaded entries name who is no longer an admin is in the admin filter too, marked so. The page reads the record through the server (<code>listPrivateFileActivity</code>), which checks the admin role on the account first, like the other Private files calls. A delete that was recorded but did not go through shows as <strong>Delete failed</strong>. Browsing folders is not recorded: it shows names and sizes only.</p>
 
     <h2>Extend it</h2>
     <ul>
@@ -65,7 +65,7 @@
       <tbody>
         <tr><td>Read, list, write or delete in <code>private/</code> from a browser</td><td>Nobody, admins included, unless the app's own rule opens a path</td></tr>
         <tr><td>Open Private files, browse, view, download, delete</td><td>Admins, as their account is now: the functions read the role from the account in Firebase Auth, not from the sign-in token, so removing someone's admin role stops their access at once. A link they already hold works out its few minutes.</td></tr>
-        <tr><td>Read the record</td><td>Admins, by the role in their sign-in token: someone whose admin role was just removed can still read it until their token refreshes, within the hour. Nobody writes or edits it from a browser.</td></tr>
+        <tr><td>Read the record</td><td>Admins, as their account is now, through <code>listPrivateFileActivity</code>: removing someone's admin role stops it at once. No browser reads, writes or edits <code>privateFileActivity</code> directly, admins included.</td></tr>
         <tr><td>Everything in the bucket</td><td>The project's owners, in the Google Cloud console</td></tr>
       </tbody>
     </table>
@@ -78,6 +78,7 @@
         <tr><td>"Admin access required."</td><td>The account is no longer an admin, or is blocked. Roles are changed under Users.</td></tr>
         <tr><td>The Activity filters do not load</td><td>The indexes are not deployed yet, or are still building: deploy them and wait a few minutes.</td></tr>
         <tr><td>Files that used to be public under a folder named <code>private</code> no longer load</td><td>Any folder named <code>private</code> at the first two levels of a path (<code>private/</code>, <code>arccms/private/</code>, <code>site/private/</code>) is closed. Move those files to another folder, or open the path in <code class="new">storage.app.rules</code>.</td></tr>
+        <tr><td>"Private files: the upload folder (ARC_STORAGE_PREFIX ...) must be one plain folder name"</td><td>The install's upload folder is nested (<code>site/arccms/</code>) or has unusual characters, so the private folder under it would sit below the two levels the rules close. Or it is <code>users</code>, <code>email-logs</code>, <code>ai-calls</code> or <code>ai-files</code>, whose core rules open the next level to admins. The functions then refuse every private file: use one plain folder name, such as <code>arccms</code>.</td></tr>
         <tr><td>A PDF downloads instead of opening, on the local emulators</td><td>The Storage emulator serves files as downloads. A deployed site opens it on the page.</td></tr>
       </tbody>
     </table>

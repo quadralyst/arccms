@@ -93,7 +93,7 @@ export * from './integrations/readMediaFile.js';
 export * from './integrations/mediaUsage.js';
 // Admin, Private files: browse, open and delete files in the private folder, each open and
 // delete recorded (docs/features/private-files.html).
-export { listPrivateFiles, openPrivateFile, deletePrivateFile } from './private-files/callables.js';
+export { listPrivateFiles, openPrivateFile, deletePrivateFile, listPrivateFileActivity } from './private-files/callables.js';
 
 // The one scheduled function: every minute, the scheduled tasks due (scheduled/tasks.ts).
 export * from './scheduled/scheduledTasks.js';

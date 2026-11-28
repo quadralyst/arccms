@@ -6,7 +6,7 @@
  * The browser never reads the folder: each view and download is a 15 minute link the server
  * hands out after recording it, and the page asks for a new one each time.
  */
-import { ChangeDetectionStrategy, Component, HostListener, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DOCUMENT, effect, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { A11yModule } from '@angular/cdk/a11y';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,7 +14,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { TranslocoPipe } from '@jsverse/transloco';
-import type { QueryDocumentSnapshot } from '@angular/fire/firestore';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { LoaderComponent } from '../../../../shared/components/loader/loader.component';
 import { ConfirmService } from '../../../../shared/components/confirmation-popup/confirm.service';
@@ -134,6 +133,9 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
                                                 <td class="text-nowrap">{{ size(file.size) }}</td>
                                                 <td class="pf-hide-sm text-nowrap">{{ file.updated | arcTime: 'dateTime' }}</td>
                                                 <td class="text-end">
+                                                    @if (file.openable === false) {
+                                                        <span class="pf-odd text-muted">{{ 'admin.private_files.odd_name' | transloco }}</span>
+                                                    } @else {
                                                     <div class="pf-actions">
                                                         @if (canView(file)) {
                                                             <button mat-stroked-button type="button" (click)="view(file)" [disabled]="isBusy(file.path)"
@@ -144,6 +146,7 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
                                                         <button mat-button color="warn" type="button" (click)="remove(file)" [disabled]="isBusy(file.path)"
                                                             [attr.aria-label]="'admin.private_files.delete_name' | transloco: { name: file.name }">{{ 'common.actions.delete' | transloco }}</button>
                                                     </div>
+                                                    }
                                                 </td>
                                             </tr>
                                         }
@@ -170,6 +173,9 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
                                     <mat-option value="">{{ 'admin.private_files.all_admins' | transloco }}</mat-option>
                                     @for (a of admins(); track a.uid) {
                                         <mat-option [value]="a.uid">{{ a.label }}</mat-option>
+                                    }
+                                    @for (p of formerAdmins(); track p.uid) {
+                                        <mat-option [value]="p.uid">{{ 'admin.private_files.former_admin' | transloco: { name: p.label } }}</mat-option>
                                     }
                                 </mat-select>
                             </mat-form-field>
@@ -274,6 +280,7 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
         .pf-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, #6c757d); }
         .pf-empty i { font-size: 2rem; margin-bottom: 0.75rem; }
         .pf-table td.pf-name, .pf-wrap { overflow-wrap: anywhere; }
+        .pf-odd { font-size: 0.85rem; }
         .pf-actions { display: flex; flex-wrap: nowrap; gap: 0.5rem; justify-content: flex-end; }
         .pf-filters { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
         .pf-filters mat-form-field { min-width: 220px; }
@@ -307,12 +314,13 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
         }
     `],
 })
-export default class PrivateFilesPage implements OnInit {
+export default class PrivateFilesPage implements OnInit, OnDestroy {
     private service = inject(PrivateFilesService);
     private confirm = inject(ConfirmService);
     private notify = inject(NotifyService);
     private t = injectT();
     private sanitizer = inject(DomSanitizer);
+    private document = inject(DOCUMENT);
 
     readonly root = ROOT;
     readonly tab = signal(0);
@@ -334,11 +342,44 @@ export default class PrivateFilesPage implements OnInit {
     readonly filter = signal<ActivityFilter>({});
     readonly entries = signal<PrivateFileActivity[]>([]);
     readonly admins = signal<AdminOption[]>([]);
+    /** Everyone the record names, from the entries loaded so far: an admin since removed stays filterable. */
+    private readonly seen = signal<ReadonlyMap<string, string>>(new Map());
+    readonly formerAdmins = computed<AdminOption[]>(() => {
+        const current = new Set(this.admins().map((a) => a.uid));
+        return [...this.seen()]
+            .filter(([uid]) => !current.has(uid))
+            .map(([uid, label]) => ({ uid, label }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+    });
     readonly activityLoading = signal(false);
     readonly activityLoaded = signal(false);
     readonly activityError = signal(false);
     readonly moreActivity = signal(false);
-    private lastEntry: QueryDocumentSnapshot | null = null;
+    private nextAfter: string | null = null;
+    private scrollWas: string | null = null;
+
+    constructor() {
+        // The page behind the viewer stays still while it is open.
+        effect(() => {
+            const body = this.document.body;
+            if (this.viewing()) {
+                if (this.scrollWas === null) this.scrollWas = body.style.overflow;
+                body.style.overflow = 'hidden';
+            } else {
+                this.restoreScroll();
+            }
+        });
+    }
+
+    ngOnDestroy(): void {
+        this.restoreScroll();
+    }
+
+    private restoreScroll(): void {
+        if (this.scrollWas === null) return;
+        this.document.body.style.overflow = this.scrollWas;
+        this.scrollWas = null;
+    }
     private retryActivityMore = false;
 
     ngOnInit(): void {
@@ -441,7 +482,7 @@ export default class PrivateFilesPage implements OnInit {
             this.activityLoaded.set(false);
             return opened;
         } catch (err) {
-            this.handleFileError(err, 'admin.private_files.open_failed');
+            this.handleFileError(err, path, 'admin.private_files.open_failed');
             return null;
         } finally {
             this.markBusy(path, false);
@@ -474,13 +515,13 @@ export default class PrivateFilesPage implements OnInit {
             this.notify.success('admin.private_files.deleted');
             this.activityLoaded.set(false);
         } catch (err) {
-            this.handleFileError(err, 'admin.private_files.delete_failed');
+            this.handleFileError(err, file.path, 'admin.private_files.delete_failed');
         } finally {
             this.markBusy(file.path, false);
         }
     }
 
-    private handleFileError(err: unknown, fallback: 'admin.private_files.open_failed' | 'admin.private_files.delete_failed'): void {
+    private handleFileError(err: unknown, path: string, fallback: 'admin.private_files.open_failed' | 'admin.private_files.delete_failed'): void {
         const setup = signingSetupOf(err);
         if (setup) {
             this.setup.set(setup);
@@ -488,7 +529,9 @@ export default class PrivateFilesPage implements OnInit {
         }
         if (refusalReason(err) === 'gone') {
             this.notify.error('admin.private_files.gone');
-            void this.loadFolder();
+            // Only that row goes: the pages loaded with Load more stay.
+            this.files.set(this.files().filter((f) => f.path !== path));
+            if (this.viewing()?.path === path) this.closeViewer();
             return;
         }
         console.error('Private files:', err);
@@ -509,11 +552,14 @@ export default class PrivateFilesPage implements OnInit {
         this.activityError.set(false);
         const filter = this.filter();
         try {
-            const page = await this.service.activity(filter, more ? this.lastEntry : null);
+            const page = await this.service.activity(filter, more ? this.nextAfter : null);
             if (filter !== this.filter()) return;
             this.entries.set(more ? [...this.entries(), ...page.entries] : page.entries);
-            this.lastEntry = more ? (page.last ?? this.lastEntry) : page.last;
-            this.moreActivity.set(page.more);
+            this.nextAfter = page.next;
+            this.moreActivity.set(!!page.next);
+            const seen = new Map(this.seen());
+            for (const e of page.entries) if (e.uid && !seen.has(e.uid)) seen.set(e.uid, e.email || e.uid);
+            this.seen.set(seen);
             this.activityLoaded.set(true);
         } catch (err) {
             console.error('Private files, activity:', err);

@@ -34,19 +34,27 @@ const h = vi.hoisted(() => {
         update: vi.fn(async (data: Record<string, unknown>) => { entries.set(id, { ...entries.get(id), ...data }); }),
         delete: vi.fn(),
     });
+    // A query over the entries: where (== on a field, < on `at`), orderBy `at` desc, startAfter, limit.
+    const queryOver = (filters: Array<[string, string, unknown]>, order: boolean, after: string | null, max: number) => ({
+        where: (field: string, op: string, value: unknown) => queryOver([...filters, [field, op, value]], order, after, max),
+        orderBy: (field: string, dir: string) => { if (field !== 'at' || dir !== 'desc') throw new Error('unexpected order'); return queryOver(filters, true, after, max); },
+        startAfter: (snap: { id: string }) => queryOver(filters, order, snap.id, max),
+        limit: (n: number) => queryOver(filters, order, after, n),
+        get: async () => {
+            let rows = [...entries.entries()].filter(([, d]) => filters.every(([field, op, value]) => op === '=='
+                ? d[field] === value
+                : (d['at'] as { toMillis(): number }).toMillis() < (value as { toMillis(): number }).toMillis()));
+            if (order) rows.sort((a, b) => (b[1]['at'] as { toMillis(): number }).toMillis() - (a[1]['at'] as { toMillis(): number }).toMillis());
+            if (after) rows = rows.slice(rows.findIndex(([id]) => id === after) + 1);
+            const docs = rows.slice(0, max).map(([id, d]) => ({ id, ref: { id }, data: () => d }));
+            queries.push({ filters, after });
+            return { empty: docs.length === 0, size: docs.length, docs };
+        },
+    });
+    const queries: Array<{ filters: Array<[string, string, unknown]>; after: string | null }> = [];
     const collection = vi.fn(() => ({
-        doc: () => entryRef(`e${nextId++}`),
-        where: (_field: string, _op: string, cutoff: { toMillis(): number }) => ({
-            limit: (n: number) => ({
-                get: async () => {
-                    const docs = [...entries.entries()]
-                        .filter(([, d]) => (d['at'] as { toMillis(): number }).toMillis() < cutoff.toMillis())
-                        .slice(0, n)
-                        .map(([id]) => ({ ref: { id } }));
-                    return { empty: docs.length === 0, size: docs.length, docs };
-                },
-            }),
-        }),
+        ...queryOver([], false, null, Infinity),
+        doc: (id?: string) => id ? { id, get: async () => ({ id, exists: entries.has(id) }) } : entryRef(`e${nextId++}`),
     }));
     const db = {
         collection,
@@ -73,7 +81,7 @@ const h = vi.hoisted(() => {
         file: vi.fn(fileFor),
         getFiles: vi.fn(async () => [listing.files, listing.next, { prefixes: listing.prefixes }]),
     };
-    return { events, accounts, entries, state, db, owner, bucket, listing, reset: () => { nextId = 1; } };
+    return { events, accounts, entries, queries, state, db, owner, bucket, listing, reset: () => { nextId = 1; } };
 });
 
 vi.mock('../init.js', () => ({ db: h.db, owner: h.owner, storage: { bucket: () => h.bucket } }));
@@ -88,7 +96,7 @@ vi.mock('firebase-functions/v2/https', () => ({
     },
 }));
 
-import { deletePrivateFile, listPrivateFiles, openPrivateFile, ADMIN_REQUIRED, FILE_GONE, PRIVATE_PAGE_SIZE } from '../private-files/callables.js';
+import { deletePrivateFile, listPrivateFileActivity, listPrivateFiles, openPrivateFile, ADMIN_REQUIRED, FILE_GONE, PRIVATE_PAGE_SIZE } from '../private-files/callables.js';
 import { purgePrivateFileActivity, PRIVATE_FILE_ACTIVITY } from '../private-files/activity.js';
 
 type Handler = (request: unknown) => Promise<any>;
@@ -99,6 +107,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     h.events.length = 0;
     h.entries.clear();
+    h.queries.length = 0;
     h.reset();
     h.state.recordFails = false;
     h.state.deleteError = null;
@@ -122,6 +131,7 @@ const CALLS: Array<[string, unknown, Record<string, unknown>]> = [
     ['listPrivateFiles', listPrivateFiles, { folder: 'private' }],
     ['openPrivateFile', openPrivateFile, { path: 'private/a.pdf' }],
     ['deletePrivateFile', deletePrivateFile, { path: 'private/a.pdf' }],
+    ['listPrivateFileActivity', listPrivateFileActivity, {}],
 ];
 
 describe('who may call them (PF-D7)', () => {
@@ -135,6 +145,7 @@ describe('who may call them (PF-D7)', () => {
             expect(h.bucket.file).not.toHaveBeenCalled();
             expect(h.bucket.getFiles).not.toHaveBeenCalled();
             expect(h.entries.size).toBe(0);
+            expect(h.queries).toEqual([]);
         });
 
         it(`${name} refuses someone whose token still says admin but whose role was removed`, async () => {
@@ -279,8 +290,8 @@ describe('listPrivateFiles (PF-D13)', () => {
             folder: 'private/clients',
             folders: [{ name: 'c1', path: 'private/clients/c1' }, { name: 'c2', path: 'private/clients/c2' }],
             files: [
-                { name: 'readme.txt', path: 'private/clients/readme.txt', size: 12, contentType: 'text/plain', updated: '2026-11-01T00:00:00Z' },
-                { name: 'cut.mp4', path: 'private/clients/cut.mp4', size: 5_000_000, contentType: 'video/mp4', updated: '2026-11-02T00:00:00Z' },
+                { name: 'readme.txt', path: 'private/clients/readme.txt', size: 12, contentType: 'text/plain', updated: '2026-11-01T00:00:00Z', openable: true },
+                { name: 'cut.mp4', path: 'private/clients/cut.mp4', size: 5_000_000, contentType: 'video/mp4', updated: '2026-11-02T00:00:00Z', openable: true },
             ],
             nextPageToken: 'page-2',
         });
@@ -294,9 +305,57 @@ describe('listPrivateFiles (PF-D13)', () => {
         expect(h.entries.size).toBe(0);
     });
 
+    it('marks a file named outside Arc CMS, which no path here can name, as one it cannot open', async () => {
+        h.listing.files = [
+            { name: 'private/a\u0007.pdf', metadata: { size: '1' } },
+            { name: 'private/ok.pdf', metadata: { size: '1' } },
+        ];
+        const page = await call(listPrivateFiles, {});
+        expect(page.files.map((f: { name: string; openable: boolean }) => [f.name, f.openable])).toEqual([['a\u0007.pdf', false], ['ok.pdf', true]]);
+    });
+
     it('refuses a page token that is not one', async () => {
         await expect(call(listPrivateFiles, { pageToken: 42 })).rejects.toMatchObject({ code: 'invalid-argument' });
         await expect(call(listPrivateFiles, { pageToken: 'x'.repeat(2000) })).rejects.toMatchObject({ code: 'invalid-argument' });
+    });
+});
+
+describe('listPrivateFileActivity (PF-D8)', () => {
+    const at = (iso: string) => Timestamp.fromMillis(Date.parse(iso)) as unknown as { toDate(): Date };
+    const entry = (uid: string, action: string, iso: string) => {
+        const t = at(iso);
+        Object.assign(t, { toDate: () => new Date(iso) });
+        return { uid, email: `${uid}@x.com`, action, path: 'private/a.pdf', size: 1, contentType: 'application/pdf', at: t };
+    };
+
+    it('reads the record newest first, by admin and action, with the time as ISO', async () => {
+        h.entries.set('a', entry('u1', 'view', '2026-11-01T10:00:00Z'));
+        h.entries.set('b', entry('u2', 'delete', '2026-11-03T10:00:00Z'));
+        h.entries.set('c', entry('u1', 'download', '2026-11-02T10:00:00Z'));
+        const all = await call(listPrivateFileActivity, {});
+        expect(all.entries.map((e: { id: string }) => e.id)).toEqual(['b', 'c', 'a']);
+        expect(all.entries[0]).toMatchObject({ id: 'b', uid: 'u2', action: 'delete', at: '2026-11-03T10:00:00.000Z' });
+        expect(all.next).toBeNull();
+        expect((await call(listPrivateFileActivity, { uid: 'u1' })).entries.map((e: { id: string }) => e.id)).toEqual(['c', 'a']);
+        expect((await call(listPrivateFileActivity, { uid: 'u1', action: 'view' })).entries.map((e: { id: string }) => e.id)).toEqual(['a']);
+        expect(h.db.collection).toHaveBeenCalledWith(PRIVATE_FILE_ACTIVITY);
+    });
+
+    it('pages 50 at a time, and continues after the last entry', async () => {
+        for (let i = 0; i < 60; i++) h.entries.set(`e${String(i).padStart(2, '0')}`, entry('u1', 'view', new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString()));
+        const first = await call(listPrivateFileActivity, {});
+        expect(first.entries).toHaveLength(50);
+        expect(first.next).toBe('e10');
+        const second = await call(listPrivateFileActivity, { after: first.next });
+        expect(second.entries.map((e: { id: string }) => e.id)).toEqual(['e09', 'e08', 'e07', 'e06', 'e05', 'e04', 'e03', 'e02', 'e01', 'e00']);
+        expect(second.next).toBeNull();
+    });
+
+    it('refuses a filter or a page that is not one, and says when the page to continue after is gone', async () => {
+        await expect(call(listPrivateFileActivity, { action: 'rename' })).rejects.toMatchObject({ code: 'invalid-argument' });
+        await expect(call(listPrivateFileActivity, { uid: 42 })).rejects.toMatchObject({ code: 'invalid-argument' });
+        await expect(call(listPrivateFileActivity, { after: '../x' })).rejects.toMatchObject({ code: 'invalid-argument' });
+        await expect(call(listPrivateFileActivity, { after: 'gone1' })).rejects.toMatchObject({ code: 'not-found', details: { reason: 'gone' } });
     });
 });
 
