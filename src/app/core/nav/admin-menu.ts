@@ -10,13 +10,15 @@ import type { NavLocks } from './nav-changes';
 const ADMIN = 'admin';
 const USER = 'user';
 
-/** The items in their order, Dashboard, Forms and Media first: the menu puts the forms' groups and Content after them. */
+/** The items in their order, Dashboard, Forms, Media and Private files first: the menu puts the forms' groups after Forms and Content after Private files. */
 export function coreAdminItems(): MenuItem[] {
     return [
         { id: 'dashboard', icon: 'fa-solid fa-gauge-high', label: 'Dashboard', labelKey: 'admin.nav.dashboard', route: '/admin/dashboard', allowRoles: [ADMIN] },
         // Shown as "Forms" (U3, RF5). Route, id and collection unchanged: label only.
         { id: 'signup-forms', icon: 'fa-solid fa-list-alt', label: 'Forms', labelKey: 'admin.nav.signup_forms', route: '/admin/waitlists', allowRoles: [ADMIN], feature: 'forms' },
         { id: 'media', icon: 'fa-solid fa-images', label: 'Media', labelKey: 'admin.nav.media_manager', route: '/admin/media', allowRoles: [ADMIN] },
+        // Admins only, whatever an app's menu changes say: the page and its functions check again.
+        { id: 'private-files', icon: 'fa-solid fa-lock', label: 'Private files', labelKey: 'admin.nav.private_files', route: '/admin/private-files', allowRoles: [ADMIN] },
         { id: 'users', icon: 'fa-solid fa-users', label: 'Users', labelKey: 'admin.nav.users', route: '/admin/users', allowRoles: [ADMIN] },
         {
             id: 'audience',
@@ -105,6 +107,6 @@ export const ADMIN_LOCKS: NavLocks = {
 
 /** Every core admin menu id, in menu order: the ids an app's changes may name. */
 export const ADMIN_MENU_IDS: readonly string[] = (() => {
-    const [dashboard, signupForms, media, ...rest] = coreAdminItems();
-    return menuIds([dashboard, signupForms, media, adminContentGroup(), ...rest]);
+    const [dashboard, signupForms, media, privateFiles, ...rest] = coreAdminItems();
+    return menuIds([dashboard, signupForms, media, privateFiles, adminContentGroup(), ...rest]);
 })();

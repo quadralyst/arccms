@@ -71,7 +71,7 @@ export const FEATURE_PARAM_ROUTES: Readonly<Record<string, FeatureId>> = {
 export const CORE_URLS: readonly string[] = [
     '', '**', 'not-found', 'onboarding', 'signup', 'profile', 'auth-checker', ':lang', 'notifications',
     'unsubscribe/**', 'user/dashboard', 'user/profile/**',
-    'admin', 'admin/dashboard', 'admin/profile', 'admin/media', 'admin/users/**', 'admin/unauthorized', 'admin/notifications',
+    'admin', 'admin/dashboard', 'admin/profile', 'admin/media', 'admin/private-files', 'admin/users/**', 'admin/unauthorized', 'admin/notifications',
     'admin/feedback', 'admin/email', 'admin/email/brand-kit', 'admin/email/composer', 'admin/email-logs',
     'admin/settings', 'admin/settings/about', 'admin/settings/email', 'admin/settings/integrations',
     'admin/settings/user', 'admin/settings/message', 'admin/settings/site-usage',

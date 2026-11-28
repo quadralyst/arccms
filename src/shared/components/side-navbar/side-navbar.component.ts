@@ -224,16 +224,16 @@ export default class NavbarComponent extends BaseComponent {
             ]
         })).sort((a: MenuItem, b: MenuItem) => (a.label || '').localeCompare(b.label || ''));
 
-        // Dashboard, Forms and each form's own group, Media, then
+        // Dashboard, Forms and each form's own group, Media and Private files, then
         // Content between separators, then the rest. The legacy Subscribers link
         // is gone (U6): it viewed the frozen `WaitlistedUsers` collection, and
         // Audience → Contacts supersedes it.
         const separator = (): MenuItem => ({ label: '', separator: true, allowRoles: [this.constantVariables.ADMIN, this.constantVariables.USER] });
-        const [dashboard, signupForms, mediaManager, ...rest] = this.baseMenuItems;
+        const [dashboard, signupForms, mediaManager, privateFiles, ...rest] = this.baseMenuItems;
         // Items of features that are off go (specs/feature-flags-spec.md), and
         // with them any separator left with nothing to separate.
         const items = withoutFeaturesOff([
-            dashboard, signupForms, ...dynamicWaitlistItems, mediaManager,
+            dashboard, signupForms, ...dynamicWaitlistItems, mediaManager, privateFiles,
             separator(), contentGroup, separator(),
             ...rest,
         ]);
