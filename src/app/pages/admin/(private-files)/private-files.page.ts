@@ -249,8 +249,10 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
     `,
     styles: [`
         .pf-body { padding: 1rem 0; }
-        .pf-path ol { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+        .pf-path ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+        .pf-path li { display: flex; align-items: center; }
         .pf-path li + li::before { content: '/'; margin-right: 0.25rem; color: var(--bs-secondary-color, #6c757d); }
+        .pf-path [aria-current] { padding: 0.25rem 0; font-weight: 500; }
         .pf-crumb, .pf-folder { background: none; border: 0; padding: 0.25rem 0; color: var(--arc-admin-accent); cursor: pointer; text-align: left; }
         .pf-crumb:hover, .pf-folder:hover { text-decoration: underline; }
         .pf-folder { font-weight: 500; width: 100%; }
@@ -258,7 +260,7 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
         .pf-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, #6c757d); }
         .pf-empty i { font-size: 2rem; margin-bottom: 0.75rem; }
         .pf-table td.pf-name, .pf-wrap { overflow-wrap: anywhere; }
-        .pf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
+        .pf-actions { display: flex; flex-wrap: nowrap; gap: 0.5rem; justify-content: flex-end; }
         .pf-filters { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
         .pf-filters mat-form-field { min-width: 220px; }
         .pf-setup pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bs-body-bg, #fff); padding: 0.5rem; border-radius: 6px; user-select: all; }
@@ -267,19 +269,25 @@ interface Viewing { name: string; path: string; url: string; kind: ViewerKind | 
         .pf-badge-delete { background: var(--bs-danger-bg-subtle, #f8d7da); color: var(--bs-danger-text-emphasis, #58151c); }
         .pf-viewer-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 1050; }
         .pf-viewer {
-            position: fixed; z-index: 1051; inset: 5vh 5vw; display: flex; flex-direction: column;
+            position: fixed; z-index: 1051; inset: 5vh 5vw; display: flex; flex-direction: column; overflow: hidden;
             background: var(--bs-body-bg, #fff); border-radius: 12px; padding: 1rem; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
         }
         .pf-viewer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
         .pf-viewer-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
         .pf-viewer-body { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: auto; }
-        .pf-viewer-body img, .pf-viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .pf-viewer-body img, .pf-viewer-body video { min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain; }
         .pf-viewer-body audio { width: min(480px, 100%); }
         .pf-viewer-body iframe { width: 100%; height: 100%; border: 0; }
         .pf-viewer-note { margin: 0.5rem 0 0; font-size: 0.85rem; }
         @media (max-width: 575px) {
             .pf-hide-sm { display: none; }
-            .pf-actions { justify-content: flex-start; }
+            /* A phone gets one card per row: the table's head is read by screen readers only. */
+            .pf-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+            .pf-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
+            .pf-table td { display: block; border: 0; padding: 0; }
+            .pf-table td.pf-name, .pf-table td.pf-wrap { flex: 1 1 100%; }
+            .pf-table td.text-end { flex: 1 1 100%; text-align: left !important; }
+            .pf-actions { justify-content: flex-start; flex-wrap: wrap; }
             .pf-viewer { inset: 0; border-radius: 0; }
             .pf-filters mat-form-field { min-width: 0; flex: 1 1 100%; }
         }
