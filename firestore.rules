@@ -726,6 +726,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Private files (docs/features/private-files.html): every view, download and delete
+    // of a file in the private Storage folder, written by the admin callables before the
+    // link is returned and kept 365 days. Admins read; nobody writes from a browser.
+    match /privateFileActivity/{entryId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // AI (docs/app/ai.html). Every call's record, kept 60 days, and the month's
     // totals with their per-key counts: admins read, only the functions write.
     match /AiCalls/{callId} {

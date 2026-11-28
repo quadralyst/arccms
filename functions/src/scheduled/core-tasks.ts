@@ -5,6 +5,7 @@
 import { retryPendingEmails } from '../email-core/retryPendingEmails.js';
 import { sendAdminDigest } from '../email-core/sendAdminDigest.js';
 import { scheduledPurgeEmailLogs } from '../email-log/scheduledPurgeEmailLogs.js';
+import { purgePrivateFileActivity } from '../private-files/activity.js';
 import type { ArcTask } from './tasks.js';
 
 export const CORE_TASKS: readonly ArcTask[] = [
@@ -13,4 +14,6 @@ export const CORE_TASKS: readonly ArcTask[] = [
     // Sends only in the hour the email settings choose, when the digest is on.
     { name: 'sendAdminDigest', when: { hourly: 0 }, run: sendAdminDigest },
     { name: 'scheduledPurgeEmailLogs', when: { daily: '02:00' }, run: scheduledPurgeEmailLogs },
+    // The private files record keeps 365 days (specs/private-files-spec.md, PF-D10).
+    { name: 'purgePrivateFileActivity', when: { daily: '03:45' }, run: purgePrivateFileActivity },
 ];
