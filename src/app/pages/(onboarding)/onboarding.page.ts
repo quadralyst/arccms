@@ -389,6 +389,9 @@ export default class OnboardingComponent implements OnInit {
             isActive: true,
             emailVerified: true,
             isOnBoardingComplete: true,
+            // Never a username, whatever the app chooses: the first admin signs in with
+            // their email (docs/app/sign-in.html#usernames).
+            firstAdmin: true,
         };
 
         this.authStore.signup(formData);

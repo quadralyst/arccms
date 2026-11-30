@@ -30,9 +30,12 @@ function appManaged(record: ContinueRecord): boolean {
     return record.by === 'app' && record.selfService !== true;
 }
 
-/** While usernames are required: a person with none chooses one. App accounts are exempt. */
+/**
+ * While usernames are required: a person with none chooses one. App accounts and admins are
+ * exempt: an admin, the setup wizard's first admin among them, signs in with their email.
+ */
 export function needsUsername(record: ContinueRecord | null | undefined, mode: UsernameMode): boolean {
-    if (!record || mode !== 'required' || appManaged(record) || record.isActive === false) return false;
+    if (!record || mode !== 'required' || appManaged(record) || record.isActive === false || record.role === 'admin') return false;
     return !String(record.username ?? '').trim();
 }
 

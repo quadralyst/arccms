@@ -21,6 +21,12 @@ describe('needsUsername', () => {
         expect(needsUsername({ by: 'app', selfService: true }, 'required')).toBe(true);
         expect(needsUsername({ isActive: false }, 'required')).toBe(false);
     });
+
+    it('never asks an admin, so the setup wizard\'s first admin signs in with their email', () => {
+        expect(needsUsername({ role: 'admin' }, 'required')).toBe(false);
+        expect(needsUsername({ role: 'admin', username: '' }, 'required')).toBe(false);
+        expect(needsUsername({ role: 'user' }, 'required')).toBe(true);
+    });
 });
 
 describe('needsSignUpTerms', () => {

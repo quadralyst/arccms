@@ -26,6 +26,7 @@ import { readName } from './phoneAuth.js';
 import { authOwnerFor } from './googleAccount.js';
 import { EMAIL_VERIFIED_WINDOW_MS, requestedLanguage, requestedName, sendSignupCode, signupCodeRequired, signupCodeVerifiedAt, verifiedEmailCode } from './signupOtp.js';
 import { USER_RECORD_CLAIM } from '../users/claims.js';
+import { siteHasAdmin } from '../users/firstAdmin.js';
 import type { UserRecord } from 'firebase-admin/auth';
 import { isWarmUp, WARM } from './warmUp.js';
 import { refuseOtherSignIn } from './appAccountLock.js';
@@ -147,8 +148,12 @@ export const createAccountRecord = onCall(async (request) => {
     const name = readName(request.data?.name);
     // A username (specs/usernames-terms-dark-spec.md): checked before anything is written,
     // and claimed in the same transaction as the record, so a name taken meanwhile writes nothing.
+    // The setup wizard's first admin never has one, whatever the app chooses: they sign in
+    // with their email. Only while the site has no admin yet, so no later sign-up skips it.
     const wantedUsername = usernamesOn() ? cleanUsername(request.data?.username) : '';
-    if (!wantedUsername && usernamesRequired()) throw refuse('invalid-argument', 'username-required', 'Choose a username.');
+    if (!wantedUsername && usernamesRequired() && !(request.data?.firstAdmin === true && !(await siteHasAdmin()))) {
+        throw refuse('invalid-argument', 'username-required', 'Choose a username.');
+    }
     const username = wantedUsername ? checkedUsername(wantedUsername) : '';
     const account = await owner.getUser(uid);
     if (request.data?.finish === true && !isUnfinishedSignup(account.metadata?.creationTime)) {

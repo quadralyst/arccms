@@ -152,6 +152,17 @@ describe('AuthState.login', () => {
         expect(store.isLoading()).toBe(false);
     });
 
+    it('passes the setup wizard\'s first-admin mark to the server, and only that', async () => {
+        signIn.createAccountRecord.mockResolvedValue({ id: 'rec-1', created: true });
+        authService.register.mockReturnValue(of({ uid: 'u1', delete: vi.fn() }));
+        authService.getCurrentUserByUid.mockReturnValue(of({ id: 'rec-1', uid: 'u1', role: 'user' }));
+        const store = TestBed.inject(AuthState);
+        store.signup({ name: 'Site Owner', email: 'o@x.com', password: 'longenough', firstAdmin: true });
+        await vi.waitFor(() => expect(signIn.createAccountRecord).toHaveBeenCalledWith('Site Owner', { firstAdmin: true }));
+        store.signup({ name: 'Asha', email: 'a@x.com', password: 'longenough', username: 'asha_r' });
+        await vi.waitFor(() => expect(signIn.createAccountRecord).toHaveBeenCalledWith('Asha', { username: 'asha_r' }));
+    });
+
     it('finishes a sign-up whose record was never made, at the next sign-in (review F)', async () => {
         authService.login.mockReturnValue(of({ uid: 'u1', displayName: 'Asha Rao' }));
         authService.getCurrentUserByUid.mockReturnValue(of(null));

@@ -87,7 +87,7 @@ export const CUSTOM_SIGN_IN: SignInChoice = {
       <tbody>
         <tr><td>Sign-up</td><td>As before</td><td>A Username box under the name, which may stay empty</td><td>A Username box under the name; Create account needs a free one</td></tr>
         <tr><td>The first field</td><td>Email (and phone)</td><td colspan="2">"Email or username": text without an <code>@</code> and with a letter is a username</td></tr>
-        <tr><td>People without one</td><td>Nothing</td><td>Add one on the profile, if they like</td><td>"Choose a username" before a member page opens: a new Google account, an account an admin added, and every member from before</td></tr>
+        <tr><td>People without one</td><td>Nothing</td><td>Add one on the profile, if they like</td><td>"Choose a username" before a member page opens: a new Google account, an account an admin added, and every member from before. Admins are never asked</td></tr>
       </tbody>
     </table>
     <ul>
@@ -96,6 +96,7 @@ export const CUSTOM_SIGN_IN: SignInChoice = {
       <li><strong>Signing in with one</strong> goes to the password step, which shows the username and <strong>Change username</strong>. An unknown name says "We couldn't find that username. Check it, or sign up with your email." A new account always starts with an email.</li>
       <li><strong>Forgot password</strong> after a username sends the code to the address on file, shown partly hidden (<code>a•••@example.com</code>).</li>
       <li><strong>The profile</strong> has a Username row, with the same check, 3 changes a day. Admins see and change it under Users (View, Edit, Add user). Deleting an account frees its name.</li>
+      <li><strong>Admins sign in with their email.</strong> The setup wizard never asks for a username, in any mode: the first admin is created without one (the server allows that only while the site has no admin yet, through <code>createAccountRecord</code> with <code>firstAdmin</code>). No admin is sent to "Choose a username", though one may add a name on the profile.</li>
       <li><strong>Usernames sign in with a password</strong>, so with usernames on, email accounts sign in with a password (the admin's 6-digit PIN choice shows as set by the app), and <code>emailSignIn: 'pin'</code> beside <code>usernames</code> stops the build. Accounts with no password (Google only, phone only) sign in as before.</li>
     </ul>
     <div class="trap"><p>The browser never learns the address behind a username: the password is checked on the server, which then signs the person in with a custom token, as phone sign-in does. So username sign-in needs the same Google Cloud setup as phone sign-in (see <a href="../features/sign-in.html#google-cloud-setup-for-phone-sign-in">Google Cloud setup</a>), and the functions need the project's web API key, which <code>npm run arc:configure -- --project=&lt;id&gt;</code> writes to <code>functions/.env.&lt;id&gt;</code> as <code>ARC_WEB_API_KEY</code>. With usernames on, a functions deploy without it stops and says so. If the key is limited to certain websites in the Google Cloud console, the functions name the site's own address as theirs.</p></div>

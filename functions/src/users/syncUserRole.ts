@@ -30,6 +30,7 @@ import { arcDocument } from '../arc-config.js';
 import { thisProjectKeys } from '../utils/runtimeIdentity.js';
 import { clearArcClaims, isArcAdmin, mergeUserClaims, ROLE_CLAIM, setRecordClaims, USER_RECORD_CLAIM } from './claims.js';
 import { refuseLockedAppAccount } from './lockedAppAccount.js';
+import { FIRST_ADMIN_SENTINEL } from './firstAdmin.js';
 
 /** Roles anyone may hold without an admin granting them. Keep in step with firestore.rules. */
 export const SELF_ASSIGNABLE_ROLES: readonly string[] = ['', 'user'];
@@ -37,8 +38,7 @@ export const SELF_ASSIGNABLE_ROLES: readonly string[] = ['', 'user'];
 /** Roles the app knows (UserRole in src/shared/components/base/base.component.ts). */
 export const KNOWN_ROLES: readonly string[] = ['admin', 'user', 'propertyOwner', 'facilityManager'];
 
-/** Sentinel written once, by `claimFirstAdmin`, when the first admin is created. Admin SDK only. */
-export const FIRST_ADMIN_SENTINEL = { collection: '_system', doc: 'first_admin' } as const;
+export { FIRST_ADMIN_SENTINEL };
 
 /**
  * Set the `arccms_role` claim, keeping every other claim the user already has.

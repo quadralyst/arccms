@@ -22,7 +22,7 @@ generic here. Each is off, or changes nothing, until an app or admin chooses it.
 | U-D1 | Where the switch lives | **Code only**, `usernames: 'off' \| 'optional' \| 'required'` in `CUSTOM_SIGN_IN` (`src/custom/sign-in.ts`), with `reservedUsernames` the app adds to Arc's list. Read at build time, copied to `functions/src/sign-in.gen.ts`. No admin setting. The starter file is not edited. |
 | U-D2 | Off | The default. No field, no step, the callables refuse with `usernames-off`. |
 | U-D3 | Optional | Field shown at sign-up, may stay empty; can be added on the profile; the first field takes a username. |
-| U-D4 | Required | Needed at sign-up. A signed-in person with none (a new Google account, an existing member, an account an admin made) gets the "Choose a username" step before a member page opens. Admin pages, app accounts and blocked accounts are exempt. |
+| U-D4 | Required | Needed at sign-up. A signed-in person with none (a new Google account, an existing member, an account an admin made) gets the "Choose a username" step before a member page opens. Admin pages, admins, app accounts and blocked accounts are exempt. The setup wizard never asks: the first admin is created without one (`createAccountRecord` with `firstAdmin`, only while the site has no admin) and signs in with their email. |
 | U-D5 | Format | 3 to 20 letters, digits or underscores, at least one letter. Unique without regard to case, shown as typed. |
 | U-D6 | Reserved | Arc's list plus the app's. A reserved name reads as not available. |
 | U-D7 | Storage | `users/{id}.username` and `usernameLower`; lookup `usernames/{lower}` = `{ userDocId, uid, at }`. Closed to every browser. Both record fields are server-written. |

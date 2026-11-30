@@ -352,6 +352,24 @@ describe('OnboardingComponent', () => {
                 expect.objectContaining({ role: 'user', isActive: true, emailVerified: true })
             );
         });
+
+        it('marks the account as the first admin and never sends a username (usernames required or not)', () => {
+            const signup = vi.fn();
+            const formValues: Record<string, string> = { name: 'Alice Admin', email: 'alice@example.com', password: 'secret123' };
+            const ctx = {
+                onboardingForm: { invalid: false, get: (f: string) => ({ markAsTouched: vi.fn(), value: formValues[f] ?? '' }), errors: null },
+                hasPasswordMismatch: vi.fn().mockReturnValue(false),
+                hasEmailMismatch: vi.fn().mockReturnValue(false),
+                errorMessage: signal(''),
+                t: (k: string) => k,
+                isSubmitted: signal(false),
+                authStore: { clearList: vi.fn(), signup },
+            };
+            OnboardingComponent.prototype.register.call(ctx);
+            const form = signup.mock.calls[0][0];
+            expect(form.firstAdmin).toBe(true);
+            expect(form).not.toHaveProperty('username');
+        });
     });
 
     // ─── ngOnInit redirects ──────────────────────────────────────────────────

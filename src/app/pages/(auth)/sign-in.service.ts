@@ -344,14 +344,16 @@ export class SignInService {
     /**
      * Email sign-up, after the browser created the password sign-in: the server
      * writes the record and its claims (functions/src/auth/emailAccount.ts), and
-     * the token is refreshed so it carries them.
+     * the token is refreshed so it carries them. `firstAdmin`: the setup wizard's
+     * account, which needs no username even while the app requires one.
      */
-    async createAccountRecord(name: string, options: { finish?: boolean; username?: string } = {}): Promise<{ id: string; created: boolean }> {
+    async createAccountRecord(name: string, options: { finish?: boolean; username?: string; firstAdmin?: boolean } = {}): Promise<{ id: string; created: boolean }> {
         const email = (this.auth.currentUser?.email ?? '').trim().toLowerCase();
         const ticket = this.tickets.get(`email:signup:${email}`);
         const result = await this.call<{ id: string; created: boolean }>('createAccountRecord', {
             name, ...(ticket ? { ticket } : {}), ...(options.finish ? { finish: true } : {}),
             ...(options.username ? { username: options.username } : {}),
+            ...(options.firstAdmin ? { firstAdmin: true } : {}),
         });
         this.tickets.delete(`email:signup:${email}`);
         await this.auth.currentUser?.getIdToken(true);
