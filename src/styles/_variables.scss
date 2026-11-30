@@ -1,6 +1,7 @@
-$theme-color: #ececec;
-$text-main-color: #24292e;
+// Each colour is light-dark(light, dark): dark only while the app has dark mode (docs/features/dark-mode.html).
+$theme-color: light-dark(#ececec, #2c3034);
+$text-main-color: light-dark(#24292e, #dfe2e5);
 $text-color-yellow: linear-gradient(to bottom, rgba(244, 178, 93, 1) 0%, rgba(219, 91, 31, 1) 100%);
 // Despite its name, used only as a drawer border (users.scss, email-logs.scss), never for text.
-$text-secondary-color: #ccc;
-$drawer-background: #fff;
+$text-secondary-color: light-dark(#ccc, #4a5056);
+$drawer-background: light-dark(#fff, #1e2124);

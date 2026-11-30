@@ -14,35 +14,35 @@
 
 // Step 1: File Upload
 .upload-zone {
-  border: 2px dashed #ccc;
+  border: 2px dashed light-dark(#ccc, #43494e);
   border-radius: 8px;
   padding: 3rem;
   text-align: center;
   cursor: pointer;
   transition: all 0.2s ease;
-  background-color: #f8f9fa;
+  background-color: light-dark(#f8f9fa, #232629);
 
   &:hover,
   &.drag-over {
     border-color: var(--arc-admin-accent); // Primary color
-    background-color: color-mix(in srgb, var(--arc-admin-accent) 15%, #fff);
+    background-color: color-mix(in srgb, var(--arc-admin-accent) 15%, light-dark(#fff, #1e2124));
   }
 
   mat-icon {
     font-size: 48px;
     width: 48px;
     height: 48px;
-    color: #757575;
+    color: light-dark(#757575, #828c95);
     margin-bottom: 1rem;
   }
 
   h3 {
     margin-bottom: 0.5rem;
-    color: #333;
+    color: light-dark(#333, #b9bec3);
   }
 
   p {
-    color: #666;
+    color: light-dark(#666, #8f979f);
     margin-bottom: 1.5rem;
   }
 }
@@ -51,7 +51,7 @@
 .table-container {
   max-height: 500px;
   overflow: auto;
-  border: 1px solid #e0e0e0;
+  border: 1px solid light-dark(#e0e0e0, #34393e);
   border-radius: 4px;
 
   table {
@@ -62,31 +62,31 @@
     td {
       padding: 12px;
       text-align: left;
-      border-bottom: 1px solid #e0e0e0;
+      border-bottom: 1px solid light-dark(#e0e0e0, #34393e);
       font-size: 14px;
     }
 
     th {
-      background-color: #f5f5f5;
+      background-color: light-dark(#f5f5f5, #26292c);
       position: sticky;
       top: 0;
       z-index: 10;
       font-weight: 500;
-      color: #424242;
+      color: light-dark(#424242, #adb3b9);
     }
 
     tr:hover {
-      background-color: #fafafa;
+      background-color: light-dark(#fafafa, #222528);
     }
   }
 }
 
 // Validation Styles
 tr.error-row {
-  background-color: #ffebee; // Light red
+  background-color: light-dark(#ffebee, #26292c); // Light red
 
   &:hover {
-    background-color: #ffcdd2;
+    background-color: light-dark(#ffcdd2, #4a1c21);
   }
 }
 
@@ -106,20 +106,20 @@ tr.error-row {
   align-items: center;
 
   &.has-errors {
-    background-color: #ffebee;
+    background-color: light-dark(#ffebee, #26292c);
     color: #c62828;
     border: 1px solid #ef9a9a;
   }
 
   &.valid {
-    background-color: #e8f5e9;
+    background-color: light-dark(#e8f5e9, #2a2e32);
     color: #2e7d32;
     border: 1px solid #a5d6a7;
   }
 }
 
 .unmapped-highlight {
-  background-color: #fff8e1; // Light amber
+  background-color: light-dark(#fff8e1, #4a3f1c); // Light amber
   border-left: 4px solid #ffc107;
 }
 

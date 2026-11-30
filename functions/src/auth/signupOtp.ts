@@ -1,3 +1,4 @@
+import { emailOfUsername } from './usernames.js';
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -345,13 +346,15 @@ export async function signupCodeRequired(): Promise<boolean> {
  */
 export const verifySignupOtp = onCall(async (request) => {
   if (isWarmUp(request)) return WARM;
-  const email = normalizeEmail(request.data?.email);
+  const asked = request.data?.purpose;
+  const purpose: EmailOtpPurpose = asked === 'link' || asked === 'reset' || asked === 'device' || asked === 'pin-reset' ? asked : 'signup';
+  // Forgot password after a username sign-in: the code went to the address on file,
+  // which the browser never had (specs/usernames-terms-dark-spec.md, U-D11).
+  const email = purpose === 'reset' && request.data?.username ? await emailOfUsername(request.data.username) : normalizeEmail(request.data?.email);
   const code = String(request.data?.code || '');
   if (!email || !code) {
     throw refuse('invalid-argument', 'code-wrong', "That code didn't work.");
   }
-  const asked = request.data?.purpose;
-  const purpose: EmailOtpPurpose = asked === 'link' || asked === 'reset' || asked === 'device' || asked === 'pin-reset' ? asked : 'signup';
   // A link code is for the signed-in account's own record (never a locked app account).
   if (purpose === 'link') await requireOwnRecord(request);
 

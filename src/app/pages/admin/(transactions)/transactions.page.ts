@@ -82,13 +82,13 @@ export const routeMeta: RouteMeta = {
     `,
     styles: [`
         .transactions-page { padding: 24px; }
-        table { background: #fff; }
+        table { background: light-dark(#fff, #1e2124); }
         .status { padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; text-transform: capitalize; }
-        .status-succeeded { background: #d1e7dd; color: #0f5132; }
-        .status-failed { background: #f8d7da; color: #842029; }
-        .status-refunded { background: #fff3cd; color: #664d03; }
-        .status-pending { background: #e2e3e5; color: #41464b; }
-        .status-test { background: #e7e0f5; color: #432874; margin-left: 6px; }
+        .status-succeeded { background: light-dark(#d1e7dd, #373c41); color: light-dark(#0f5132, #8de2ba); }
+        .status-failed { background: light-dark(#f8d7da, #4a1c20); color: #842029; }
+        .status-refunded { background: light-dark(#fff3cd, #4a3f1c); color: light-dark(#664d03, #e2cd8d); }
+        .status-pending { background: light-dark(#e2e3e5, #32363b); color: light-dark(#41464b, #a9b0b6); }
+        .status-test { background: light-dark(#e7e0f5, #2d3135); color: #432874; margin-left: 6px; }
     `],
 })
 export default class TransactionsPageComponent extends BaseComponent implements OnInit {

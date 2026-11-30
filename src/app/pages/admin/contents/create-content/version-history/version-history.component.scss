@@ -12,7 +12,7 @@
     align-items: center;
     justify-content: center;
     padding: 3rem 1rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     text-align: center;
     gap: 0.5rem;
 
@@ -28,7 +28,7 @@
 
 .empty-state {
     small {
-        color: #5c636a;
+        color: light-dark(#5c636a, #919aa1);
     }
 }
 
@@ -41,12 +41,12 @@
 
 .timeline-header {
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid #e9ecef;
+    border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
 
     h6 {
         margin: 0;
         font-size: 0.85rem;
-        color: #495057;
+        color: light-dark(#495057, #a1a8af);
         display: flex;
         align-items: center;
         gap: 0.4rem;
@@ -64,22 +64,22 @@
     gap: 0.6rem;
     padding: 0.65rem 1rem;
     cursor: pointer;
-    border-bottom: 1px solid #f1f3f5;
+    border-bottom: 1px solid light-dark(#f1f3f5, #272b2e);
     transition: background-color 0.15s;
 
     &:hover {
-        background-color: #f8f9fa;
+        background-color: light-dark(#f8f9fa, #232629);
     }
 
     &.selected {
-        background-color: #e8f4fd;
+        background-color: light-dark(#e8f4fd, #272b2e);
         border-left: 3px solid var(--arc-admin-accent);
         padding-left: calc(1rem - 3px);
     }
 }
 
 .version-badge {
-    background-color: #6c757d;
+    background-color: light-dark(#6c757d, #838c95);
     color: #fff;
     font-size: 0.65rem;
     font-weight: 600;
@@ -103,7 +103,7 @@
 .version-title {
     font-size: 0.8rem;
     font-weight: 500;
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -111,5 +111,5 @@
 
 .version-date {
     font-size: 0.7rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }

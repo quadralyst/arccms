@@ -815,7 +815,7 @@ export function usd(n: number): string {
     `,
     styles: [`
         .settings-section { max-width: 860px; }
-        h3 { font-size: 1.25rem; font-weight: 600; color: #212529; }
+        h3 { font-size: 1.25rem; font-weight: 600; color: light-dark(#212529, #c5c9cd); }
         h4 { font-size: 1rem; font-weight: 600; margin: 1.25rem 0 0.5rem; }
         .budget { max-width: 220px; }
         .price { width: 6.5rem; }
@@ -838,8 +838,8 @@ export function usd(n: number): string {
         .check.done > i { color: var(--bs-success); }
         .status-working { background: var(--bs-success); }
         .status-error { background: var(--bs-danger); }
-        .status-untested { background: var(--bs-info); color: #000; }
-        .status-nokey { background: var(--bs-warning); color: #000; }
+        .status-untested { background: var(--bs-info); color: light-dark(#000, #e3e6e8); }
+        .status-nokey { background: var(--bs-warning); color: light-dark(#000, #e3e6e8); }
         details summary { cursor: pointer; }
     `],
 })

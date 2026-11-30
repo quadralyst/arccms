@@ -33,15 +33,15 @@ import { TranslocoPipe } from '@jsverse/transloco';
     styles: [`
         :host { display: block; }
         .preview-label { display: block; font-size: .85rem; font-weight: 600; margin: 12px 0 6px; }
-        .search, .share { border: 1px solid #e1e8ed; border-radius: 10px; background: #fff; overflow: hidden; }
+        .search, .share { border: 1px solid light-dark(#e1e8ed, #2f3438); border-radius: 10px; background: light-dark(#fff, #1e2124); overflow: hidden; }
         .search { padding: 10px 12px; }
-        .search-url, .share-host { font-size: .7rem; color: #5c636a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .search-url, .share-host { font-size: .7rem; color: light-dark(#5c636a, #919aa1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .search-title { color: #1a0dab; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-        .search-text, .share-text { font-size: .78rem; color: #4d5156; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .search-text, .share-text { font-size: .78rem; color: light-dark(#4d5156, #a0a7ae); line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
         .share-image { display: block; width: 100%; height: 140px; object-fit: cover; }
-        .share-none { height: 80px; display: flex; align-items: center; justify-content: center; background: #f5f8fa; color: #5c636a; font-size: .78rem; }
+        .share-none { height: 80px; display: flex; align-items: center; justify-content: center; background: light-dark(#f5f8fa, #24272a); color: light-dark(#5c636a, #919aa1); font-size: .78rem; }
         .share-body { padding: 8px 12px 10px; }
-        .share-title { font-size: .875rem; font-weight: 600; color: #14171a; line-height: 1.3; overflow-wrap: anywhere; }
+        .share-title { font-size: .875rem; font-weight: 600; color: light-dark(#14171a, #d0d4d7); line-height: 1.3; overflow-wrap: anywhere; }
     `],
 })
 export class SharePreviewComponent {

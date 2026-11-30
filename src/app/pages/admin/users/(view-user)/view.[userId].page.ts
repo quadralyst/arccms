@@ -4,6 +4,7 @@
  * Component for displaying user details in read-only mode.
  */
 
+import { SIGN_IN_USERNAMES } from '../../../../core/sign-in/sign-in-strength';
 import { RouteMeta } from '@analogjs/router';
 import { SiteBrandService } from '../../../../core/brand/site-brand';
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, input, Output } from '@angular/core';
@@ -41,6 +42,15 @@ export const routeMeta: RouteMeta = {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class ViewUserComponent extends BaseComponent {
+    /** Usernames are on (src/custom/sign-in.ts): the record's is shown. */
+    readonly usernamesOn = SIGN_IN_USERNAMES.mode !== 'off';
+
+    /** When the terms version shown was accepted, as a date. */
+    termsAcceptedOn(): string {
+        const at = (this as unknown as { currentItem?: { termsAccepted?: { at?: { toDate?: () => Date; seconds?: number } } } }).currentItem?.termsAccepted?.at;
+        const date = typeof at?.toDate === 'function' ? at.toDate() : typeof at?.seconds === 'number' ? new Date(at.seconds * 1000) : null;
+        return date ? date.toLocaleDateString() : '';
+    }
     /** The site's name for the footer (core/brand/site-brand.ts). */
     readonly siteName = inject(SiteBrandService).name;
     @Output() close = new EventEmitter<void>();

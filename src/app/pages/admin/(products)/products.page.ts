@@ -302,35 +302,35 @@ export const routeMeta: RouteMeta = {
         :host { display: block; }
         .products-drawer-container { min-height: 100vh; background: transparent; }
         .products-page { padding: 24px; }
-        .tiers-section { border: 1px solid #e9ecef; border-radius: 8px; padding: 16px; margin-top: 8px; background: #fafbfc; }
+        .tiers-section { border: 1px solid light-dark(#e9ecef, #2c3034); border-radius: 8px; padding: 16px; margin-top: 8px; background: light-dark(#fafbfc, #212427); }
         .tier-row { align-items: center; }
-        table { background: #fff; }
+        table { background: light-dark(#fff, #1e2124); }
 
         /* Detail panel */
         .detail-drawer { width: 460px; max-width: 90vw; }
         .detail-panel { display: flex; flex-direction: column; height: 100%; }
-        .detail-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 20px 12px; border-bottom: 1px solid #e9ecef; }
+        .detail-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 20px 12px; border-bottom: 1px solid light-dark(#e9ecef, #2c3034); }
         .detail-header h5 { font-weight: 600; }
-        .status-badge { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 10px; font-size: 0.72rem; background: #e2e3e5; color: #41464b; }
-        .status-badge.on { background: #d1e7dd; color: #0f5132; }
+        .status-badge { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 10px; font-size: 0.72rem; background: light-dark(#e2e3e5, #32363b); color: light-dark(#41464b, #a9b0b6); }
+        .status-badge.on { background: light-dark(#d1e7dd, #373c41); color: light-dark(#0f5132, #8de2ba); }
         .detail-body { padding: 16px 20px; overflow-y: auto; flex: 1; }
-        .detail-body .desc { color: #495057; margin-bottom: 16px; }
-        .field { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid #f1f3f5; font-size: 0.875rem; }
-        .field .k { color: #6c757d; }
+        .detail-body .desc { color: light-dark(#495057, #a1a8af); margin-bottom: 16px; }
+        .field { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid light-dark(#f1f3f5, #272b2e); font-size: 0.875rem; }
+        .field .k { color: light-dark(#6c757d, #838c95); }
         .field .v { font-weight: 500; text-align: right; }
         .field .v.mono { font-family: monospace; font-size: 0.8rem; word-break: break-all; }
-        .field code { background: #eef; padding: 1px 6px; border-radius: 4px; }
-        .section-label { font-weight: 600; font-size: 0.8rem; text-transform: uppercase; color: #6c757d; margin: 18px 0 8px; }
+        .field code { background: light-dark(#eef, #25282b); padding: 1px 6px; border-radius: 4px; }
+        .section-label { font-weight: 600; font-size: 0.8rem; text-transform: uppercase; color: light-dark(#6c757d, #838c95); margin: 18px 0 8px; }
         .features { margin: 0; padding-left: 18px; font-size: 0.875rem; }
         .tiers-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-        .tiers-table th, .tiers-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #f1f3f5; }
-        .tiers-table th { color: #6c757d; font-weight: 600; }
+        .tiers-table th, .tiers-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid light-dark(#f1f3f5, #272b2e); }
+        .tiers-table th { color: light-dark(#6c757d, #838c95); font-weight: 600; }
         .link-cell { min-width: 160px; }
         .gen-btn { font-size: 0.75rem; line-height: 1.6; min-height: 30px; padding: 0 10px; }
         .btn-inner { display: inline-flex; align-items: center; }
         .link-row { display: flex; align-items: center; gap: 2px; }
-        .link-input { width: 110px; font-size: 0.72rem; font-family: monospace; border: 1px solid #e9ecef; border-radius: 4px; padding: 3px 6px; background: #f8f9fa; }
-        .detail-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #e9ecef; }
+        .link-input { width: 110px; font-size: 0.72rem; font-family: monospace; border: 1px solid light-dark(#e9ecef, #2c3034); border-radius: 4px; padding: 3px 6px; background: light-dark(#f8f9fa, #232629); }
+        .detail-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid light-dark(#e9ecef, #2c3034); }
     `],
 })
 export default class ProductsPageComponent extends BaseComponent implements OnInit {

@@ -167,8 +167,8 @@ export function clock(seconds: number): string {
             gap: 0.75rem;
             padding: 1rem 1.25rem;
             border-radius: 14px;
-            background: var(--bs-body-bg, #fff);
-            color: var(--bs-body-color, #212529);
+            background: var(--bs-body-bg, light-dark(#fff, #1e2124));
+            color: var(--bs-body-color, light-dark(#212529, #c5c9cd));
             box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
         }
         @media (max-width: 575px) {
@@ -189,15 +189,15 @@ export function clock(seconds: number): string {
         .fb-rec-time { font-variant-numeric: tabular-nums; font-size: 0.875rem; }
         @keyframes fb-pulse { 50% { opacity: 0.3; } }
         .fb-shot { display: flex; gap: 0.75rem; align-items: center; font-size: 0.85rem; }
-        .fb-shot-wait { width: 88px; height: 64px; display: grid; place-items: center; border: 1px dashed var(--bs-border-color, #dee2e6); border-radius: 6px; }
-        .fb-shot img { width: 88px; max-height: 120px; object-fit: cover; object-position: top; border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 6px; }
-        .fb-shot div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; color: var(--bs-secondary-color, #6c757d); }
+        .fb-shot-wait { width: 88px; height: 64px; display: grid; place-items: center; border: 1px dashed var(--bs-border-color, light-dark(#dee2e6, #33383c)); border-radius: 6px; }
+        .fb-shot img { width: 88px; max-height: 120px; object-fit: cover; object-position: top; border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); border-radius: 6px; }
+        .fb-shot div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .fb-note { font-size: 0.85rem; margin: 0; }
         .fb-thanks { margin: 0.5rem 0 0.75rem; font-size: 0.95rem; }
         .fb-thanks i { color: #198754; margin-right: 0.375rem; }
         /* Its own look, whatever a site stylesheet does to footer elements. */
         .fb-actions { display: flex; justify-content: flex-end; gap: 0.5rem; background: none; color: inherit; padding: 0; text-align: right; }
-        .fb-version { margin: 0; font-size: 0.75rem; color: var(--bs-secondary-color, #6c757d); user-select: all; }
+        .fb-version { margin: 0; font-size: 0.75rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); user-select: all; }
     `],
 })
 export class FeedbackComponent {

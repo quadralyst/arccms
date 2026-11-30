@@ -106,47 +106,47 @@ export interface SearchBoxResult extends SearchResult {
         .arc-search__field {
             display: flex; align-items: center; gap: 8px;
             height: 36px; padding: 0 10px;
-            border: 1px solid #e0e0e0; border-radius: 8px; background: #fff;
+            border: 1px solid light-dark(#e0e0e0, #34393e); border-radius: 8px; background: light-dark(#fff, #1e2124);
             transition: border-color .15s, box-shadow .15s;
         }
         .arc-search__field:focus-within { border-color: #0066cc; box-shadow: 0 0 0 3px rgba(0, 102, 204, .12); }
-        .arc-search__icon { color: #6b7280; font-size: 13px; flex-shrink: 0; }
+        .arc-search__icon { color: light-dark(#6b7280, #828b94); font-size: 13px; flex-shrink: 0; }
         .arc-search__input {
             flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
-            font: inherit; font-size: 14px; color: #1a1a1a;
+            font: inherit; font-size: 14px; color: light-dark(#1a1a1a, #ced2d5);
         }
         .arc-search__input::-webkit-search-cancel-button { display: none; }
-        .arc-search__spinner { color: #6b7280; font-size: 12px; }
+        .arc-search__spinner { color: light-dark(#6b7280, #828b94); font-size: 12px; }
         .arc-search__kbd {
-            font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: #6e6e73;
-            background: #f1f3f5; border: 1px solid #e0e0e0; border-radius: 4px; padding: 3px 5px;
+            font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: light-dark(#6e6e73, #868f98);
+            background: light-dark(#f1f3f5, #272b2e); border: 1px solid light-dark(#e0e0e0, #34393e); border-radius: 4px; padding: 3px 5px;
         }
-        .arc-search__clear { border: 0; background: transparent; color: #6b7280; cursor: pointer; padding: 0 2px; }
-        .arc-search__clear:hover { color: #1a1a1a; }
+        .arc-search__clear { border: 0; background: transparent; color: light-dark(#6b7280, #828b94); cursor: pointer; padding: 0 2px; }
+        .arc-search__clear:hover { color: light-dark(#1a1a1a, #ced2d5); }
         .arc-search__panel {
             position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 1000;
             min-width: 320px; max-height: 420px; overflow-y: auto;
-            background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+            background: light-dark(#fff, #1e2124); border: 1px solid light-dark(#e5e7eb, #2f3337); border-radius: 10px;
             box-shadow: 0 12px 32px rgba(0, 0, 0, .12);
         }
         .arc-search__list { list-style: none; margin: 0; padding: 6px; }
         .arc-search__item { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
-        .arc-search__item.is-active { background: #f1f5ff; }
-        .arc-search__title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 500; color: #1a1a1a; }
+        .arc-search__item.is-active { background: light-dark(#f1f5ff, #23272a); }
+        .arc-search__title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 500; color: light-dark(#1a1a1a, #ced2d5); }
         .arc-search__title > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .arc-search__badge {
-            flex-shrink: 0; font-size: 11px; font-weight: 600; color: #495057;
-            background: #f1f3f5; border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+            flex-shrink: 0; font-size: 11px; font-weight: 600; color: light-dark(#495057, #a1a8af);
+            background: light-dark(#f1f3f5, #272b2e); border-radius: 999px; padding: 2px 8px; white-space: nowrap;
         }
-        .arc-search__snippet { margin-top: 2px; font-size: 12.5px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .arc-search__snippet { margin-top: 2px; font-size: 12.5px; color: light-dark(#6e6e73, #868f98); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .arc-search mark { background: transparent; color: #0066cc; font-weight: 700; padding: 0; }
-        .arc-search__note, .arc-search__empty { margin: 0; padding: 10px 14px; font-size: 13px; color: #6e6e73; }
-        .arc-search__note { border-bottom: 1px solid #f1f3f5; }
+        .arc-search__note, .arc-search__empty { margin: 0; padding: 10px 14px; font-size: 13px; color: light-dark(#6e6e73, #868f98); }
+        .arc-search__note { border-bottom: 1px solid light-dark(#f1f3f5, #272b2e); }
         .arc-search__all {
-            display: block; width: 100%; border: 0; border-top: 1px solid #f1f3f5; background: transparent;
+            display: block; width: 100%; border: 0; border-top: 1px solid light-dark(#f1f3f5, #272b2e); background: transparent;
             padding: 10px; font: inherit; font-size: 13px; color: #0066cc; cursor: pointer; text-align: center;
         }
-        .arc-search__all:hover { background: #f8f9fb; }
+        .arc-search__all:hover { background: light-dark(#f8f9fb, #222628); }
     `],
 })
 export class SearchBoxComponent implements OnInit, OnDestroy {

@@ -10,6 +10,7 @@ import { appleIconAsset, resolvePwaConfig, resolvePwaIcon } from './src/app/core
 import { CUSTOM_PWA } from './src/custom/pwa';
 import { resolveFeatures } from './src/app/core/features/feature-registry';
 import { CUSTOM_FEATURES } from './src/custom/features';
+import { THEME_START_SCRIPT } from './src/app/core/theme/theme';
 import { resolveFixedSignIn, resolvePinStrength, resolveSignInStrength } from './src/shared/utils/sign-in-strength';
 import { CUSTOM_SIGN_IN } from './src/custom/sign-in';
 import { resolveOwnAccount } from './src/shared/utils/own-account';
@@ -98,6 +99,19 @@ function clientOnly(plugins: Plugin[]): Plugin[] {
       }),
     };
   });
+}
+
+/**
+ * Dark mode (docs/features/dark-mode.html): the look this browser kept, set on <html> before the
+ * first paint, so a dark page never flashes white while the app loads. Only while the
+ * `dark-mode` feature is on; without it the page stays light and nothing is added.
+ */
+function themeStart(): Plugin {
+  return {
+    name: 'arc-theme-start',
+    transformIndexHtml: () =>
+      features.has('dark-mode') ? [{ tag: 'script', children: THEME_START_SCRIPT, injectTo: 'head-prepend' }] : [],
+  };
 }
 
 /** The iPhone home screen icon and name (other browsers read the manifest). */
@@ -203,6 +217,8 @@ export default defineConfig(async ({ mode }) => {
       // Browser build only: Analog also builds the server bundle with these plugins,
       // and the PWA plugin skips the service worker when it last saw a server build.
       appleLinks(),
+      // The kept light or dark look before the first paint, while dark mode is on.
+      themeStart(),
       // The tab's text before the app starts: the app's name, never Arc CMS's (withAppTitle).
       appTitle(CUSTOM_BRAND.name),
       // Asks for the sign-in page's stylesheet as /signup opens (scripts/vite-sign-in-sheet.ts).

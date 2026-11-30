@@ -37,7 +37,7 @@
 
     i {
         font-size: 0.85rem;
-        color: #5c636a;
+        color: light-dark(#5c636a, #919aa1);
         margin: 0;
     }
 
@@ -84,8 +84,8 @@
     justify-content: center;
     width: 100%;
     aspect-ratio: 3 / 4;
-    background: #fff;
-    border: 1px solid #dee2e6;
+    background: light-dark(#fff, #1e2124);
+    border: 1px solid light-dark(#dee2e6, #33383c);
     border-radius: 4px;
     overflow: hidden;
 
@@ -98,13 +98,13 @@
     i {
         font-size: 2rem;
         margin: 0;
-        color: #ced4da;
+        color: light-dark(#ced4da, #3d4248);
     }
 }
 
 .pdf-choose .pdf-card-sheet {
     border-style: dashed;
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
 
     i {
         color: var(--arc-admin-accent, #2563eb);
@@ -138,14 +138,14 @@
 
 .pdf-card-meta {
     font-size: 0.75rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .pdf-tab-status {
     display: flex;
     justify-content: center;
     padding: 1rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
     font-size: 0.9rem;
 }
 

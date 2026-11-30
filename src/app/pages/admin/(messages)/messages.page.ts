@@ -106,7 +106,7 @@ import { isSitePath } from '../../../../shared/utils/site-path';
         </div>
     `,
     styles: [`
-        .msg-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, #6c757d); }
+        .msg-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .msg-empty i { font-size: 2rem; margin-bottom: 0.75rem; }
         .msg-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
         .msg-item {
@@ -114,9 +114,9 @@ import { isSitePath } from '../../../../shared/utils/site-path';
             flex-direction: column;
             gap: 0.5rem;
             padding: 1rem;
-            border: 1px solid var(--bs-border-color, #dee2e6);
+            border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c));
             border-radius: 12px;
-            background: var(--bs-body-bg, #fff);
+            background: var(--bs-body-bg, light-dark(#fff, #1e2124));
         }
         .msg-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
         .msg-meta a { font-size: 0.875rem; }

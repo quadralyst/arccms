@@ -38,13 +38,13 @@ export const routeMeta: RouteMeta = {
       align-items: center;
       justify-content: center;
       min-height: 100vh;
-      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      background: linear-gradient(135deg, light-dark(#f5f7fa, #24272a) 0%, #c3cfe2 100%);
     }
     
     .not-found-content {
       text-align: center;
       padding: 40px;
-      background: white;
+      background: light-dark(white, #1e2124);
       border-radius: 16px;
       box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
       max-width: 400px;
@@ -53,7 +53,7 @@ export const routeMeta: RouteMeta = {
     .error-code {
       font-size: 120px;
       font-weight: 700;
-      color: #1a1a2e;
+      color: light-dark(#1a1a2e, #c6cace);
       margin: 0;
       line-height: 1;
     }
@@ -61,7 +61,7 @@ export const routeMeta: RouteMeta = {
     .error-message {
       font-size: 24px;
       margin: 10px 0;
-      color: #333;
+      color: light-dark(#333, #b9bec3);
     }
     
     .text-danger {
@@ -69,7 +69,7 @@ export const routeMeta: RouteMeta = {
     }
     
     .error-description {
-      color: #666;
+      color: light-dark(#666, #8f979f);
       margin-bottom: 30px;
     }
     

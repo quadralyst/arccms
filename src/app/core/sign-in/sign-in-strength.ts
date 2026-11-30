@@ -5,9 +5,12 @@
  * the same choices from functions/src/sign-in.gen.ts, which scripts/arc-features.mjs writes.
  */
 import { CUSTOM_SIGN_IN } from '../../../custom/sign-in';
-import { resolveFixedSignIn, resolveSignInStrength, type FixedSignIn, type SignInStrength } from '../../../shared/utils/sign-in-strength';
+import { resolveFixedSignIn, resolveSignInStrength, resolveUsernames, type FixedSignIn, type SignInStrength, type UsernameChoice } from '../../../shared/utils/sign-in-strength';
 
 export const SIGN_IN_STRENGTH: SignInStrength = resolveSignInStrength(CUSTOM_SIGN_IN);
 
 /** The sign-in choices the app fixed; `null` where the admin chooses in Settings, User Settings. */
 export const SIGN_IN_FIXED: FixedSignIn = resolveFixedSignIn(CUSTOM_SIGN_IN);
+
+/** Whether people have usernames and sign in with them, and the app's reserved names (src/custom/sign-in.ts). */
+export const SIGN_IN_USERNAMES: UsernameChoice = resolveUsernames(CUSTOM_SIGN_IN);

@@ -122,7 +122,7 @@ import type { TranslationKey } from '../../../../../core/i18n/translation-keys';
             cursor: pointer;
         }
         .gmail-limit {
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
         }
     `],
 })

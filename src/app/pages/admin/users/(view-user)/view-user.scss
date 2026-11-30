@@ -13,14 +13,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid light-dark(#f0f0f0, #292d30);
 }
 
 .close-btn {
     background: transparent;
     border: none;
     font-size: 1.2rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     cursor: pointer;
     transition: all 0.2s;
 }
@@ -36,7 +36,7 @@
 .detail-row {
     margin-bottom: 20px;
     padding-bottom: 12px;
-    border-bottom: 1px solid #f8f9fa;
+    border-bottom: 1px solid light-dark(#f8f9fa, #232629);
 }
 
 .detail-row:last-child {
@@ -47,20 +47,20 @@
     display: block;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 4px;
 }
 
 .not-verified {
-    color: #8a5a00; /* the warning colour, dark enough to read: 5.6:1 on white */
+    color: light-dark(#8a5a00, #e2c58d); /* the warning colour, dark enough to read: 5.6:1 on light-dark(white, #1e2124) */
 }
 
 .detail-value {
     margin: 0;
     font-size: 0.95rem;
-    color: #1f2937;
+    color: light-dark(#1f2937, #a4b4cc);
 }
 
 .detail-value a {
@@ -79,24 +79,24 @@
 }
 
 .btn-light {
-    background-color: #f8f9fa;
-    border: 1px solid #ced4da;
+    background-color: light-dark(#f8f9fa, #232629);
+    border: 1px solid light-dark(#ced4da, #3d4248);
     padding: 8px 14px;
     border-radius: 8px;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
     font-weight: 500;
     font-size: 0.85rem;
     transition: all 0.2s;
 }
 
 .btn-light:hover {
-    background-color: #e9ecef;
+    background-color: light-dark(#e9ecef, #2c3034);
 }
 
 .copyright {
     text-align: center;
     font-size: 0.75rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
     margin-top: auto;
     padding-top: 20px;
 }

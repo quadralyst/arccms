@@ -61,10 +61,10 @@ const RESEND_GAP = 60;
     `,
     styles: [`
         .fresh-code-to { margin: 0 0 16px; }
-        .test-code { display: flex; gap: 8px; align-items: baseline; margin: 12px auto 0; border: 1px dashed #adb5bd; border-radius: 8px; background: #f8f9fa; padding: 6px 12px; }
-        .test-code-note { margin: 12px 0 0; font-size: 0.875rem; color: #6c757d; text-align: center; }
+        .test-code { display: flex; gap: 8px; align-items: baseline; margin: 12px auto 0; border: 1px dashed light-dark(#adb5bd, #535a61); border-radius: 8px; background: light-dark(#f8f9fa, #232629); padding: 6px 12px; }
+        .test-code-note { margin: 12px 0 0; font-size: 0.875rem; color: light-dark(#6c757d, #838c95); text-align: center; }
         .fresh-code-error { margin: 12px 0 0; }
-        .fresh-code-resend { margin-top: 12px; text-align: center; font-size: 0.875rem; color: #6c757d; min-height: 31px; }
+        .fresh-code-resend { margin-top: 12px; text-align: center; font-size: 0.875rem; color: light-dark(#6c757d, #838c95); min-height: 31px; }
     `],
 })
 export class FreshCodeDialogComponent {

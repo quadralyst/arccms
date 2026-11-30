@@ -1,7 +1,7 @@
 /* Explains how fields reach a send, since the connection (form → contact →
    template tag) spans three screens. */
 .fields-note {
-    background: #f1f5f9;
+    background: light-dark(#f1f5f9, #26292c);
     border-left: 3px solid #94a3b8;
     border-radius: 4px;
     padding: 10px 14px;
@@ -11,12 +11,12 @@
 
     i {
         margin-right: 6px;
-        color: #64748b;
+        color: light-dark(#64748b, #808a93);
     }
 }
 
 code {
-    background: #eef2f7;
+    background: light-dark(#eef2f7, #272b2e);
     padding: 1px 5px;
     border-radius: 3px;
     font-size: 12px;

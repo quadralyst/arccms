@@ -216,7 +216,7 @@ describe('the task list', () => {
         const table = page.slice(start, page.indexOf('</table>', start));
         const words = (when: ArcTask['when']) => 'every' in when
             ? (when.every === 1 ? 'Every minute' : `Every ${when.every} minutes`)
-            : 'hourly' in when ? 'Every hour, on the hour' : `Daily, ${when.daily}`;
+            : 'hourly' in when ? 'Every hour, on the hour' : 'daily' in when ? `Daily, ${when.daily}` : `Weekly, ${when.weekly.day} ${when.weekly.at}`;
         const documented = [...table.matchAll(/<tr><td>([^<]+)<\/td><td><code>(\w+)<\/code><\/td>/g)].map((m) => `${m[2]}: ${m[1]}`).sort();
         const code = [...CORE_TASKS, ...Object.values(FEATURES).flat()].map((t) => `${t.name}: ${words(t.when)}`).sort();
         expect(documented).toEqual(code);

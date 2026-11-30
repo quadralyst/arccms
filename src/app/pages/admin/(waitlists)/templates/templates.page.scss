@@ -33,7 +33,7 @@
 
     .subtitle {
         margin: 4px 0 0;
-        color: #666;
+        color: light-dark(#666, #8f979f);
         font-size: 14px;
     }
 }
@@ -43,16 +43,16 @@
     height: 40px;
     border: none;
     border-radius: 8px;
-    background: #f1f3f5;
-    color: #666;
+    background: light-dark(#f1f3f5, #272b2e);
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &:hover {
-        background: #e9ecef;
-        color: #333;
+        background: light-dark(#e9ecef, #2c3034);
+        color: light-dark(#333, #b9bec3);
     }
 }
 
@@ -61,7 +61,7 @@
     display: flex;
     gap: 8px;
     margin-bottom: 24px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid light-dark(#eee, #2b2e32);
     padding-bottom: 8px;
 }
 
@@ -73,15 +73,15 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #666;
+    color: light-dark(#666, #8f979f);
     font-size: 14px;
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s;
 
     &:hover {
-        background: #f1f3f5;
-        color: #333;
+        background: light-dark(#f1f3f5, #272b2e);
+        color: light-dark(#333, #b9bec3);
     }
 
     &.active {
@@ -96,7 +96,7 @@
 
 /* Template Editor */
 .template-editor {
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     padding: 24px;
@@ -134,7 +134,7 @@
         margin-bottom: 8px;
         font-size: 14px;
         font-weight: 500;
-        color: #333;
+        color: light-dark(#333, #b9bec3);
     }
 
     .required {
@@ -146,7 +146,7 @@
     select {
         width: 100%;
         padding: 10px 12px;
-        border: 1px solid #ddd;
+        border: 1px solid light-dark(#ddd, #373c40);
         border-radius: 8px;
         font-size: 14px;
         transition: border-color 0.2s;
@@ -187,16 +187,16 @@
     width: auto !important;
     padding: 6px 10px !important;
     font-size: 12px !important;
-    border: 1px solid #d1d5db !important;
+    border: 1px solid light-dark(#d1d5db, #3c4146) !important;
     border-radius: 6px !important;
-    background-color: #f9fafb;
-    color: #374151;
+    background-color: light-dark(#f9fafb, #222528);
+    color: light-dark(#374151, #aab4c5);
     cursor: pointer;
     font-family: 'Monaco', 'Consolas', monospace;
 
     &:hover {
-        border-color: #9ca3af !important;
-        background-color: #f3f4f6;
+        border-color: light-dark(#9ca3af, #5e666e) !important;
+        background-color: light-dark(#f3f4f6, #26292d);
     }
 
     &:focus {
@@ -217,16 +217,16 @@
     align-items: center;
     gap: 6px;
     padding: 6px 12px;
-    border: 1px solid #ddd;
+    border: 1px solid light-dark(#ddd, #373c40);
     border-radius: 6px;
-    background: white;
-    color: #666;
+    background: light-dark(white, #1e2124);
+    color: light-dark(#666, #8f979f);
     font-size: 12px;
     cursor: pointer;
 
     &:hover {
-        background: #f9fafb;
-        color: #333;
+        background: light-dark(#f9fafb, #222528);
+        color: light-dark(#333, #b9bec3);
     }
 }
 
@@ -248,14 +248,14 @@
 .placeholders-section {
     margin-top: 24px;
     padding: 16px;
-    background: #f9fafb;
+    background: light-dark(#f9fafb, #222528);
     border-radius: 8px;
 
     h4 {
         margin: 0 0 12px;
         font-size: 14px;
         font-weight: 600;
-        color: #333;
+        color: light-dark(#333, #b9bec3);
     }
 }
 
@@ -266,11 +266,11 @@
 }
 
 .placeholder {
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     padding: 6px 12px;
     border-radius: 4px;
     font-size: 12px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid light-dark(#e5e7eb, #2f3337);
     font-family: 'Monaco', 'Consolas', monospace;
 }
 
@@ -284,7 +284,7 @@
 
     .placeholder-label {
         font-size: 0.75rem;
-        color: #6b7280;
+        color: light-dark(#6b7280, #828b94);
     }
 }
 
@@ -317,7 +317,7 @@
     gap: 12px;
     margin-top: 24px;
     padding-top: 24px;
-    border-top: 1px solid #eee;
+    border-top: 1px solid light-dark(#eee, #2b2e32);
 }
 
 .btn {
@@ -344,7 +344,7 @@
         }
 
         &:disabled {
-            background: #ccc;
+            background: light-dark(#ccc, #43494e);
             cursor: not-allowed;
             transform: none;
             box-shadow: none;
@@ -352,11 +352,11 @@
     }
 
     &.btn-secondary {
-        background: #f1f3f5;
-        color: #333;
+        background: light-dark(#f1f3f5, #272b2e);
+        color: light-dark(#333, #b9bec3);
 
         &:hover {
-            background: #e9ecef;
+            background: light-dark(#e9ecef, #2c3034);
         }
     }
 }
@@ -369,7 +369,7 @@
     .spinner {
         width: 40px;
         height: 40px;
-        border: 3px solid #f1f3f5;
+        border: 3px solid light-dark(#f1f3f5, #272b2e);
         border-top-color: var(--arc-admin-accent);
         border-radius: 50%;
         margin: 0 auto 16px;
@@ -377,7 +377,7 @@
     }
 
     p {
-        color: #666;
+        color: light-dark(#666, #8f979f);
     }
 }
 
@@ -389,7 +389,7 @@
 
 /* Broadcast Section */
 .broadcast-section {
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     padding: 24px;
@@ -405,13 +405,13 @@
         margin: 0;
         font-size: 18px;
         font-weight: 600;
-        color: #333;
+        color: light-dark(#333, #b9bec3);
     }
 }
 
 .broadcast-section {
     position: relative; // Establish relative positioning for overlay
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     padding: 24px;
@@ -429,7 +429,7 @@
     left: 0;
     right: 0;
     min-height: 100%; // Ensure it covers at least the full height
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     z-index: 100;
     border-radius: 12px;
     padding: 24px;
@@ -471,30 +471,30 @@
     td {
         padding: 14px 16px;
         text-align: left;
-        border-bottom: 1px solid #eee;
+        border-bottom: 1px solid light-dark(#eee, #2b2e32);
     }
 
     th {
         font-weight: 600;
-        color: #666;
-        background: #f9fafb;
+        color: light-dark(#666, #8f979f);
+        background: light-dark(#f9fafb, #222528);
     }
 
     tr:hover td {
-        background: #f9fafb;
+        background: light-dark(#f9fafb, #222528);
     }
 
     .subject-cell {
         .subject {
             display: block;
             font-weight: 500;
-            color: #333;
+            color: light-dark(#333, #b9bec3);
         }
 
         .preview-text {
             display: block;
             font-size: 12px;
-            color: #666;
+            color: light-dark(#666, #8f979f);
             margin-top: 4px;
         }
     }
@@ -509,23 +509,23 @@
     font-weight: 500;
 
     &.status-sent {
-        background: #d1fae5;
-        color: #047857;
+        background: light-dark(#d1fae5, #1c4a32);
+        color: light-dark(#047857, #8de2ca);
     }
 
     &.status-sending {
-        background: #fef3c7;
+        background: light-dark(#fef3c7, #4a411c);
         color: #b45309;
     }
 
     &.status-failed {
-        background: #fee2e2;
+        background: light-dark(#fee2e2, #4a1c1c);
         color: #dc2626;
     }
 
     &.status-draft {
-        background: #e5e7eb;
-        color: #6b7280;
+        background: light-dark(#e5e7eb, #2f3337);
+        color: light-dark(#6b7280, #828b94);
     }
 }
 
@@ -533,23 +533,23 @@
 .empty-state {
     text-align: center;
     padding: 60px 20px;
-    color: #666;
+    color: light-dark(#666, #8f979f);
 
     .fa-bullhorn {
         font-size: 48px;
-        color: #d1d5db;
+        color: light-dark(#d1d5db, #3c4146);
         margin-bottom: 16px;
     }
 
     h4 {
         margin: 0 0 8px;
         font-size: 18px;
-        color: #333;
+        color: light-dark(#333, #b9bec3);
     }
 
     p {
         margin: 0 0 24px;
-        color: #666;
+        color: light-dark(#666, #8f979f);
     }
 }
 
@@ -602,12 +602,12 @@
     h3 {
         font-size: 1.5rem;
         font-weight: 600;
-        color: #374151;
+        color: light-dark(#374151, #aab4c5);
         margin: 0 0 12px;
     }
 
     p {
-        color: #6b7280;
+        color: light-dark(#6b7280, #828b94);
         margin: 0 0 24px;
         line-height: 1.6;
     }
@@ -623,9 +623,9 @@
     align-items: center;
     justify-content: center;
     min-height: 400px;
-    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    background: linear-gradient(135deg, light-dark(#f8f9fa, #232629) 0%, light-dark(#e9ecef, #2c3034) 100%);
     border-radius: 12px;
-    border: 2px dashed #dee2e6;
+    border: 2px dashed light-dark(#dee2e6, #33383c);
 }
 
 .template-disabled-state .disabled-content {
@@ -635,7 +635,7 @@
 
     .disabled-icon {
         font-size: 4rem;
-        color: #6c757d;
+        color: light-dark(#6c757d, #838c95);
         margin-bottom: 24px;
         opacity: 0.7;
     }
@@ -643,12 +643,12 @@
     h3 {
         font-size: 1.5rem;
         font-weight: 600;
-        color: #495057;
+        color: light-dark(#495057, #a1a8af);
         margin: 0 0 12px;
     }
 
     p {
-        color: #6c757d;
+        color: light-dark(#6c757d, #838c95);
         margin: 0 0 24px;
         line-height: 1.6;
     }
@@ -657,12 +657,12 @@
 /* Outline Button Style */
 .btn.btn-outline {
     background: transparent;
-    border: 1px solid #6c757d;
-    color: #495057;
+    border: 1px solid light-dark(#6c757d, #838c95);
+    color: light-dark(#495057, #a1a8af);
 
     &:hover {
-        background: #f1f3f5;
-        border-color: #495057;
+        background: light-dark(#f1f3f5, #272b2e);
+        border-color: light-dark(#495057, #a1a8af);
     }
 
     i {
@@ -912,12 +912,12 @@
 
     h3 {
         font-size: 18px;
-        color: #1f2937;
+        color: light-dark(#1f2937, #a4b4cc);
         margin: 0 0 10px;
     }
 
     p {
-        color: #64748b;
+        color: light-dark(#64748b, #808a93);
         font-size: 14px;
         line-height: 1.6;
         margin: 0 0 20px;

@@ -9,7 +9,7 @@
  */
 
 import { RouteMeta } from '@analogjs/router';
-import { ChangeDetectionStrategy, Component, Injector, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { BaseComponent } from '../../../../shared/components/base/base.component';
@@ -34,6 +34,10 @@ import { ZonePickerComponent } from '../../../../shared/components/zone-picker/z
 import { readStoredSignInSettings, UserSettingService } from '../../admin/(settings)/user-setting/user-setting.service';
 import { emailPinOn } from '../../admin/(settings)/user-setting/user-setting.model';
 import { OWN_ACCOUNT } from '../../../core/sign-in/own-account';
+import { SIGN_IN_USERNAMES } from '../../../core/sign-in/sign-in-strength';
+import { UsernameInputComponent } from '../../../../shared/components/username-input/username-input.component';
+import { ThemeService } from '../../../core/theme/theme.service';
+import { readAppearance } from '../../../core/theme/theme';
 
 /** The fresh code's purpose for deleting your own account (functions/src/auth/freshCode.ts). */
 export const DELETE_ACCOUNT_PURPOSE = 'delete-account';
@@ -46,7 +50,7 @@ export const routeMeta: RouteMeta = {
 @Component({
   selector: 'arc-profile',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslocoPipe, SignInMethodsComponent, ZonePickerComponent],
+  imports: [ReactiveFormsModule, TranslocoPipe, SignInMethodsComponent, ZonePickerComponent, UsernameInputComponent],
   templateUrl: './profile.page.html',
   styleUrls: ['./profile.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +62,16 @@ export default class ProfileComponent extends BaseComponent {
   private signIn = inject(SignInService);
   /** The person's own time zone, kept on this device (docs/app/clock-and-zones.html). */
   zones = inject(ArcZones);
+
+  /** Light, dark or the device's, while the app has dark mode. */
+  theme = inject(ThemeService);
+  /** Usernames are on (src/custom/sign-in.ts), and may be left empty while optional. */
+  readonly usernamesOn = SIGN_IN_USERNAMES.mode !== 'off';
+  readonly usernameOptional = SIGN_IN_USERNAMES.mode === 'optional';
+  isEditingUsername = signal(false);
+  isSavingUsername = signal(false);
+  usernameDraft = signal('');
+  private usernameBox = viewChild<UsernameInputComponent>('usernameBox');
 
   // Section editing states
   isEditingName = signal(false);
@@ -150,6 +164,34 @@ export default class ProfileComponent extends BaseComponent {
       () => this.settingsReady.set(true),
     );
     if (!this.settingsReady()) setTimeout(() => this.settingsReady.set(true), 5000);
+  }
+
+  editUsername(): void {
+    this.usernameDraft.set(this.currentUser()?.username ?? '');
+    this.isEditingUsername.set(true);
+  }
+
+  /** Save the username: the same check as sign-up, then the record is read again. */
+  async saveUsername(): Promise<void> {
+    const box = this.usernameBox();
+    if (!box || this.isSavingUsername()) return;
+    if (!(await box.ready())) return;
+    this.clearMessages();
+    this.isSavingUsername.set(true);
+    try {
+      await this.signIn.setUsername(box.name());
+      await this.authStore.refreshCurrentUser();
+      this.isEditingUsername.set(false);
+      this.successMsg.set(() => this.t('member.profile.username_saved'));
+    } catch (err) {
+      this.errorMsg.set(readSignInError(err).say);
+    } finally {
+      this.isSavingUsername.set(false);
+    }
+  }
+
+  chooseAppearance(value: string): void {
+    void this.theme.choose(readAppearance(value));
   }
 
   getInitials(name: string): string {

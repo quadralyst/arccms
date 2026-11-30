@@ -16,14 +16,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid light-dark(#f0f0f0, #292d30);
 }
 
 .close-btn {
   background: transparent;
   border: none;
   font-size: 1.2rem;
-  color: #6c757d;
+  color: light-dark(#6c757d, #838c95);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -36,7 +36,7 @@
   font-size: 1rem;
   font-weight: 600;
   margin-bottom: 20px;
-  color: #1f2937;
+  color: light-dark(#1f2937, #a4b4cc);
 }
 
 .form-group {
@@ -47,7 +47,7 @@
   font-size: 0.85rem;
   font-weight: 500;
   margin-bottom: 8px;
-  color: #4b5563;
+  color: light-dark(#4b5563, #9ba3aa);
   display: block;
 }
 
@@ -63,17 +63,17 @@
   font-size: 0.85rem;
   font-weight: 400;
   line-height: 1.5;
-  color: #495057;
-  background-color: #fff;
+  color: light-dark(#495057, #a1a8af);
+  background-color: light-dark(#fff, #1e2124);
   background-clip: padding-box;
-  border: 1px solid #ced4da;
+  border: 1px solid light-dark(#ced4da, #3d4248);
   border-radius: 0.375rem;
   transition: all 0.2s;
 }
 
 .form-control:focus {
-  color: #495057;
-  background-color: #fff;
+  color: light-dark(#495057, #a1a8af);
+  background-color: light-dark(#fff, #1e2124);
   border-color: var(--arc-admin-accent);
   outline: 0;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--arc-admin-accent) 25%, transparent);
@@ -90,13 +90,13 @@
   font-size: 0.85rem;
   font-weight: 400;
   line-height: 1.5;
-  color: #495057;
-  background-color: #fff;
+  color: light-dark(#495057, #a1a8af);
+  background-color: light-dark(#fff, #1e2124);
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 16px 12px;
-  border: 1px solid #ced4da;
+  border: 1px solid light-dark(#ced4da, #3d4248);
   border-radius: 0.375rem;
   appearance: none;
   transition: all 0.2s;
@@ -126,18 +126,18 @@
 }
 
 .btn-secondary {
-  background-color: #f8f9fa;
-  border: 1px solid #ced4da;
+  background-color: light-dark(#f8f9fa, #232629);
+  border: 1px solid light-dark(#ced4da, #3d4248);
   padding: 8px 14px;
   border-radius: 8px;
-  color: #495057;
+  color: light-dark(#495057, #a1a8af);
   font-weight: 500;
   font-size: 0.85rem;
   transition: all 0.2s;
 }
 
 .btn-secondary:hover {
-  background-color: #e9ecef;
+  background-color: light-dark(#e9ecef, #2c3034);
 }
 
 .btn-outline-primary {
@@ -159,13 +159,13 @@
 .copyright {
   text-align: center;
   font-size: 0.75rem;
-  color: #5c636a;
+  color: light-dark(#5c636a, #919aa1);
   margin-top: 20px;
 }
 
 .input-group-text {
   font-size: 0.85rem;
-  color: #6c757d;
+  color: light-dark(#6c757d, #838c95);
 }
 
 .input-group {
@@ -183,15 +183,15 @@
 hr {
   border: 0;
   height: 1px;
-  background: #333;
-  background-image: linear-gradient(to right, #ccc, #333, #ccc);
+  background: light-dark(#333, #b9bec3);
+  background-image: linear-gradient(to right, light-dark(#ccc, #43494e), light-dark(#333, #b9bec3), light-dark(#ccc, #43494e));
   margin: 20px 0;
 }
 
 /* Field Group Styles */
 .field-group {
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
+  background: light-dark(#f8f9fa, #232629);
+  border: 1px solid light-dark(#e9ecef, #2c3034);
   border-radius: 8px;
   padding: 15px;
   margin-bottom: 15px;
@@ -204,7 +204,7 @@ hr {
   margin-bottom: 15px;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #4b5563;
+  color: light-dark(#4b5563, #9ba3aa);
 }
 
 .btn-remove-field {
@@ -218,7 +218,7 @@ hr {
 }
 
 .btn-remove-field:hover {
-  background-color: #fef2f2;
+  background-color: light-dark(#fef2f2, #23272a);
 }
 
 /* The switch's track size, for on/off switches only: radios stay circles and
@@ -243,7 +243,7 @@ hr {
     display: flex;
     gap: 0.25rem;
     flex-wrap: wrap;
-    border-bottom: 1px solid #dee2e6;
+    border-bottom: 1px solid light-dark(#dee2e6, #33383c);
     padding-bottom: 0.5rem;
     margin-bottom: 1rem;
 }
@@ -255,20 +255,20 @@ hr {
     padding: 0.25rem 0.75rem;
     font-size: 0.8125rem;
     font-weight: 500;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
 
     &:hover {
-        background-color: #f8f9fa;
-        color: #212529;
+        background-color: light-dark(#f8f9fa, #232629);
+        color: light-dark(#212529, #c5c9cd);
     }
 
     &.active {
-        background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
-        border-color: color-mix(in srgb, var(--arc-admin-accent) 36%, #fff);
+        background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
+        border-color: color-mix(in srgb, var(--arc-admin-accent) 36%, light-dark(#fff, #1e2124));
         color: var(--arc-admin-accent);
     }
 }
@@ -279,6 +279,6 @@ hr {
     letter-spacing: 0.02em;
     padding: 0.05rem 0.3rem;
     border-radius: 0.75rem;
-    background-color: #e9ecef;
-    color: #6c757d;
+    background-color: light-dark(#e9ecef, #2c3034);
+    color: light-dark(#6c757d, #838c95);
 }

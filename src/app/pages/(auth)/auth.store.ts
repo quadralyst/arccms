@@ -265,7 +265,7 @@ export const AuthState = signalStore(
                                 // The server writes the record, with the site's default role and
                                 // the `arccms_uid` claim (docs/app/account-contract.html), so the token
                                 // carries the claim when sign-up completes. Then read the record.
-                                createRecordWithRetry(() => signIn().createAccountRecord(form.name))
+                                createRecordWithRetry(() => signIn().createAccountRecord(form.name, form.username ? { username: form.username } : {}))
                                     .then(async (result) => {
                                         if (result.outcome === 'ok') {
                                             await this.refreshCurrentUser();

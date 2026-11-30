@@ -364,6 +364,7 @@ describe('SignupComponent', () => {
                 phone: () => '+919876543210',
                 phonePurpose: () => purpose,
                 emailPurpose: () => 'signup',
+                signInBy: signal<'email' | 'username'>('email'),
                 functions: {},
                 otpVerified: false,
                 otpError: standInText(),
@@ -633,6 +634,7 @@ describe('SignupComponent', () => {
                 phone: () => '+919876543210',
                 phonePurpose: () => purpose,
                 emailPurpose: () => 'signup',
+                signInBy: signal<'email' | 'username'>('email'),
                 otpError: standInText(),
                 otpNotice: standInText(),
                 sentCodes: new SentCodes(),
@@ -721,6 +723,7 @@ describe('SignupComponent', () => {
             const c: Record<string, any> = {
                 ...emailCtx({}),
                 emailPurpose: () => 'reset',
+                signInBy: signal<'email' | 'username'>('email'),
                 signIn: { requestPasswordReset: vi.fn().mockResolvedValue({ sent: true, status: 'pending', ...reply }) },
             };
             c['codeKey'] = () => (SignupComponent.prototype as any).codeKey.call(c);
@@ -955,6 +958,7 @@ describe('SignupComponent', () => {
                 errorMessage: standInText(),
                 otpVerified: true, // should be reset to false by checkEmail
                 emailPurpose: { set: vi.fn() },
+                signInBy: signal<'email' | 'username'>('email'),
                 emailStatus: vi.fn().mockResolvedValue({ status: status ?? (emailExists ? 'registered' : 'new') }),
                 sentCodes: new SentCodes(),
                 settings: () => ({ isSignupEnabled: true, defaultRole: 'user' }),
@@ -1041,6 +1045,9 @@ describe('SignupComponent', () => {
                 authStore: { currentUser: () => ({ uid: 'u1', role }), isAdmin: () => isAdmin },
                 toastService: { success: vi.fn() },
                 shouldOfferPin: () => false,
+                // Usernames are off in core, and no terms version is set: no continue step.
+                settings: () => null,
+                currentStep: () => 'login',
                 router: {
                     url,
                     parseUrl: (u: string) => ({ queryParams: Object.fromEntries(new URL(u, 'http://site.test').searchParams) }),
@@ -1189,6 +1196,7 @@ describe('SignupComponent', () => {
                 errorMessage: standInText(),
                 otpVerified: false,
                 emailPurpose: { set: vi.fn() },
+                signInBy: signal<'email' | 'username'>('email'),
                 emailStatus: vi.fn().mockResolvedValue({ status: account['status'] ?? 'registered', checked: { code: { sent: true } }, account }),
                 sentCodes: new SentCodes(),
                 settings: () => ({ isSignupEnabled: true, defaultRole: 'user' }),
@@ -1304,7 +1312,7 @@ describe('SignupComponent', () => {
         });
 
         it('Forgot password is Forgot PIN for an account offered a PIN', async () => {
-            const c = { email: 'asha@example.com', working: () => false, offerPin: () => true, forgotPin: vi.fn(), emailPurpose: { set: vi.fn() } };
+            const c = { email: 'asha@example.com', working: () => false, offerPin: () => true, forgotPin: vi.fn(), emailPurpose: { set: vi.fn() }, signInBy: () => 'email' };
             await proto.forgotPassword.call(c);
             expect(c.forgotPin).toHaveBeenCalled();
             expect(c.emailPurpose.set).not.toHaveBeenCalled();

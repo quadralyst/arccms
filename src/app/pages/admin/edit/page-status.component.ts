@@ -15,14 +15,14 @@ import { EDIT_STATE_KEYS, type EditState } from './edit-state';
     template: `<span class="badge-state" [class]="'badge-state state-' + state()" [class.dark]="dark()" role="status" data-testid="edit-state">{{ key() | transloco }}</span>`,
     styles: [`
         :host { display: inline-flex; min-width: 0; }
-        .badge-state { font-size: .8rem; padding: 2px 10px; border-radius: 999px; white-space: nowrap; background: #eef0f2; color: #495057; }
-        .state-published { background: #e3f4e8; color: #1e6b34; }
-        .state-changes, .state-never { background: #fff3cd; color: #6b4e00; }
-        .state-not_saved { background: #f8d7da; color: #842029; }
-        .state-publishing { background: #e7f0ff; color: #084298; }
-        .dark { font-size: 13px; padding: 1px 8px; background: #4b5563; color: #fff; }
+        .badge-state { font-size: .8rem; padding: 2px 10px; border-radius: 999px; white-space: nowrap; background: light-dark(#eef0f2, #292d30); color: light-dark(#495057, #a1a8af); }
+        .state-published { background: light-dark(#e3f4e8, #2c3034); color: light-dark(#1e6b34, #8fe0a6); }
+        .state-changes, .state-never { background: light-dark(#fff3cd, #4a3f1c); color: light-dark(#6b4e00, #e2cb8d); }
+        .state-not_saved { background: light-dark(#f8d7da, #4a1c20); color: #842029; }
+        .state-publishing { background: light-dark(#e7f0ff, #1c2d4a); color: #084298; }
+        .dark { font-size: 13px; padding: 1px 8px; background: light-dark(#4b5563, #9ba3aa); color: #fff; }
         .dark.state-published { background: #15803d; }
-        .dark.state-changes, .dark.state-never { background: #fbbf24; color: #1f2937; }
+        .dark.state-changes, .dark.state-never { background: #fbbf24; color: light-dark(#1f2937, #a4b4cc); }
         .dark.state-not_saved { background: #b91c1c; }
         .dark.state-publishing { background: #1d4ed8; }
     `],
@@ -52,7 +52,7 @@ export class EditStateComponent {
         }
     `,
     styles: [`
-        :host { display: block; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
+        :host { display: block; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); }
         .status-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: .9rem; }
         .status-label { font-size: .85rem; font-weight: 600; }
     `],

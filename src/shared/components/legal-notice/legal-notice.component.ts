@@ -24,7 +24,7 @@ import { LocalizationService } from '../../../app/core/services/localization.ser
     `,
     styles: [`
         .legal-notice {
-            font-size: var(--arc-notice-font-size, 0.8rem); color: var(--arc-sign-in-muted-color, #6c757d);
+            font-size: var(--arc-notice-font-size, 0.8rem); color: var(--arc-sign-in-muted-color, light-dark(#6c757d, #838c95));
             margin: 0.75rem 0 0; line-height: var(--arc-notice-line-height, 1.4); text-align: center;
         }
         .legal-notice a { color: var(--arc-notice-link-color, inherit); text-decoration: var(--arc-notice-link-decoration, underline); }

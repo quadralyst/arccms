@@ -42,9 +42,9 @@ import { lastKnownPoweredBy, rememberPoweredBy } from './powered-by-last-known';
             text-align: center;
             padding: 8px 16px;
             font-size: 0.75rem;
-            color: #6e6e73;
-            background: #f5f5f7;
-            border-top: 1px solid #e8e8ed;
+            color: light-dark(#6e6e73, #868f98);
+            background: light-dark(#f5f5f7, #25282b);
+            border-top: 1px solid light-dark(#e8e8ed, #2d3135);
         }
 
         .arc-powered-by a {

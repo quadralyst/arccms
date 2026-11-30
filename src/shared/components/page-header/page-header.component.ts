@@ -72,24 +72,24 @@ import { isOn } from '../../../app/core/features/features';
             width: 36px;
             height: 36px;
             border-radius: 8px;
-            border: 1px solid #e0e0e0;
-            background: #fff;
-            color: #495057;
+            border: 1px solid light-dark(#e0e0e0, #34393e);
+            background: light-dark(#fff, #1e2124);
+            color: light-dark(#495057, #a1a8af);
             cursor: pointer;
             transition: all 0.2s;
         }
-        .back-btn:hover { background: #f1f3f5; color: #1a1a1a; }
+        .back-btn:hover { background: light-dark(#f1f3f5, #272b2e); color: light-dark(#1a1a1a, #ced2d5); }
         .titles { min-width: 0; }
         .titles h1 {
             margin: 0;
             font-size: 28px;
             font-weight: 600;
-            color: #1a1a1a;
+            color: light-dark(#1a1a1a, #ced2d5);
             line-height: 1.2;
         }
         .subtitle {
             margin: 4px 0 0;
-            color: #666;
+            color: light-dark(#666, #8f979f);
             font-size: 14px;
         }
         .actions {
@@ -109,7 +109,7 @@ import { isOn } from '../../../app/core/features/features';
             align-items: center;
             margin-inline-start: 4px;
             padding-inline-start: 8px;
-            border-inline-start: 1px solid #e9ecef;
+            border-inline-start: 1px solid light-dark(#e9ecef, #2c3034);
         }
         .actions:only-child .bell-slot,
         .bell-slot:only-child {

@@ -5,8 +5,8 @@
  * SIGN_IN_FIXED are generated from that file by scripts/arc-features.mjs before
  * every build and test run.
  */
-import { SIGN_IN_FIXED, SIGN_IN_PIN_STRENGTH, SIGN_IN_STRENGTH } from './sign-in.gen.js';
-import type { FixedSignIn, SignInStrength } from './shared/sign-in-strength.js';
+import { SIGN_IN_FIXED, SIGN_IN_PIN_STRENGTH, SIGN_IN_STRENGTH, SIGN_IN_USERNAMES } from './sign-in.gen.js';
+import type { FixedSignIn, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';
 
 export function signInStrength(): SignInStrength {
     return SIGN_IN_STRENGTH;
@@ -20,4 +20,9 @@ export function pinStrength(): SignInStrength {
 /** The sign-in choices the app fixed; `null` where the admin's setting decides. */
 export function fixedSignIn(): FixedSignIn {
     return SIGN_IN_FIXED;
+}
+
+/** Whether this app has usernames, and the reserved names it added (specs/usernames-terms-dark-spec.md). */
+export function usernameChoice(): UsernameChoice {
+    return SIGN_IN_USERNAMES;
 }

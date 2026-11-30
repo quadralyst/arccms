@@ -9,7 +9,7 @@
  * sets it. When the email engine sends nothing (email off, no provider), the page
  * falls back to Firebase's reset email.
  */
-import { onCall } from 'firebase-functions/v2/https';
+import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { owner } from '../init.js';
 import { computeEmailHash } from '../email-core/unsubscribeToken.js';
@@ -23,6 +23,8 @@ import { AUTH_OWNER } from '../users/authOwner.js';
 import { APP_MANAGED, isLockedAppAccount } from '../users/lockedAppAccount.js';
 import { HOST_ACCOUNT, keepsPassword } from './emailPinRules.js';
 import { emailForLog } from './logSafe.js';
+import { emailOfUsername } from './usernames.js';
+import { maskEmail } from '../shared/username-rule.js';
 
 /** What someone whose account signs in with a PIN is told on Forgot password. */
 export const PIN_ACCOUNT = 'This account signs in with a PIN. Use Forgot PIN to choose a new one.';
@@ -82,14 +84,32 @@ export async function resetTarget(email: string): Promise<ResetTarget> {
  * (`testCode`) only when an admin turned on "Show password reset codes on
  * screen"; otherwise it is in Email Logs (`testCodeInLogs`).
  */
+/**
+ * The address a reset is for: the `email` sent, or, after a username sign-in, the address
+ * on file for `username` (never sent back; the reply says where the code went as
+ * `to: a•••@example.com`). An unknown username reads as no account.
+ */
+async function resetAddress(request: CallableRequest): Promise<{ email: string; byUsername: boolean }> {
+    const data = request.data as Record<string, unknown> | undefined;
+    if (data?.['username']) {
+        // Counted with the first step's username checks, so this is no wider a way to test names.
+        await consumeRateLimit(`username-account-ip-${callerKey(request)}`, 100, HOUR, 'Too many attempts. Please try again later.');
+        const email = await emailOfUsername(data['username']);
+        if (!email) throw refuse('not-found', 'no-username-account', "We couldn't find that username.");
+        return { email, byUsername: true };
+    }
+    return { email: normalizeEmailAddress(data?.['email']), byUsername: false };
+}
+
 export const requestPasswordReset = onCall(async (request) => {
     if (isWarmUp(request)) return WARM;
-    const email = normalizeEmailAddress(request.data?.email);
+    const { email, byUsername } = await resetAddress(request);
+    const to = byUsername ? { to: maskEmail(email) } : {};
     // A reset code is only ever sent to an address that passed resetTarget below.
     const asked = await emailCodeAskedAgain(email, 'reset');
     if (asked) {
         const test = (await resetCodesShown()) ? { testMode: true, testCode: asked.code } : {};
-        return { sent: true, status: 'pending', ...test, alreadySent: true, wait: asked.wait };
+        return { sent: true, status: 'pending', ...test, ...to, alreadySent: true, wait: asked.wait };
     }
     const callerLimit = `reset-otp-ip-${callerKey(request)}`;
     const addressLimit = `reset-otp-${computeEmailHash(email)}`;
@@ -99,7 +119,9 @@ export const requestPasswordReset = onCall(async (request) => {
     try {
         const reply = await issueEmailOtp(email, 'reset', { name: target.name, language: requestedLanguage(request.data) });
         if (!reply.sent) await Promise.all([releaseRateLimit(callerLimit), releaseRateLimit(addressLimit)]);
-        return reply;
+        // Firebase's own reset email needs the address in the browser: never for a username.
+        if (byUsername && !reply.sent) throw refuse('failed-precondition', 'reset-email-off', "We can't send a reset code right now. Sign in with your email instead.");
+        return { ...reply, ...to };
     } catch (err) {
         await Promise.all([releaseRateLimit(callerLimit), releaseRateLimit(addressLimit)]);
         throw err;
@@ -116,7 +138,7 @@ export const requestPasswordReset = onCall(async (request) => {
  */
 export const resetPassword = onCall(async (request) => {
     if (isWarmUp(request)) return WARM;
-    const email = normalizeEmailAddress(request.data?.email);
+    const { email } = await resetAddress(request);
     const password = typeof request.data?.password === 'string' ? request.data.password : '';
     if (!password) throw refuse('invalid-argument', 'password-required', 'Please enter your password.');
     const expired = () => refuse('failed-precondition', 'code-expired', 'That code has expired. Please ask for a new one.');

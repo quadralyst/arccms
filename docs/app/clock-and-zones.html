@@ -106,6 +106,9 @@ export const CUSTOM_CLOCK: CustomClock = {
     <h2 id="site-zone">The site zone and published pages</h2>
     <p>The publish functions write dates into your pages, the cards of a list and a page's published and updated dates, in the site zone (<code>functions/src/shared/time-zone.ts</code>), and the browser shows the same when it renders a page itself. An article published at 00:30 in Zurich shows that day. A site set up before the time zone existed uses UTC until an admin sets one: Settings, Languages says so and offers the admin's own zone in one click. Pages published before the change keep their dates until they are published again.</p>
 
+    <h2 id="scheduled-tasks">Scheduled tasks on the site's clock</h2>
+    <p>A daily or weekly task of your app runs by the site zone when it says <code>zone: 'site'</code>, such as <code>{ daily: '00:05', zone: 'site' }</code> for just after the site's midnight, summer time included (see <a href="custom-space.html#scheduled-tasks">Scheduled tasks</a>). Without it, tasks run in UTC.</p>
+
     <h2 id="testing">Testing a wrong clock</h2>
     <ul>
       <li><strong>By hand</strong>, on a deployed site: set the device's clock a few minutes ahead, open the app, and <code>&lt;arc-clock&gt;</code> shows the warning; set it back and show the page again, and the warning goes.</li>

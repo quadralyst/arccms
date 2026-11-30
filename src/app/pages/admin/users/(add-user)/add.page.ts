@@ -8,6 +8,9 @@
  * keeps its own password.
  */
 
+import { viewChild } from '@angular/core';
+import { SIGN_IN_USERNAMES } from '../../../../core/sign-in/sign-in-strength';
+import { UsernameInputComponent } from '../../../../../shared/components/username-input/username-input.component';
 import { RouteMeta } from '@analogjs/router';
 import { SiteBrandService } from '../../../../core/brand/site-brand';
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, input, Output, signal } from '@angular/core';
@@ -33,12 +36,16 @@ export const routeMeta: RouteMeta = {
 @Component({
     selector: 'arc-add-user',
     standalone: true,
-    imports: [ReactiveFormsModule, TranslocoPipe],
+    imports: [ReactiveFormsModule, TranslocoPipe, UsernameInputComponent],
     templateUrl: './add-user.html',
     styleUrl: './add-user.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class AddUserComponent extends BaseComponent {
+    /** Usernames are on (src/custom/sign-in.ts): an optional one for the new account. */
+    readonly usernamesOn = SIGN_IN_USERNAMES.mode !== 'off';
+    readonly username = signal('');
+    private addUsername = viewChild<UsernameInputComponent>('addUsername');
     /** The site's name for the footer (core/brand/site-brand.ts). */
     readonly siteName = inject(SiteBrandService).name;
     @Output() close = new EventEmitter<void>();
@@ -135,12 +142,16 @@ export default class AddUserComponent extends BaseComponent {
 
     private async create(): Promise<void> {
         const { name, email, password, role } = this.addForm.value;
+        const box = this.addUsername();
+        if (box && !(await box.ready())) return;
+        const username = box?.name() ?? '';
         this.saving.set(true);
         try {
             const res = await arcCallable<
-                { name: string; email: string; password: string; role: string },
+                { name: string; email: string; password: string; role: string; username?: string },
                 { id: string; uid: string; reusedAccount: boolean }
-            >(this.functions, 'adminCreateUser')({ name, email, password, role: role || 'user' });
+            >(this.functions, 'adminCreateUser')({ name, email, password, role: role || 'user', ...(username ? { username } : {}) });
+            this.username.set('');
             this.toastService.success(this.t(res.data.reusedAccount ? 'admin.users.created_reused' : 'admin.users.created'));
             this.addForm.reset();
             this.close.emit();

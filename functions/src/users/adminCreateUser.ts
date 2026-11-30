@@ -18,6 +18,8 @@
  * a verified one (`keepsOwnPassword: true`): another app's user in a shared sign-in
  * pool must never lose their password or sessions to an Arc CMS admin.
  */
+import { checkedUsername, claimUsernameInTx, usernamesOn } from '../auth/usernames.js';
+import { cleanUsername } from '../shared/username-rule.js';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { Timestamp } from 'firebase-admin/firestore';
 import { db, owner } from '../init.js';
@@ -108,6 +110,9 @@ export const adminCreateUser = onCall(async (request) => {
     if (isBlank(input.email)) throw new HttpsError('invalid-argument', 'A valid email address is required.');
     const existing = await db.collection('users').where('email', '==', input.email).limit(1).get();
     if (!existing.empty) throw new HttpsError('already-exists', 'An ArcCMS user with this email already exists.');
+    // An optional username (specs/usernames-terms-dark-spec.md): checked before any sign-in
+    // is made, claimed with the record. Left empty, the person chooses one when asked.
+    const username = usernamesOn() && cleanUsername(request.data?.username) ? checkedUsername(request.data?.username) : '';
 
     let uid: string;
     // An account that already existed (never deleted when the record goes).
@@ -151,7 +156,7 @@ export const adminCreateUser = onCall(async (request) => {
     const ref = db.collection('users').doc();
     const now = Timestamp.now();
     try {
-        await ref.set({
+        const record = {
             id: ref.id,
             uid,
             name: input.name,
@@ -166,7 +171,15 @@ export const adminCreateUser = onCall(async (request) => {
             modifiedBy: request.auth!.uid,
             createdAt: now,
             modifiedAt: now,
-        });
+        };
+        if (username) {
+            await db.runTransaction(async (tx) => {
+                const claimed = await claimUsernameInTx(tx, username, ref.id, uid);
+                tx.set(ref, { ...record, ...claimed });
+            });
+        } else {
+            await ref.set(record);
+        }
     } catch (err) {
         // Never leave a sign-in account behind that no record points to.
         if (!existingAccount) await owner.deleteUser(uid).catch(() => undefined);

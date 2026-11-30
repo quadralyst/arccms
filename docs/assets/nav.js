@@ -113,6 +113,7 @@ window.ARC_DOCS_NAV = [
       { path: "features/entitlements.html", title: "Premium entitlements" },
       { path: "features/users-and-roles.html", title: "Users and roles" },
       { path: "features/pwa.html", title: "Installable app (PWA)" },
+      { path: "features/dark-mode.html", title: "Dark mode" },
       { path: "features/ai.html", title: "AI" },
       { path: "features/merchant-payments.html", title: "Merchant payments" },
       { path: "features/contact.html", title: "Contact form" },

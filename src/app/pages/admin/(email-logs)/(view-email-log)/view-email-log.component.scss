@@ -5,7 +5,7 @@
 .header {
     margin-bottom: 16px;
     padding-bottom: 12px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid light-dark(#eee, #2b2e32);
 }
 
 // Status badges
@@ -19,34 +19,34 @@
 }
 
 .badge-success {
-    background-color: #d4edda;
-    color: #155724;
+    background-color: light-dark(#d4edda, #1e4828);
+    color: light-dark(#155724, #8de2a0);
 }
 
 .badge-info {
-    background-color: #d1ecf1;
-    color: #0c5460;
+    background-color: light-dark(#d1ecf1, #1c434a);
+    color: light-dark(#0c5460, #8dd6e2);
 }
 
 .badge-danger {
-    background-color: #f8d7da;
-    color: #721c24;
+    background-color: light-dark(#f8d7da, #4a1c20);
+    color: light-dark(#721c24, #e28d95);
 }
 
 .badge-secondary {
-    background-color: #e2e3e5;
-    color: #383d41;
+    background-color: light-dark(#e2e3e5, #32363b);
+    color: light-dark(#383d41, #b1b7bd);
 }
 
 .type-label {
     font-size: 0.85rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .provider-chip {
     display: inline-block;
     padding: 2px 8px;
-    background: #e9ecef;
+    background: light-dark(#e9ecef, #2c3034);
     border-radius: 4px;
     font-size: 0.75rem;
     font-weight: 600;
@@ -56,7 +56,7 @@
 .section {
     margin-bottom: 20px;
     padding-bottom: 16px;
-    border-bottom: 1px solid #f1f3f5;
+    border-bottom: 1px solid light-dark(#f1f3f5, #272b2e);
 
     &:last-child {
         border-bottom: none;
@@ -67,7 +67,7 @@
     font-size: 0.9rem;
     font-weight: 600;
     margin-bottom: 10px;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
 
 }
 
@@ -84,12 +84,12 @@
     cursor: pointer;
 
     &:hover {
-        color: #212529;
+        color: light-dark(#212529, #c5c9cd);
     }
 }
 
 .unmapped-label {
-    color: #856404;
+    color: light-dark(#856404, #e2cd8d);
 }
 
 .toggle-icon {
@@ -110,7 +110,7 @@
         top: 8px;
         bottom: 8px;
         width: 2px;
-        background: #dee2e6;
+        background: light-dark(#dee2e6, #33383c);
     }
 }
 
@@ -133,12 +133,12 @@
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    border: 2px solid white;
+    border: 2px solid light-dark(white, #1e2124);
     z-index: 1;
 }
 
 .dot-created {
-    background: #6c757d;
+    background: light-dark(#6c757d, #838c95);
 }
 
 .dot-sent {
@@ -166,24 +166,24 @@
 .subject-line {
     font-size: 0.9rem;
     padding: 8px 12px;
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
     border-radius: 6px;
 }
 
 .email-preview-empty {
     padding: 16px;
-    border: 1px dashed #dee2e6;
+    border: 1px dashed light-dark(#dee2e6, #33383c);
     border-radius: 8px;
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
 }
 
 .email-preview {
     display: block;
     width: 100%;
     height: 400px;
-    border: 1px solid #dee2e6;
+    border: 1px solid light-dark(#dee2e6, #33383c);
     border-radius: 8px;
-    background: white;
+    background: light-dark(white, #1e2124);
 }
 
 // Metadata grid
@@ -201,20 +201,20 @@
 
 .meta-label {
     font-weight: 600;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
     min-width: 100px;
     flex-shrink: 0;
 }
 
 .meta-value {
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
     word-break: break-word;
 }
 
 // Error box
 .error-box {
     padding: 12px;
-    background: #fff3cd;
+    background: light-dark(#fff3cd, #4a3f1c);
     border: 1px solid #ffc107;
     border-radius: 6px;
     font-size: 0.85rem;
@@ -225,7 +225,7 @@
 // Details pre
 .details-pre {
     padding: 12px;
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
     border-radius: 6px;
     font-size: 0.8rem;
     max-height: 200px;
@@ -249,14 +249,14 @@
 .tag-chip {
     display: inline-block;
     padding: 2px 10px;
-    background: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
+    background: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
     color: var(--arc-admin-accent);
     border-radius: 12px;
     font-size: 0.75rem;
     font-family: monospace;
 
     &.unmapped {
-        background: #fff3cd;
-        color: #856404;
+        background: light-dark(#fff3cd, #4a3f1c);
+        color: light-dark(#856404, #e2cd8d);
     }
 }

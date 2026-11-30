@@ -36,6 +36,7 @@ import { emitAppEvent } from '../email-core/appEvents.js';
 import { arccmsOwnsAuthAccount } from './authOwner.js';
 import { clearArcClaims } from './claims.js';
 import { phoneHash } from '../auth/phoneNumber.js';
+import { freeUsername } from '../auth/usernameLookup.js';
 
 const PHONE_INDEX = 'phone_index';
 const AUTH_PINS = 'auth_pins';
@@ -153,6 +154,11 @@ export const onUserDeleted = onDocumentDeleted(
                     await Promise.all(snap.docs.map((d) => d.ref.delete()));
                 }));
             }
+        }
+
+        // 3b. The username, free for someone else (specs/usernames-terms-dark-spec.md).
+        if (deletedData.usernameLower) {
+            tasks.push(step('username', () => freeUsername(docId, deletedData)));
         }
 
         // 4. Everything stored under the record: subcollections, and the Storage folders.

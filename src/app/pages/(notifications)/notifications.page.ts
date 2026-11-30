@@ -37,23 +37,23 @@ interface PrefRow { key: string; label: string; description: string; email: bool
            because the same component also renders in the user shell, outside .arc-admin. */
         .page-container { padding: 24px; max-width: 1400px; margin: 0 auto; }
 
-        .notif-list { background: #fff; border: 1px solid #e9ecef; border-radius: 8px; overflow: hidden; }
+        .notif-list { background: light-dark(#fff, #1e2124); border: 1px solid light-dark(#e9ecef, #2c3034); border-radius: 8px; overflow: hidden; }
         .notif-row {
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
             gap: 16px;
             padding: 16px 20px;
-            border-bottom: 1px solid #f1f3f5;
+            border-bottom: 1px solid light-dark(#f1f3f5, #272b2e);
         }
         .notif-row:last-child { border-bottom: none; }
-        .notif-row.unread { background: color-mix(in srgb, var(--arc-admin-accent) 7%, #fff); }
+        .notif-row.unread { background: color-mix(in srgb, var(--arc-admin-accent) 7%, light-dark(#fff, #1e2124)); }
         .notif-main { min-width: 0; }
-        .notif-title { font-weight: 500; color: #1a1a1a; margin-bottom: 2px; }
+        .notif-title { font-weight: 500; color: light-dark(#1a1a1a, #ced2d5); margin-bottom: 2px; }
         .notif-row.unread .notif-title { font-weight: 600; }
-        .notif-body-text { color: #6c757d; font-size: 14px; line-height: 1.4; }
+        .notif-body-text { color: light-dark(#6c757d, #838c95); font-size: 14px; line-height: 1.4; }
         .notif-link { display: inline-block; margin-top: 6px; font-size: 14px; }
-        .notif-empty { text-align: center; color: #868e96; padding: 48px 20px; }
+        .notif-empty { text-align: center; color: light-dark(#868e96, #6f7982); padding: 48px 20px; }
     `],
 })
 export default class NotificationsPageComponent implements OnInit {

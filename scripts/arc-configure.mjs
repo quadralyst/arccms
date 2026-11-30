@@ -418,7 +418,7 @@ export const arcInstall: Record<string, ArcInstallConfig> = ${body};
  * they back deploy-time params, and the Firebase CLI refuses a non-interactive
  * deploy when a param has no value in a dotenv file, default or not. ARC_HOSTING_SITE is written only
  * when set (its default comes from the project id at run time), and so are
- * ARC_STORAGE_BUCKET and ARC_STORAGE_PREFIX.
+ * ARC_STORAGE_BUCKET, ARC_STORAGE_PREFIX and ARC_WEB_API_KEY.
  */
 export function updateFunctionsEnv(existing, config) {
     const wanted = {
@@ -432,6 +432,9 @@ export function updateFunctionsEnv(existing, config) {
         // install's bucket and upload folder too. Written only when set.
         ARC_STORAGE_BUCKET: config.storageBucket,
         ARC_STORAGE_PREFIX: config.storagePrefix,
+        // The web API key, a public identifier: username sign-in checks passwords on the
+        // server with it (functions/src/auth/usernames.ts). Written only when known.
+        ARC_WEB_API_KEY: config.firebaseConfig?.apiKey,
     };
     const lines = (existing ?? '').split('\n').filter((line) => {
         const key = /^\s*([A-Z0-9_]+)\s*=/.exec(line)?.[1];

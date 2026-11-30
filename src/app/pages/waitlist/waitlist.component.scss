@@ -52,7 +52,7 @@
 
 .loading p {
     margin-top: 1rem;
-    color: #6b7280;
+    color: light-dark(#6b7280, #828b94);
 }
 
 .error p {
@@ -87,5 +87,5 @@
 }
 
 .form-notice {
-    color: #067647;
+    color: light-dark(#067647, #8de2be);
 }

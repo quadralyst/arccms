@@ -36,13 +36,13 @@ import { SiteBrandService } from '../../core/brand/site-brand';
         </nav>
     `,
     styles: [`
-        .public-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 12px 24px; border-bottom: 1px solid #dee2e6; background: #fff; }
-        .brand { font-weight: 700; font-size: 1.1rem; color: #212529; text-decoration: none; }
+        .public-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 12px 24px; border-bottom: 1px solid light-dark(#dee2e6, #33383c); background: light-dark(#fff, #1e2124); }
+        .brand { font-weight: 700; font-size: 1.1rem; color: light-dark(#212529, #c5c9cd); text-decoration: none; }
         .links { display: flex; gap: 16px; flex: 1; }
-        .links a { color: #495057; text-decoration: none; padding: 4px 2px; border-bottom: 2px solid transparent; }
+        .links a { color: light-dark(#495057, #a1a8af); text-decoration: none; padding: 4px 2px; border-bottom: 2px solid transparent; }
         .links a.active { color: #0d6efd; border-bottom-color: #0d6efd; }
         .auth { display: flex; align-items: center; gap: 12px; min-width: 0; }
-        .email { font-size: 0.85rem; color: #6c757d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .email { font-size: 0.85rem; color: light-dark(#6c757d, #838c95); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     `],
 })
 export class PublicNavComponent {

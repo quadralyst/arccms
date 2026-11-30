@@ -6,8 +6,8 @@
 
 /* Top Bar - matches pattern from other admin pages */
 .top-bar {
-    background-color: white;
-    border-bottom: 1px solid #e9ecef;
+    background-color: light-dark(white, #1e2124);
+    border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
     padding: 10px 20px;
 }
 
@@ -17,9 +17,9 @@
     align-items: center;
     gap: 1rem;
     padding: 0.75rem 1rem;
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
     border-radius: 8px;
-    border: 1px solid #e9ecef;
+    border: 1px solid light-dark(#e9ecef, #2c3034);
 
     p {
         font-size: 0.9rem;
@@ -51,7 +51,7 @@
         font-size: 1.05rem;
         font-weight: 600;
         margin: 0;
-        color: #495057;
+        color: light-dark(#495057, #a1a8af);
     }
 
     a {
@@ -68,12 +68,12 @@
 
 /* Metric Cards */
 .metric-card {
-    background: white;
+    background: light-dark(white, #1e2124);
     border-radius: 12px;
     padding: 1rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     height: 100%;
-    border: 1px solid #e9ecef;
+    border: 1px solid light-dark(#e9ecef, #2c3034);
     transition: box-shadow 0.2s ease;
 
     &:hover {
@@ -98,17 +98,17 @@
     font-size: 1.1rem;
     flex-shrink: 0;
 
-    &.blue { background: color-mix(in srgb, var(--arc-admin-accent) 15%, #fff); color: var(--arc-admin-accent); }
-    &.green { background: #e8f5e9; color: #4CAF50; }
-    &.navy { background: color-mix(in srgb, var(--arc-admin-accent-dark) 10%, #fff); color: var(--arc-admin-accent-dark); }
-    &.orange { background: #fff3e0; color: #FF9800; }
-    &.red { background: #ffebee; color: #f44336; }
-    &.teal { background: #e0f2f1; color: #009688; }
+    &.blue { background: color-mix(in srgb, var(--arc-admin-accent) 15%, light-dark(#fff, #1e2124)); color: var(--arc-admin-accent); }
+    &.green { background: light-dark(#e8f5e9, #2a2e32); color: #4CAF50; }
+    &.navy { background: color-mix(in srgb, var(--arc-admin-accent-dark) 10%, light-dark(#fff, #1e2124)); color: var(--arc-admin-accent-dark); }
+    &.orange { background: light-dark(#fff3e0, #4a381c); color: #FF9800; }
+    &.red { background: light-dark(#ffebee, #26292c); color: #f44336; }
+    &.teal { background: light-dark(#e0f2f1, #2e3236); color: light-dark(#009688, #8de2da); }
 }
 
 .metric-title {
     font-size: 0.825rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     font-weight: 500;
     line-height: 1.3;
 }
@@ -116,17 +116,17 @@
 .metric-value {
     font-size: 1.5rem;
     font-weight: 700;
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
     line-height: 1.2;
 }
 
 /* Activity Tables */
 .activity-table {
-    background: white;
+    background: light-dark(white, #1e2124);
     border-radius: 12px;
     padding: 1rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    border: 1px solid #e9ecef;
+    border: 1px solid light-dark(#e9ecef, #2c3034);
 }
 
 .table {
@@ -134,10 +134,10 @@
 
     thead th {
         border-top: none;
-        border-bottom: 2px solid #e9ecef;
+        border-bottom: 2px solid light-dark(#e9ecef, #2c3034);
         font-weight: 600;
         font-size: 0.8rem;
-        color: #6c757d;
+        color: light-dark(#6c757d, #838c95);
         padding: 0.6rem 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.03em;
@@ -147,7 +147,7 @@
         padding: 0.65rem 0.75rem;
         vertical-align: middle;
         font-size: 0.875rem;
-        border-bottom: 1px solid #f5f5f5;
+        border-bottom: 1px solid light-dark(#f5f5f5, #26292c);
     }
 
     tbody tr:last-child td {
@@ -199,18 +199,18 @@
 .breakdown-label {
     font-size: 0.875rem;
     font-weight: 500;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
 }
 
 .breakdown-value {
     font-size: 0.8rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     font-weight: 500;
 }
 
 .progress {
     border-radius: 3px;
-    background-color: #f0f0f0;
+    background-color: light-dark(#f0f0f0, #292d30);
 }
 
 /* Settings Drawer */
@@ -230,7 +230,7 @@
     right: 0;
     bottom: 0;
     width: 450px;
-    background: white;
+    background: light-dark(white, #1e2124);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.1);
     z-index: 1001;
     display: flex;
@@ -242,7 +242,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 10px 20px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid light-dark(#eee, #2b2e32);
 
     h2 {
         margin: 0;
@@ -256,11 +256,11 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #666;
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
 
     &:hover {
-        background: #f1f3f5;
+        background: light-dark(#f1f3f5, #272b2e);
     }
 }
 
@@ -288,7 +288,7 @@
     textarea {
         width: 100%;
         padding: 10px 12px;
-        border: 1px solid #ddd;
+        border: 1px solid light-dark(#ddd, #373c40);
         border-radius: 8px;
         font-size: 14px;
 
@@ -309,13 +309,13 @@
     gap: 12px;
     justify-content: flex-end;
     padding: 20px 24px;
-    border-top: 1px solid #eee;
+    border-top: 1px solid light-dark(#eee, #2b2e32);
 }
 
 /* Cover Image Upload */
 .cover-image-upload {
     .upload-area {
-        border: 2px dashed #e2e8f0;
+        border: 2px dashed light-dark(#e2e8f0, #2e3236);
         border-radius: 12px;
         padding: 30px 20px;
         text-align: center;
@@ -327,7 +327,7 @@
 
         &:hover {
             border-color: var(--arc-admin-accent);
-            background: #f8fafc;
+            background: light-dark(#f8fafc, #222528);
         }
     }
 }
@@ -343,7 +343,7 @@
         width: 40px;
         height: 20px;
         appearance: none;
-        background: #e2e8f0;
+        background: light-dark(#e2e8f0, #2e3236);
         border-radius: 11px;
         position: relative;
         cursor: pointer;
@@ -356,7 +356,7 @@
             left: 2px;
             width: 16px;
             height: 16px;
-            background: white;
+            background: light-dark(white, #1e2124);
             border-radius: 50%;
             transition: transform 0.2s;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -373,7 +373,7 @@
 
     .toggle-text {
         font-weight: 500;
-        color: #1a1a1a;
+        color: light-dark(#1a1a1a, #ced2d5);
     }
 }
 

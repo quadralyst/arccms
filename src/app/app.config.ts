@@ -1,3 +1,4 @@
+import { ThemeService } from './core/theme/theme.service';
 import {
   provideHttpClient,
   withFetch,
@@ -93,6 +94,8 @@ export const appConfig: ApplicationConfig = {
     // Started before the first navigation, so a page with data: { analytics: false }
     // is never tracked, not even the page a visit starts on.
     provideAppInitializer(() => { inject(AnalyticsService); }),
+    // Light, dark or the device's look, while the app has dark mode (docs/features/dark-mode.html).
+    provideAppInitializer(() => { inject(ThemeService); }),
   ],
 };
 

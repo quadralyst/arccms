@@ -31,6 +31,9 @@ import { isWarmUp, WARM } from './warmUp.js';
 import { refuseOtherSignIn } from './appAccountLock.js';
 import { codeOrRefusal, refuse } from './refusal.js';
 import { emailPinStatus, sendEmailPinCode } from './emailPin.js';
+import { checkedUsername, claimUsernameInTx, usernamesOn, usernamesRequired } from './usernames.js';
+import { cleanUsername } from '../shared/username-rule.js';
+import { logTermsAcceptance, termsFields } from './terms.js';
 import { readDeviceKey } from './devices.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -142,6 +145,11 @@ export const createAccountRecord = onCall(async (request) => {
     }
 
     const name = readName(request.data?.name);
+    // A username (specs/usernames-terms-dark-spec.md): checked before anything is written,
+    // and claimed in the same transaction as the record, so a name taken meanwhile writes nothing.
+    const wantedUsername = usernamesOn() ? cleanUsername(request.data?.username) : '';
+    if (!wantedUsername && usernamesRequired()) throw refuse('invalid-argument', 'username-required', 'Choose a username.');
+    const username = wantedUsername ? checkedUsername(wantedUsername) : '';
     const account = await owner.getUser(uid);
     if (request.data?.finish === true && !isUnfinishedSignup(account.metadata?.creationTime)) {
         throw new HttpsError('permission-denied', "This account doesn't have access to this site.", { reason: 'no-access' });
@@ -161,7 +169,7 @@ export const createAccountRecord = onCall(async (request) => {
     }
     const ref = db.collection('users').doc();
     const now = Timestamp.now();
-    await ref.set({
+    const record = {
         id: ref.id,
         uid,
         name,
@@ -176,10 +184,21 @@ export const createAccountRecord = onCall(async (request) => {
         modifiedBy: uid,
         createdAt: now,
         modifiedAt: now,
-    });
+        // The sign-up form showed the notice: the terms version it stood for (auth/terms.ts).
+        ...termsFields(settings.termsVersion, now),
+    };
+    if (username) {
+        await db.runTransaction(async (tx) => {
+            const claimed = await claimUsernameInTx(tx, username, ref.id, uid);
+            tx.set(ref, { ...record, ...claimed });
+        });
+    } else {
+        await ref.set(record);
+    }
     await Promise.all([
         applyNewAccountClaims(uid, ref.id, settings.defaultRole),
         emailVerified ? verifiedEmailCode(email, 'signup', ticket, true) : Promise.resolve(false),
+        logTermsAcceptance(ref.id, settings.termsVersion, 'sign-up', now),
     ]);
     return { id: ref.id, created: true };
 });

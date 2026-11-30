@@ -1,14 +1,14 @@
 .contents-list-container {
     min-height: 100vh;
     padding: 1.5rem;
-    background-color: #f8f9fa;
+    background-color: light-dark(#f8f9fa, #232629);
 }
 
 // Filter bar styling
 .filter-bar {
     .form-control-sm {
         border-radius: 6px;
-        border: 1px solid #dee2e6;
+        border: 1px solid light-dark(#dee2e6, #33383c);
         transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
         &:focus {

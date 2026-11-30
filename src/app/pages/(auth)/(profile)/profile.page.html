@@ -110,6 +110,50 @@
         }
       </div>
 
+      <!-- Username, when the app has them (specs/usernames-terms-dark-spec.md): checked as it is typed. -->
+      @if (usernamesOn && !locked()) {
+      <div class="info-row">
+        <label [attr.for]="isEditingUsername() ? 'profile-username' : null">{{ 'member.profile.username' | transloco }}</label>
+        @if (!isEditingUsername()) {
+          <div class="info-value">
+            <span>{{ currentUser()?.username || ('member.profile.username_none' | transloco) }}</span>
+            <button class="btn btn-sm btn-outline-secondary" (click)="editUsername()">
+              <i class="fas fa-pen me-1"></i> {{ 'member.profile.edit' | transloco }}
+            </button>
+          </div>
+        } @else {
+          <div class="edit-form">
+            <arc-username-input #usernameBox inputId="profile-username" [hideLabel]="true" [(value)]="usernameDraft"
+              [current]="currentUser()?.username || ''" [optional]="usernameOptional" [disabled]="isSavingUsername()" />
+            <div class="edit-actions">
+              <button class="btn btn-sm btn-light" (click)="isEditingUsername.set(false)">{{ 'common.actions.cancel' | transloco }}</button>
+              <button class="btn btn-sm btn-primary" (click)="saveUsername()" [disabled]="isSavingUsername()">
+                {{ 'member.profile.username_save' | transloco }}
+                @if (isSavingUsername()) {
+                  <span class="spinner-border spinner-border-sm ms-1"></span>
+                }
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+      }
+
+      <!-- Appearance, while the app has dark mode (docs/features/dark-mode.html). -->
+      @if (theme.enabled) {
+      <div class="info-row">
+        <label for="profile-appearance">{{ 'member.profile.appearance' | transloco }}</label>
+        <div class="zone-value">
+          <select id="profile-appearance" class="form-select" [value]="theme.appearance()" (change)="chooseAppearance($any($event.target).value)">
+            <option value="system">{{ 'member.profile.appearance_system' | transloco }}</option>
+            <option value="light">{{ 'member.profile.appearance_light' | transloco }}</option>
+            <option value="dark">{{ 'member.profile.appearance_dark' | transloco }}</option>
+          </select>
+          <div class="text-muted small mt-1">{{ 'member.profile.appearance_hint' | transloco }}</div>
+        </div>
+      </div>
+      }
+
       <!-- Time zone: this person's own, on this device; a locked app account may set it too. -->
       <div class="info-row time-zone-row">
         <label for="profile-time-zone">{{ 'member.profile.time_zone' | transloco }}</label>

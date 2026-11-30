@@ -58,19 +58,19 @@ import { SearchResult, highlightSegments } from '../../models/search.model';
     styles: [`
         :host { display: block; }
         .arc-results { list-style: none; margin: 0; padding: 0; }
-        .arc-results__item { padding: 14px 0; border-bottom: 1px solid #eef0f2; }
+        .arc-results__item { padding: 14px 0; border-bottom: 1px solid light-dark(#eef0f2, #292d30); }
         .arc-results__item:last-child { border-bottom: 0; }
         .arc-results__title { font-size: 17px; font-weight: 600; color: #0066cc; text-decoration: none; }
         .arc-results__title:hover { text-decoration: underline; }
         .arc-results__badge {
             display: inline-block; margin-left: 8px; vertical-align: middle;
-            font-size: 11px; font-weight: 600; color: #495057; background: #f1f3f5;
+            font-size: 11px; font-weight: 600; color: light-dark(#495057, #a1a8af); background: light-dark(#f1f3f5, #272b2e);
             border-radius: 999px; padding: 2px 8px; white-space: nowrap;
         }
-        .arc-results__snippet { margin: 4px 0 0; color: #555; font-size: 14px; line-height: 1.5; }
+        .arc-results__snippet { margin: 4px 0 0; color: light-dark(#555, #9da4ab); font-size: 14px; line-height: 1.5; }
         .arc-results mark { background: transparent; color: inherit; font-weight: 700; padding: 0; }
         .arc-results__title mark { color: #004a99; }
-        .arc-results__note, .arc-results__state { color: #6e6e73; font-size: 14px; margin: 0 0 12px; }
+        .arc-results__note, .arc-results__state { color: light-dark(#6e6e73, #868f98); font-size: 14px; margin: 0 0 12px; }
     `],
 })
 export class SearchResultsComponent {

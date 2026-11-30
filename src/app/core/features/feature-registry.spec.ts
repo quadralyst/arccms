@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FEATURE_IDS, FEATURE_INFO, FeatureChoiceError, resolveFeatures, type FeatureChoice, type FeatureId } from './feature-registry';
 import { resolvePwaConfig } from '../pwa/pwa-config';
 
-const DEFAULT_ON = FEATURE_IDS.filter((id) => id !== 'pwa' && id !== 'merchant-payments');
+const DEFAULT_ON = FEATURE_IDS.filter((id) => FEATURE_INFO[id].defaultOn);
 const sorted = (ids: Iterable<FeatureId>) => [...ids].sort();
 const problem = (choice: unknown) => {
     try {
@@ -30,8 +30,8 @@ describe('feature registry', () => {
         for (const id of FEATURE_IDS) visit(id, []);
     });
 
-    it('has only the PWA and merchant payments off by default', () => {
-        expect(FEATURE_IDS.filter((id) => !FEATURE_INFO[id].defaultOn)).toEqual(['pwa', 'merchant-payments']);
+    it('has only the PWA, merchant payments and dark mode off by default', () => {
+        expect(FEATURE_IDS.filter((id) => !FEATURE_INFO[id].defaultOn)).toEqual(['pwa', 'merchant-payments', 'dark-mode']);
     });
 });
 

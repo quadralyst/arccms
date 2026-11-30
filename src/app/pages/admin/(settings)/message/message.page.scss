@@ -16,7 +16,7 @@
 
 .disabled-icon {
     font-size: 3rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     margin-bottom: 20px;
 }
 
@@ -37,14 +37,14 @@
 }
 
 .preview-section {
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
     border-radius: 8px;
     padding: 16px;
 }
 
 .preview-label {
     font-size: 0.875rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     margin-bottom: 12px;
     font-weight: 500;
 }

@@ -55,7 +55,7 @@ export type MediaDetailsChange = Partial<Pick<MediaDetailsValue, 'title' | 'note
         .media-details { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.75rem; }
         .media-details-field { display: flex; flex-direction: column; gap: 0.2rem; margin: 0; }
         .media-details-field .metadata-label { font-size: 0.78rem; }
-        .media-details-hint { font-size: 0.72rem; color: #6c757d; line-height: 1.3; }
+        .media-details-hint { font-size: 0.72rem; color: light-dark(#6c757d, #838c95); line-height: 1.3; }
         textarea { resize: vertical; }
     `],
 })

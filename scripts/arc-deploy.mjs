@@ -86,7 +86,7 @@ import { checkSignInSetup, smsBuilt } from './arc-sign-in-setup.mjs';
 import {
     applyPolicy, cleanupSetting, cliFoundNoPolicy, ensureCleanupPolicy, forgetPolicy, reportPolicy, watchForRepository,
 } from './arc-artifact-cleanup.mjs';
-import { enabledFeatures } from './arc-features.mjs';
+import { enabledFeatures, usernameChoice } from './arc-features.mjs';
 import { channelDeployArgs, hostingSiteOf, releaseWebsite, withoutHosting } from './arc-hosting-release.mjs';
 import { APP_REDIRECTS, readAppRedirects, writeWebsiteConfig } from './arc-redirects.mjs';
 import { APP_HEADERS, readAppHeaders } from './arc-headers.mjs';
@@ -239,13 +239,16 @@ function parseDotenv(text) {
  * file, such as a worktree, deploys every function against the `(default)` database and
  * reports success. So what those two files give is compared with what the config says.
  */
-export function functionsEnvProblem(projectId, config, functionsDir = resolve(ROOT, 'functions')) {
+export function functionsEnvProblem(projectId, config, functionsDir = resolve(ROOT, 'functions'), { usernames = false } = {}) {
     const read = (file) => {
         const path = resolve(functionsDir, file);
         return existsSync(path) ? parseDotenv(readFileSync(path, 'utf8')) : {};
     };
     const projectFile = `.env.${projectId}`;
     const wanted = parseDotenv(updateFunctionsEnv('', config));
+    // The web API key matters only to username sign-in: an install without usernames
+    // deploys as before, even when its functions/.env.<project> predates the key.
+    if (!usernames) delete wanted.ARC_WEB_API_KEY;
     const found = { ...read('.env'), ...read(projectFile) };
     const wrong = Object.keys(wanted).filter((key) => found[key] !== wanted[key]);
     if (!wrong.length) return '';
@@ -605,7 +608,8 @@ export async function runDeploy(allArgs, options = {}) {
     }
     // After the region check, which may write these settings.
     if (deploysFunctions(args) && projectId) {
-        const problem = functionsEnvProblem(projectId, projectConfig(projectId));
+        const usernames = (await usernameChoice()).mode !== 'off';
+        const problem = functionsEnvProblem(projectId, projectConfig(projectId), undefined, { usernames });
         if (problem) {
             console.error(`\n${problem}`);
             return { status: 1, created: [] };

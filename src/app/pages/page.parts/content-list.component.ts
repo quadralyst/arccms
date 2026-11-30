@@ -103,7 +103,7 @@ import { PageCardDrafts, cardsWithDrafts, markPageCards } from './card-draft';
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(180deg, #f5f5f7 0%, #ffffff 100%);
+            background: linear-gradient(180deg, light-dark(#f5f5f7, #25282b) 0%, light-dark(#ffffff, #1e2124) 100%);
         }
     `],
     changeDetection: ChangeDetectionStrategy.OnPush,

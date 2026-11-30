@@ -4,7 +4,7 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
 }
 
 .panel-header {
@@ -12,13 +12,13 @@
     justify-content: space-between;
     align-items: center;
     padding: 16px 20px;
-    border-bottom: 1px solid #e9ecef;
-    background: #f8f9fa;
+    border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
+    background: light-dark(#f8f9fa, #232629);
 
     h5 {
         margin: 0;
         font-weight: 600;
-        color: #1a1a1a;
+        color: light-dark(#1a1a1a, #ced2d5);
     }
 }
 
@@ -28,7 +28,7 @@
     border: none;
     border-radius: 6px;
     background: transparent;
-    color: #666;
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -36,8 +36,8 @@
     transition: all 0.2s;
 
     &:hover {
-        background: #e9ecef;
-        color: #333;
+        background: light-dark(#e9ecef, #2c3034);
+        color: light-dark(#333, #b9bec3);
     }
 }
 
@@ -49,7 +49,7 @@
 
 .section {
     padding: 16px 20px;
-    border-bottom: 1px solid #e9ecef;
+    border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
 
     &:last-child {
         border-bottom: none;
@@ -61,7 +61,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #666;
+    color: light-dark(#666, #8f979f);
     margin-bottom: 12px;
 }
 
@@ -70,7 +70,7 @@
     justify-content: space-between;
     align-items: flex-start;
     padding: 8px 0;
-    border-bottom: 1px solid #f1f3f5;
+    border-bottom: 1px solid light-dark(#f1f3f5, #272b2e);
 
     &:last-child {
         border-bottom: none;
@@ -78,21 +78,21 @@
 
     label {
         font-size: 13px;
-        color: #666;
+        color: light-dark(#666, #8f979f);
         flex-shrink: 0;
         margin-right: 16px;
     }
 
     span, code {
         font-size: 13px;
-        color: #1a1a1a;
+        color: light-dark(#1a1a1a, #ced2d5);
         text-align: right;
         word-break: break-word;
     }
 }
 
 code {
-    background: #f1f3f5;
+    background: light-dark(#f1f3f5, #272b2e);
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 12px;
@@ -107,18 +107,18 @@ code {
     font-weight: 500;
 
     &.verified {
-        background: #d4edda;
-        color: #155724;
+        background: light-dark(#d4edda, #1e4828);
+        color: light-dark(#155724, #8de2a0);
     }
 
     &.confirmed {
-        background: color-mix(in srgb, var(--arc-admin-accent) 25%, #fff);
+        background: color-mix(in srgb, var(--arc-admin-accent) 25%, light-dark(#fff, #1e2124));
         color: var(--arc-admin-accent-dark);
     }
 
     &.pending {
-        background: #fff3cd;
-        color: #856404;
+        background: light-dark(#fff3cd, #4a3f1c);
+        color: light-dark(#856404, #e2cd8d);
     }
 }
 
@@ -133,15 +133,15 @@ code {
     height: 28px;
     border: none;
     border-radius: 4px;
-    background: #f1f3f5;
-    color: #666;
+    background: light-dark(#f1f3f5, #272b2e);
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &:hover {
-        background: #e9ecef;
+        background: light-dark(#e9ecef, #2c3034);
         color: var(--arc-admin-accent);
     }
 }
@@ -187,7 +187,7 @@ code {
     input {
         width: 100%;
         padding: 8px 12px;
-        border: 1px solid #ddd;
+        border: 1px solid light-dark(#ddd, #373c40);
         border-radius: 6px;
         font-size: 13px;
 
@@ -203,8 +203,8 @@ code {
     top: 100%;
     left: 0;
     right: 0;
-    background: #fff;
-    border: 1px solid #e9ecef;
+    background: light-dark(#fff, #1e2124);
+    border: 1px solid light-dark(#e9ecef, #2c3034);
     border-radius: 6px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     z-index: 10;
@@ -222,7 +222,7 @@ code {
     transition: background 0.15s;
 
     &:hover {
-        background: #f8f9fa;
+        background: light-dark(#f8f9fa, #232629);
     }
 
     &.create-new {
@@ -231,7 +231,7 @@ code {
     }
 
     &.text-muted {
-        color: #666;
+        color: light-dark(#666, #8f979f);
         cursor: default;
 
         &:hover {
@@ -254,7 +254,7 @@ code {
     textarea {
         width: 100%;
         padding: 10px 12px;
-        border: 1px solid #ddd;
+        border: 1px solid light-dark(#ddd, #373c40);
         border-radius: 6px;
         font-size: 13px;
         resize: vertical;
@@ -290,7 +290,7 @@ code {
     }
 
     &:disabled {
-        background: #ccc;
+        background: light-dark(#ccc, #43494e);
         cursor: not-allowed;
     }
 }
@@ -298,7 +298,7 @@ code {
 .notes-loading {
     text-align: center;
     padding: 20px;
-    color: #666;
+    color: light-dark(#666, #8f979f);
 }
 
 .notes-list {
@@ -308,7 +308,7 @@ code {
 }
 
 .note-item {
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
     border-radius: 8px;
     padding: 12px;
     border-left: 3px solid var(--arc-admin-accent);
@@ -323,7 +323,7 @@ code {
 
 .note-date {
     font-size: 11px;
-    color: #666;
+    color: light-dark(#666, #8f979f);
 }
 
 .btn-delete-note {
@@ -332,18 +332,18 @@ code {
     border: none;
     border-radius: 4px;
     background: transparent;
-    color: #666;
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
 
     &:hover {
-        background: #fee2e2;
+        background: light-dark(#fee2e2, #4a1c1c);
         color: #ef4444;
     }
 }
 
 .note-content {
     font-size: 13px;
-    color: #333;
+    color: light-dark(#333, #b9bec3);
     line-height: 1.5;
     white-space: pre-wrap;
 }
@@ -351,7 +351,7 @@ code {
 .notes-empty {
     text-align: center;
     padding: 24px;
-    color: #666;
+    color: light-dark(#666, #8f979f);
 
     i {
         font-size: 32px;
@@ -377,11 +377,11 @@ code {
     border: none;
     border-radius: 4px;
     background: transparent;
-    color: #666;
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
 
     &:hover {
-        background: color-mix(in srgb, var(--arc-admin-accent) 15%, #fff);
+        background: color-mix(in srgb, var(--arc-admin-accent) 15%, light-dark(#fff, #1e2124));
         color: var(--arc-admin-accent);
     }
 }
@@ -410,17 +410,17 @@ code {
 }
 
 .btn-secondary {
-    background: #f1f3f5;
-    color: #666;
+    background: light-dark(#f1f3f5, #272b2e);
+    color: light-dark(#666, #8f979f);
 
     &:hover:not(:disabled) {
-        background: #e9ecef;
-        color: #333;
+        background: light-dark(#e9ecef, #2c3034);
+        color: light-dark(#333, #b9bec3);
     }
 
     &:disabled {
-        background: #f1f3f5;
-        color: #aaa;
+        background: light-dark(#f1f3f5, #272b2e);
+        color: light-dark(#aaa, #5b636a);
         cursor: not-allowed;
     }
 }

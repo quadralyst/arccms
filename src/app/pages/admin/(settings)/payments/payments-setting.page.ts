@@ -225,20 +225,20 @@ export const routeMeta: RouteMeta = {
     `,
     styles: [`
         .payments-settings { max-width: 900px; }
-        .settings-title { font-size: 1.25rem; font-weight: 600; color: #212529; margin-bottom: 4px; }
-        .integration-card { border: 1px solid #dee2e6; box-shadow: none !important; }
+        .settings-title { font-size: 1.25rem; font-weight: 600; color: light-dark(#212529, #c5c9cd); margin-bottom: 4px; }
+        .integration-card { border: 1px solid light-dark(#dee2e6, #33383c); box-shadow: none !important; }
         mat-card-title { font-size: 1rem !important; font-weight: 600; }
-        .webhook-hint { font-size: 0.8rem; color: #495057; background: #f8f9fa; border-left: 3px solid var(--arc-admin-accent); border-radius: 6px; padding: 10px 14px; margin-top: 8px; }
-        .webhook-hint code { background: #e9ecef; padding: 1px 5px; border-radius: 3px; }
-        .editor-label { display: block; font-size: 0.8rem; color: #6c757d; margin: 4px 0 6px; }
+        .webhook-hint { font-size: 0.8rem; color: light-dark(#495057, #a1a8af); background: light-dark(#f8f9fa, #232629); border-left: 3px solid var(--arc-admin-accent); border-radius: 6px; padding: 10px 14px; margin-top: 8px; }
+        .webhook-hint code { background: light-dark(#e9ecef, #2c3034); padding: 1px 5px; border-radius: 3px; }
+        .editor-label { display: block; font-size: 0.8rem; color: light-dark(#6c757d, #838c95); margin: 4px 0 6px; }
         .template-footer { margin-top: 12px; }
         .footer-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
         .footer-actions { display: flex; gap: 8px; }
-        .confirm-hint { font-size: 0.8rem; color: #6c757d; display: inline-flex; align-items: center; gap: 4px; }
+        .confirm-hint { font-size: 0.8rem; color: light-dark(#6c757d, #838c95); display: inline-flex; align-items: center; gap: 4px; }
         .confirm-hint .ok { color: #198754; font-size: 18px; height: 18px; width: 18px; }
         .confirm-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-            background: #fff8e1; border: 1px solid #ffe69c; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
-        .confirm-q { display: inline-flex; align-items: center; font-size: 0.875rem; font-weight: 500; color: #664d03; }
+            background: light-dark(#fff8e1, #4a3f1c); border: 1px solid #ffe69c; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+        .confirm-q { display: inline-flex; align-items: center; font-size: 0.875rem; font-weight: 500; color: light-dark(#664d03, #e2cd8d); }
         .confirm-actions { display: flex; gap: 8px; }
     `],
 })

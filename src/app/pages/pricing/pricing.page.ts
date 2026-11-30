@@ -116,7 +116,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
             margin: 0 auto;
             padding: 64px 24px;
             font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
-            color: #1e293b;
+            color: light-dark(#1e293b, #a0b2cf);
         }
         
         /* Header */
@@ -127,7 +127,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
         .pricing-header h1 {
             font-size: 2.5rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             letter-spacing: -0.03em;
             margin: 0 0 12px;
         }
@@ -148,9 +148,9 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
         /* Plan Card */
         .plan-card {
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 20px;
-            background: #ffffff;
+            background: light-dark(#ffffff, #1e2124);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.01);
             position: relative;
             display: flex;
@@ -160,7 +160,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .plan-card:hover {
-            border-color: #cbd5e1;
+            border-color: light-dark(#cbd5e1, #3c4146);
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.03);
         }
         .plan-card.highlighted {
@@ -194,14 +194,14 @@ import { TranslocoPipe } from '@jsverse/transloco';
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             margin-bottom: 8px;
         }
 
         .plan-name {
             font-size: 1.5rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             margin: 0 0 16px;
         }
 
@@ -215,12 +215,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
         .price-amount {
             font-size: 2.4rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             letter-spacing: -0.02em;
         }
         .price-period {
             font-size: 0.95rem;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             font-weight: 500;
         }
         .original-price {
@@ -235,7 +235,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
             display: inline-flex;
             align-items: center;
             align-self: flex-start;
-            background: #fef3c7;
+            background: light-dark(#fef3c7, #4a411c);
             color: #d97706;
             font-size: 0.75rem;
             font-weight: 700;
@@ -257,16 +257,16 @@ import { TranslocoPipe } from '@jsverse/transloco';
             align-items: center;
             gap: 8px;
             font-size: 0.8rem;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             font-weight: 600;
             margin-bottom: 24px;
             padding-bottom: 16px;
-            border-bottom: 1px solid #e2e8f0;
+            border-bottom: 1px solid light-dark(#e2e8f0, #2e3236);
         }
         .meta-dot {
             width: 4px;
             height: 4px;
-            background: #cbd5e1;
+            background: light-dark(#cbd5e1, #3c4146);
             border-radius: 50%;
         }
 
@@ -289,7 +289,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
         }
         .feature-text {
             font-size: 0.9rem;
-            color: #334155;
+            color: light-dark(#334155, #a6b4c9);
             line-height: 1.4;
         }
 

@@ -4,11 +4,11 @@
     border-radius: 50%;
     object-fit: cover;
     margin: -8px 0 16px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid light-dark(#e2e8f0, #2e3236);
 }
 
 :host ::ng-deep .status-badge.badge-default {
-    background: #fef3c7;
+    background: light-dark(#fef3c7, #4a411c);
     color: #92400e;
 }
 

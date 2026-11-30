@@ -1,0 +1,299 @@
+/* ============================================================
+   DARK MODE (docs/features/dark-mode.html, specs/usernames-terms-dark-spec.md)
+   Applies only while <html data-arc-theme="dark">, which ThemeService and
+   the start script set while the app has the `dark-mode` feature on and a
+   person chose Dark (or their device is dark). Without the feature this
+   file changes nothing.
+
+   Core's own stylesheets write each colour as light-dark(light, dark);
+   color-scheme: dark (set with the attribute) picks the second. This file
+   holds what those cannot reach:
+   - Angular Material's neutral colours: the tokens of its dark
+     pink-bluegrey theme that differ from indigo-pink and are not the
+     palette's own colours (primary and accent stay indigo and pink);
+   - Bootstrap's utility classes that name a light colour outright.
+   src/app/core/theme/dark-theme.spec.ts keeps the Material list in step
+   with the installed version.
+   ============================================================ */
+
+html[data-arc-theme="dark"] {
+  --mat-app-background-color: #303030;
+  --mat-app-text-color: white;
+  --mat-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-option-label-text-color: white;
+  --mat-option-hover-state-layer-color: color-mix(in srgb, white 4%, transparent);
+  --mat-option-focus-state-layer-color: color-mix(in srgb, white 12%, transparent);
+  --mat-option-selected-state-layer-color: color-mix(in srgb, white 12%, transparent);
+  --mat-optgroup-label-text-color: white;
+  --mat-pseudo-checkbox-full-selected-checkmark-color: #303030;
+  --mat-pseudo-checkbox-full-unselected-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-pseudo-checkbox-full-disabled-selected-checkmark-color: #303030;
+  --mat-pseudo-checkbox-full-disabled-unselected-icon-color: color-mix(in srgb, white 38%, transparent);
+  --mat-pseudo-checkbox-full-disabled-selected-icon-color: color-mix(in srgb, white 38%, transparent);
+  --mat-pseudo-checkbox-minimal-disabled-selected-checkmark-color: color-mix(in srgb, white 38%, transparent);
+  --mat-card-elevated-container-color: #424242;
+  --mat-card-outlined-container-color: #424242;
+  --mat-card-outlined-outline-color: rgba(255, 255, 255, 0.12);
+  --mat-card-subtitle-text-color: rgba(255, 255, 255, 0.7);
+  --mat-card-filled-container-color: #424242;
+  --mat-tooltip-container-color: white;
+  --mat-tooltip-supporting-text-color: rgba(0, 0, 0, 0.87);
+  --mat-form-field-disabled-input-text-placeholder-color: color-mix(in srgb, white 38%, transparent);
+  --mat-form-field-state-layer-color: white;
+  --mat-form-field-select-option-text-color: rgba(0, 0, 0, 0.87);
+  --mat-form-field-select-disabled-option-text-color: rgba(0, 0, 0, 0.38);
+  --mat-form-field-enabled-select-arrow-color: rgba(255, 255, 255, 0.7);
+  --mat-form-field-disabled-select-arrow-color: color-mix(in srgb, white 38%, transparent);
+  --mat-form-field-filled-container-color: #4a4a4a;
+  --mat-form-field-filled-disabled-container-color: color-mix(in srgb, white 4%, transparent);
+  --mat-form-field-filled-label-text-color: rgba(255, 255, 255, 0.7);
+  --mat-form-field-filled-hover-label-text-color: rgba(255, 255, 255, 0.7);
+  --mat-form-field-filled-disabled-label-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-form-field-filled-input-text-color: white;
+  --mat-form-field-filled-disabled-input-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-form-field-filled-input-text-placeholder-color: rgba(255, 255, 255, 0.7);
+  --mat-form-field-filled-active-indicator-color: rgba(255, 255, 255, 0.7);
+  --mat-form-field-filled-disabled-active-indicator-color: color-mix(in srgb, white 12%, transparent);
+  --mat-form-field-filled-hover-active-indicator-color: white;
+  --mat-form-field-outlined-label-text-color: rgba(255, 255, 255, 0.7);
+  --mat-form-field-outlined-hover-label-text-color: white;
+  --mat-form-field-outlined-disabled-label-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-form-field-outlined-input-text-color: white;
+  --mat-form-field-outlined-disabled-input-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-form-field-outlined-input-text-placeholder-color: rgba(255, 255, 255, 0.7);
+  --mat-form-field-outlined-outline-color: rgba(255, 255, 255, 0.38);
+  --mat-form-field-outlined-disabled-outline-color: color-mix(in srgb, white 12%, transparent);
+  --mat-form-field-outlined-hover-outline-color: white;
+  --mat-select-panel-background-color: #424242;
+  --mat-select-enabled-trigger-text-color: white;
+  --mat-select-disabled-trigger-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-select-placeholder-text-color: rgba(255, 255, 255, 0.7);
+  --mat-select-enabled-arrow-color: rgba(255, 255, 255, 0.7);
+  --mat-select-disabled-arrow-color: color-mix(in srgb, white 38%, transparent);
+  --mat-autocomplete-background-color: #424242;
+  --mat-dialog-container-color: #424242;
+  --mat-dialog-subhead-color: white;
+  --mat-dialog-supporting-text-color: rgba(255, 255, 255, 0.7);
+  --mat-slide-toggle-selected-focus-track-color: #d81b60;
+  --mat-slide-toggle-selected-hover-track-color: #d81b60;
+  --mat-slide-toggle-selected-pressed-track-color: #d81b60;
+  --mat-slide-toggle-selected-track-color: #d81b60;
+  --mat-slide-toggle-disabled-label-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-slide-toggle-disabled-selected-handle-color: white;
+  --mat-slide-toggle-disabled-selected-track-color: white;
+  --mat-slide-toggle-disabled-unselected-handle-color: white;
+  --mat-slide-toggle-disabled-unselected-icon-color: #4a4a4a;
+  --mat-slide-toggle-disabled-unselected-track-color: white;
+  --mat-slide-toggle-handle-surface-color: #424242;
+  --mat-slide-toggle-label-text-color: white;
+  --mat-slide-toggle-unselected-hover-handle-color: white;
+  --mat-slide-toggle-unselected-focus-handle-color: white;
+  --mat-slide-toggle-unselected-focus-state-layer-color: white;
+  --mat-slide-toggle-unselected-focus-track-color: rgba(255, 255, 255, 0.12);
+  --mat-slide-toggle-unselected-icon-color: #4a4a4a;
+  --mat-slide-toggle-unselected-handle-color: rgba(255, 255, 255, 0.7);
+  --mat-slide-toggle-unselected-hover-state-layer-color: white;
+  --mat-slide-toggle-unselected-hover-track-color: rgba(255, 255, 255, 0.12);
+  --mat-slide-toggle-unselected-pressed-handle-color: white;
+  --mat-slide-toggle-unselected-pressed-track-color: rgba(255, 255, 255, 0.12);
+  --mat-slide-toggle-unselected-pressed-state-layer-color: white;
+  --mat-slide-toggle-unselected-track-color: rgba(255, 255, 255, 0.12);
+  --mat-slider-disabled-active-track-color: white;
+  --mat-slider-disabled-handle-color: white;
+  --mat-slider-disabled-inactive-track-color: white;
+  --mat-slider-label-container-color: white;
+  --mat-slider-label-label-text-color: rgba(0, 0, 0, 0.87);
+  --mat-slider-with-overlap-handle-outline-color: white;
+  --mat-slider-with-tick-marks-disabled-container-color: white;
+  --mat-menu-item-label-text-color: white;
+  --mat-menu-item-icon-color: white;
+  --mat-menu-item-hover-state-layer-color: color-mix(in srgb, white 4%, transparent);
+  --mat-menu-item-focus-state-layer-color: color-mix(in srgb, white 12%, transparent);
+  --mat-menu-container-color: #424242;
+  --mat-menu-divider-color: rgba(255, 255, 255, 0.12);
+  --mat-list-list-item-label-text-color: white;
+  --mat-list-list-item-supporting-text-color: rgba(255, 255, 255, 0.7);
+  --mat-list-list-item-leading-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-list-list-item-trailing-supporting-text-color: rgba(255, 255, 255, 0.7);
+  --mat-list-list-item-trailing-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-list-list-item-selected-trailing-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-list-list-item-disabled-label-text-color: white;
+  --mat-list-list-item-disabled-leading-icon-color: white;
+  --mat-list-list-item-disabled-trailing-icon-color: white;
+  --mat-list-list-item-hover-label-text-color: white;
+  --mat-list-list-item-hover-leading-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-list-list-item-hover-state-layer-color: white;
+  --mat-list-list-item-hover-trailing-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-list-list-item-focus-label-text-color: white;
+  --mat-list-list-item-focus-state-layer-color: white;
+  --mat-paginator-container-text-color: white;
+  --mat-paginator-container-background-color: #424242;
+  --mat-paginator-enabled-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-paginator-disabled-icon-color: color-mix(in srgb, white 38%, transparent);
+  --mat-checkbox-disabled-selected-checkmark-color: #424242;
+  --mat-checkbox-disabled-label-color: color-mix(in srgb, white 38%, transparent);
+  --mat-checkbox-label-text-color: white;
+  --mat-checkbox-disabled-selected-icon-color: color-mix(in srgb, white 38%, transparent);
+  --mat-checkbox-disabled-unselected-icon-color: color-mix(in srgb, white 38%, transparent);
+  --mat-checkbox-selected-checkmark-color: rgba(0, 0, 0, 0.87);
+  --mat-checkbox-unselected-focus-icon-color: white;
+  --mat-checkbox-unselected-hover-icon-color: white;
+  --mat-checkbox-unselected-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-checkbox-unselected-focus-state-layer-color: white;
+  --mat-checkbox-unselected-hover-state-layer-color: white;
+  --mat-checkbox-unselected-pressed-state-layer-color: white;
+  --mat-button-filled-container-color: #424242;
+  --mat-button-filled-disabled-container-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-filled-disabled-label-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-button-filled-disabled-state-layer-color: rgba(255, 255, 255, 0.7);
+  --mat-button-filled-label-text-color: white;
+  --mat-button-filled-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-filled-state-layer-color: white;
+  --mat-button-outlined-disabled-label-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-button-outlined-disabled-outline-color: rgba(255, 255, 255, 0.12);
+  --mat-button-outlined-disabled-state-layer-color: rgba(255, 255, 255, 0.7);
+  --mat-button-outlined-label-text-color: white;
+  --mat-button-outlined-outline-color: rgba(255, 255, 255, 0.12);
+  --mat-button-outlined-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-outlined-state-layer-color: white;
+  --mat-button-protected-container-color: #424242;
+  --mat-button-protected-disabled-container-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-protected-disabled-label-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-button-protected-disabled-state-layer-color: rgba(255, 255, 255, 0.7);
+  --mat-button-protected-label-text-color: white;
+  --mat-button-protected-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-protected-state-layer-color: white;
+  --mat-button-text-disabled-label-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-button-text-disabled-state-layer-color: rgba(255, 255, 255, 0.7);
+  --mat-button-text-label-text-color: white;
+  --mat-button-text-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-text-state-layer-color: white;
+  --mat-button-tonal-container-color: #424242;
+  --mat-button-tonal-disabled-container-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-tonal-disabled-label-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-button-tonal-disabled-state-layer-color: rgba(255, 255, 255, 0.7);
+  --mat-button-tonal-label-text-color: white;
+  --mat-button-tonal-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-tonal-state-layer-color: white;
+  --mat-icon-button-disabled-icon-color: color-mix(in srgb, white 38%, transparent);
+  --mat-icon-button-disabled-state-layer-color: rgba(255, 255, 255, 0.7);
+  --mat-icon-button-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-icon-button-state-layer-color: white;
+  --mat-fab-container-color: #424242;
+  --mat-fab-disabled-state-container-color: color-mix(in srgb, white 12%, transparent);
+  --mat-fab-disabled-state-foreground-color: color-mix(in srgb, white 38%, transparent);
+  --mat-fab-disabled-state-layer-color: rgba(255, 255, 255, 0.7);
+  --mat-fab-foreground-color: white;
+  --mat-fab-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-fab-small-container-color: #424242;
+  --mat-fab-small-disabled-state-container-color: color-mix(in srgb, white 12%, transparent);
+  --mat-fab-small-disabled-state-foreground-color: color-mix(in srgb, white 38%, transparent);
+  --mat-fab-small-disabled-state-layer-color: rgba(255, 255, 255, 0.7);
+  --mat-fab-small-foreground-color: white;
+  --mat-fab-small-ripple-color: color-mix(in srgb, white 12%, transparent);
+  --mat-fab-small-state-layer-color: white;
+  --mat-fab-state-layer-color: white;
+  --mat-snack-bar-container-color: white;
+  --mat-snack-bar-supporting-text-color: rgba(0, 0, 0, 0.87);
+  --mat-snack-bar-button-color: #d81b60;
+  --mat-table-background-color: #424242;
+  --mat-table-header-headline-color: white;
+  --mat-table-row-item-label-text-color: white;
+  --mat-table-row-item-outline-color: rgba(255, 255, 255, 0.12);
+  --mat-badge-disabled-state-background-color: color-mix(in srgb, white 12%, transparent);
+  --mat-badge-disabled-state-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-bottom-sheet-container-text-color: white;
+  --mat-bottom-sheet-container-background-color: #424242;
+  --mat-button-toggle-background-color: #424242;
+  --mat-button-toggle-disabled-selected-state-background-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-toggle-disabled-selected-state-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-button-toggle-disabled-state-background-color: #424242;
+  --mat-button-toggle-disabled-state-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-button-toggle-divider-color: rgba(255, 255, 255, 0.12);
+  --mat-button-toggle-legacy-disabled-selected-state-background-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-toggle-legacy-disabled-state-background-color: #424242;
+  --mat-button-toggle-legacy-disabled-state-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-button-toggle-legacy-selected-state-background-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-toggle-legacy-selected-state-text-color: white;
+  --mat-button-toggle-legacy-state-layer-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-toggle-legacy-text-color: white;
+  --mat-button-toggle-selected-state-background-color: color-mix(in srgb, white 12%, transparent);
+  --mat-button-toggle-selected-state-text-color: white;
+  --mat-button-toggle-state-layer-color: white;
+  --mat-button-toggle-text-color: white;
+  --mat-datepicker-toggle-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-datepicker-calendar-body-label-text-color: rgba(255, 255, 255, 0.7);
+  --mat-datepicker-calendar-period-button-text-color: white;
+  --mat-datepicker-calendar-period-button-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-datepicker-calendar-navigation-button-icon-color: rgba(255, 255, 255, 0.7);
+  --mat-datepicker-calendar-header-divider-color: rgba(255, 255, 255, 0.12);
+  --mat-datepicker-calendar-header-text-color: rgba(255, 255, 255, 0.7);
+  --mat-datepicker-calendar-date-today-outline-color: rgba(255, 255, 255, 0.7);
+  --mat-datepicker-calendar-date-today-disabled-state-outline-color: color-mix(in srgb, white 38%, transparent);
+  --mat-datepicker-calendar-date-text-color: white;
+  --mat-datepicker-calendar-date-disabled-state-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-datepicker-calendar-date-preview-state-outline-color: rgba(255, 255, 255, 0.7);
+  --mat-datepicker-range-input-separator-color: white;
+  --mat-datepicker-range-input-disabled-state-separator-color: color-mix(in srgb, white 38%, transparent);
+  --mat-datepicker-range-input-disabled-state-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-datepicker-calendar-container-background-color: #424242;
+  --mat-datepicker-calendar-container-text-color: white;
+  --mat-divider-color: rgba(255, 255, 255, 0.12);
+  --mat-expansion-container-background-color: #424242;
+  --mat-expansion-container-text-color: white;
+  --mat-expansion-actions-divider-color: rgba(255, 255, 255, 0.12);
+  --mat-expansion-header-hover-state-layer-color: color-mix(in srgb, white 4%, transparent);
+  --mat-expansion-header-focus-state-layer-color: color-mix(in srgb, white 12%, transparent);
+  --mat-expansion-header-disabled-state-text-color: color-mix(in srgb, white 38%, transparent);
+  --mat-expansion-header-text-color: white;
+  --mat-expansion-header-description-color: rgba(255, 255, 255, 0.7);
+  --mat-expansion-header-indicator-color: rgba(255, 255, 255, 0.7);
+  --mat-sidenav-container-divider-color: rgba(255, 255, 255, 0.12);
+  --mat-sidenav-container-background-color: #424242;
+  --mat-sidenav-container-text-color: white;
+  --mat-sidenav-content-background-color: #303030;
+  --mat-sidenav-content-text-color: white;
+  --mat-sidenav-scrim-color: rgba(255, 255, 255, 0.6);
+  --mat-stepper-container-color: #424242;
+  --mat-stepper-line-color: rgba(255, 255, 255, 0.12);
+  --mat-stepper-header-hover-state-layer-color: color-mix(in srgb, white 4%, transparent);
+  --mat-stepper-header-focus-state-layer-color: color-mix(in srgb, white 12%, transparent);
+  --mat-stepper-header-label-text-color: rgba(255, 255, 255, 0.7);
+  --mat-stepper-header-optional-label-text-color: rgba(255, 255, 255, 0.7);
+  --mat-stepper-header-selected-state-label-text-color: white;
+  --mat-stepper-header-icon-background-color: rgba(255, 255, 255, 0.7);
+  --mat-sort-arrow-color: white;
+  --mat-toolbar-container-background-color: #424242;
+  --mat-toolbar-container-text-color: white;
+  --mat-tree-container-background-color: #424242;
+  --mat-tree-node-text-color: white;
+  --mat-timepicker-container-background-color: #424242;
+}
+
+/* Bootstrap draws its components dark under data-bs-theme="dark"; these classes name a light colour outright. */
+html[data-arc-theme="dark"] .bg-white,
+html[data-arc-theme="dark"] .bg-body {
+  background-color: var(--bs-body-bg) !important;
+}
+html[data-arc-theme="dark"] .bg-light {
+  background-color: var(--bs-tertiary-bg) !important;
+}
+html[data-arc-theme="dark"] .text-dark,
+html[data-arc-theme="dark"] .text-black {
+  color: var(--bs-body-color) !important;
+}
+html[data-arc-theme="dark"] .btn-light {
+  --bs-btn-bg: var(--bs-secondary-bg);
+  --bs-btn-border-color: var(--bs-border-color);
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-hover-bg: var(--bs-tertiary-bg);
+  --bs-btn-hover-border-color: var(--bs-border-color);
+  --bs-btn-hover-color: var(--bs-body-color);
+}
+html[data-arc-theme="dark"] .border-light {
+  border-color: var(--bs-border-color) !important;
+}
+html[data-arc-theme="dark"] body {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}

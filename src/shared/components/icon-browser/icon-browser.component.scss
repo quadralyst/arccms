@@ -5,8 +5,8 @@
  */
 .icon-browser {
     --icon-primary: var(--arc-admin-accent);
-    --icon-border: #dee2e6;
-    --icon-muted: #6c757d;
+    --icon-border: light-dark(#dee2e6, #33383c);
+    --icon-muted: light-dark(#6c757d, #838c95);
     --icon-dark: #1f2937;
 
     display: flex;
@@ -32,7 +32,7 @@
     padding: 0.375rem 0.75rem;
     border: 1px solid var(--icon-border);
     border-radius: 0.375rem;
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
 
     &:focus-within {
         border-color: var(--icon-primary);
@@ -70,7 +70,7 @@
 .icon-style-btn {
     border: 0;
     border-right: 1px solid var(--icon-border);
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     color: var(--icon-muted);
     padding: 0.375rem 0.85rem;
     font-size: 0.82rem;
@@ -126,12 +126,12 @@
     }
 
     &:hover {
-        background: #f1f5ff;
+        background: light-dark(#f1f5ff, #23272a);
         border-color: var(--icon-border);
     }
 
     &.selected {
-        background: #e8efff;
+        background: light-dark(#e8efff, #272a2d);
         border-color: var(--icon-primary);
 
         i {

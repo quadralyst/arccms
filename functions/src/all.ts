@@ -37,6 +37,10 @@ export * from './auth/phoneSignInCheck.js';
 export * from './auth/passwordReset.js';
 export * from './auth/linkIdentifiers.js';
 export * from './auth/googleAccount.js';
+// Usernames, when the app turns them on (specs/usernames-terms-dark-spec.md).
+export * from './auth/usernames.js';
+// The terms version members accepted.
+export * from './auth/terms.js';
 export * from './users/onUserWelcomeEmail.js';
 
 // Email-core (Phase 3): the preference center.

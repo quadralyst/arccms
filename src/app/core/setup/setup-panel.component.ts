@@ -61,26 +61,26 @@ import { SetupStatusService } from './setup-status.service';
     `,
     styles: [`
         .setup-panel {
-            background: white;
-            border: 1px solid #e9ecef;
+            background: light-dark(white, #1e2124);
+            border: 1px solid light-dark(#e9ecef, #2c3034);
             border-radius: 12px;
             padding: 0.875rem;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
         }
         .setup-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.625rem; }
         h2 { font-size: 1rem; font-weight: 600; margin: 0; }
-        .setup-collapse { margin-left: auto; color: #495057; padding: 0.15rem 0.4rem; line-height: 1; }
-        .setup-collapse:hover, .setup-collapse:focus-visible { color: #212529; background: #f1f3f5; }
+        .setup-collapse { margin-left: auto; color: light-dark(#495057, #a1a8af); padding: 0.15rem 0.4rem; line-height: 1; }
+        .setup-collapse:hover, .setup-collapse:focus-visible { color: light-dark(#212529, #c5c9cd); background: light-dark(#f1f3f5, #272b2e); }
         ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
         .setup-row {
             display: flex;
             gap: 0.5rem;
             align-items: flex-start;
             padding: 0.5rem 0.625rem;
-            border: 1px solid #e9ecef;
+            border: 1px solid light-dark(#e9ecef, #2c3034);
             border-radius: 8px;
         }
-        .setup-row.warning { border-color: #f0c36d; background: #fff9e8; }
+        .setup-row.warning { border-color: #f0c36d; background: light-dark(#fff9e8, #272a2d); }
         .setup-icon {
             flex: 0 0 auto;
             width: 26px;
@@ -89,10 +89,10 @@ import { SetupStatusService } from './setup-status.service';
             display: grid;
             place-items: center;
             font-size: 0.8rem;
-            background: color-mix(in srgb, var(--arc-admin-accent) 15%, #fff);
+            background: color-mix(in srgb, var(--arc-admin-accent) 15%, light-dark(#fff, #1e2124));
             color: var(--arc-admin-accent-dark);
         }
-        .warning .setup-icon { background: #fdecc8; color: #8a5a00; }
+        .warning .setup-icon { background: light-dark(#fdecc8, #4a3b1c); color: light-dark(#8a5a00, #e2c58d); }
         .setup-body { min-width: 0; flex: 1; }
         .setup-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; min-height: 26px; }
         .setup-name { font-weight: 600; font-size: 0.9rem; }
@@ -103,12 +103,12 @@ import { SetupStatusService } from './setup-status.service';
             letter-spacing: 0.03em;
             padding: 0.05rem 0.4rem;
             border-radius: 999px;
-            background: #e9ecef;
-            color: #495057;
+            background: light-dark(#e9ecef, #2c3034);
+            color: light-dark(#495057, #a1a8af);
         }
-        .setup-tag.needed { background: #f8d7da; color: #842029; }
+        .setup-tag.needed { background: light-dark(#f8d7da, #4a1c20); color: #842029; }
         .setup-go { margin-left: auto; padding: 0.1rem 0.5rem; font-size: 0.75rem; }
-        .setup-body p { color: #495057; font-size: 0.8125rem; line-height: 1.35; margin: 0.125rem 0 0; }
+        .setup-body p { color: light-dark(#495057, #a1a8af); font-size: 0.8125rem; line-height: 1.35; margin: 0.125rem 0 0; }
         .setup-count {
             min-width: 1.5rem;
             padding: 0.05rem 0.45rem;
@@ -125,8 +125,8 @@ import { SetupStatusService } from './setup-status.service';
             align-items: center;
             gap: 0.5rem;
             border: 1px solid #f0c36d;
-            background: #fff9e8;
-            color: #8a5a00;
+            background: light-dark(#fff9e8, #272a2d);
+            color: light-dark(#8a5a00, #e2c58d);
             border-radius: 999px;
             padding: 0.35rem 0.5rem 0.35rem 0.85rem;
             font-weight: 600;
@@ -135,7 +135,7 @@ import { SetupStatusService } from './setup-status.service';
         }
         .setup-todo:hover { filter: brightness(0.97); }
         .setup-todo:focus-visible { outline: 2px solid var(--arc-admin-accent); outline-offset: 2px; }
-        .setup-todo.needed { border-color: #f1aeb5; background: #fdecee; color: #842029; }
+        .setup-todo.needed { border-color: #f1aeb5; background: light-dark(#fdecee, #26292d); color: #842029; }
     `],
 })
 export class SetupPanelComponent {

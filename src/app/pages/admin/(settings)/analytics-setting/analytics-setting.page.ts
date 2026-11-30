@@ -358,7 +358,7 @@ export const routeMeta: RouteMeta = {
         .settings-title {
             font-size: 1.25rem;
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
             margin-bottom: 4px;
         }
 
@@ -378,14 +378,14 @@ export const routeMeta: RouteMeta = {
 
         .disabled-icon {
             font-size: 4rem;
-            color: #dee2e6;
+            color: light-dark(#dee2e6, #33383c);
             margin-bottom: 24px;
         }
 
         .disabled-content h3 {
             font-size: 1.5rem;
             font-weight: 600;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
             margin-bottom: 12px;
         }
 
@@ -395,7 +395,7 @@ export const routeMeta: RouteMeta = {
         }
 
         mat-card {
-            border: 1px solid #dee2e6;
+            border: 1px solid light-dark(#dee2e6, #33383c);
             box-shadow: none !important;
         }
 
@@ -406,7 +406,7 @@ export const routeMeta: RouteMeta = {
 
         .hint-text {
             font-size: 0.8rem;
-            color: #6c757d;
+            color: light-dark(#6c757d, #838c95);
             margin-top: 4px;
             margin-bottom: 0;
         }
@@ -421,7 +421,7 @@ export const routeMeta: RouteMeta = {
             font-size: 0.75rem;
             font-weight: 500;
             color: #198754;
-            background: #d1e7dd;
+            background: light-dark(#d1e7dd, #373c41);
             padding: 2px 8px;
             border-radius: 4px;
             margin-left: 10px;
@@ -437,11 +437,11 @@ export const routeMeta: RouteMeta = {
             user-select: none;
             font-size: 1rem;
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
         }
 
         .setup-guide-header:hover {
-            background-color: #f8f9fa;
+            background-color: light-dark(#f8f9fa, #232629);
         }
 
         .setup-guide-title {
@@ -455,10 +455,10 @@ export const routeMeta: RouteMeta = {
 
         .guide-intro {
             font-size: 0.9rem;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
             margin-bottom: 20px;
             padding: 10px 14px;
-            background: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
+            background: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
             border-radius: 6px;
             border-left: 3px solid var(--arc-admin-accent);
         }
@@ -479,7 +479,7 @@ export const routeMeta: RouteMeta = {
             top: 36px;
             bottom: 0;
             width: 2px;
-            background: #dee2e6;
+            background: light-dark(#dee2e6, #33383c);
         }
 
         .setup-step.last::before {
@@ -509,7 +509,7 @@ export const routeMeta: RouteMeta = {
 
         .step-title {
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
             margin-bottom: 8px;
             font-size: 0.95rem;
         }
@@ -518,7 +518,7 @@ export const routeMeta: RouteMeta = {
             margin: 0;
             padding-left: 18px;
             font-size: 0.85rem;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
             line-height: 1.7;
         }
 
@@ -540,7 +540,7 @@ export const routeMeta: RouteMeta = {
         }
 
         .step-instructions code {
-            background: #f1f3f5;
+            background: light-dark(#f1f3f5, #272b2e);
             padding: 1px 5px;
             border-radius: 3px;
             font-size: 0.82rem;
@@ -550,18 +550,18 @@ export const routeMeta: RouteMeta = {
         .step-note {
             margin-top: 12px;
             padding: 10px 14px;
-            background: #fff8e1;
+            background: light-dark(#fff8e1, #4a3f1c);
             border-radius: 6px;
             border-left: 3px solid #ffc107;
             font-size: 0.85rem;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
         }
 
         .copy-btn {
             background: none;
             border: none;
             cursor: pointer;
-            color: #6c757d;
+            color: light-dark(#6c757d, #838c95);
             padding: 2px 6px;
             font-size: 0.8rem;
             vertical-align: middle;
@@ -571,12 +571,12 @@ export const routeMeta: RouteMeta = {
 
         .copy-btn:hover {
             color: var(--arc-admin-accent);
-            background: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
+            background: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
         }
 
         .gmail-hint {
             font-size: 0.85rem;
-            color: #6c757d;
+            color: light-dark(#6c757d, #838c95);
             margin-bottom: 0;
         }
     `],

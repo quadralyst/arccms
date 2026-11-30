@@ -148,7 +148,7 @@ import { rememberPoweredBy } from '../../../page.parts/powered-by-last-known';
     h3 {
       font-size: 1.25rem;
       font-weight: 600;
-      color: #212529;
+      color: light-dark(#212529, #c5c9cd);
     }
     h4 {
       font-size: 1rem;

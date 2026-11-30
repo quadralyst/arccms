@@ -53,7 +53,10 @@ import { CodeInputComponent } from '../../../../shared/components/code-input/cod
 import { NewPinInputComponent } from '../../../../shared/components/new-pin-input/new-pin-input.component';
 import { newPasswordValidator, passwordProblemOf } from '../../../../shared/utils/password-validator';
 import { minPasswordLength } from '../../../../shared/utils/password-rule';
-import { SIGN_IN_STRENGTH } from '../../../core/sign-in/sign-in-strength';
+import { SIGN_IN_STRENGTH, SIGN_IN_USERNAMES } from '../../../core/sign-in/sign-in-strength';
+import { cleanUsername, looksLikeUsername, usernameProblem } from '../../../../shared/utils/username-rule';
+import { UsernameInputComponent } from '../../../../shared/components/username-input/username-input.component';
+import { needsUsername, needsSignUpTerms } from '../../../core/sign-in/continue-step';
 import {
   classifyIdentifier, formatPhone, hasCountryCode, identifierProblem, looksLikePhone, withoutTrunk, type IdentifierProblem,
 } from '../../../../shared/utils/identifier.util';
@@ -83,7 +86,7 @@ export const routeMeta: RouteMeta = {
   data: { titleKey: 'member.titles.sign_in' },
 };
 
-type SignupStep = 'request' | 'login' | 'pin' | 'verify' | 'signup' | 'newPin' | 'newPassword' | 'choosePin' | 'disabled';
+type SignupStep = 'request' | 'login' | 'pin' | 'verify' | 'signup' | 'newPin' | 'newPassword' | 'choosePin' | 'continue' | 'disabled';
 
 /** Where this browser keeps that a person skipped "Choose a PIN" once (specs/sign-in-pin-spec.md). */
 const PIN_OFFER_SKIPPED = 'arc-pin-offer-skipped:';
@@ -137,7 +140,7 @@ export function instanceLabelFor(devServer: boolean, production: boolean, projec
 @Component({
   selector: 'arc-signup',
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, LegalNoticeComponent, CodeInputComponent, NewPinInputComponent, SignInPanelComponent, MemberLanguagePickerComponent, PhoneCountryComponent, WaitLineComponent],
+  imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, LegalNoticeComponent, CodeInputComponent, NewPinInputComponent, SignInPanelComponent, MemberLanguagePickerComponent, PhoneCountryComponent, WaitLineComponent, UsernameInputComponent],
   templateUrl: './signup.page.html',
   styleUrls: ['./signup.page.scss'],
 })
@@ -266,6 +269,23 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
   /** Email or phone: decided at the request step. */
   channel = signal<Channel>('email');
+  /** Usernames are on (src/custom/sign-in.ts): the first field takes one too. */
+  readonly usernamesOn = SIGN_IN_USERNAMES.mode !== 'off';
+  /** A password step reached with a username rather than an email (specs/usernames-terms-dark-spec.md). */
+  readonly signInBy = signal<'email' | 'username'>('email');
+  /** The username the password step signs in with, as typed. */
+  readonly username = signal('');
+  /** Where a reset code for a username went, partly hidden: `a•••@example.com`. */
+  readonly resetTo = signal('');
+  /** The username typed on the sign-up step and the continue step. */
+  readonly newUsername = signal('');
+  /** What the continue step asks for: a username, and the terms (a new Google account). */
+  readonly continueNeedsUsername = signal(false);
+  readonly continueNeedsTerms = signal(false);
+  /** A Google sign-in on this page made a new account. */
+  private googleCreated = false;
+  private signupUsername = viewChild<UsernameInputComponent>('signupUsername');
+  private continueUsername = viewChild<UsernameInputComponent>('continueUsername');
   /** The number in E.164, as the server read it. */
   phone = signal('');
   /**
@@ -496,11 +516,12 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     switch (step) {
       case 'pin': return phone ? ['signInWithPin', 'requestPhoneOtp'] : ['signInWithEmailPin', 'requestEmailPinCode'];
       case 'verify': return phone ? ['verifyPhoneOtp', 'requestPhoneOtp'] : ['verifySignupOtp'];
-      case 'signup': return phone ? ['completePhoneSignup'] : this.emailPin() ? ['completeEmailSignup'] : ['createAccountRecord'];
+      case 'signup': return phone ? ['completePhoneSignup'] : this.emailPin() ? ['completeEmailSignup'] : this.usernamesOn ? ['createAccountRecord', 'checkUsername'] : ['createAccountRecord'];
       case 'newPin': return phone ? ['resetPin'] : ['resetEmailPin'];
       case 'newPassword': return ['resetPassword'];
-      case 'login': return this.offerPin() ? ['requestPasswordReset', 'setPin'] : ['requestPasswordReset'];
+      case 'login': return this.byUsername() ? ['signInWithUsername', 'requestPasswordReset'] : this.offerPin() ? ['requestPasswordReset', 'setPin'] : ['requestPasswordReset'];
       case 'choosePin': return ['setPin'];
+      case 'continue': return ['setUsername', 'checkUsername', 'acceptTerms'];
       default: return [];
     }
   }
@@ -565,7 +586,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     this.emailPin.set(emailPinOn(settings));
     this.updateValidators(this.currentStep());
     // Start the sign-in functions while the person types (each takes seconds to start).
-    this.signIn.warmUp({ phone: this.phoneEnabled(), google: this.googleEnabled(), emailPin: this.emailPin() });
+    this.signIn.warmUp({ phone: this.phoneEnabled(), google: this.googleEnabled(), emailPin: this.emailPin(), usernames: this.usernamesOn });
   }
 
   /**
@@ -627,6 +648,8 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     // Before the settings are in, whether a number is allowed is not known yet:
     // Continue waits for them and checks the box then (checkIdentifier).
     if (!this.settings()) return Validators.required(control) ? { identifier: 'empty' } : null;
+    // A username: no @ and a letter (a number never has one). Its form is checked here.
+    if (this.usernamesOn && looksLikeUsername(control.value)) return usernameProblem(control.value) ? { identifier: 'username' } : null;
     const allowed = this.countriesListed() ? codesOf(this.phoneCountries()) : undefined;
     const problem = identifierProblem(this.beside(control.value), this.phoneEnabled(), this.countryCode(), allowed);
     return problem ? { identifier: problem } : null;
@@ -673,7 +696,27 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
   /** Where the code went, as the person reads it. */
   sentTo(): string {
-    return this.channel() === 'phone' ? this.phoneDisplay() : this.email;
+    if (this.channel() === 'phone') return this.phoneDisplay();
+    return this.signInBy() === 'username' && this.emailPurpose() === 'reset' ? this.resetTo() : this.email;
+  }
+
+  /** The password step signs in a username. */
+  private byUsername(): boolean {
+    return this.signInBy() === 'username';
+  }
+
+  /** A username may stay empty at sign-up (usernames optional). */
+  readonly usernameOptional = SIGN_IN_USERNAMES.mode === 'optional';
+
+  /** Who the continue step is for: the signed-in email, or number. */
+  signedInAs(): string {
+    const user = this.authStore.currentUser();
+    return String(user?.email || user?.phone || '');
+  }
+
+  /** Who the password step signs in: the username, or the email. */
+  signingInAs(): string {
+    return this.signInBy() === 'username' ? this.username() : this.email;
   }
 
   getStepTitle(): string {
@@ -686,6 +729,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       newPin: 'member.auth.step_title_new_pin',
       newPassword: 'member.auth.step_title_new_password',
       choosePin: 'member.auth.step_title_choose_pin',
+      continue: this.continueNeedsUsername() ? 'member.auth.step_title_choose_username' : 'member.auth.step_title_almost_done',
       disabled: 'member.auth.step_title_closed',
     };
     return this.t(titles[this.currentStep()]);
@@ -702,7 +746,9 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
   getStepDescription(): string {
     const titles: Record<SignupStep, TranslationKey> = {
-      request: this.phoneEnabled() ? 'member.auth.step_desc_start_phone' : 'member.auth.step_desc_start_email',
+      request: this.usernamesOn
+        ? (this.phoneEnabled() ? 'member.auth.step_desc_start_phone_username' : 'member.auth.step_desc_start_email_username')
+        : (this.phoneEnabled() ? 'member.auth.step_desc_start_phone' : 'member.auth.step_desc_start_email'),
       login: 'member.auth.step_desc_sign_in',
       pin: 'member.auth.enter_pin',
       verify: this.channel() === 'phone' ? 'member.auth.step_desc_code_phone' : 'member.auth.step_desc_code_email',
@@ -710,6 +756,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       newPin: 'member.auth.step_desc_new_pin',
       newPassword: 'member.auth.step_desc_new_password',
       choosePin: 'member.auth.step_desc_choose_pin',
+      continue: this.continueNeedsUsername() ? 'member.auth.step_desc_choose_username' : 'member.auth.step_desc_accept_terms',
       disabled: 'member.auth.step_desc_closed',
     };
     return this.t(titles[this.currentStep()]);
@@ -799,6 +846,11 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       flow.stay();
       return;
     }
+    if (from === 'continue') {
+      // Signed in already, with one thing left to do: back stays here.
+      flow.stay();
+      return;
+    }
     if (from === 'choosePin') {
       // Signed in already: back is "Not now" where it is offered, else the step stays.
       if (!this.pinSkipAllowed()) {
@@ -875,6 +927,9 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       case 'choosePin':
         void this.saveChosenPin();
         break;
+      case 'continue':
+        void this.saveContinue();
+        break;
       case 'newPassword':
         void this.saveNewPassword();
         break;
@@ -932,6 +987,10 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       control.markAsTouched();
       return;
     }
+    if (this.usernamesOn && looksLikeUsername(control?.value)) {
+      await this.checkUsernameAccount(cleanUsername(control?.value));
+      return;
+    }
     const phone = this.phoneNumber(control?.value);
     if (phone) {
       if (!hasCountryCode(control?.value)) rememberCountry(this.phoneCountry());
@@ -942,7 +1001,38 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     }
   }
 
+  /**
+   * A username on the first step (specs/usernames-terms-dark-spec.md): one with a password
+   * goes to the password step; an unknown one is said here. A new account always starts
+   * with an email, so an unknown name never leads to sign-up.
+   */
+  private async checkUsernameAccount(name: string): Promise<void> {
+    this.isLoading.set(true);
+    this.errorMessage.set('');
+    try {
+      const account = await this.signIn.checkUsernameAccount(name);
+      if (account.status !== 'registered') {
+        this.errorMessage.set(() => this.t('member.auth.username_unknown'));
+      } else if (account.signInWith === 'blocked') {
+        this.errorMessage.set(() => this.t(BLOCKED_KEY));
+      } else if (account.signInWith !== 'password') {
+        this.errorMessage.set(() => this.t('member.auth.username_no_password'));
+      } else {
+        this.channel.set('email');
+        this.signInBy.set('username');
+        this.username.set(name);
+        this.offerPin.set(false);
+        this.goToStep('login');
+      }
+    } catch (err) {
+      this.errorMessage.set(readSignInError(err).say);
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
   async checkEmail() {
+    this.signInBy.set('email');
     this.isLoading.set(true);
     this.errorMessage.set('');
     this.otpVerified = false; // reset for a fresh flow
@@ -1104,7 +1194,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   private codeKey(): string {
     return this.channel() === 'phone'
       ? sentCodeKey('phone', this.phonePurpose(), this.phone())
-      : sentCodeKey('email', this.emailPurpose(), this.email);
+      : sentCodeKey('email', this.emailPurpose(), this.signInBy() === 'username' ? `@${this.username().toLowerCase()}` : this.email);
   }
 
   /**
@@ -1190,6 +1280,12 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   /** Ask for the email code this step needs. */
   private requestEmailCode(): Promise<CodeReply & { testCode?: string; testCodeInLogs?: boolean }> {
     const purpose = this.emailPurpose();
+    if (purpose === 'reset' && this.signInBy() === 'username') {
+      return this.signIn.requestPasswordReset(this.username(), 'username').then((reply) => {
+        this.resetTo.set(reply.to ?? '');
+        return reply;
+      });
+    }
     if (purpose === 'reset') return this.signIn.requestPasswordReset(this.email);
     if (purpose === 'device' || purpose === 'pin-reset') return this.signIn.requestEmailPinCode(this.email, purpose);
     return this.signIn.requestSignupCode(this.email, this.registrationForm.get('name')?.value || undefined);
@@ -1263,7 +1359,8 @@ export default class SignupComponent extends BaseComponent implements OnInit {
         return;
       }
       if (this.emailPurpose() === 'reset') {
-        await this.signIn.verifyResetCode(this.email, otp);
+        if (this.signInBy() === 'username') await this.signIn.verifyResetCode(this.username(), otp, 'username');
+        else await this.signIn.verifyResetCode(this.email, otp);
         this.sentCodes.forget(this.codeKey());
         this.goToStep('newPassword');
         return;
@@ -1306,10 +1403,18 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     }
 
     this.errorMessage.set('');
+    void this.registerWithUsername();
+  }
+
+  /** The username first, when the app has them: a taken or badly formed one stops Create account. */
+  private async registerWithUsername(): Promise<void> {
+    const box = this.signupUsername();
+    if (box && !(await box.ready())) return;
     this.authStore.clearList(); // Clear previous error state
 
     const formData = {
       name: this.registrationForm.get('name')?.value,
+      username: box?.name() || undefined,
       email: this.email,
       password: this.registrationForm.get('password')?.value,
       // Always 'user': the rules refuse any other self-written role. The
@@ -1442,6 +1547,11 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
     const password = this.registrationForm.get('loginPassword')?.value;
 
+    if (this.signInBy() === 'username') {
+      // The server checks the password and returns a token: the browser never learns the address.
+      void this.finishPhoneSignIn(() => this.signIn.signInWithUsername(this.username(), password));
+      return;
+    }
     this.authActionPending = true;
     this.authStore.login({ email: this.email, password });
   }
@@ -1453,7 +1563,8 @@ export default class SignupComponent extends BaseComponent implements OnInit {
    */
   async forgotPassword(): Promise<void> {
     const email = this.email;
-    if (!email || this.working()) return;
+    const byUsername = this.signInBy() === 'username';
+    if ((!email && !byUsername) || this.working()) return;
     // With email PIN sign-in on, an account that may have a PIN chooses one instead
     // (specs/sign-in-pin-spec.md): the code, then a new PIN, and the password goes.
     if (this.offerPin()) {
@@ -1468,7 +1579,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       const outcome = await this.sendOtp();
       if (outcome === 'sent') {
         this.goToStep('verify');
-      } else if (outcome === 'not-sent') {
+      } else if (outcome === 'not-sent' && !byUsername) {
         await this.firebaseResetEmail(email);
       } else {
         // Refused (another app's login, too many codes): said here, on the password step.
@@ -1507,8 +1618,10 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     }
     this.isLoading.set(true);
     this.errorMessage.set('');
+    const byUsername = this.signInBy() === 'username';
     try {
-      await this.signIn.resetPassword(this.email, password);
+      if (byUsername) await this.signIn.resetPassword(this.username(), password, 'username');
+      else await this.signIn.resetPassword(this.email, password);
     } catch (err) {
       const failed = readSignInError(err);
       this.isLoading.set(false);
@@ -1523,6 +1636,10 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     }
     this.toastService.success(this.t('member.auth.password_changed'));
     this.authStore.clearList();
+    if (byUsername) {
+      await this.finishPhoneSignIn(() => this.signIn.signInWithUsername(this.username(), password));
+      return;
+    }
     this.authActionPending = true;
     this.authStore.login({ email: this.email, password });
   }
@@ -1534,7 +1651,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     this.errorMessage.set('');
     this.inGoogle.set(true);
     try {
-      await this.signIn.signInWithGoogle();
+      this.googleCreated = await this.signIn.signInWithGoogle();
       this.authActionPending = true;
       const user = await this.authStore.refreshCurrentUser();
       if (!user) throw refusal('no-record', () => this.t(NO_ACCESS_KEY));
@@ -1576,6 +1693,8 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   /** Back to the first step, keeping what was typed. */
   changeIdentifier(): void {
     this.leaveCodeStep();
+    this.signInBy.set('email');
+    this.resetTo.set('');
     this.goToStep('request');
   }
 
@@ -1608,6 +1727,21 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       this.pinSkipAllowed.set(!this.pinSkipped(user.uid));
       this.goToStep('choosePin');
       return;
+    }
+    // Something left before the app opens: a username (usernames required) or, for a new
+    // Google account, the terms its sign-up never showed (specs/usernames-terms-dark-spec.md).
+    if (user) {
+      const username = needsUsername(user, SIGN_IN_USERNAMES.mode);
+      const terms = needsSignUpTerms(user, this.settings(), this.googleCreated);
+      if (username || terms) {
+        this.continueNeedsUsername.set(username);
+        this.continueNeedsTerms.set(terms);
+        this.stopLeaving();
+        this.opening.set(false);
+        this.openingSettled = true;
+        if (this.currentStep() !== 'continue') this.goToStep('continue');
+        return;
+      }
     }
     if (user) {
       this.navigationInProgress = true;
@@ -1701,6 +1835,36 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       this.isLoading.set(false);
     }
     this.handleLoginSuccess();
+  }
+
+  /** The continue step: the username and the terms it asked for, then on to the app. */
+  async saveContinue(): Promise<void> {
+    if (this.working()) return;
+    const box = this.continueUsername();
+    if (this.continueNeedsUsername() && box && !(await box.ready())) return;
+    this.isLoading.set(true);
+    this.errorMessage.set('');
+    try {
+      if (this.continueNeedsUsername() && box) await this.signIn.setUsername(box.name());
+      const version = this.settings()?.termsVersion?.trim();
+      if (this.continueNeedsTerms() && version) await this.signIn.acceptTerms(version);
+      await this.authStore.refreshCurrentUser();
+    } catch (err) {
+      this.errorMessage.set(readSignInError(err).say);
+      return;
+    } finally {
+      this.isLoading.set(false);
+    }
+    this.googleCreated = false;
+    this.handleLoginSuccess();
+  }
+
+  /** Sign out from the continue step: nothing is lost, and it asks again next time. */
+  async signOutFromContinue(): Promise<void> {
+    await firstValueFrom(this.authStore.logout()).catch(() => undefined);
+    this.continueNeedsUsername.set(false);
+    this.continueNeedsTerms.set(false);
+    this.goToStep('request');
   }
 
   /** "Not now", once on this device: the next password sign-in asks again, without it. */

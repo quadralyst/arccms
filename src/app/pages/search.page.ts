@@ -56,7 +56,7 @@ export const routeMeta: RouteMeta = {
         .arc-search-page { padding: 3rem 0 4rem; min-height: 50vh; }
         .arc-search-page .container { max-width: 760px; margin: 0 auto; padding: 0 1rem; }
         .arc-search-page__title { font-size: 2rem; font-weight: 700; margin: 0 0 .5rem; }
-        .arc-search-page__lead { color: #6e6e73; margin: 0 0 1.5rem; }
+        .arc-search-page__lead { color: light-dark(#6e6e73, #868f98); margin: 0 0 1.5rem; }
     `],
 })
 export default class PublicSearchPage implements OnInit, OnDestroy {

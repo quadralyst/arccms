@@ -119,21 +119,21 @@ import { isSitePath } from '../../../../shared/utils/site-path';
         </div>
     `,
     styles: [`
-        .fb-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, #6c757d); }
+        .fb-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .fb-empty i { font-size: 2rem; margin-bottom: 0.75rem; }
         .fb-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
         .fb-item {
             display: flex;
             gap: 1rem;
             padding: 1rem;
-            border: 1px solid var(--bs-border-color, #dee2e6);
+            border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c));
             border-radius: 12px;
-            background: var(--bs-body-bg, #fff);
+            background: var(--bs-body-bg, light-dark(#fff, #1e2124));
         }
         /* A handled item steps back with a grey card, not by fading: faded text fell under 4.5:1. */
-        .fb-item.done { background: var(--bs-tertiary-bg, #f8f9fa); }
+        .fb-item.done { background: var(--bs-tertiary-bg, light-dark(#f8f9fa, #232629)); }
         .fb-shot { flex: 0 0 auto; }
-        .fb-shot img { width: 120px; max-height: 200px; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--bs-border-color, #dee2e6); }
+        .fb-shot img { width: 120px; max-height: 200px; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); }
         .fb-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
         .fb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
         .fb-contact { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.875rem; }

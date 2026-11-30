@@ -29,7 +29,7 @@ import { momentMillis, type EditingHold } from '../../../core/editing/hold';
     </div>`,
     styles: [`
         :host { display: block; flex: 0 0 auto; }
-        .hold-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; background: #fff3cd; color: #4d3800; border-bottom: 1px solid #ffe08a; font-size: .9rem; }
+        .hold-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; background: light-dark(#fff3cd, #4a3f1c); color: light-dark(#4d3800, #e2cb8d); border-bottom: 1px solid #ffe08a; font-size: .9rem; }
         .hold-text { flex: 1 1 260px; }
     `],
 })

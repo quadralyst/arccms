@@ -32,7 +32,7 @@
 
     .subtitle {
         margin: 4px 0 0;
-        color: #666;
+        color: light-dark(#666, #8f979f);
         font-size: 14px;
     }
 }
@@ -42,16 +42,16 @@
     height: 40px;
     border: none;
     border-radius: 8px;
-    background: #f1f3f5;
-    color: #666;
+    background: light-dark(#f1f3f5, #272b2e);
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &:hover {
-        background: #e9ecef;
-        color: #333;
+        background: light-dark(#e9ecef, #2c3034);
+        color: light-dark(#333, #b9bec3);
     }
 }
 
@@ -64,7 +64,7 @@
 }
 
 .stat-card {
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 10px;
     padding: 20px;
     display: flex;
@@ -76,28 +76,28 @@
         width: 48px;
         height: 48px;
         border-radius: 12px;
-        background: #f1f3f5;
+        background: light-dark(#f1f3f5, #272b2e);
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #666;
+        color: light-dark(#666, #8f979f);
         font-size: 20px;
 
         &.verified {
-            background: #d4edda;
-            color: #155724;
+            background: light-dark(#d4edda, #1e4828);
+            color: light-dark(#155724, #8de2a0);
         }
     }
 
     .stat-value {
         font-size: 28px;
         font-weight: 700;
-        color: #1a1a1a;
+        color: light-dark(#1a1a1a, #ced2d5);
     }
 
     .stat-label {
         font-size: 13px;
-        color: #666;
+        color: light-dark(#666, #8f979f);
     }
 }
 
@@ -119,27 +119,27 @@
     }
 
     thead {
-        background: #f9fafb;
+        background: light-dark(#f9fafb, #222528);
 
         th {
             font-weight: 600;
-            color: #666;
+            color: light-dark(#666, #8f979f);
             text-transform: uppercase;
             font-size: 0.75rem;
             letter-spacing: 0.5px;
-            border-bottom: 1px solid #e9ecef;
+            border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
         }
     }
 
     tbody tr {
-        border-bottom: 1px solid #f1f3f5;
+        border-bottom: 1px solid light-dark(#f1f3f5, #272b2e);
 
         &:last-child {
             border-bottom: none;
         }
 
         &.row-hover:hover {
-            background: #f9fafb;
+            background: light-dark(#f9fafb, #222528);
         }
     }
 }
@@ -151,11 +151,11 @@
 
     strong {
         font-size: 14px;
-        color: #1a1a1a;
+        color: light-dark(#1a1a1a, #ced2d5);
     }
 
     small {
-        color: #666;
+        color: light-dark(#666, #8f979f);
         font-size: 12px;
     }
 }
@@ -168,13 +168,13 @@
     font-weight: 500;
 
     &.verified {
-        background: #d4edda;
-        color: #155724;
+        background: light-dark(#d4edda, #1e4828);
+        color: light-dark(#155724, #8de2a0);
     }
 
     &.pending {
-        background: #fff3cd;
-        color: #856404;
+        background: light-dark(#fff3cd, #4a3f1c);
+        color: light-dark(#856404, #e2cd8d);
     }
 }
 
@@ -184,7 +184,7 @@
 }
 
 .muted {
-    color: #666;
+    color: light-dark(#666, #8f979f);
 }
 
 .tags-cell {
@@ -204,7 +204,7 @@
 
 .date-cell {
     font-size: 12px;
-    color: #666;
+    color: light-dark(#666, #8f979f);
 }
 
 /* Buttons */
@@ -232,7 +232,7 @@
     }
 
     &:disabled {
-        background: #ccc;
+        background: light-dark(#ccc, #43494e);
         cursor: not-allowed;
         transform: none;
         box-shadow: none;

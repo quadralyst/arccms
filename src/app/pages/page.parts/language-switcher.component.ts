@@ -53,10 +53,10 @@ const LANG_STORAGE_KEY = 'arc-lang';
     .arc-lang-link {
         display: inline-block; padding: .15rem .5rem; border-radius: 1rem;
         font-size: .8125rem; line-height: 1.4; text-decoration: none;
-        color: #6e6e73; white-space: nowrap;
+        color: light-dark(#6e6e73, #868f98); white-space: nowrap;
     }
-    .arc-lang-link:hover { background: #f0f0f2; color: #1d1d1f; }
-    .arc-lang-link.is-current { background: #e7f3ff; color: #0066cc; font-weight: 600; }
+    .arc-lang-link:hover { background: light-dark(#f0f0f2, #282c2f); color: light-dark(#1d1d1f, #cbcfd2); }
+    .arc-lang-link.is-current { background: light-dark(#e7f3ff, #1c334a); color: #0066cc; font-weight: 600; }
   `],
 })
 export class LanguageSwitcherComponent {

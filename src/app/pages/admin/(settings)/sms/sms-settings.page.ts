@@ -140,7 +140,7 @@ import { DEFAULT_SMS_FORM, MAX_SMS_DAILY_LIMIT, SmsSettingsForm, SmsSettingsServ
     `,
     styles: [`
         .settings-section { max-width: 760px; }
-        h3 { font-size: 1.25rem; font-weight: 600; color: #212529; }
+        h3 { font-size: 1.25rem; font-weight: 600; color: light-dark(#212529, #c5c9cd); }
         h4 { font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; }
         .test-row { max-width: 420px; }
         .daily-limit input { max-width: 160px; }

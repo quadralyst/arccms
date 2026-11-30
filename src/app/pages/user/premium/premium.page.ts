@@ -46,7 +46,7 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
         .hero > i { font-size: 2.4rem; color: var(--arc-member-accent, #1b98e0); }
         .hero h1 { margin: 8px 0 4px; }
         .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-        .feature { padding: 20px; text-align: center; border: 1px solid #e3e8ee; }
+        .feature { padding: 20px; text-align: center; border: 1px solid light-dark(#e3e8ee, #2e3337); }
         .feature i { font-size: 1.5rem; color: var(--arc-member-accent, #1b98e0); }
         .feature h3 { font-size: 1rem; margin: 8px 0 4px; }
     `],

@@ -77,7 +77,7 @@ const TAG_COLOR_NAMES = ['grey', 'red', 'amber', 'green', 'blue', 'purple', 'pin
             width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent;
             cursor: pointer; padding: 0;
         }
-        .tag-swatch.is-selected { border-color: #111827; box-shadow: 0 0 0 2px #fff inset; }
+        .tag-swatch.is-selected { border-color: light-dark(#111827, #ccd0d4); box-shadow: 0 0 0 2px #fff inset; }
         .tag-chip {
             display: inline-block; padding: 2px 10px; border-radius: 999px;
             color: #fff; font-size: 12px; font-weight: 600;

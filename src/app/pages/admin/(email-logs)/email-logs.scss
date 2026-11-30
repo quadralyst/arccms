@@ -15,8 +15,8 @@
 }
 
 .top-bar {
-    background-color: white;
-    border-bottom: 1px solid #e9ecef;
+    background-color: light-dark(white, #1e2124);
+    border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
     padding: 10px 20px;
     height: 60px;
     display: flex;
@@ -47,8 +47,8 @@
 }
 
 .broadcast-progress-banner {
-    background: #f8f9fa;
-    border: 1px solid #e9ecef;
+    background: light-dark(#f8f9fa, #232629);
+    border: 1px solid light-dark(#e9ecef, #2c3034);
     border-radius: 8px;
     padding: 12px 16px;
 
@@ -63,7 +63,7 @@
 }
 
 .view:hover {
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
 }
 
 @media (max-width: 768px) {

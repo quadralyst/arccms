@@ -66,6 +66,10 @@ export default class UserSettingPageComponent extends BaseComponent implements O
     /** The last phone sign-in check (null before one ran): the Google Cloud setup and the SMS provider. */
     phoneCheck = signal<PhoneSignInCheck | null>(null);
     checkingPhone = signal(false);
+    /** The terms version, its "What has changed" note, and whether to ask members again (T-D1). */
+    termsVersion = signal('');
+    termsMessage = signal('');
+    termsAsk = signal(false);
 
     ngOnInit(): void {
         this.initForm();
@@ -87,6 +91,9 @@ export default class UserSettingPageComponent extends BaseComponent implements O
                 this.emailChoice.set(emailPinOn(settings) ? 'pin' : 'password');
                 this.isUserSettingEnabled.set(settings.isSignupEnabled);
                 this.userSettingsForm.patchValue(settings);
+                this.termsVersion.set(settings.termsVersion ?? '');
+                this.termsMessage.set(settings.termsMessage ?? '');
+                this.termsAsk.set(settings.termsAskExisting === true);
                 this.isLoading.set(false);
                 // Already on: say now if people cannot finish signing in, not after they try.
                 if ((this.smsOn && settings.phoneSignIn) || emailPinOn(settings)) void this.runPhoneCheck();
@@ -121,6 +128,29 @@ export default class UserSettingPageComponent extends BaseComponent implements O
             this.notify.success('admin.settings.user.default_role_set', { role: this.getRoleLabel(role) });
         } catch (error) {
             console.error('Failed to update default role:', error);
+            this.notify.error('common.messages.save_failed');
+        } finally {
+            this.isSaving.set(false);
+        }
+    }
+
+    /**
+     * Save the terms version, its note and whether to ask members again. With no version,
+     * nothing is recorded and nobody is asked.
+     */
+    async saveTerms(): Promise<void> {
+        const termsVersion = this.termsVersion().trim().slice(0, 40);
+        const termsMessage = this.termsMessage().trim().slice(0, 600);
+        const termsAskExisting = !!termsVersion && this.termsAsk();
+        this.isSaving.set(true);
+        try {
+            const settings = { ...(this.userSettings ?? {}), ...this.userSettingsForm.value, termsVersion, termsMessage, termsAskExisting } as IUserSettings;
+            await this.userSettingService.saveSettings(settings);
+            this.userSettings = settings;
+            this.termsAsk.set(termsAskExisting);
+            this.toastService.openCustomSnackbar(this.t('admin.settings.user.terms_saved'), 'success', 'check_circle');
+        } catch (error) {
+            console.error('Failed to save the terms:', error);
             this.notify.error('common.messages.save_failed');
         } finally {
             this.isSaving.set(false);

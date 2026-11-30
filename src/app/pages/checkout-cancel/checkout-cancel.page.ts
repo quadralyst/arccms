@@ -31,8 +31,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
     `,
     styles: [`
         .cancel { max-width: 560px; margin: 48px auto; padding: 0 24px; }
-        .card { border: 1px solid #dee2e6; }
-        .icon { font-size: 3rem; color: #6c757d; margin-bottom: 8px; }
+        .card { border: 1px solid light-dark(#dee2e6, #33383c); }
+        .icon { font-size: 3rem; color: light-dark(#6c757d, #838c95); margin-bottom: 8px; }
         .actions { display: flex; gap: 12px; justify-content: center; }
     `],
 })

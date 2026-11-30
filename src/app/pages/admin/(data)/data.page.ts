@@ -83,7 +83,7 @@ interface DataCategory {
         .data-header h1 {
             font-size: 1.75rem;
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
         }
 
         .data-layout {
@@ -96,7 +96,7 @@ interface DataCategory {
         .data-sidebar {
             width: 280px;
             flex-shrink: 0;
-            background: #fff;
+            background: light-dark(#fff, #1e2124);
             border-radius: 8px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
             overflow: hidden;
@@ -114,11 +114,11 @@ interface DataCategory {
         }
 
         .data-item:hover {
-            background-color: #f8f9fa !important;
+            background-color: light-dark(#f8f9fa, #232629) !important;
         }
 
         .data-item.active {
-            background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff) !important;
+            background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124)) !important;
             color: var(--arc-admin-accent);
         }
 
@@ -128,7 +128,7 @@ interface DataCategory {
 
         .data-item i {
             font-size: 1.25rem;
-            color: #6c757d;
+            color: light-dark(#6c757d, #838c95);
             width: 24px;
             text-align: center;
         }
@@ -145,13 +145,13 @@ interface DataCategory {
 
         .data-description {
             font-size: 0.75rem;
-            color: #6c757d;
+            color: light-dark(#6c757d, #838c95);
             margin-top: 2px;
         }
 
         .data-content {
             flex: 1;
-            background: #fff;
+            background: light-dark(#fff, #1e2124);
             border-radius: 8px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
             padding: 24px;
@@ -196,8 +196,8 @@ interface DataCategory {
                 margin: 0 !important;
                 border-radius: 8px !important;
                 padding: 8px 12px !important;
-                border: 1px solid #dee2e6;
-                background: #fff;
+                border: 1px solid light-dark(#dee2e6, #33383c);
+                background: light-dark(#fff, #1e2124);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -209,7 +209,7 @@ interface DataCategory {
                 color: #fff !important;
 
                 .data-label {
-                    color: #000 !important;
+                    color: light-dark(#000, #e3e6e8) !important;
                 }
             }
 

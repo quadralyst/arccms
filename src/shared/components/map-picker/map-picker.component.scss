@@ -14,8 +14,8 @@
 }
 
 .map-picker {
-    --map-border: #dee2e6;
-    --map-muted: #6c757d;
+    --map-border: light-dark(#dee2e6, #33383c);
+    --map-muted: light-dark(#6c757d, #838c95);
     --map-dark: #1f2937;
 
     display: flex;
@@ -59,7 +59,7 @@
         cursor: pointer;
 
         &:hover {
-            background: #f1f5ff;
+            background: light-dark(#f1f5ff, #23272a);
         }
     }
 }

@@ -18,7 +18,7 @@
 }
 
 .last-sync {
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     font-size: 0.9rem;
 }
 
@@ -39,7 +39,7 @@
     font-size: 1.1rem;
     font-weight: 600;
     margin: 0;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
 }
 
 .section-header a {
@@ -49,12 +49,12 @@
 }
 
 .metric-card {
-    background: white;
+    background: light-dark(white, #1e2124);
     border-radius: 12px;
     padding: 1rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     height: 100%;
-    border: 1px solid #e9ecef;
+    border: 1px solid light-dark(#e9ecef, #2c3034);
 }
 
 .metric-card-header {
@@ -75,45 +75,45 @@
 }
 
 .metric-icon.blue {
-    background: color-mix(in srgb, var(--arc-admin-accent) 15%, #fff);
+    background: color-mix(in srgb, var(--arc-admin-accent) 15%, light-dark(#fff, #1e2124));
     color: var(--arc-admin-accent);
 }
 
 .metric-icon.green {
-    background: #e8f5e9;
+    background: light-dark(#e8f5e9, #2a2e32);
     color: #4CAF50;
 }
 
 .metric-icon.navy {
-    background: color-mix(in srgb, var(--arc-admin-accent) 16%, #fff);
+    background: color-mix(in srgb, var(--arc-admin-accent) 16%, light-dark(#fff, #1e2124));
     color: var(--arc-admin-accent-dark);
 }
 
 .metric-icon.orange {
-    background: #fff3e0;
+    background: light-dark(#fff3e0, #4a381c);
     color: #FF9800;
 }
 
 .metric-icon.red {
-    background: #ffebee;
+    background: light-dark(#ffebee, #26292c);
     color: #f44336;
 }
 
 .metric-icon.teal {
-    background: #e0f2f1;
-    color: #009688;
+    background: light-dark(#e0f2f1, #2e3236);
+    color: light-dark(#009688, #8de2da);
 }
 
 .metric-title {
     font-size: 0.875rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     font-weight: 500;
 }
 
 .metric-value {
     font-size: 1.5rem;
     font-weight: 600;
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
     margin-bottom: 0.25rem;
 }
 
@@ -134,7 +134,7 @@
 
 .metric-subtitle {
     font-size: 0.875rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     margin-top: 0.5rem;
 }
 
@@ -152,12 +152,12 @@
     overflow-x: auto;
     padding-bottom: 0.5rem;
     // Mask the right edge to hint at more cards
-    mask-image: linear-gradient(to right, black calc(100% - 40px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, black calc(100% - 40px), transparent 100%);
+    mask-image: linear-gradient(to right, light-dark(black, #e3e6e8) calc(100% - 40px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, light-dark(black, #e3e6e8) calc(100% - 40px), transparent 100%);
 
     // Hide scrollbar for cleaner look but keep functionality
     scrollbar-width: thin;
-    scrollbar-color: #dee2e6 transparent;
+    scrollbar-color: light-dark(#dee2e6, #33383c) transparent;
 
     &::-webkit-scrollbar {
         height: 4px;
@@ -166,7 +166,7 @@
         background: transparent;
     }
     &::-webkit-scrollbar-thumb {
-        background: #dee2e6;
+        background: light-dark(#dee2e6, #33383c);
         border-radius: 2px;
     }
 
@@ -197,7 +197,7 @@ a.activity-item {
 
 // Bootstrap's text-success and text-warning read below 4.5:1 on white.
 .count-published { color: #1e7e34; }
-.count-draft { color: #8a5a00; }
+.count-draft { color: light-dark(#8a5a00, #e2c58d); }
 .count-week { color: var(--arc-admin-accent-dark); }
 
 // ── First run: nothing written yet ──
@@ -205,8 +205,8 @@ a.activity-item {
     display: flex;
     gap: 1.25rem;
     align-items: flex-start;
-    background: white;
-    border: 1px solid #e9ecef;
+    background: light-dark(white, #1e2124);
+    border: 1px solid light-dark(#e9ecef, #2c3034);
     border-radius: 12px;
     padding: 1.5rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -218,7 +218,7 @@ a.activity-item {
     }
 
     p {
-        color: #495057;
+        color: light-dark(#495057, #a1a8af);
         margin: 0 0 1rem;
         max-width: 36rem;
     }
@@ -232,7 +232,7 @@ a.activity-item {
     display: grid;
     place-items: center;
     font-size: 1.5rem;
-    background: color-mix(in srgb, var(--arc-admin-accent) 15%, #fff);
+    background: color-mix(in srgb, var(--arc-admin-accent) 15%, light-dark(#fff, #1e2124));
     color: var(--arc-admin-accent-dark);
 }
 
@@ -259,20 +259,20 @@ a.activity-item {
 }
 
 .activity-table {
-    background: white;
+    background: light-dark(white, #1e2124);
     border-radius: 12px;
     padding: 1.5rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    border: 1px solid #e9ecef;
+    border: 1px solid light-dark(#e9ecef, #2c3034);
 }
 
 // ── Activity Log (timeline style) ──
 .activity-log-card {
-    background: white;
+    background: light-dark(white, #1e2124);
     border-radius: 12px;
     padding: 1rem 1.25rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    border: 1px solid #e9ecef;
+    border: 1px solid light-dark(#e9ecef, #2c3034);
 }
 
 .activity-item {
@@ -312,7 +312,7 @@ a.activity-item {
 .activity-line {
     width: 2px;
     flex: 1;
-    background: #e9ecef;
+    background: light-dark(#e9ecef, #2c3034);
     margin-top: 4px;
 }
 
@@ -325,7 +325,7 @@ a.activity-item {
 .activity-title {
     font-size: 0.85rem;
     font-weight: 500;
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -337,7 +337,7 @@ a.activity-item {
     align-items: center;
     gap: 0.3rem;
     font-size: 0.75rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     margin-top: 2px;
     flex-wrap: wrap;
 }
@@ -347,7 +347,7 @@ a.activity-item {
 }
 
 .activity-separator {
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
 }
 
 .activity-status {
@@ -360,10 +360,10 @@ a.activity-item {
 
 .table thead th {
     border-top: none;
-    border-bottom: 2px solid #e9ecef;
+    border-bottom: 2px solid light-dark(#e9ecef, #2c3034);
     font-weight: 600;
     font-size: 0.875rem;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
     padding: 0.75rem;
 }
 
@@ -462,7 +462,7 @@ a.activity-item {
 }
 
 .list-item-name {
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -472,12 +472,12 @@ a.activity-item {
 .list-item-value {
     font-weight: 600;
     font-size: 0.8rem;
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
 }
 
 .list-item-bar-container {
     height: 4px;
-    background: #e9ecef;
+    background: light-dark(#e9ecef, #2c3034);
     border-radius: 2px;
 }
 
@@ -489,15 +489,15 @@ a.activity-item {
 }
 
 .analytics-connect-card {
-    background: white;
+    background: light-dark(white, #1e2124);
     border-radius: 12px;
     padding: 2rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    border: 2px dashed #dee2e6;
+    border: 2px dashed light-dark(#dee2e6, #33383c);
 }
 
 .date-range-badge {
-    background: color-mix(in srgb, var(--arc-admin-accent) 15%, #fff);
+    background: color-mix(in srgb, var(--arc-admin-accent) 15%, light-dark(#fff, #1e2124));
     color: var(--arc-admin-accent);
     padding: 0.35rem 0.75rem;
     border-radius: 6px;

@@ -47,7 +47,7 @@ export interface FullscreenEditorData {
             justify-content: space-between;
             align-items: center;
             padding: 0.75rem 1rem;
-            border-bottom: 1px solid #e9ecef;
+            border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
         }
         .fullscreen-editor-body {
             flex: 1;

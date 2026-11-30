@@ -30,7 +30,7 @@ vi.mock('firebase-functions/v2', () => ({ logger: { info: vi.fn(), warn: vi.fn()
 // The rule for new PINs follows it unless a test sets `pins` (weakPins: 'refuse').
 const strength = vi.hoisted(() => ({ value: 'strict' as 'strict' | 'simple' }));
 const pins = vi.hoisted(() => ({ value: null as 'strict' | 'simple' | null }));
-vi.mock('../sign-in-choice', () => ({ signInStrength: () => strength.value, pinStrength: () => pins.value ?? strength.value, fixedSignIn: () => ({ emailSignIn: null, newDeviceCode: null }) }));
+vi.mock('../sign-in-choice', () => ({ signInStrength: () => strength.value, pinStrength: () => pins.value ?? strength.value, fixedSignIn: () => ({ emailSignIn: null, newDeviceCode: null }), usernameChoice: () => ({ mode: 'off', reserved: [] }) }));
 vi.mock('firebase-functions/v2/https', () => ({
     onCall: vi.fn((handler: unknown) => handler),
     HttpsError: class extends Error {

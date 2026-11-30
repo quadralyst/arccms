@@ -13,7 +13,7 @@
     align-items: center;
     justify-content: center;
     min-height: 200px;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
     font-size: 0.95rem;
     text-align: center;
     padding: 1rem;
@@ -39,7 +39,7 @@
 }
 
 .pdf-taker-hint {
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
     font-size: 0.85rem;
 }
 
@@ -79,8 +79,8 @@
     justify-content: center;
     width: 100%;
     aspect-ratio: 3 / 4;
-    background: #fff;
-    border: 1px solid #dee2e6;
+    background: light-dark(#fff, #1e2124);
+    border: 1px solid light-dark(#dee2e6, #33383c);
     border-radius: 4px;
     overflow: hidden;
 
@@ -93,13 +93,13 @@
     i {
         font-size: 2rem;
         margin: 0;
-        color: #ced4da;
+        color: light-dark(#ced4da, #3d4248);
     }
 }
 
 .pdf-page-number {
     font-size: 0.8rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .pdf-taker-status i,
@@ -164,7 +164,7 @@
     gap: 0.35rem;
     margin: 0;
     font-size: 0.85rem;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
     white-space: nowrap;
 }
 
@@ -181,7 +181,7 @@
 .pdf-crop-hint {
     flex: 1 1 12rem;
     font-size: 0.85rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
     text-align: center;
 }
 
@@ -203,7 +203,7 @@
 
 .pdf-alt-label {
     font-size: 0.8rem;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
 }
 
 .pdf-insert-size {

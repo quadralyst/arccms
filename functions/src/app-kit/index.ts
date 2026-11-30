@@ -78,4 +78,4 @@ export type { ConnectPaymentAccountInput, PaymentAlert, PaymentAlertType, Paymen
 
 // Scheduled work of the app's own, run on a timetable inside Arc CMS's one scheduled function:
 // listed in functions/src/custom/tasks.ts (docs/app/custom-space.html#scheduled-tasks)
-export type { ArcTask, ArcTimetable } from '../scheduled/tasks.js';
+export type { ArcTask, ArcTimetable, TaskZone, Weekday } from '../scheduled/tasks.js';

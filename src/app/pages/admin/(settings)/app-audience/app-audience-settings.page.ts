@@ -220,11 +220,11 @@ interface TestResult {
     </div>
     `,
     styles: [`
-        .picker-box { border: 1px solid #dee2e6; border-radius: 8px; background: #fff; }
-        .picker-head { padding: 0.6rem 0.75rem; border-bottom: 1px solid #dee2e6; }
+        .picker-box { border: 1px solid light-dark(#dee2e6, #33383c); border-radius: 8px; background: light-dark(#fff, #1e2124); }
+        .picker-head { padding: 0.6rem 0.75rem; border-bottom: 1px solid light-dark(#dee2e6, #33383c); }
         .picker-list { list-style: none; margin: 0; padding: 0.25rem 0; max-height: 320px; overflow-y: auto; }
         .picker-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.75rem; margin: 0; cursor: pointer; }
-        .picker-row:hover { background: #f8f9fa; }
+        .picker-row:hover { background: light-dark(#f8f9fa, #232629); }
         .picker-row code { font-size: 0.85rem; word-break: break-all; }
         .remove-btn { font-size: 1.25rem; line-height: 1; text-decoration: none; }
         .remove-btn:hover { color: #dc3545 !important; }

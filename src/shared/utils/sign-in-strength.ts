@@ -44,6 +44,25 @@ export interface SignInChoice {
      * others cannot be 123456. Leave it out and `strength` decides for PINs too.
      */
     weakPins?: 'refuse';
+    /**
+     * Usernames (docs/app/sign-in.html#usernames): `off` (or left out), `optional` (a
+     * username may be chosen at sign-up or later, and signs in instead of the email), or
+     * `required` (everyone has one; people without one choose it before a member page opens).
+     */
+    usernames?: UsernameMode;
+    /** Usernames nobody may take, beside Arc CMS's own list; any case. */
+    reservedUsernames?: readonly string[];
+}
+
+/** Whether people have usernames, and sign in with them. */
+export const USERNAME_MODES = ['off', 'optional', 'required'] as const;
+
+export type UsernameMode = (typeof USERNAME_MODES)[number];
+
+/** The app's username choice: the mode, and the reserved names it added, in lower case. */
+export interface UsernameChoice {
+    mode: UsernameMode;
+    reserved: string[];
 }
 
 /** The sign-in choices an app fixed; `null` where it left the choice to the admin. */
@@ -94,5 +113,35 @@ export function resolveFixedSignIn(choice: SignInChoice | undefined): FixedSignI
                 `or leave it out for the admin to choose.`,
         );
     }
-    return { emailSignIn: emailSignIn ?? null, newDeviceCode: newDeviceCode ?? null };
+    // Usernames sign in with a password, so an app with usernames keeps email accounts on passwords.
+    const usernames = choice?.usernames !== undefined && choice.usernames !== 'off';
+    return { emailSignIn: emailSignIn ?? (usernames ? 'password' : null), newDeviceCode: newDeviceCode ?? null };
+}
+
+/**
+ * The app's username choice; a value that is not one stops the build with what to write.
+ * Usernames sign in with a password, so they cannot be on while email accounts sign in with a PIN.
+ */
+export function resolveUsernames(choice: SignInChoice | undefined): UsernameChoice {
+    const mode = choice?.usernames ?? 'off';
+    if (!(USERNAME_MODES as readonly unknown[]).includes(mode)) {
+        throw new Error(
+            `src/custom/sign-in.ts: usernames is ${JSON.stringify(mode)}. Write usernames: 'optional' or 'required', ` +
+                `or leave it out (or write 'off') for no usernames.`,
+        );
+    }
+    const reserved = choice?.reservedUsernames ?? [];
+    if (!Array.isArray(reserved) || reserved.some((name) => typeof name !== 'string' || !name.trim())) {
+        throw new Error(
+            `src/custom/sign-in.ts: reservedUsernames is ${JSON.stringify(reserved)}. Write a list of names, ` +
+                `such as reservedUsernames: ['support', 'team'], or leave it out.`,
+        );
+    }
+    if (mode !== 'off' && choice?.emailSignIn === 'pin') {
+        throw new Error(
+            `src/custom/sign-in.ts: usernames sign in with a password, and emailSignIn: 'pin' takes passwords away. ` +
+                `Leave out usernames, or write emailSignIn: 'password'.`,
+        );
+    }
+    return { mode, reserved: [...new Set(reserved.map((name) => name.trim().toLowerCase()))] };
 }

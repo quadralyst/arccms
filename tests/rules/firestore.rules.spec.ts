@@ -133,6 +133,14 @@ describe('users: update', () => {
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { adminPasswordAt: new Date() }));
     });
 
+    it('keeps the username and the accepted terms server-only, and lets the person choose their appearance (specs/usernames-terms-dark-spec.md)', async () => {
+        for (const field of [{ username: 'alice_a' }, { usernameLower: 'alice_a' }, { termsAccepted: { version: 'v2' } }]) {
+            await assertFails(updateDoc(doc(admin(), 'users', 'alice-doc'), field));
+            await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), field));
+        }
+        await assertSucceeds(updateDoc(doc(alice(), 'users', 'alice-doc'), { appearance: 'dark' }));
+    });
+
     it('lets an admin edit the rest of a record, writing the same role and block back included', async () => {
         await assertSucceeds(updateDoc(doc(admin(), 'users', 'alice-doc'), { name: 'Alice A', role: 'user', isActive: true, status: 'Active' }));
     });
@@ -331,7 +339,7 @@ describe('phone and email sign-in fields (item 1: Google and phone sign-in)', ()
     });
 
     it('keeps codes, PINs, the number index and rate limits closed to everyone', async () => {
-        for (const name of ['phone_otps', 'phone_index', 'auth_pins', 'app_pins', 'app_phone_pin_tries', 'auth_devices', 'auth_fresh_proofs', 'app_member_pin_tries', '_rate_limits']) {
+        for (const name of ['phone_otps', 'phone_index', 'usernames', 'auth_pins', 'app_pins', 'app_phone_pin_tries', 'auth_devices', 'auth_fresh_proofs', 'app_member_pin_tries', '_rate_limits']) {
             await assertFails(getDoc(doc(anon(), name, 'x')));
             await assertFails(getDoc(doc(alice(), name, 'x')));
             await assertFails(getDoc(doc(admin(), name, 'x')));

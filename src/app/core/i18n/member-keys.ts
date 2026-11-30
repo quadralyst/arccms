@@ -64,6 +64,9 @@ export const MEMBER_SCREEN_FILES = [
     'src/app/pages/page.parts/page-spinner.component.ts',
     'src/shared/components/loading/loading.component.ts',
     'src/shared/components/loader/loader.component.ts',
+    // Usernames, the terms popup and the appearance choice (specs/usernames-terms-dark-spec.md)
+    'src/shared/components/username-input/username-input.component.ts',
+    'src/app/core/terms/terms-update.component.ts',
 ] as const;
 
 export function isMemberKey(key: string): boolean {

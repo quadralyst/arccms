@@ -33,12 +33,12 @@ import { WAIT_WORDS, waitStage } from '../../utils/wait-stage';
         .wait-line {
             display: flex; align-items: center; justify-content: center; gap: 0.5rem;
             margin: 0; font-size: 0.875rem; text-align: center;
-            color: var(--arc-sign-in-muted-color, #6c757d);
+            color: var(--arc-sign-in-muted-color, light-dark(#6c757d, #838c95));
         }
         /* Empty, it takes no room: the line is there from the start so a screen reader hears it change. */
         .wait-line:not(:empty) { margin-top: 0.75rem; }
         .wait-line .spinner-border { flex: none; width: 0.9rem; height: 0.9rem; border-width: 0.15em; }
-        .wait-line.stalled { color: var(--arc-sign-in-text-color, #212529); }
+        .wait-line.stalled { color: var(--arc-sign-in-text-color, light-dark(#212529, #c5c9cd)); }
     `],
 })
 export class WaitLineComponent {

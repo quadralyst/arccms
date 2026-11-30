@@ -225,14 +225,14 @@ const LINK_FRESH_PURPOSE = { email: 'link-email', phone: 'link-phone' } as const
     `,
     styles: [`
         :host { display: block; }
-        .card-title-row { padding-bottom: 1rem; border-bottom: 1px solid #eee; }
-        .section-title { font-size: 1.1rem; font-weight: 600; color: #111827; margin: 0; }
-        .info-row { padding: 1.25rem 0; border-bottom: 1px solid #f0f0f0; }
+        .card-title-row { padding-bottom: 1rem; border-bottom: 1px solid light-dark(#eee, #2b2e32); }
+        .section-title { font-size: 1.1rem; font-weight: 600; color: light-dark(#111827, #ccd0d4); margin: 0; }
+        .info-row { padding: 1.25rem 0; border-bottom: 1px solid light-dark(#f0f0f0, #292d30); }
         .info-row:last-of-type { border-bottom: none; padding-bottom: 0; }
-        .info-row > label { display: block; font-size: 0.85rem; font-weight: 500; color: #4b5563; margin-bottom: 0.5rem; }
+        .info-row > label { display: block; font-size: 0.85rem; font-weight: 500; color: light-dark(#4b5563, #9ba3aa); margin-bottom: 0.5rem; }
         .info-value { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-        .info-value > span:first-child { flex: 1; font-size: 1rem; color: #111827; }
-        .info-value > span.text-muted { color: #9ca3af !important; }
+        .info-value > span:first-child { flex: 1; font-size: 1rem; color: light-dark(#111827, #ccd0d4); }
+        .info-value > span.text-muted { color: light-dark(#9ca3af, #5e666e) !important; }
         .verified-badge { color: #10b981; font-size: 0.85rem; font-weight: 500; }
         .edit-form { margin-top: 0.5rem; }
         .edit-actions { display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center; }
@@ -241,7 +241,7 @@ const LINK_FRESH_PURPOSE = { email: 'link-email', phone: 'link-phone' } as const
         /* A link to look at, a button to the keyboard and screen readers (RF6). */
         .link-button { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--bs-link-color); text-decoration: underline; cursor: pointer; }
         .link-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
-        .move-note { color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 0.5rem 0.75rem; }
+        .move-note { color: #92400e; background: light-dark(#fffbeb, #26292c); border: 1px solid #fde68a; border-radius: 6px; padding: 0.5rem 0.75rem; }
         @media (max-width: 576px) { .form-control { font-size: 16px; } }
     `],
 })

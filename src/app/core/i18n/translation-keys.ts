@@ -3526,6 +3526,15 @@ export type TranslationKey =
     | 'admin.settings.user.signups_on'
     | 'admin.settings.user.sms_settings_link'
     | 'admin.settings.user.subtitle'
+    | 'admin.settings.user.terms_ask'
+    | 'admin.settings.user.terms_ask_hint'
+    | 'admin.settings.user.terms_message'
+    | 'admin.settings.user.terms_message_hint'
+    | 'admin.settings.user.terms_save'
+    | 'admin.settings.user.terms_saved'
+    | 'admin.settings.user.terms_title'
+    | 'admin.settings.user.terms_version'
+    | 'admin.settings.user.terms_version_hint'
     | 'admin.settings.user.title'
     | 'admin.sms_logs.col_provider'
     | 'admin.sms_logs.col_purpose'
@@ -3683,6 +3692,8 @@ export type TranslationKey =
     | 'admin.users.status_detached'
     | 'admin.users.status_pending'
     | 'admin.users.status_sign_in_off'
+    | 'admin.users.terms_accepted'
+    | 'admin.users.terms_none'
     | 'admin.users.unblock'
     | 'admin.users.unblock_failed'
     | 'admin.users.unblock_message'
@@ -3691,6 +3702,11 @@ export type TranslationKey =
     | 'admin.users.update_failed'
     | 'admin.users.updated'
     | 'admin.users.updated_password'
+    | 'admin.users.username'
+    | 'admin.users.username_change'
+    | 'admin.users.username_failed'
+    | 'admin.users.username_none'
+    | 'admin.users.username_saved'
     | 'admin.users.view.account'
     | 'admin.users.view.email'
     | 'admin.users.view.email_verified'
@@ -4033,6 +4049,7 @@ export type TranslationKey =
     | 'member.auth.blocked'
     | 'member.auth.change_email'
     | 'member.auth.change_number'
+    | 'member.auth.change_username'
     | 'member.auth.check_email_failed'
     | 'member.auth.choose_pin'
     | 'member.auth.closed_body'
@@ -4073,11 +4090,16 @@ export type TranslationKey =
     | 'member.auth.identifier_error.phone_short'
     | 'member.auth.identifier_error.phone_start'
     | 'member.auth.identifier_error.phone_start_choose'
+    | 'member.auth.identifier_error.username'
     | 'member.auth.identifier_label_email'
+    | 'member.auth.identifier_label_email_username'
     | 'member.auth.identifier_label_phone'
+    | 'member.auth.identifier_label_phone_username'
     | 'member.auth.identifier_placeholder_email'
+    | 'member.auth.identifier_placeholder_email_username'
     | 'member.auth.identifier_placeholder_phone'
     | 'member.auth.identifier_placeholder_phone_any'
+    | 'member.auth.identifier_placeholder_phone_username'
     | 'member.auth.instance_label_title'
     | 'member.auth.logged_in'
     | 'member.auth.logging_in_as'
@@ -4151,6 +4173,7 @@ export type TranslationKey =
     | 'member.auth.server_error.no_contact'
     | 'member.auth.server_error.no_email_account'
     | 'member.auth.server_error.no_pin'
+    | 'member.auth.server_error.no_username_account'
     | 'member.auth.server_error.number_taken'
     | 'member.auth.server_error.on_another_account'
     | 'member.auth.server_error.password_required'
@@ -4159,6 +4182,7 @@ export type TranslationKey =
     | 'member.auth.server_error.pin_required'
     | 'member.auth.server_error.pin_sign_in'
     | 'member.auth.server_error.pin_sign_in_off'
+    | 'member.auth.server_error.reset_email_off'
     | 'member.auth.server_error.same_pin'
     | 'member.auth.server_error.self_delete_off'
     | 'member.auth.server_error.session_claims'
@@ -4169,18 +4193,29 @@ export type TranslationKey =
     | 'member.auth.server_error.signup_closed'
     | 'member.auth.server_error.sms_failed'
     | 'member.auth.server_error.sms_limit'
+    | 'member.auth.server_error.terms_changed'
     | 'member.auth.server_error.too_many_attempts'
+    | 'member.auth.server_error.too_many_changes'
     | 'member.auth.server_error.too_many_codes'
+    | 'member.auth.server_error.username_invalid'
+    | 'member.auth.server_error.username_required'
+    | 'member.auth.server_error.username_taken'
+    | 'member.auth.server_error.usernames_off'
     | 'member.auth.server_error.wait'
     | 'member.auth.server_error.weak_password'
     | 'member.auth.server_error.weak_pin'
     | 'member.auth.server_error.wrong'
+    | 'member.auth.server_error.wrong_password'
     | 'member.auth.settings_failed'
     | 'member.auth.show_password'
     | 'member.auth.show_pin'
+    | 'member.auth.sign_out'
+    | 'member.auth.signed_in_as'
     | 'member.auth.signing_in_as'
     | 'member.auth.signing_up_as'
+    | 'member.auth.step_desc_accept_terms'
     | 'member.auth.step_desc_choose_pin'
+    | 'member.auth.step_desc_choose_username'
     | 'member.auth.step_desc_closed'
     | 'member.auth.step_desc_code_email'
     | 'member.auth.step_desc_code_phone'
@@ -4189,8 +4224,12 @@ export type TranslationKey =
     | 'member.auth.step_desc_new_pin'
     | 'member.auth.step_desc_sign_in'
     | 'member.auth.step_desc_start_email'
+    | 'member.auth.step_desc_start_email_username'
     | 'member.auth.step_desc_start_phone'
+    | 'member.auth.step_desc_start_phone_username'
+    | 'member.auth.step_title_almost_done'
     | 'member.auth.step_title_choose_pin'
+    | 'member.auth.step_title_choose_username'
     | 'member.auth.step_title_closed'
     | 'member.auth.step_title_new_device'
     | 'member.auth.step_title_new_password'
@@ -4207,6 +4246,21 @@ export type TranslationKey =
     | 'member.auth.test_code_label'
     | 'member.auth.test_code_label_email'
     | 'member.auth.unfinished_signup'
+    | 'member.auth.username_available'
+    | 'member.auth.username_check_failed'
+    | 'member.auth.username_checking'
+    | 'member.auth.username_error.characters'
+    | 'member.auth.username_error.letter'
+    | 'member.auth.username_error.long'
+    | 'member.auth.username_error.short'
+    | 'member.auth.username_hint'
+    | 'member.auth.username_hint_later'
+    | 'member.auth.username_label'
+    | 'member.auth.username_no_password'
+    | 'member.auth.username_placeholder'
+    | 'member.auth.username_taken'
+    | 'member.auth.username_taken_try'
+    | 'member.auth.username_unknown'
     | 'member.auth.verify'
     | 'member.auth.welcome_back_greeting'
     | 'member.auth.your_new_pin'
@@ -4335,6 +4389,11 @@ export type TranslationKey =
     | 'member.pricing.updates_one'
     | 'member.profile.account_deleted'
     | 'member.profile.app_managed'
+    | 'member.profile.appearance'
+    | 'member.profile.appearance_dark'
+    | 'member.profile.appearance_hint'
+    | 'member.profile.appearance_light'
+    | 'member.profile.appearance_system'
     | 'member.profile.back'
     | 'member.profile.change_password'
     | 'member.profile.change_photo'
@@ -4382,6 +4441,10 @@ export type TranslationKey =
     | 'member.profile.time_zone_hint'
     | 'member.profile.title'
     | 'member.profile.update_password'
+    | 'member.profile.username'
+    | 'member.profile.username_none'
+    | 'member.profile.username_save'
+    | 'member.profile.username_saved'
     | 'member.public_nav.label'
     | 'member.public_nav.my_account'
     | 'member.public_nav.pricing'
@@ -4421,6 +4484,13 @@ export type TranslationKey =
     | 'member.signup_form.verify_button'
     | 'member.signup_form.verifying'
     | 'member.signup_form.welcome_back'
+    | 'member.terms.accept'
+    | 'member.terms.accept_failed'
+    | 'member.terms.body'
+    | 'member.terms.changed'
+    | 'member.terms.read'
+    | 'member.terms.sign_out'
+    | 'member.terms.title'
     | 'member.titles.account'
     | 'member.titles.checkout'
     | 'member.titles.dashboard'
@@ -8085,6 +8155,15 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.user.signups_on',
     'admin.settings.user.sms_settings_link',
     'admin.settings.user.subtitle',
+    'admin.settings.user.terms_ask',
+    'admin.settings.user.terms_ask_hint',
+    'admin.settings.user.terms_message',
+    'admin.settings.user.terms_message_hint',
+    'admin.settings.user.terms_save',
+    'admin.settings.user.terms_saved',
+    'admin.settings.user.terms_title',
+    'admin.settings.user.terms_version',
+    'admin.settings.user.terms_version_hint',
     'admin.settings.user.title',
     'admin.sms_logs.col_provider',
     'admin.sms_logs.col_purpose',
@@ -8242,6 +8321,8 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.users.status_detached',
     'admin.users.status_pending',
     'admin.users.status_sign_in_off',
+    'admin.users.terms_accepted',
+    'admin.users.terms_none',
     'admin.users.unblock',
     'admin.users.unblock_failed',
     'admin.users.unblock_message',
@@ -8250,6 +8331,11 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.users.update_failed',
     'admin.users.updated',
     'admin.users.updated_password',
+    'admin.users.username',
+    'admin.users.username_change',
+    'admin.users.username_failed',
+    'admin.users.username_none',
+    'admin.users.username_saved',
     'admin.users.view.account',
     'admin.users.view.email',
     'admin.users.view.email_verified',
@@ -8592,6 +8678,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.blocked',
     'member.auth.change_email',
     'member.auth.change_number',
+    'member.auth.change_username',
     'member.auth.check_email_failed',
     'member.auth.choose_pin',
     'member.auth.closed_body',
@@ -8632,11 +8719,16 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.identifier_error.phone_short',
     'member.auth.identifier_error.phone_start',
     'member.auth.identifier_error.phone_start_choose',
+    'member.auth.identifier_error.username',
     'member.auth.identifier_label_email',
+    'member.auth.identifier_label_email_username',
     'member.auth.identifier_label_phone',
+    'member.auth.identifier_label_phone_username',
     'member.auth.identifier_placeholder_email',
+    'member.auth.identifier_placeholder_email_username',
     'member.auth.identifier_placeholder_phone',
     'member.auth.identifier_placeholder_phone_any',
+    'member.auth.identifier_placeholder_phone_username',
     'member.auth.instance_label_title',
     'member.auth.logged_in',
     'member.auth.logging_in_as',
@@ -8710,6 +8802,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.server_error.no_contact',
     'member.auth.server_error.no_email_account',
     'member.auth.server_error.no_pin',
+    'member.auth.server_error.no_username_account',
     'member.auth.server_error.number_taken',
     'member.auth.server_error.on_another_account',
     'member.auth.server_error.password_required',
@@ -8718,6 +8811,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.server_error.pin_required',
     'member.auth.server_error.pin_sign_in',
     'member.auth.server_error.pin_sign_in_off',
+    'member.auth.server_error.reset_email_off',
     'member.auth.server_error.same_pin',
     'member.auth.server_error.self_delete_off',
     'member.auth.server_error.session_claims',
@@ -8728,18 +8822,29 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.server_error.signup_closed',
     'member.auth.server_error.sms_failed',
     'member.auth.server_error.sms_limit',
+    'member.auth.server_error.terms_changed',
     'member.auth.server_error.too_many_attempts',
+    'member.auth.server_error.too_many_changes',
     'member.auth.server_error.too_many_codes',
+    'member.auth.server_error.username_invalid',
+    'member.auth.server_error.username_required',
+    'member.auth.server_error.username_taken',
+    'member.auth.server_error.usernames_off',
     'member.auth.server_error.wait',
     'member.auth.server_error.weak_password',
     'member.auth.server_error.weak_pin',
     'member.auth.server_error.wrong',
+    'member.auth.server_error.wrong_password',
     'member.auth.settings_failed',
     'member.auth.show_password',
     'member.auth.show_pin',
+    'member.auth.sign_out',
+    'member.auth.signed_in_as',
     'member.auth.signing_in_as',
     'member.auth.signing_up_as',
+    'member.auth.step_desc_accept_terms',
     'member.auth.step_desc_choose_pin',
+    'member.auth.step_desc_choose_username',
     'member.auth.step_desc_closed',
     'member.auth.step_desc_code_email',
     'member.auth.step_desc_code_phone',
@@ -8748,8 +8853,12 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.step_desc_new_pin',
     'member.auth.step_desc_sign_in',
     'member.auth.step_desc_start_email',
+    'member.auth.step_desc_start_email_username',
     'member.auth.step_desc_start_phone',
+    'member.auth.step_desc_start_phone_username',
+    'member.auth.step_title_almost_done',
     'member.auth.step_title_choose_pin',
+    'member.auth.step_title_choose_username',
     'member.auth.step_title_closed',
     'member.auth.step_title_new_device',
     'member.auth.step_title_new_password',
@@ -8766,6 +8875,21 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.test_code_label',
     'member.auth.test_code_label_email',
     'member.auth.unfinished_signup',
+    'member.auth.username_available',
+    'member.auth.username_check_failed',
+    'member.auth.username_checking',
+    'member.auth.username_error.characters',
+    'member.auth.username_error.letter',
+    'member.auth.username_error.long',
+    'member.auth.username_error.short',
+    'member.auth.username_hint',
+    'member.auth.username_hint_later',
+    'member.auth.username_label',
+    'member.auth.username_no_password',
+    'member.auth.username_placeholder',
+    'member.auth.username_taken',
+    'member.auth.username_taken_try',
+    'member.auth.username_unknown',
     'member.auth.verify',
     'member.auth.welcome_back_greeting',
     'member.auth.your_new_pin',
@@ -8894,6 +9018,11 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.pricing.updates_one',
     'member.profile.account_deleted',
     'member.profile.app_managed',
+    'member.profile.appearance',
+    'member.profile.appearance_dark',
+    'member.profile.appearance_hint',
+    'member.profile.appearance_light',
+    'member.profile.appearance_system',
     'member.profile.back',
     'member.profile.change_password',
     'member.profile.change_photo',
@@ -8941,6 +9070,10 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.profile.time_zone_hint',
     'member.profile.title',
     'member.profile.update_password',
+    'member.profile.username',
+    'member.profile.username_none',
+    'member.profile.username_save',
+    'member.profile.username_saved',
     'member.public_nav.label',
     'member.public_nav.my_account',
     'member.public_nav.pricing',
@@ -8980,6 +9113,13 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.signup_form.verify_button',
     'member.signup_form.verifying',
     'member.signup_form.welcome_back',
+    'member.terms.accept',
+    'member.terms.accept_failed',
+    'member.terms.body',
+    'member.terms.changed',
+    'member.terms.read',
+    'member.terms.sign_out',
+    'member.terms.title',
     'member.titles.account',
     'member.titles.checkout',
     'member.titles.dashboard',

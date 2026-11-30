@@ -120,16 +120,16 @@ import { LoaderComponent } from '../../../../../shared/components/loader/loader.
     `,
     styles: [`
         .settings-section { max-width: 720px; }
-        h3 { font-size: 1.25rem; font-weight: 600; color: #212529; }
-        .section-heading { font-size: 1rem; font-weight: 600; color: #212529; margin-bottom: .5rem; }
-        .crawler-group { padding: .75rem 1rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #fafafa; }
+        h3 { font-size: 1.25rem; font-weight: 600; color: light-dark(#212529, #c5c9cd); }
+        .section-heading { font-size: 1rem; font-weight: 600; color: light-dark(#212529, #c5c9cd); margin-bottom: .5rem; }
+        .crawler-group { padding: .75rem 1rem; border: 1px solid light-dark(#e5e7eb, #2f3337); border-radius: 8px; background: light-dark(#fafafa, #222528); }
         .crawler-group-title { font-weight: 600; font-size: .9375rem; }
-        .crawler-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 0; border-top: 1px solid #eee; }
+        .crawler-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 0; border-top: 1px solid light-dark(#eee, #2b2e32); }
         .crawler-row:first-child { border-top: 0; }
         .crawler-name { font-weight: 500; }
         .crawler-vendor { font-size: .8125rem; margin-left: .5rem; }
         .form-switch { min-width: 110px; }
-        code { background: #eef2f7; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+        code { background: light-dark(#eef2f7, #272b2e); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
     `],
 })
 export class DiscoverabilitySettingsPage implements OnInit {

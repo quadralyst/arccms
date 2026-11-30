@@ -58,6 +58,8 @@ export interface SignInSettings {
     emailPin: boolean;
     /** A code by email or SMS the first time a PIN is used on a device: the app's choice, else `Settings/users.newDeviceCode`. */
     newDeviceCode: boolean;
+    /** The terms version the admin set (`Settings/users.termsVersion`), recorded at sign-up; '' for none (auth/terms.ts). */
+    termsVersion: string;
 }
 
 export function resolveSignInSettings(data: Record<string, unknown> | undefined, fixed = fixedSignIn()): SignInSettings {
@@ -69,6 +71,7 @@ export function resolveSignInSettings(data: Record<string, unknown> | undefined,
         defaultRole: typeof role === 'string' && KNOWN_ROLES.includes(role) ? role : 'user',
         emailPin: (fixed.emailSignIn ?? data?.['emailSignIn']) === 'pin',
         newDeviceCode: (fixed.newDeviceCode ?? data?.['newDeviceCode']) === true,
+        termsVersion: typeof data?.['termsVersion'] === 'string' ? data['termsVersion'].trim().slice(0, 40) : '',
     };
 }
 

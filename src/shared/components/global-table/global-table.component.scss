@@ -1,6 +1,6 @@
 /* Table Styles */
 .table-container {
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 12px;
     border: none !important;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
@@ -13,11 +13,11 @@
     th {
         font-weight: 600;
         font-size: 13px;
-        color: #666;
+        color: light-dark(#666, #8f979f);
         text-transform: uppercase;
         vertical-align: middle;
-        background: #f9fafb;
-        border-bottom: 1px solid #eee;
+        background: light-dark(#f9fafb, #222528);
+        border-bottom: 1px solid light-dark(#eee, #2b2e32);
         padding: 16px;
 
         &.sortable-header {
@@ -25,7 +25,7 @@
             padding: 0;
 
             &:hover {
-                background: #f1f3f5;
+                background: light-dark(#f1f3f5, #272b2e);
             }
         }
     }
@@ -66,24 +66,24 @@
     }
 
     th.sticky-actions {
-        background: #f9fafb;
+        background: light-dark(#f9fafb, #222528);
     }
 
     td.sticky-actions {
-        background: #fff;
+        background: light-dark(#fff, #1e2124);
         box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.18);
     }
 
     // The pinned cell keeps its own shadow, which replaces Bootstrap's shading,
     // so it takes the same hover shade over its white (opaque: rows scroll under it).
     tbody tr.row-clickable:hover td.sticky-actions {
-        background: linear-gradient(var(--bs-table-hover-bg), var(--bs-table-hover-bg)), #fff;
+        background: linear-gradient(var(--bs-table-hover-bg), var(--bs-table-hover-bg)), light-dark(#fff, #1e2124);
     }
 
     td {
         vertical-align: middle;
         padding: 16px;
-        border-bottom: 1px solid #eee;
+        border-bottom: 1px solid light-dark(#eee, #2b2e32);
     }
 
     // Only a row a click opens looks like it: the pointer, a hover and a press.
@@ -109,7 +109,7 @@
 }
 
 code {
-    background: #f1f3f5;
+    background: light-dark(#f1f3f5, #272b2e);
     padding: 4px 8px;
     border-radius: 4px;
     font-size: 13px;
@@ -123,20 +123,20 @@ code {
     font-weight: 500;
 
     &.active {
-        background: #d4edda;
-        color: #155724;
+        background: light-dark(#d4edda, #1e4828);
+        color: light-dark(#155724, #8de2a0);
     }
 
     &.inactive {
-        background: #f8d7da;
-        color: #721c24;
+        background: light-dark(#f8d7da, #4a1c20);
+        color: light-dark(#721c24, #e28d95);
     }
 
     /* An outstanding action rather than a failure — e.g. published content
        whose draft has unpublished changes. */
     &.pending {
-        background: #fff3cd;
-        color: #664d03;
+        background: light-dark(#fff3cd, #4a3f1c);
+        color: light-dark(#664d03, #e2cd8d);
     }
 }
 
@@ -147,7 +147,7 @@ code {
     border-radius: 4px;
     font-size: 11px;
     font-weight: 600;
-    color: #333;
+    color: light-dark(#333, #b9bec3);
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
 }
 
@@ -156,7 +156,7 @@ code {
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    border: 2px solid rgba(0, 0, 0, 0.1);
+    border: 2px solid light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
 }
 
 .tag-label {
@@ -188,11 +188,11 @@ code {
 
     h3 {
         margin: 0 0 8px;
-        color: #333;
+        color: light-dark(#333, #b9bec3);
     }
 
     p {
-        color: #555;
+        color: light-dark(#555, #9da4ab);
         margin: 0 0 20px;
     }
 
@@ -204,12 +204,12 @@ code {
         gap: 8px 16px;
         padding: 12px 16px;
         text-align: start;
-        background: #fff7ed;
+        background: light-dark(#fff7ed, #25282b);
         border-bottom: 1px solid #fed7aa;
 
         p {
             margin: 0;
-            color: #7c2d12;
+            color: light-dark(#7c2d12, #e2a38d);
         }
     }
 }
@@ -220,7 +220,7 @@ code {
 
     .main_icon {
         font-size: 48px;
-        color: #ccc;
+        color: light-dark(#ccc, #43494e);
         margin-bottom: 16px;
         display: block; // center icon
         margin-left: auto;
@@ -229,11 +229,11 @@ code {
 
     h3 {
         margin: 0 0 8px;
-        color: #333;
+        color: light-dark(#333, #b9bec3);
     }
 
     p {
-        color: #666;
+        color: light-dark(#666, #8f979f);
         margin: 0 0 20px;
     }
 }
@@ -269,7 +269,7 @@ code {
     max-width: 90px;
     object-fit: cover;
     border-radius: 4px;
-    border: 1px solid #dee2e6;
+    border: 1px solid light-dark(#dee2e6, #33383c);
     display: block;
 }
 
@@ -283,7 +283,7 @@ code {
         width: 1.1rem;
         height: 1.1rem;
         border-radius: 0.25rem;
-        border: 1px solid rgba(0, 0, 0, 0.15);
+        border: 1px solid light-dark(rgba(0, 0, 0, 0.15), rgba(255, 255, 255, 0.15));
         flex: 0 0 auto;
     }
 }

@@ -208,6 +208,39 @@
             </div>
         </mat-card-content>
     </mat-card>
+
+    <!-- Terms version (specs/usernames-terms-dark-spec.md, T-D1): recorded at sign-up, and asked again when changed -->
+    <mat-card class="settings-card mt-3 terms-card">
+        <mat-card-content>
+            <h4 class="mb-3">{{ 'admin.settings.user.terms_title' | transloco }}</h4>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="terms-version">{{ 'admin.settings.user.terms_version' | transloco }}</label>
+                <input id="terms-version" class="form-control" maxlength="40" [value]="termsVersion()"
+                    (input)="termsVersion.set($any($event.target).value)" [disabled]="isSaving()" placeholder="2026-12-01" />
+                <div class="form-text">{{ 'admin.settings.user.terms_version_hint' | transloco }}</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="terms-message">{{ 'admin.settings.user.terms_message' | transloco }}</label>
+                <textarea id="terms-message" class="form-control" rows="3" maxlength="600" [value]="termsMessage()"
+                    (input)="termsMessage.set($any($event.target).value)" [disabled]="isSaving()"></textarea>
+                <div class="form-text">{{ 'admin.settings.user.terms_message_hint' | transloco }}</div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-info">
+                    <div class="setting-label">{{ 'admin.settings.user.terms_ask' | transloco }}</div>
+                    <div class="setting-description">{{ 'admin.settings.user.terms_ask_hint' | transloco }}</div>
+                </div>
+                <div class="setting-control">
+                    <mat-slide-toggle [checked]="termsAsk()" (change)="termsAsk.set($event.checked)"
+                        [disabled]="isSaving() || !termsVersion().trim()" color="primary">
+                    </mat-slide-toggle>
+                </div>
+            </div>
+            <button type="button" mat-flat-button color="primary" class="mt-2" (click)="saveTerms()" [disabled]="isSaving()">
+                {{ 'admin.settings.user.terms_save' | transloco }}
+            </button>
+        </mat-card-content>
+    </mat-card>
     }
     }
 </div>

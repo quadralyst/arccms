@@ -38,7 +38,7 @@ export type LoaderKind = 'lines' | 'rows' | 'block';
         }
         .arc-loader-bar {
             display: block; border-radius: 6px; height: var(--arc-loader-height, 1rem);
-            background: linear-gradient(90deg, var(--arc-loader-base, #e9ecef) 25%, var(--arc-loader-shine, #f6f7f9) 50%, var(--arc-loader-base, #e9ecef) 75%);
+            background: linear-gradient(90deg, var(--arc-loader-base, light-dark(#e9ecef, #2c3034)) 25%, var(--arc-loader-shine, light-dark(#f6f7f9, #24272a)) 50%, var(--arc-loader-base, light-dark(#e9ecef, #2c3034)) 75%);
             background-size: 200% 100%;
             animation: arc-loader-shimmer 1.5s linear infinite;
         }

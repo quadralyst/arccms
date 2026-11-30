@@ -15,7 +15,7 @@
     right: 0;
     bottom: 0;
     width: 450px;
-    background: white;
+    background: light-dark(white, #1e2124);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.1);
     z-index: 1001;
     display: flex;
@@ -27,7 +27,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 10px 20px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid light-dark(#eee, #2b2e32);
 
     h2 {
         margin: 0;
@@ -41,11 +41,11 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #666;
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
 
     &:hover {
-        background: #f1f3f5;
+        background: light-dark(#f1f3f5, #272b2e);
     }
 }
 
@@ -86,7 +86,7 @@
     select {
         width: 100%;
         padding: 10px 12px;
-        border: 1px solid #ddd;
+        border: 1px solid light-dark(#ddd, #373c40);
         border-radius: 8px;
         font-size: 14px;
 
@@ -124,13 +124,13 @@
     gap: 12px;
     justify-content: flex-end;
     padding: 20px 24px;
-    border-top: 1px solid #eee;
+    border-top: 1px solid light-dark(#eee, #2b2e32);
 }
 
 /* Cover Image Upload */
 .cover-image-upload {
     .upload-area {
-        border: 2px dashed #e2e8f0;
+        border: 2px dashed light-dark(#e2e8f0, #2e3236);
         border-radius: 12px;
         padding: 30px 20px;
         text-align: center;
@@ -142,7 +142,7 @@
 
         &:hover {
             border-color: var(--arc-admin-accent);
-            background: #f8fafc;
+            background: light-dark(#f8fafc, #222528);
         }
     }
 
@@ -162,7 +162,7 @@
         // would also break its vertical centring.
         flex: 0 0 auto;
         appearance: none;
-        background: #e2e8f0;
+        background: light-dark(#e2e8f0, #2e3236);
         border-radius: 11px;
         position: relative;
         cursor: pointer;
@@ -175,7 +175,7 @@
             left: 2px;
             width: 16px;
             height: 16px;
-            background: white;
+            background: light-dark(white, #1e2124);
             border-radius: 50%;
             transition: transform 0.2s;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -192,7 +192,7 @@
 
     .toggle-text {
         font-weight: 500;
-        color: #1a1a1a;
+        color: light-dark(#1a1a1a, #ced2d5);
     }
 }
 
@@ -254,11 +254,11 @@
 .field-map-input {
     flex: 0 0 auto;
     max-width: 40%;
-    background: #eef2f7;
+    background: light-dark(#eef2f7, #272b2e);
     padding: 4px 8px;
     border-radius: 4px;
     font-size: 12px;
-    color: #334155;
+    color: light-dark(#334155, #a6b4c9);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -273,7 +273,7 @@
 // Hints under a field, at 4.5:1 or better on white.
 .field-hint {
     display: block;
-    color: #64748b;
+    color: light-dark(#64748b, #808a93);
     margin-top: 5px;
 
     &.before {
@@ -283,7 +283,7 @@
 
 .upload-icon {
     font-size: 2rem;
-    color: #64748b;
+    color: light-dark(#64748b, #808a93);
     margin-bottom: 10px;
 }
 

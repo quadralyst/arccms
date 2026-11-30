@@ -15,6 +15,7 @@
  * The three that sign someone in return a sign-in token. Codes are checked with
  * verifySignupOtp (signupOtp.ts), which hands back the ticket these take.
  */
+import { logTermsAcceptance, termsFields } from './terms.js';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -204,7 +205,9 @@ export const completeEmailSignup = onCall(async (request) => {
             ...newUserRecord({ id: ref.id, uid, name, role: settings.defaultRole, by: 'email', now: Timestamp.now(), email }),
             emailVerified: true,
             authOwner: authOwnerFor(account.metadata?.creationTime),
+            ...termsFields(settings.termsVersion),
         });
+        await logTermsAcceptance(ref.id, settings.termsVersion, 'sign-up');
     } catch (err) {
         // Never leave a sign-in account behind that no record points to.
         await owner.deleteUser(uid).catch(() => undefined);

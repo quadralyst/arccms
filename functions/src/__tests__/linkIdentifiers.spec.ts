@@ -29,7 +29,7 @@ vi.mock('firebase-admin/firestore', async () => {
 vi.mock('firebase-functions/v2', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 // The app's password and PIN strength (src/custom/sign-in.ts): strict unless a test says simple.
 const strength = vi.hoisted(() => ({ value: 'strict' as 'strict' | 'simple' }));
-vi.mock('../sign-in-choice', () => ({ signInStrength: () => strength.value, pinStrength: () => strength.value, fixedSignIn: () => ({ emailSignIn: null, newDeviceCode: null }) }));
+vi.mock('../sign-in-choice', () => ({ signInStrength: () => strength.value, pinStrength: () => strength.value, fixedSignIn: () => ({ emailSignIn: null, newDeviceCode: null }), usernameChoice: () => ({ mode: 'off', reserved: [] }) }));
 // What a person may do to their own account (src/custom/own-account.ts): everything unless a test says not.
 const own = vi.hoisted(() => ({ value: { selfDelete: true, moveIdentifiers: true } }));
 vi.mock('../own-account-choice', () => ({ ownAccount: () => own.value }));

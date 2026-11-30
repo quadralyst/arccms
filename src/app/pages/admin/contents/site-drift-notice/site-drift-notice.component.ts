@@ -52,8 +52,8 @@ interface PopoverPlace {
             gap: 0.4rem;
             padding: 0.35rem 0.75rem;
             border-radius: 6px;
-            background: #fff8e1;
-            color: #8a5a00;
+            background: light-dark(#fff8e1, #4a3f1c);
+            color: light-dark(#8a5a00, #e2c58d);
             font-size: 0.85rem;
             line-height: 1.3;
         }
@@ -75,8 +75,8 @@ interface PopoverPlace {
             padding: 0.6rem 0.75rem;
             border: 1px solid #f0d58a;
             border-radius: 8px;
-            background: #fff8e1;
-            color: #6b4600;
+            background: light-dark(#fff8e1, #4a3f1c);
+            color: light-dark(#6b4600, #e2c58d);
             font-size: 0.85rem;
             line-height: 1.35;
             white-space: normal;

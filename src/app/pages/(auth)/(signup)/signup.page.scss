@@ -105,7 +105,7 @@
 /* ===================Request email============================ */
 
 .login-description {
-    color: rgba(0, 0, 0, 0.6);
+    color: light-dark(rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.6));
     /* Example secondary text color */
 }
 
@@ -145,7 +145,7 @@
     text-align: center;
     font-size: 1.2rem;
     border-radius: 5px;
-    border: 1px solid #ced4da;
+    border: 1px solid light-dark(#ced4da, #3d4248);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     /* Optional shadow */
 }
@@ -190,7 +190,7 @@
         font-size: 24px;
         text-align: center;
         border-radius: 8px;
-        border: 1px solid #ced4da;
+        border: 1px solid light-dark(#ced4da, #3d4248);
 
         &:focus {
             border-color: #86b7fe;
@@ -277,7 +277,7 @@ input:focus {
 }
 
 .auth-card {
-    background-color: white;
+    background-color: light-dark(white, #1e2124);
     border-radius: 12px;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
     padding: 40px;
@@ -330,7 +330,7 @@ input:focus {
     font-weight: var(--arc-sign-in-name-weight, 600);
     letter-spacing: var(--arc-sign-in-name-letter-spacing, normal);
     text-transform: var(--arc-sign-in-name-transform, none);
-    color: var(--arc-sign-in-name-color, #111827);
+    color: var(--arc-sign-in-name-color, light-dark(#111827, #ccd0d4));
 }
 
 // Beside a logo tile the name shows only for a site that hides the tile: no height
@@ -344,14 +344,14 @@ input:focus {
 .auth-title {
     font-size: 1.5rem;
     font-weight: 700;
-    color: var(--arc-sign-in-title-color, #111827);
+    color: var(--arc-sign-in-title-color, light-dark(#111827, #ccd0d4));
     margin-bottom: 0.5rem;
     text-align: var(--arc-sign-in-title-align, center);
 }
 
 .auth-subtitle {
     font-size: 0.95rem;
-    color: var(--arc-sign-in-muted-color, #6B7280);
+    color: var(--arc-sign-in-muted-color, light-dark(#6B7280, #828b94));
     margin-bottom: 2rem;
     text-align: var(--arc-sign-in-title-align, center);
 }
@@ -364,17 +364,17 @@ input:focus {
 .form-label {
     font-size: 0.9rem;
     font-weight: 500;
-    color: var(--arc-sign-in-label-color, #374151);
+    color: var(--arc-sign-in-label-color, light-dark(#374151, #aab4c5));
     margin-bottom: 0.5rem;
 }
 
 .form-control {
     padding: 0.75rem 1rem;
     border-radius: var(--arc-sign-in-field-radius, 8px);
-    border: var(--arc-sign-in-field-border, 1px solid #D1D5DB);
+    border: var(--arc-sign-in-field-border, 1px solid light-dark(#D1D5DB, #3c4146));
     font-size: 0.95rem;
     transition: all 0.2s;
-    background-color: var(--arc-sign-in-field-background, #F9FAFB);
+    background-color: var(--arc-sign-in-field-background, light-dark(#F9FAFB, #222528));
     color: var(--arc-sign-in-field-color, var(--bs-body-color));
     min-height: var(--arc-sign-in-field-height, auto);
     box-shadow: var(--arc-sign-in-field-shadow, none);
@@ -383,7 +383,7 @@ input:focus {
 .form-control:focus {
     border-color: var(--arc-sign-in-field-focus-border, var(--arc-sign-in-accent, #3C76F5));
     box-shadow: 0 0 0 4px rgba(60, 118, 245, 0.15);
-    background-color: var(--arc-sign-in-field-background, #fff);
+    background-color: var(--arc-sign-in-field-background, light-dark(#fff, #1e2124));
 }
 
 // A field after a boxed icon has square start corners, joined to the icon. With a
@@ -426,7 +426,7 @@ input:focus {
 
 .form-text {
     font-size: 0.85rem;
-    color: var(--arc-sign-in-muted-color, #6B7280);
+    color: var(--arc-sign-in-muted-color, light-dark(#6B7280, #828b94));
 }
 
 .btn-primary {
@@ -443,10 +443,10 @@ input:focus {
     width: 100%;
     min-height: var(--arc-sign-in-button-height, auto);
     // Bootstrap's own colours for each state, so a press or a busy button keeps the site's.
-    --bs-btn-color: var(--arc-sign-in-button-color, #fff);
-    --bs-btn-hover-color: var(--arc-sign-in-button-color, #fff);
-    --bs-btn-active-color: var(--arc-sign-in-button-color, #fff);
-    --bs-btn-disabled-color: var(--arc-sign-in-button-color, #fff);
+    --bs-btn-color: var(--arc-sign-in-button-color, light-dark(#fff, #1e2124));
+    --bs-btn-hover-color: var(--arc-sign-in-button-color, light-dark(#fff, #1e2124));
+    --bs-btn-active-color: var(--arc-sign-in-button-color, light-dark(#fff, #1e2124));
+    --bs-btn-disabled-color: var(--arc-sign-in-button-color, light-dark(#fff, #1e2124));
     // Pressed: a site's solid hover colour, not Bootstrap's dark blue (a gradient draws over it).
     --bs-btn-active-bg: var(--arc-sign-in-button-hover-background, #0a58ca);
 }
@@ -461,8 +461,8 @@ input:focus {
 // The button beside a password field that shows it.
 .btn-outline-secondary {
     --bs-btn-bg: var(--arc-sign-in-secondary-background, transparent);
-    --bs-btn-color: var(--arc-sign-in-secondary-color, #6c757d);
-    --bs-btn-border-color: var(--arc-sign-in-secondary-border, #6c757d);
+    --bs-btn-color: var(--arc-sign-in-secondary-color, light-dark(#6c757d, #838c95));
+    --bs-btn-border-color: var(--arc-sign-in-secondary-border, light-dark(#6c757d, #838c95));
     // It sits beside a field, so it takes the field's corners.
     --bs-btn-border-radius: var(--arc-sign-in-field-radius, var(--bs-border-radius));
 }
@@ -472,15 +472,15 @@ input:focus {
     border-radius: 8px;
     font-weight: 500;
     font-size: 0.95rem;
-    background-color: #F3F4F6;
-    color: #4B5563;
+    background-color: light-dark(#F3F4F6, #26292d);
+    color: light-dark(#4B5563, #9ba3aa);
     border: none;
     transition: all 0.3s;
     width: 100%;
 }
 
 .btn-secondary:hover {
-    background-color: #E5E7EB;
+    background-color: light-dark(#E5E7EB, #2f3337);
     transform: translateY(-2px);
 }
 
@@ -489,9 +489,9 @@ input:focus {
     border-radius: 8px;
     font-weight: 500;
     font-size: 0.95rem;
-    background-color: white;
-    color: #4B5563;
-    border: 1px solid #D1D5DB;
+    background-color: light-dark(white, #1e2124);
+    color: light-dark(#4B5563, #9ba3aa);
+    border: 1px solid light-dark(#D1D5DB, #3c4146);
     transition: all 0.3s;
     display: flex;
     align-items: center;
@@ -500,7 +500,7 @@ input:focus {
 }
 
 .btn-google:hover {
-    background-color: #F9FAFB;
+    background-color: light-dark(#F9FAFB, #222528);
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
     transform: translateY(-2px);
 }
@@ -515,7 +515,7 @@ input:focus {
     display: flex;
     align-items: center;
     margin: 1.5rem 0;
-    color: #9CA3AF;
+    color: light-dark(#9CA3AF, #5e666e);
     font-size: 0.85rem;
 }
 
@@ -524,7 +524,7 @@ input:focus {
     content: "";
     flex: 1;
     height: 1px;
-    background-color: #E5E7EB;
+    background-color: light-dark(#E5E7EB, #2f3337);
 }
 
 .or-divider::before {
@@ -538,7 +538,7 @@ input:focus {
 .auth-footer {
     text-align: center;
     font-size: 0.85rem;
-    color: #6B7280;
+    color: light-dark(#6B7280, #828b94);
     margin-top: 1rem;
 }
 
@@ -557,7 +557,7 @@ input:focus {
 .copyright {
     width: 100%;
     text-align: center;
-    color: var(--arc-sign-in-muted-color, #9CA3AF);
+    color: var(--arc-sign-in-muted-color, light-dark(#9CA3AF, #5e666e));
     font-size: 0.8rem;
     padding: 20px 0;
     // position: fixed;
@@ -578,14 +578,14 @@ input:focus {
     font-size: 1.2rem;
     font-weight: 600;
     border-radius: 8px;
-    border: 1px solid #D1D5DB;
-    background-color: #F9FAFB;
+    border: 1px solid light-dark(#D1D5DB, #3c4146);
+    background-color: light-dark(#F9FAFB, #222528);
 }
 
 .otp-input:focus {
     border-color: #3C76F5;
     box-shadow: 0 0 0 3px rgba(60, 118, 245, 0.15);
-    background-color: #fff;
+    background-color: light-dark(#fff, #1e2124);
     outline: none;
 }
 
@@ -595,7 +595,7 @@ input:focus {
     justify-content: center;
     margin-bottom: 1.5rem;
     font-size: 0.9rem;
-    color: #6B7280;
+    color: light-dark(#6B7280, #828b94);
 }
 
 .resend-link {
@@ -612,7 +612,7 @@ input:focus {
 .back-link {
     display: flex;
     align-items: center;
-    color: #6B7280;
+    color: light-dark(#6B7280, #828b94);
     font-size: 0.9rem;
     font-weight: 500;
     margin-bottom: 1.5rem;
@@ -724,14 +724,14 @@ input:focus {
     align-items: center;
     gap: 12px;
     margin: 20px 0 16px;
-    color: var(--arc-sign-in-muted-color, #6c757d);
+    color: var(--arc-sign-in-muted-color, light-dark(#6c757d, #838c95));
     font-size: 0.875rem;
 
     &::before,
     &::after {
         content: '';
         flex: 1;
-        border-top: 1px solid #dee2e6;
+        border-top: 1px solid light-dark(#dee2e6, #33383c);
     }
 }
 
@@ -739,13 +739,13 @@ input:focus {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #fff;
-    border: 1px solid #dadce0;
-    color: #3c4043;
+    background: light-dark(#fff, #1e2124);
+    border: 1px solid light-dark(#dadce0, #373c40);
+    color: light-dark(#3c4043, #afb5bb);
     font-weight: 500;
 
     &:hover {
-        background: #f8f9fa;
+        background: light-dark(#f8f9fa, #232629);
     }
 
     .google-logo {
@@ -816,7 +816,7 @@ input:focus {
     padding: 8px 12px;
     border: 1px dashed #f59e0b;
     border-radius: 8px;
-    background: #fffbeb;
+    background: light-dark(#fffbeb, #26292c);
     color: #92400e;
     font-size: 0.875rem;
 
@@ -835,7 +835,7 @@ input:focus {
     margin-top: 4px;
     font-size: 0.75rem;
     font-family: monospace;
-    color: var(--arc-sign-in-muted-color, #6c757d);
+    color: var(--arc-sign-in-muted-color, light-dark(#6c757d, #838c95));
 }
 
 // The form column is the visible screen (100dvh, 100svh where dvh is missing), with
@@ -886,7 +886,7 @@ input:focus {
     }
     .auth-opening-text {
         margin: 0;
-        color: var(--arc-sign-in-muted-color, #6b7280);
+        color: var(--arc-sign-in-muted-color, light-dark(#6b7280, #828b94));
     }
 }
 

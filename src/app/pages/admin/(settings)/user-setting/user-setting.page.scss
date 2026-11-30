@@ -12,7 +12,7 @@
 
 .disabled-icon {
     font-size: 3rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     margin-bottom: 20px;
 }
 
@@ -51,7 +51,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 20px 0;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid light-dark(#eee, #2b2e32);
 }
 
 .setting-row:last-of-type {
@@ -65,18 +65,18 @@
 .setting-label {
     font-weight: 500;
     font-size: 1rem;
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
     display: flex;
     align-items: center;
 }
 
 .setting-label i {
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
 }
 
 .setting-description {
     font-size: 0.875rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     margin-top: 4px;
     margin-left: 28px;
 }
@@ -115,7 +115,7 @@
 .info-banner {
     margin-top: 20px;
     padding: 16px;
-    background: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
+    background: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
     border-radius: 8px;
     color: var(--arc-admin-accent);
     display: flex;
@@ -124,7 +124,7 @@
 }
 
 .info-banner.disabled-banner {
-    background: #f8d7da;
+    background: light-dark(#f8d7da, #4a1c20);
     color: #842029;
 }
 
@@ -137,7 +137,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
 }
 
 /* Phone sign-in cannot sign people in yet: the fix, under its switch. */
@@ -150,7 +150,7 @@
     display: block;
     padding: 8px 10px;
     border-radius: 6px;
-    background: rgba(0, 0, 0, 0.06);
+    background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.06));
     color: inherit;
     font-size: 0.8rem;
     white-space: pre-wrap;

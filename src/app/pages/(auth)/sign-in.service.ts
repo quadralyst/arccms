@@ -51,6 +51,28 @@ export interface EmailAccount extends CheckedCode {
 /** The codes an email gets for PIN sign-in: the first PIN sign-in on a device, or Forgot PIN (or a first PIN). */
 export type EmailPinPurpose = 'device' | 'pin-reset';
 
+/** Whose password a reset is for: an email typed, or the address on file for a username. */
+export type ResetBy = 'email' | 'username';
+
+function resetTarget(value: string, by: ResetBy): { email: string } | { username: string } {
+    return by === 'username' ? { username: value } : { email: value };
+}
+
+/** The live check of a username (checkUsername). */
+export interface UsernameCheck {
+    state: 'available' | 'taken' | 'invalid';
+    suggestion?: string;
+    problem?: string;
+    /** The caller's own name. */
+    own?: boolean;
+}
+
+/** What the first step learns about a username (checkUsernameAccount). */
+export interface UsernameAccount {
+    status: 'registered' | 'unknown';
+    signInWith?: 'password' | 'other' | 'blocked';
+}
+
 /** `other`: on another account, and moves here; `taken`: on another account, which keeps it (src/custom/own-account.ts). */
 export type LinkStatus = 'available' | 'yours' | 'other' | 'taken' | 'blocked';
 
@@ -72,6 +94,8 @@ export const SIGN_IN_FUNCTIONS = {
     emailPin: ['completeEmailSignup', 'signInWithEmailPin', 'requestEmailPinCode', 'resetEmailPin'],
     phone: ['checkPhoneAccount', 'requestPhoneOtp', 'verifyPhoneOtp', 'completePhoneSignup', 'signInWithPin', 'resetPin'],
     google: ['ensureGoogleAccount'],
+    /** With usernames on (src/custom/sign-in.ts). */
+    usernames: ['checkUsername', 'checkUsernameAccount', 'signInWithUsername', 'setUsername'],
 } as const;
 
 /**
@@ -217,12 +241,13 @@ export class SignInService {
      * after another through the steps. A warm-up call does nothing on the
      * server, and a failed one changes nothing.
      */
-    warmUp(methods: { phone: boolean; google: boolean; emailPin?: boolean }): void {
+    warmUp(methods: { phone: boolean; google: boolean; emailPin?: boolean; usernames?: boolean }): void {
         this.warm([
             ...SIGN_IN_FUNCTIONS.email,
             ...(methods.emailPin ? SIGN_IN_FUNCTIONS.emailPin : []),
             ...(methods.phone ? SIGN_IN_FUNCTIONS.phone : []),
             ...(methods.google ? SIGN_IN_FUNCTIONS.google : []),
+            ...(methods.usernames ? SIGN_IN_FUNCTIONS.usernames : []),
         ]);
     }
 
@@ -321,11 +346,12 @@ export class SignInService {
      * writes the record and its claims (functions/src/auth/emailAccount.ts), and
      * the token is refreshed so it carries them.
      */
-    async createAccountRecord(name: string, options: { finish?: boolean } = {}): Promise<{ id: string; created: boolean }> {
+    async createAccountRecord(name: string, options: { finish?: boolean; username?: string } = {}): Promise<{ id: string; created: boolean }> {
         const email = (this.auth.currentUser?.email ?? '').trim().toLowerCase();
         const ticket = this.tickets.get(`email:signup:${email}`);
         const result = await this.call<{ id: string; created: boolean }>('createAccountRecord', {
             name, ...(ticket ? { ticket } : {}), ...(options.finish ? { finish: true } : {}),
+            ...(options.username ? { username: options.username } : {}),
         });
         this.tickets.delete(`email:signup:${email}`);
         await this.auth.currentUser?.getIdToken(true);
@@ -357,22 +383,50 @@ export class SignInService {
      * provider the code comes back as `testCode` when an admin turned that on, and
      * `testCodeInLogs` says it is only in Email Logs.
      */
-    requestPasswordReset(email: string): Promise<CodeReply & { testCode?: string; testCodeInLogs?: boolean }> {
-        return this.call('requestPasswordReset', { email, language: this.emailLanguage() });
+    requestPasswordReset(email: string, by: ResetBy = 'email'): Promise<CodeReply & { testCode?: string; testCodeInLogs?: boolean; to?: string }> {
+        return this.call('requestPasswordReset', { ...resetTarget(email, by), language: this.emailLanguage() });
     }
 
-    /** Check the reset code sent to this address. */
-    async verifyResetCode(email: string, code: string): Promise<{ verified: boolean }> {
-        const reply = await this.call<{ verified: boolean; ticket?: string }>('verifySignupOtp', { email, code, purpose: 'reset' });
-        this.rememberTicket(`email:reset:${email.trim().toLowerCase()}`, reply);
+    /** Check the reset code sent to this address (or to the address on file for a username). */
+    async verifyResetCode(email: string, code: string, by: ResetBy = 'email'): Promise<{ verified: boolean }> {
+        const reply = await this.call<{ verified: boolean; ticket?: string }>('verifySignupOtp', { ...resetTarget(email, by), code, purpose: 'reset' });
+        this.rememberTicket(`${by}:reset:${email.trim().toLowerCase()}`, reply);
         return { verified: reply.verified };
     }
 
     /** The new password, with the ticket from checking the code. Signing in is the caller's next step. */
-    async resetPassword(email: string, password: string): Promise<void> {
-        const key = `email:reset:${email.trim().toLowerCase()}`;
-        await this.call('resetPassword', { email, password, ticket: this.tickets.get(key) });
+    async resetPassword(email: string, password: string, by: ResetBy = 'email'): Promise<void> {
+        const key = `${by}:reset:${email.trim().toLowerCase()}`;
+        await this.call('resetPassword', { ...resetTarget(email, by), password, ticket: this.tickets.get(key) });
         this.tickets.delete(key);
+    }
+
+    // --- Usernames (specs/usernames-terms-dark-spec.md) ------------------------
+
+    /** The live check while a username is typed: `available`, `taken` (with a `suggestion`) or `invalid`. */
+    checkUsername(username: string): Promise<UsernameCheck> {
+        return this.call('checkUsername', { username });
+    }
+
+    /** The first step for a username: `registered` with what it signs in with, or `unknown`. Never an email. */
+    checkUsernameAccount(username: string): Promise<UsernameAccount> {
+        return this.call('checkUsernameAccount', { username });
+    }
+
+    /** Sign in with a username and password: the server checks the password and returns a token. */
+    async signInWithUsername(username: string, password: string): Promise<void> {
+        const { token } = await this.call<{ token: string }>('signInWithUsername', { username, password });
+        await this.signInWithToken(token);
+    }
+
+    /** Signed in: choose or change your own username ('' takes it off while usernames are optional). */
+    setUsername(username: string): Promise<{ username: string }> {
+        return this.call('setUsername', { username });
+    }
+
+    /** Signed in: accept the terms version the page showed (functions/src/auth/terms.ts). */
+    acceptTerms(version: string): Promise<{ accepted: boolean }> {
+        return this.call('acceptTerms', { version });
     }
 
     /** Check the sign-up code sent to this address. */
@@ -488,10 +542,11 @@ export class SignInService {
     // --- Google --------------------------------------------------------------
 
     /** Google popup, then make sure the person has a record, and a token carrying its claims. */
-    async signInWithGoogle(): Promise<void> {
+    async signInWithGoogle(): Promise<boolean> {
         await runInInjectionContext(this.injector, () => signInWithPopup(this.auth, new GoogleAuthProvider()));
-        await this.call('ensureGoogleAccount', {});
+        const { created } = await this.call<{ created?: boolean }>('ensureGoogleAccount', {});
         await this.auth.currentUser?.getIdToken(true);
+        return created === true;
     }
 
     /** The Google credential from a failed popup, to link after the password sign-in. */

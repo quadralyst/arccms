@@ -18,14 +18,14 @@
 
 .disabled-icon {
     font-size: 4rem;
-    color: #dee2e6;
+    color: light-dark(#dee2e6, #33383c);
     margin-bottom: 24px;
 }
 
 .disabled-content h3 {
     font-size: 1.5rem;
     font-weight: 600;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
     margin-bottom: 12px;
 }
 
@@ -44,7 +44,7 @@
 .header h3 {
     font-size: 1.25rem;
     font-weight: 600;
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
 }
 
 /* Provider Header (Collapsed) */
@@ -53,7 +53,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 16px 20px;
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
@@ -72,7 +72,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
+    background: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
     border-radius: 8px;
 }
 
@@ -83,7 +83,7 @@
 
 .provider-selected-label {
     font-size: 0.75rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
@@ -91,7 +91,7 @@
 .provider-selected-name {
     font-size: 1.1rem;
     font-weight: 600;
-    color: #212529;
+    color: light-dark(#212529, #c5c9cd);
 }
 
 /* Provider Selection */
@@ -102,7 +102,7 @@
 }
 
 .provider-option {
-    border: 2px solid #e9ecef;
+    border: 2px solid light-dark(#e9ecef, #2c3034);
     border-radius: 8px;
     padding: 16px;
     cursor: pointer;
@@ -110,13 +110,13 @@
 }
 
 .provider-option:hover {
-    border-color: #dee2e6;
-    background-color: #f8f9fa;
+    border-color: light-dark(#dee2e6, #33383c);
+    background-color: light-dark(#f8f9fa, #232629);
 }
 
 .provider-option.selected {
     border-color: var(--arc-admin-accent);
-    background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
+    background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
 }
 
 .provider-info {
@@ -127,7 +127,7 @@
 
 .provider-icon {
     font-size: 1.5rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     width: 32px;
     text-align: center;
 }
@@ -148,7 +148,7 @@
 
 .provider-desc {
     font-size: 0.85rem;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
 }
 
 /* Cards */
@@ -164,37 +164,37 @@ mat-card-title {
 }
 
 mat-card-title i {
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
 }
 
 /* Action Section */
 .action-section {
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 8px;
     padding: 20px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 
     ::ng-deep button.mat-mdc-unelevated-button:disabled {
-        background-color: #e9ecef !important;
-        color: #adb5bd !important;
+        background-color: light-dark(#e9ecef, #2c3034) !important;
+        color: light-dark(#adb5bd, #535a61) !important;
         opacity: 0.6;
         cursor: not-allowed;
     }
 }
 
 .test-btn {
-    border-color: #6c757d;
-    color: #6c757d;
+    border-color: light-dark(#6c757d, #838c95);
+    color: light-dark(#6c757d, #838c95);
 }
 
 .test-btn:hover:not(:disabled) {
-    background-color: #f8f9fa;
+    background-color: light-dark(#f8f9fa, #232629);
 }
 
 .test-btn.test-success {
     border-color: #198754;
     color: #198754;
-    background-color: #d1e7dd;
+    background-color: light-dark(#d1e7dd, #373c41);
 }
 
 .save-section {

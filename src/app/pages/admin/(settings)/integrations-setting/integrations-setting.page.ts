@@ -410,13 +410,13 @@ export const routeMeta: RouteMeta = {
         .settings-title {
             font-size: 1.25rem;
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
             margin-bottom: 4px;
         }
 
         /* Integration Cards */
         .integration-card {
-            border: 1px solid #dee2e6;
+            border: 1px solid light-dark(#dee2e6, #33383c);
             box-shadow: none !important;
         }
 
@@ -427,7 +427,7 @@ export const routeMeta: RouteMeta = {
 
         .hint-text {
             font-size: 0.8rem;
-            color: #6c757d;
+            color: light-dark(#6c757d, #838c95);
             margin-top: 4px;
             margin-bottom: 0;
         }
@@ -438,10 +438,10 @@ export const routeMeta: RouteMeta = {
 
         /* Setup Guide (shared) */
         .setup-guide-section {
-            border: 1px solid #e9ecef;
+            border: 1px solid light-dark(#e9ecef, #2c3034);
             border-radius: 8px;
             overflow: hidden;
-            background: #fafbfc;
+            background: light-dark(#fafbfc, #212427);
         }
 
         .setup-guide-header {
@@ -452,11 +452,11 @@ export const routeMeta: RouteMeta = {
             user-select: none;
             font-size: 0.9rem;
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
         }
 
         .setup-guide-header:hover {
-            background-color: #f0f2f4;
+            background-color: light-dark(#f0f2f4, #282b2f);
         }
 
         .guide-icon {
@@ -477,24 +477,24 @@ export const routeMeta: RouteMeta = {
         }
 
         /* Unsplash accent */
-        .unsplash-accent { color: #111; }
+        .unsplash-accent { color: light-dark(#111, #d5d9db); }
         .unsplash-badge { background: #111; }
         .unsplash-intro {
-            background: #f5f5f5;
-            border-left: 3px solid #111;
+            background: light-dark(#f5f5f5, #26292c);
+            border-left: 3px solid light-dark(#111, #d5d9db);
         }
 
         /* Geolocation accent */
         .geo-accent { color: #e74c3c; }
         .geo-badge { background: #e74c3c; }
         .geo-intro {
-            background: #fef2f0;
+            background: light-dark(#fef2f0, #24272a);
             border-left: 3px solid #e74c3c;
         }
 
         .guide-intro {
             font-size: 0.85rem;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
             margin-bottom: 20px;
             padding: 10px 14px;
             border-radius: 6px;
@@ -515,7 +515,7 @@ export const routeMeta: RouteMeta = {
             top: 36px;
             bottom: 0;
             width: 2px;
-            background: #dee2e6;
+            background: light-dark(#dee2e6, #33383c);
         }
 
         .setup-step.last::before {
@@ -544,7 +544,7 @@ export const routeMeta: RouteMeta = {
 
         .step-title {
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
             margin-bottom: 8px;
             font-size: 0.95rem;
         }
@@ -553,7 +553,7 @@ export const routeMeta: RouteMeta = {
             margin: 0;
             padding-left: 18px;
             font-size: 0.85rem;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
             line-height: 1.7;
         }
 
@@ -570,7 +570,7 @@ export const routeMeta: RouteMeta = {
         }
 
         .step-instructions code {
-            background: #e9ecef;
+            background: light-dark(#e9ecef, #2c3034);
             padding: 1px 5px;
             border-radius: 3px;
             font-size: 0.8rem;
@@ -579,11 +579,11 @@ export const routeMeta: RouteMeta = {
         .step-note {
             margin-top: 12px;
             padding: 10px 14px;
-            background: #fff8e1;
+            background: light-dark(#fff8e1, #4a3f1c);
             border-radius: 6px;
             border-left: 3px solid #ffc107;
             font-size: 0.85rem;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
         }
     `],
 })

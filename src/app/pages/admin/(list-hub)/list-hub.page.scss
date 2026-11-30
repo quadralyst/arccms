@@ -9,8 +9,8 @@
 /* Non-clickable variant of the Contacts page chips — this page is already
    scoped to one list, so there is nothing to filter down to. */
 .hub-counts .count-chip {
-    background: #f8f9fa;
-    border: 1px solid #e2e8f0;
+    background: light-dark(#f8f9fa, #232629);
+    border: 1px solid light-dark(#e2e8f0, #2e3236);
     border-radius: 20px;
     padding: 4px 14px;
     font-size: 13px;
@@ -19,11 +19,11 @@
 }
 
 .hub-counts .count-chip strong {
-    color: #111827;
+    color: light-dark(#111827, #ccd0d4);
 }
 
 .hub-tabs {
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 8px;
 }
 
@@ -40,7 +40,7 @@
 
 /* Explains a constraint or behaviour rather than warning about it. */
 .hub-note {
-    background: #f1f5f9;
+    background: light-dark(#f1f5f9, #26292c);
     border-left: 3px solid #94a3b8;
     border-radius: 4px;
     padding: 10px 14px;
@@ -50,7 +50,7 @@
 
     i {
         margin-right: 6px;
-        color: #64748b;
+        color: light-dark(#64748b, #808a93);
     }
 }
 

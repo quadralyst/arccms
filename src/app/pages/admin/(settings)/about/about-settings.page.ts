@@ -192,7 +192,7 @@ import { SiteIdentityService } from '../../../../core/services/site-identity.ser
         h3 {
             font-size: 1.25rem;
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
         }
         .logo-row {
             display: flex;
@@ -203,15 +203,15 @@ import { SiteIdentityService } from '../../../../core/services/site-identity.ser
             height: 38px;
             max-width: 120px;
             object-fit: contain;
-            border: 1px solid #dee2e6;
+            border: 1px solid light-dark(#dee2e6, #33383c);
             border-radius: 6px;
             padding: 2px;
-            background: #fff;
+            background: light-dark(#fff, #1e2124);
         }
         .identity-heading {
             font-size: 1.05rem;
             font-weight: 600;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
         }
     `],
     imports: [CommonModule, FormsModule, TranslocoPipe],

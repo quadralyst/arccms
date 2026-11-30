@@ -47,9 +47,9 @@ import { MemberLanguageService } from '../../../app/core/i18n/member-language.se
             padding: 0 12px;
             border-radius: 8px;
             /* The sign-in page's chip variables (docs/website/sign-in-page.html) */
-            border: 1px solid var(--arc-sign-in-language-border, #e0e0e0);
-            background: var(--arc-sign-in-language-background, #fff);
-            color: var(--arc-sign-in-language-color, #495057);
+            border: 1px solid var(--arc-sign-in-language-border, light-dark(#e0e0e0, #34393e));
+            background: var(--arc-sign-in-language-background, light-dark(#fff, #1e2124));
+            color: var(--arc-sign-in-language-color, light-dark(#495057, #a1a8af));
             font: inherit;
             font-size: 14px;
             cursor: pointer;
@@ -64,7 +64,7 @@ import { MemberLanguageService } from '../../../app/core/i18n/member-language.se
             stroke-linejoin: round;
         }
         .member-lang-check { width: 16px; height: 16px; margin-left: 8px; vertical-align: -3px; }
-        .member-lang-btn:hover { background: #f1f3f5; color: #1a1a1a; }
+        .member-lang-btn:hover { background: light-dark(#f1f3f5, #272b2e); color: light-dark(#1a1a1a, #ced2d5); }
         .is-active { font-weight: 600; }
     `],
 })

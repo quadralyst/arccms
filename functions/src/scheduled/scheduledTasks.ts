@@ -7,11 +7,12 @@
  */
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { ALL_TASKS } from './all-tasks.js';
-import { minuteOf, runDue } from './tasks.js';
+import { minuteOf } from './tasks.js';
+import { runScheduled } from './task-runs.js';
 
 export const scheduledTasks = onSchedule(
     { schedule: 'every 1 minutes', timeZone: 'UTC', timeoutSeconds: 540, memory: '1GiB' },
     async (event) => {
-        await runDue(ALL_TASKS, minuteOf(event.scheduleTime));
+        await runScheduled(ALL_TASKS, minuteOf(event.scheduleTime));
     },
 );

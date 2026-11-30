@@ -12,10 +12,11 @@ import { FullScreenService } from './core/layout/full-screen.service';
 import { StaleCodeService } from './core/version/stale-code.service';
 import { StaleCodeBarComponent } from './core/version/stale-code-bar.component';
 import { keepOutOfSearchOnEachMove } from './core/site/search-engines';
+import { TermsUpdateComponent } from './core/terms/terms-update.component';
 
 @Component({
   selector: 'arc-root',
-  imports: [RouterOutlet, GlobalMessageBannerComponent, SiteUsageBannerComponent, PoweredByFooterComponent, NavProgressComponent, PwaUpdateBarComponent, StaleCodeBarComponent, FeedbackComponent],
+  imports: [RouterOutlet, GlobalMessageBannerComponent, SiteUsageBannerComponent, PoweredByFooterComponent, NavProgressComponent, PwaUpdateBarComponent, StaleCodeBarComponent, FeedbackComponent, TermsUpdateComponent],
   host: { '[class.arc-full-screen]': 'fullScreen.active()' },
   template: `
     <arc-global-message-banner />
@@ -29,6 +30,10 @@ import { keepOutOfSearchOnEachMove } from './core/site/search-engines';
     <arc-site-usage-banner />
     <arc-pwa-update-bar />
     <arc-stale-code-bar />
+    <!-- New terms to accept, outside the admin area (specs/usernames-terms-dark-spec.md, T-D4); loads once the page is idle. -->
+    @defer (on idle) {
+      <arc-terms-update />
+    }
     <!-- The feedback button and panel load once the page is idle, not in the first script (F34). -->
     @defer (on idle) {
       <arc-feedback />

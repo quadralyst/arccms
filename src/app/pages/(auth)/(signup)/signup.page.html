@@ -68,7 +68,7 @@
                                 <div class="mb-4 mt-4 text-start">
                                     <!-- Room kept, nothing said, until the settings say email or phone (F22) -->
                                     <label for="identifier" class="form-label" [class.methods-pending]="!methodsKnown()">
-                                        {{ (phoneEnabled() ? 'member.auth.identifier_label_phone' : 'member.auth.identifier_label_email') | transloco }}
+                                        {{ (usernamesOn ? (phoneEnabled() ? 'member.auth.identifier_label_phone_username' : 'member.auth.identifier_label_email_username') : phoneEnabled() ? 'member.auth.identifier_label_phone' : 'member.auth.identifier_label_email') | transloco }}
                                     </label>
                                     <!-- A number gets its country beside it, so it is never a guess (specs/phone-country-spec.md). -->
                                     <div class="input-group has-validation identifier-group">
@@ -78,7 +78,7 @@
                                         }
                                         <input type="text" formControlName="identifier" class="form-control" id="identifier"
                                             autocomplete="username" autocapitalize="off" spellcheck="false"
-                                            [placeholder]="methodsKnown() ? ((!phoneEnabled() ? 'member.auth.identifier_placeholder_email' : countryCode() === '91' ? 'member.auth.identifier_placeholder_phone' : 'member.auth.identifier_placeholder_phone_any') | transloco) : ''"
+                                            [placeholder]="methodsKnown() ? ((!phoneEnabled() ? (usernamesOn ? 'member.auth.identifier_placeholder_email_username' : 'member.auth.identifier_placeholder_email') : usernamesOn ? 'member.auth.identifier_placeholder_phone_username' : countryCode() === '91' ? 'member.auth.identifier_placeholder_phone' : 'member.auth.identifier_placeholder_phone_any') | transloco) : ''"
                                             [readonly]="busy()" (paste)="cleanIdentifier()" (blur)="identifierBlur($event)"
                                             (input)="identifierInput($event)"
                                             [attr.aria-invalid]="isFieldInvalid('identifier')"
@@ -148,7 +148,7 @@
                                 <h1 class="card-title login-title mb-3">{{ 'member.auth.welcome_back_greeting' | transloco }}</h1>
                                 @let loggingIn = parts('member.auth.logging_in_as');
                                 <p class="login-subtitle m-0">
-                                    {{ loggingIn[0] }}<strong>{{ email }}</strong>{{ loggingIn[1] }}
+                                    {{ loggingIn[0] }}<strong>{{ signingInAs() }}</strong>{{ loggingIn[1] }}
                                 </p>
                                 <p class="login-subtitle">{{ 'member.auth.enter_password_to_continue' | transloco }}</p>
 
@@ -191,7 +191,7 @@
 
                                 <div class="d-flex justify-content-between mt-4">
                                     <button type="button" (click)="changeIdentifier()" class="link-button change-email">
-                                        <i class="bi bi-arrow-left" aria-hidden="true"></i>&nbsp;{{ 'member.auth.change_email' | transloco }}
+                                        <i class="bi bi-arrow-left" aria-hidden="true"></i>&nbsp;{{ (signInBy() === 'username' ? 'member.auth.change_username' : 'member.auth.change_email') | transloco }}
                                     </button>
                                 </div>
 
@@ -328,7 +328,7 @@
 
                                 <div class="d-flex justify-content-between mt-4">
                                     <button type="button" (click)="changeIdentifier()" class="link-button change-email">
-                                        <i class="bi bi-arrow-left" aria-hidden="true"></i>&nbsp;{{ (channel() === 'phone' ? 'member.auth.change_number' : 'member.auth.change_email') | transloco }}
+                                        <i class="bi bi-arrow-left" aria-hidden="true"></i>&nbsp;{{ (channel() === 'phone' ? 'member.auth.change_number' : signInBy() === 'username' ? 'member.auth.change_username' : 'member.auth.change_email') | transloco }}
                                     </button>
 
                                     <span id="timer" class="">
@@ -397,6 +397,15 @@
                                     </div>
                                     }
                                 </div>
+
+                                @if (usernamesOn && channel() === 'email' && !emailPin()) {
+                                <!-- A username, checked as it is typed (specs/usernames-terms-dark-spec.md) -->
+                                <div class="mb-3 text-start">
+                                    <arc-username-input #signupUsername inputId="signup-username" [(value)]="newUsername"
+                                        [optional]="usernameOptional" [disabled]="working()" [hideLabel]="true"
+                                        [hint]="'member.auth.username_hint' | transloco" />
+                                </div>
+                                }
 
                                 @if (channel() === 'phone' || emailPin()) {
                                 <div class="mb-2 text-start">
@@ -533,6 +542,59 @@
                     }
 
                     <!-- Choose PIN Slide: signed in with a password while the site uses email PINs -->
+                    <!-- Before you continue: a username, the terms of a new Google account (specs/usernames-terms-dark-spec.md) -->
+                    @if (currentStep() === 'continue') {
+                    <div class="auth-form-container">
+                        <div class="auth-logo">
+                            <div class="auth-logo-line">
+                                <p class="auth-logo-text">{{ brandName() }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="request-container request-height">
+                        <div class="card request-card border-0">
+                            <div class="card-body customPadding">
+                                <h1 class="card-title login-title mb-3">{{ getStepTitle() }}</h1>
+                                @if (signedInAs()) {
+                                @let signedIn = parts('member.auth.signed_in_as');
+                                <p class="login-subtitle m-0">{{ signedIn[0] }}<strong>{{ signedInAs() }}</strong>{{ signedIn[1] }}</p>
+                                }
+                                <p class="login-subtitle">{{ getStepDescription() }}</p>
+
+                                @if (continueNeedsUsername()) {
+                                <div class="mt-4 text-start">
+                                    <arc-username-input #continueUsername inputId="continue-username" [(value)]="newUsername"
+                                        [disabled]="working()" [hint]="'member.auth.username_hint_later' | transloco" />
+                                </div>
+                                }
+
+                                @if (errorMessage()) {
+                                <div class="alert alert-danger mt-3" role="alert">{{ errorMessage() }}</div>
+                                }
+
+                                <button type="submit" class="btn btn-primary w-100 mt-4" [disabled]="working()">
+                                    {{ 'member.auth.continue' | transloco }}
+                                    <span [hidden]="!working()" class="spinner-border spinner-border-sm ms-2"
+                                        role="status"></span>
+                                </button>
+                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [spinner]="false" />
+                                @if (continueNeedsTerms()) {
+                                <arc-legal-notice></arc-legal-notice>
+                                }
+                                <div class="mt-3 text-center">
+                                    <button type="button" (click)="signOutFromContinue()" class="link-button forgot-password" [disabled]="working()">{{ 'member.auth.sign_out' | transloco }}</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="copyright">
+                        &copy; {{ currentYear }} {{ brandName() }}
+                        @if (instanceLabel) {
+                        <div class="instance-label" [title]="'member.auth.instance_label_title' | transloco">{{ instanceLabel }}</div>
+                        }
+                    </div>
+                    }
+
                     @if (currentStep() === 'choosePin') {
                     <div class="auth-form-container">
                         <div class="auth-logo">

@@ -18,6 +18,7 @@
  * sign-in, since email accounts have PINs too.
  * The three that sign someone in return a custom token.
  */
+import { logTermsAcceptance, termsFields } from './terms.js';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -230,8 +231,9 @@ export const completePhoneSignup = onCall(async (request) => {
         await db.runTransaction(async (tx) => {
             if ((await tx.get(indexRef)).exists) throw refuse('already-exists', 'number-taken', 'This number already has an account.');
             tx.create(indexRef, { userDocId: ref.id, uid, createdAt: now });
-            tx.set(ref, newUserRecord({ id: ref.id, uid, name, role: signIn.defaultRole, by: 'phone', now, phone, phoneVerified: true }));
+            tx.set(ref, { ...newUserRecord({ id: ref.id, uid, name, role: signIn.defaultRole, by: 'phone', now, phone, phoneVerified: true }), ...termsFields(signIn.termsVersion, now) });
         });
+        await logTermsAcceptance(ref.id, signIn.termsVersion, 'sign-up', now);
     } catch (err) {
         // Never leave a sign-in account behind that no record points to.
         await owner.deleteUser(uid).catch(() => undefined);

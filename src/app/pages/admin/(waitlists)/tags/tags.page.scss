@@ -10,7 +10,7 @@
 
 .page-wrapper {
     padding: 24px;
-    background-color: #f8f9fa;
+    background-color: light-dark(#f8f9fa, #232629);
     min-height: 100vh;
 }
 
@@ -34,7 +34,7 @@
 
     .subtitle {
         margin: 4px 0 0;
-        color: #666;
+        color: light-dark(#666, #8f979f);
         font-size: 14px;
     }
 }
@@ -44,16 +44,16 @@
     height: 40px;
     border: none;
     border-radius: 8px;
-    background: #fff;
-    color: #666;
+    background: light-dark(#fff, #1e2124);
+    color: light-dark(#666, #8f979f);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
 
     &:hover {
-        background: #e9ecef;
-        color: #333;
+        background: light-dark(#e9ecef, #2c3034);
+        color: light-dark(#333, #b9bec3);
     }
 }
 
@@ -78,7 +78,7 @@
 
 /* Filter Bar */
 .filter-bar {
-    background-color: #fff;
+    background-color: light-dark(#fff, #1e2124);
     padding: 1rem;
     border-radius: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -102,24 +102,24 @@
     }
 
     thead {
-        background: #f9fafb;
+        background: light-dark(#f9fafb, #222528);
 
         th {
             font-weight: 600;
-            color: #666;
-            border-bottom: 1px solid #e9ecef;
+            color: light-dark(#666, #8f979f);
+            border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
         }
     }
 
     tbody tr {
-        border-bottom: 1px solid #f1f3f5;
+        border-bottom: 1px solid light-dark(#f1f3f5, #272b2e);
 
         &:last-child {
             border-bottom: none;
         }
 
         &.row-hover:hover {
-            background: #f9fafb;
+            background: light-dark(#f9fafb, #222528);
         }
     }
 }
@@ -129,7 +129,7 @@
     user-select: none;
 
     &:hover {
-        background-color: #f0f0f0;
+        background-color: light-dark(#f0f0f0, #292d30);
     }
 
     .sort-icon {
@@ -146,14 +146,14 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    border: 2px solid rgba(0, 0, 0, 0.1);
+    border: 2px solid light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
 }
 
 .tag-label {
     display: inline-block;
     padding: 4px 12px;
     border-radius: 16px;
-    color: #333;
+    color: light-dark(#333, #b9bec3);
     font-weight: 500;
     font-size: 13px;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
@@ -171,7 +171,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 10px 20px;
-    border-bottom: 1px solid #dee2e6;
+    border-bottom: 1px solid light-dark(#dee2e6, #33383c);
 
     h5 {
         margin: 0;
@@ -190,8 +190,8 @@
     justify-content: flex-end;
     gap: 0.75rem;
     padding: 1rem 1.5rem;
-    border-top: 1px solid #dee2e6;
-    background-color: #f8f9fa;
+    border-top: 1px solid light-dark(#dee2e6, #33383c);
+    background-color: light-dark(#f8f9fa, #232629);
 }
 
 .form-label {
@@ -223,7 +223,7 @@
     }
 
     &.selected {
-        border-color: #333;
+        border-color: light-dark(#333, #b9bec3);
         box-shadow: 0 0 0 2px #fff, 0 0 0 4px #333;
     }
 
@@ -236,7 +236,7 @@
 
 .tag-preview {
     padding: 16px;
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
     border-radius: 8px;
     text-align: center;
 }
@@ -245,7 +245,7 @@
     display: inline-block;
     padding: 8px 20px;
     border-radius: 20px;
-    color: #333;
+    color: light-dark(#333, #b9bec3);
     font-weight: 500;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
 }
@@ -274,18 +274,18 @@
     }
 
     &:disabled {
-        background: #ccc;
+        background: light-dark(#ccc, #43494e);
         cursor: not-allowed;
     }
 }
 
 .btn-outline-secondary {
     background: transparent;
-    border: 1px solid #dee2e6;
-    color: #666;
+    border: 1px solid light-dark(#dee2e6, #33383c);
+    color: light-dark(#666, #8f979f);
 
     &:hover {
-        background: #f8f9fa;
+        background: light-dark(#f8f9fa, #232629);
     }
 }
 

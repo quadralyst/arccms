@@ -44,7 +44,7 @@ import type { TranslationKey } from '../../../../../core/i18n/translation-keys';
     `,
     styles: [`
         .provider-note {
-            color: #5c4500; /* reads at 7:1 on the warning yellow */
+            color: light-dark(#5c4500, #e2cd8d); /* reads at 7:1 on the warning yellow */
         }
     `],
 })

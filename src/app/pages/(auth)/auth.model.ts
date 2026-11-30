@@ -29,6 +29,12 @@ export interface IAuth extends IBaseModel {
     by?: string;
     /** An app account its app lets change itself (docs/app/app-accounts.html). Server only. */
     selfService?: boolean;
+    /** The username, when the app has usernames (server only; specs/usernames-terms-dark-spec.md). */
+    username?: string;
+    /** The terms version accepted, and when (server only, functions/src/auth/terms.ts). */
+    termsAccepted?: { version: string; at?: unknown } | null;
+    /** Light, dark or the device's, while the app has dark mode. */
+    appearance?: 'system' | 'light' | 'dark';
 }
 
 export const COMPONENT_NAME: string = 'Auth';

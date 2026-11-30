@@ -16,7 +16,7 @@
     gap: 8px;
     padding: 8px 16px;
     border-radius: 20px;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     font-size: 0.9rem;
 
     &.active {
@@ -44,7 +44,7 @@
 .step-line {
     flex: 0 0 40px;
     height: 2px;
-    background: #dee2e6;
+    background: light-dark(#dee2e6, #33383c);
 
     &.active {
         background: var(--arc-admin-accent);
@@ -61,7 +61,7 @@
 
 // Step 1: File Upload
 .drop-zone {
-    border: 2px dashed #dee2e6;
+    border: 2px dashed light-dark(#dee2e6, #33383c);
     border-radius: 12px;
     padding: 48px 24px;
     text-align: center;
@@ -71,13 +71,13 @@
 
     &:hover {
         border-color: var(--arc-admin-accent);
-        background-color: #f8f9ff;
+        background-color: light-dark(#f8f9ff, #212427);
     }
 }
 
 .drop-icon {
     font-size: 3rem;
-    color: #adb5bd;
+    color: light-dark(#adb5bd, #535a61);
     margin-bottom: 16px;
 }
 
@@ -104,7 +104,7 @@
     align-items: center;
     gap: 8px;
     padding: 12px 16px;
-    background: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
+    background: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
     border-radius: 8px;
     margin-bottom: 16px;
     font-size: 0.9rem;
@@ -116,15 +116,15 @@
     align-items: center;
     gap: 8px;
     padding: 12px 16px;
-    background: #f8d7da;
-    color: #721c24;
+    background: light-dark(#f8d7da, #4a1c20);
+    color: light-dark(#721c24, #e28d95);
     border-radius: 8px;
     font-size: 0.9rem;
 }
 
 // Step 2: Preview & Configure
 .warnings-box {
-    background: #fff3cd;
+    background: light-dark(#fff3cd, #4a3f1c);
     border: 1px solid #ffc107;
     border-radius: 8px;
     padding: 16px;
@@ -132,13 +132,13 @@
 
     h4 {
         margin: 0 0 8px 0;
-        color: #856404;
+        color: light-dark(#856404, #e2cd8d);
     }
 
     .warning-item {
         margin: 4px 0;
         font-size: 0.85rem;
-        color: #856404;
+        color: light-dark(#856404, #e2cd8d);
     }
 }
 
@@ -157,7 +157,7 @@
 }
 
 .collection-selection {
-    border: 1px solid #dee2e6;
+    border: 1px solid light-dark(#dee2e6, #33383c);
     border-radius: 8px;
     overflow: hidden;
     margin-bottom: 24px;
@@ -165,8 +165,8 @@
 
 .select-all-row {
     padding: 12px 16px;
-    background: #f8f9fa;
-    border-bottom: 1px solid #dee2e6;
+    background: light-dark(#f8f9fa, #232629);
+    border-bottom: 1px solid light-dark(#dee2e6, #33383c);
 }
 
 .collection-row {
@@ -174,14 +174,14 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px 16px;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid light-dark(#f0f0f0, #292d30);
 
     &:last-child {
         border-bottom: none;
     }
 
     &.unknown {
-        background-color: #fff8e1;
+        background-color: light-dark(#fff8e1, #4a3f1c);
     }
 }
 
@@ -192,7 +192,7 @@
 
 .col-count {
     font-size: 0.85rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .unknown-badge {
@@ -208,14 +208,14 @@
 // Import Group Styles
 .import-group {
     &:not(:last-child) {
-        border-bottom: 2px solid #dee2e6;
+        border-bottom: 2px solid light-dark(#dee2e6, #33383c);
     }
 }
 
 .import-group-header {
     padding: 10px 16px;
-    background: #f0f4f8;
-    border-bottom: 1px solid #dee2e6;
+    background: light-dark(#f0f4f8, #262a2d);
+    border-bottom: 1px solid light-dark(#dee2e6, #33383c);
 }
 
 .import-group-label {
@@ -228,7 +228,7 @@
 
 .import-group-icon {
     font-size: 0.9rem;
-    color: #495057;
+    color: light-dark(#495057, #a1a8af);
 }
 
 .step-actions {
@@ -240,7 +240,7 @@
 // Step 3: Import Progress
 .import-progress {
     padding: 16px;
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
     border-radius: 8px;
     margin-bottom: 24px;
 }
@@ -248,13 +248,13 @@
 .progress-text {
     margin: 8px 0 0 0;
     font-size: 0.85rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .progress-stats {
     margin: 4px 0 0 0;
     font-size: 0.85rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .import-summary {
@@ -276,18 +276,18 @@
     border-radius: 8px;
 
     &.success {
-        background: #d4edda;
-        color: #155724;
+        background: light-dark(#d4edda, #1e4828);
+        color: light-dark(#155724, #8de2a0);
     }
 
     &.skipped {
-        background: #fff3cd;
-        color: #856404;
+        background: light-dark(#fff3cd, #4a3f1c);
+        color: light-dark(#856404, #e2cd8d);
     }
 
     &.error {
-        background: #f8d7da;
-        color: #721c24;
+        background: light-dark(#f8d7da, #4a1c20);
+        color: light-dark(#721c24, #e28d95);
     }
 }
 
@@ -304,7 +304,7 @@
 }
 
 .collection-results {
-    border: 1px solid #dee2e6;
+    border: 1px solid light-dark(#dee2e6, #33383c);
     border-radius: 8px;
     overflow: hidden;
     margin-bottom: 24px;
@@ -314,7 +314,7 @@
     display: flex;
     justify-content: space-between;
     padding: 10px 16px;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid light-dark(#f0f0f0, #292d30);
 
     &:last-child {
         border-bottom: none;
@@ -328,24 +328,24 @@
 
 .result-stats {
     font-size: 0.85rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .error-log {
-    background: #f8d7da;
+    background: light-dark(#f8d7da, #4a1c20);
     border-radius: 8px;
     padding: 16px;
     margin-bottom: 24px;
 
     h4 {
         margin: 0 0 8px 0;
-        color: #721c24;
+        color: light-dark(#721c24, #e28d95);
     }
 
     .error-item {
         margin: 4px 0;
         font-size: 0.8rem;
-        color: #721c24;
+        color: light-dark(#721c24, #e28d95);
         font-family: monospace;
     }
 }

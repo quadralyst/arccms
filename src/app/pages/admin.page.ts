@@ -81,8 +81,8 @@ import { useProductCodesUpkeep } from './admin/(products)/product-codes-upkeep';
             z-index: 30;
             height: 48px;
             box-sizing: border-box;
-            background-color: #fff;
-            border-bottom: 1px solid #e9ecef;
+            background-color: light-dark(#fff, #1e2124);
+            border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
             padding: 6px 12px;
             box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
         }

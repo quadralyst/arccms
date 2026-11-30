@@ -66,12 +66,13 @@ export function renderFeatureFiles(enabled, files = filesIn('features'), taskFil
 }
 
 /** The sign-in file's content: the strength, the rule for new PINs, and the choices the app fixed (null: the admin's). */
-export function renderSignInFile(strength, fixed = { emailSignIn: null, newDeviceCode: null }, pinStrength = strength) {
+export function renderSignInFile(strength, fixed = { emailSignIn: null, newDeviceCode: null }, pinStrength = strength, usernames = { mode: 'off', reserved: [] }) {
     return '// Generated from src/custom/sign-in.ts by scripts/arc-features.mjs. Do not edit.\n'
-        + "import type { FixedSignIn, SignInStrength } from './shared/sign-in-strength.js';\n\n"
+        + "import type { FixedSignIn, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
         + `export const SIGN_IN_STRENGTH: SignInStrength = ${JSON.stringify(strength)};\n`
         + `export const SIGN_IN_PIN_STRENGTH: SignInStrength = ${JSON.stringify(pinStrength)};\n`
-        + `export const SIGN_IN_FIXED: FixedSignIn = ${JSON.stringify({ emailSignIn: fixed.emailSignIn, newDeviceCode: fixed.newDeviceCode })};\n`;
+        + `export const SIGN_IN_FIXED: FixedSignIn = ${JSON.stringify({ emailSignIn: fixed.emailSignIn, newDeviceCode: fixed.newDeviceCode })};\n`
+        + `export const SIGN_IN_USERNAMES: UsernameChoice = ${JSON.stringify({ mode: usernames.mode, reserved: usernames.reserved })};\n`;
 }
 
 /** The app's sign-in choice from src/custom/sign-in.ts, and the rule that reads it; null without the file (an older app). */
@@ -118,6 +119,12 @@ export async function ownAccount({ rulePath = OWN_ACCOUNT_RULE, customPath = OWN
     return rule.resolveOwnAccount(custom.CUSTOM_OWN_ACCOUNT);
 }
 
+/** This app's usernames: off without the file. A wrong value throws. */
+export async function usernameChoice({ strengthPath = STRENGTH, customPath = SIGN_IN } = {}) {
+    const loaded = await loadSignInChoice({ strengthPath, customPath });
+    return loaded ? loaded.rule.resolveUsernames(loaded.choice) : { mode: 'off', reserved: [] };
+}
+
 /** The sign-in choices this app fixed (email PIN sign-in, the new-device code); none without the file. A wrong value throws. */
 export async function fixedSignIn({ strengthPath = STRENGTH, customPath = SIGN_IN } = {}) {
     const loaded = await loadSignInChoice({ strengthPath, customPath });
@@ -155,7 +162,7 @@ async function main() {
     const changed = [writeIfChanged(ENABLED_OUT, enabledFile), writeIfChanged(EXPORTS_OUT, exportsFile), writeIfChanged(TASKS_OUT, tasksFile)].some(Boolean);
     if (changed) console.log(`arc-features: functions build with ${[...enabled].join(', ') || 'no optional features'}`);
     const [strength, pins] = [await signInStrength(), await pinStrength()];
-    if (writeIfChanged(SIGN_IN_OUT, renderSignInFile(strength, await fixedSignIn(), pins))) {
+    if (writeIfChanged(SIGN_IN_OUT, renderSignInFile(strength, await fixedSignIn(), pins, await usernameChoice()))) {
         console.log(`arc-features: ${strength === pins ? `${strength} passwords and PINs` : `${strength} passwords, ${pins} PINs`}`);
     }
     writeIfChanged(OWN_ACCOUNT_OUT, renderOwnAccountFile(await ownAccount()));

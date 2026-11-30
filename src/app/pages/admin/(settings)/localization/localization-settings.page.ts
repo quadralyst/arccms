@@ -258,7 +258,7 @@ import { LoaderComponent } from '../../../../../shared/components/loader/loader.
     h3 {
       font-size: 1.25rem;
       font-weight: 600;
-      color: #212529;
+      color: light-dark(#212529, #c5c9cd);
     }
     h4 {
       font-size: 1rem;

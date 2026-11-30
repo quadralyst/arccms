@@ -214,7 +214,7 @@ interface ActivityItem {
             margin: 0 auto;
             padding: 40px 24px;
             font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
-            color: #1e293b;
+            color: light-dark(#1e293b, #a0b2cf);
         }
 
         /* Header */
@@ -224,7 +224,7 @@ interface ActivityItem {
         .dash-header h1 {
             font-size: 2.1rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             margin: 0 0 6px;
             letter-spacing: -0.03em;
         }
@@ -235,8 +235,8 @@ interface ActivityItem {
 
         /* Welcome Banner */
         .welcome-banner {
-            border: 1px solid #cbd5e1;
-            background: #f8fafc;
+            border: 1px solid light-dark(#cbd5e1, #3c4146);
+            background: light-dark(#f8fafc, #222528);
             margin-bottom: 28px;
             border-radius: 16px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
@@ -250,7 +250,7 @@ interface ActivityItem {
         .banner-icon {
             width: 48px;
             height: 48px;
-            background: #e2e8f0;
+            background: light-dark(#e2e8f0, #2e3236);
             color: #475569;
             display: flex;
             align-items: center;
@@ -259,14 +259,14 @@ interface ActivityItem {
             font-size: 1.25rem;
         }
         .banner-icon.premium-color {
-            background: #d1e7dd;
-            color: #0f5132;
+            background: light-dark(#d1e7dd, #373c41);
+            color: light-dark(#0f5132, #8de2ba);
         }
         .banner-text h3 {
             margin: 0 0 4px;
             font-size: 1.05rem;
             font-weight: 700;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
         }
         .banner-text p {
             margin: 0;
@@ -281,7 +281,7 @@ interface ActivityItem {
         }
         .premium-banner {
             border-color: #a3cfbb;
-            background: #f4fbf7;
+            background: light-dark(#f4fbf7, #24272a);
             margin-top: 24px;
         }
         .premium-action-btn {
@@ -300,15 +300,15 @@ interface ActivityItem {
             margin-bottom: 28px;
         }
         .status-tile-card {
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 16px;
             padding: 20px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.01);
-            background: #ffffff;
+            background: light-dark(#ffffff, #1e2124);
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .status-tile-card:hover {
-            border-color: #cbd5e1;
+            border-color: light-dark(#cbd5e1, #3c4146);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
         }
         .tile-header {
@@ -321,7 +321,7 @@ interface ActivityItem {
             font-size: 0.75rem;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             font-weight: 600;
         }
         .tile-icon {
@@ -334,15 +334,15 @@ interface ActivityItem {
             font-size: 0.95rem;
         }
         .tile-icon.icon-blue {
-            background: #eff6ff;
+            background: light-dark(#eff6ff, #24272a);
             color: #3b82f6;
         }
         .tile-icon.icon-yellow {
-            background: #fef9c3;
+            background: light-dark(#fef9c3, #4a461c);
             color: #ca8a04;
         }
         .tile-icon.icon-purple {
-            background: #f5f3ff;
+            background: light-dark(#f5f3ff, #232629);
             color: #7c3aed;
         }
         .tile-content {
@@ -353,7 +353,7 @@ interface ActivityItem {
         .tile-value {
             font-size: 1.8rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             letter-spacing: -0.03em;
         }
         .tile-value.value-pro {
@@ -362,7 +362,7 @@ interface ActivityItem {
         }
         .tile-sub {
             font-size: 0.8rem;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             font-weight: 500;
         }
         .tile-sub.badge-active {
@@ -397,15 +397,15 @@ interface ActivityItem {
             font-weight: 600 !important;
         }
         .action-btn {
-            border: 1px solid #cbd5e1 !important;
-            color: #334155 !important;
+            border: 1px solid light-dark(#cbd5e1, #3c4146) !important;
+            color: light-dark(#334155, #a6b4c9) !important;
             border-radius: 10px !important;
             padding: 8px 18px !important;
             font-weight: 600 !important;
-            background: #ffffff !important;
+            background: light-dark(#ffffff, #1e2124) !important;
         }
         .action-btn:hover {
-            background: #f8fafc !important;
+            background: light-dark(#f8fafc, #222528) !important;
         }
         .spinner-light ::ng-deep circle {
             stroke: #ffffff !important;
@@ -413,9 +413,9 @@ interface ActivityItem {
 
         /* Error banner */
         .error-banner {
-            background: #fef2f2;
+            background: light-dark(#fef2f2, #23272a);
             color: #991b1b;
-            border: 1px solid #fee2e2;
+            border: 1px solid light-dark(#fee2e2, #4a1c1c);
             padding: 12px 16px;
             border-radius: 10px;
             font-size: 0.88rem;
@@ -427,9 +427,9 @@ interface ActivityItem {
 
         /* Membership details compact card */
         .membership-details-card {
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 16px;
-            background: #fafafa;
+            background: light-dark(#fafafa, #222528);
             margin-bottom: 28px;
         }
         .md-grid {
@@ -446,12 +446,12 @@ interface ActivityItem {
             font-size: 0.72rem;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             margin-bottom: 3px;
         }
         .md-item .v {
             font-size: 0.92rem;
-            color: #1e293b;
+            color: light-dark(#1e293b, #a0b2cf);
             font-weight: 600;
         }
         .mono {
@@ -472,7 +472,7 @@ interface ActivityItem {
         .section-header h2, .section-title {
             font-size: 1.25rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             margin: 0;
         }
         .view-all-link {
@@ -487,7 +487,7 @@ interface ActivityItem {
 
         /* Activity Card styling */
         .activity-card {
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 16px;
             overflow: hidden;
             box-shadow: none;
@@ -500,21 +500,21 @@ interface ActivityItem {
             display: flex;
             align-items: center;
             padding: 14px 20px;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid light-dark(#f1f5f9, #26292c);
         }
         .activity-row:last-child {
             border-bottom: none;
         }
         .activity-icon {
             width: 28px;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             font-size: 0.95rem;
         }
         .activity-label {
             flex: 1;
             font-size: 0.9rem;
             font-weight: 600;
-            color: #1e293b;
+            color: light-dark(#1e293b, #a0b2cf);
         }
         .activity-amount {
             font-weight: 700;
@@ -529,7 +529,7 @@ interface ActivityItem {
         }
         .activity-date {
             font-size: 0.8rem;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             min-width: 100px;
             text-align: end;
         }
@@ -546,14 +546,14 @@ interface ActivityItem {
             align-items: flex-start;
             gap: 16px;
             padding: 20px;
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 16px;
-            background: #ffffff;
+            background: light-dark(#ffffff, #1e2124);
             text-decoration: none;
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .quick-link-item:hover {
-            border-color: #cbd5e1;
+            border-color: light-dark(#cbd5e1, #3c4146);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
         }
         .ql-icon {
@@ -568,12 +568,12 @@ interface ActivityItem {
         }
         .ql-title {
             font-weight: 700;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             font-size: 0.95rem;
         }
         .ql-desc {
             font-size: 0.82rem;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             line-height: 1.4;
         }
 
@@ -609,25 +609,25 @@ interface ActivityItem {
         /* Kept from the earlier layout: the parts of the template that still use it. */
         .dash { max-width: 960px; margin: 0 auto; padding: 24px; }
         .tile .sub.link { color: #0d6efd; text-decoration: none; }
-        .mdetail { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 16px; margin-top: 16px; border: 1px solid #e3e8ee; }
+        .mdetail { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 16px; margin-top: 16px; border: 1px solid light-dark(#e3e8ee, #2e3337); }
         .md { display: flex; flex-direction: column; }
-        .md .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; color: #6c757d; }
-        .md .v { font-size: 0.95rem; color: #212529; }
-        .premium-card { margin-top: 16px; border: 1px solid var(--arc-member-accent, #1b98e0); background: color-mix(in srgb, var(--arc-member-accent, #1b98e0) 9%, #fff); }
+        .md .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; color: light-dark(#6c757d, #838c95); }
+        .md .v { font-size: 0.95rem; color: light-dark(#212529, #c5c9cd); }
+        .premium-card { margin-top: 16px; border: 1px solid var(--arc-member-accent, #1b98e0); background: color-mix(in srgb, var(--arc-member-accent, #1b98e0) 9%, light-dark(#fff, #1e2124)); }
         .pc-body { display: flex; align-items: center; gap: 16px; padding: 8px; }
         .pc-icon { font-size: 1.6rem; color: var(--arc-member-accent, #1b98e0); }
         .pc-body h3 { margin: 0; font-size: 1.05rem; }
         .pc-body > a { margin-inline-start: auto; }
         .section-head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 24px; }
         .section-head .link { color: #0d6efd; text-decoration: none; font-size: 0.9rem; }
-        .arow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f3f5; }
+        .arow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid light-dark(#f1f3f5, #272b2e); }
         .arow:last-child { border-bottom: none; }
-        .arow > i { width: 20px; text-align: center; color: #6c757d; }
-        .arow .al { flex: 1; color: #212529; text-transform: capitalize; }
+        .arow > i { width: 20px; text-align: center; color: light-dark(#6c757d, #838c95); }
+        .arow .al { flex: 1; color: light-dark(#212529, #c5c9cd); text-transform: capitalize; }
         .arow .aa { font-weight: 600; }
-        .arow .aa.pos { color: #0f5132; }
+        .arow .aa.pos { color: light-dark(#0f5132, #8de2ba); }
         .arow .aa.neg { color: #842029; }
-        .arow .ad { font-size: 0.8rem; color: #6c757d; min-width: 130px; text-align: end; }
+        .arow .ad { font-size: 0.8rem; color: light-dark(#6c757d, #838c95); min-width: 130px; text-align: end; }
     `],
 })
 export default class UserPaymentsComponent implements OnInit {

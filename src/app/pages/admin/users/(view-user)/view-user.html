@@ -27,6 +27,22 @@
             </p>
         </div>
 
+        @if (usernamesOn) {
+        <!-- Username (specs/usernames-terms-dark-spec.md) -->
+        <div class="detail-row">
+            <h6 class="detail-label">{{ 'admin.users.username' | transloco }}</h6>
+            <p class="detail-value">{{ currentItem.username || ('admin.users.username_none' | transloco) }}</p>
+        </div>
+        }
+
+        @if (currentItem.termsAccepted?.version) {
+        <!-- The terms version this person accepted, and when (functions/src/auth/terms.ts) -->
+        <div class="detail-row">
+            <h6 class="detail-label">{{ 'admin.users.terms_accepted' | transloco }}</h6>
+            <p class="detail-value">{{ currentItem.termsAccepted?.version }}@if (termsAcceptedOn()) {, {{ termsAcceptedOn() }}}</p>
+        </div>
+        }
+
         <!-- Status -->
         <div class="detail-row">
             <h6 class="detail-label">{{ 'admin.users.view.status' | transloco }}</h6>

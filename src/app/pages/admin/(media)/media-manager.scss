@@ -7,16 +7,16 @@
 // own panel, which sits outside the component, is styled from outside it.
 arc-media-manager {
     --primary-color: var(--arc-admin-accent);
-    --secondary-color: #5c636a; // 4.5:1 or more on the light panels (RF5 5.8)
+    --secondary-color: light-dark(#5c636a, #919aa1); // 4.5:1 or more on the light panels (RF5 5.8)
     --success-color: #10b981;
     --danger-color: #ef4444;
-    --dark-color: #1f2937;
-    --light-color: #f9fafb;
-    --border-color: #dee2e6;
-    --body-bg: #f8f9fa;
+    --dark-color: light-dark(#1f2937, #a4b4cc);
+    --light-color: light-dark(#f9fafb, #222528);
+    --border-color: light-dark(#dee2e6, #33383c);
+    --body-bg: light-dark(#f8f9fa, #232629);
 
     .modal-container {
-        background-color: white;
+        background-color: light-dark(white, #1e2124);
         overflow: hidden;
         box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
         display: flex;
@@ -76,7 +76,7 @@ arc-media-manager {
 
     .media-tabs {
         display: flex;
-        background-color: white;
+        background-color: light-dark(white, #1e2124);
         border-radius: 8px;
         overflow-x: auto;
         box-shadow: none;
@@ -106,7 +106,7 @@ arc-media-manager {
 
     .media-tab:hover {
         color: var(--dark-color);
-        background-color: #e9ecef;
+        background-color: light-dark(#e9ecef, #2c3034);
     }
 
     .media-tab.active {
@@ -142,7 +142,7 @@ arc-media-manager {
         bottom: 0;
         z-index: 2;
         padding: 0.75rem;
-        background: white;
+        background: light-dark(white, #1e2124);
         border-top: 1px solid var(--border-color);
 
         .btn-insert {
@@ -172,7 +172,7 @@ arc-media-manager {
         border-radius: 8px;
         border: 1px solid var(--border-color);
         padding: 0.375rem 0.75rem;
-        background-color: white;
+        background-color: light-dark(white, #1e2124);
         transition: all 0.2s;
         display: flex;
         align-items: center;
@@ -180,7 +180,7 @@ arc-media-manager {
     }
 
     .search-box:focus-within {
-        background-color: white;
+        background-color: light-dark(white, #1e2124);
         box-shadow: 0 0 0 0.2rem rgba(var(--primary-color), 0.25);
         border-color: var(--primary-color);
     }
@@ -255,14 +255,14 @@ arc-media-manager {
 
         .not-configured-icon {
             font-size: 3.5rem;
-            color: #dee2e6;
+            color: light-dark(#dee2e6, #33383c);
             margin-bottom: 20px;
         }
 
         h4 {
             font-size: 1.25rem;
             font-weight: 600;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
             margin-bottom: 10px;
         }
 
@@ -326,7 +326,7 @@ arc-media-manager {
         cursor: pointer;
         transition: all 0.2s ease-in-out;
         position: relative;
-        background-color: #e9ecef;
+        background-color: light-dark(#e9ecef, #2c3034);
         border: 2px solid transparent;
     }
 
@@ -403,7 +403,7 @@ arc-media-manager {
         align-items: center;
         justify-content: center;
         margin-bottom: 0.5rem;
-        background-color: #e9f7fe;
+        background-color: light-dark(#e9f7fe, #272a2d);
     }
 
     .preview-container img {
@@ -506,14 +506,14 @@ arc-media-manager {
     }
 
     .btn-secondary {
-        background-color: white;
+        background-color: light-dark(white, #1e2124);
         border: 1px solid var(--border-color);
         color: var(--dark-color);
     }
 
     .btn-secondary:hover {
-        background-color: #e9ecef;
-        border-color: #ced4da;
+        background-color: light-dark(#e9ecef, #2c3034);
+        border-color: light-dark(#ced4da, #3d4248);
     }
 
     .btn-insert {
@@ -531,7 +531,7 @@ arc-media-manager {
         justify-content: space-between;
         align-items: center;
         padding: 0.75rem 0;
-        background-color: white;
+        background-color: light-dark(white, #1e2124);
         margin-top: auto;
         border-top: 1px solid var(--border-color);
         flex-shrink: 0;
@@ -554,7 +554,7 @@ arc-media-manager {
         align-items: center;
         justify-content: center;
         border-radius: 6px;
-        background-color: white;
+        background-color: light-dark(white, #1e2124);
         border: 1px solid var(--border-color);
         color: var(--secondary-color);
         cursor: pointer;
@@ -562,7 +562,7 @@ arc-media-manager {
     }
 
     .pagination-btn:hover:not(.disabled) {
-        background-color: color-mix(in srgb, var(--arc-admin-accent) 8%, #fff);
+        background-color: color-mix(in srgb, var(--arc-admin-accent) 8%, light-dark(#fff, #1e2124));
         color: var(--primary-color);
         border-color: var(--primary-color);
     }
@@ -570,7 +570,7 @@ arc-media-manager {
     .pagination-btn.disabled {
         opacity: 0.6;
         cursor: not-allowed;
-        background-color: #e9ecef;
+        background-color: light-dark(#e9ecef, #2c3034);
     }
 
     .modal-footer {
@@ -609,7 +609,7 @@ arc-media-manager {
     .upload-dialog-content {
         width: 90%;
         max-width: 550px;
-        background-color: white;
+        background-color: light-dark(white, #1e2124);
         border-radius: 10px;
         overflow: hidden;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
@@ -664,12 +664,12 @@ arc-media-manager {
 
     .dropzone:hover {
         border-color: var(--primary-color);
-        background-color: color-mix(in srgb, var(--arc-admin-accent) 8%, #fff);
+        background-color: color-mix(in srgb, var(--arc-admin-accent) 8%, light-dark(#fff, #1e2124));
     }
 
     .dropzone.has-file {
         border-color: var(--success-color);
-        background-color: #e6fff4;
+        background-color: light-dark(#e6fff4, #1c4a36);
     }
 
     .upload-counter {
@@ -687,7 +687,7 @@ arc-media-manager {
 
     .dropzone.dragover {
         border-color: var(--primary-color);
-        background-color: color-mix(in srgb, var(--arc-admin-accent) 17%, #fff);
+        background-color: color-mix(in srgb, var(--arc-admin-accent) 17%, light-dark(#fff, #1e2124));
         box-shadow: 0 0 0 3px color-mix(in srgb, var(--arc-admin-accent) 20%, transparent);
     }
 
@@ -890,7 +890,7 @@ arc-media-manager {
     }
 
     figure a {
-        color: black;
+        color: light-dark(black, #e3e6e8);
         text-decoration: none;
     }
 
@@ -945,7 +945,7 @@ arc-media-manager {
 
     .main_first_div {
         flex: 0 0 240px;
-        background-color: #e1edef;
+        background-color: light-dark(#e1edef, #2f3337);
     }
 
     .main_second_div {
@@ -988,13 +988,13 @@ arc-media-manager {
 
     .selected_col_div {
         height: 200px;
-        border: 1px solid #d7d7d7;
+        border: 1px solid light-dark(#d7d7d7, #3b4045);
         border-radius: 5px;
     }
 
     .mdc-text-field--filled:not(.mdc-text-field--disabled) {
-        background-color: #fff !important;
-        border: 1px solid #d7d7d7 !important;
+        background-color: light-dark(#fff, #1e2124) !important;
+        border: 1px solid light-dark(#d7d7d7, #3b4045) !important;
         border-bottom: none !important;
         border-bottom-left-radius: 4px !important;
         border-bottom-right-radius: 4px !important;
@@ -1025,7 +1025,7 @@ arc-media-manager {
         width: 100%;
         text-align: center;
         font-size: 20px;
-        color: #5c636a;
+        color: light-dark(#5c636a, #919aa1);
     }
 
     .centered-input-group {
@@ -1081,7 +1081,7 @@ arc-media-manager {
 
     figure:hover {
         opacity: 0.8;
-        background-color: rgba(0, 0, 0, 0.133);
+        background-color: light-dark(rgba(0, 0, 0, 0.133), rgba(255, 255, 255, 0.133));
     }
 
     figure:hover .btn {
@@ -1193,22 +1193,22 @@ arc-media-manager {
 
         /* Different background colors for different items */
         .img_container figure:nth-child(3n + 1) {
-            background-color: color-mix(in srgb, var(--arc-admin-accent) 7%, #fff);
+            background-color: color-mix(in srgb, var(--arc-admin-accent) 7%, light-dark(#fff, #1e2124));
         }
 
         .img_container figure:nth-child(3n + 2) {
-            background-color: #f8f0ff;
+            background-color: light-dark(#f8f0ff, #24272a);
         }
 
         .img_container figure:nth-child(3n + 3) {
-            background-color: #fffaf0;
+            background-color: light-dark(#fffaf0, #24272a);
         }
 
         .upload_figure {
             display: flex;
             align-items: center;
             justify-content: center;
-            background-color: color-mix(in srgb, var(--arc-admin-accent) 7%, #fff) !important;
+            background-color: color-mix(in srgb, var(--arc-admin-accent) 7%, light-dark(#fff, #1e2124)) !important;
             cursor: pointer;
         }
 
@@ -1486,9 +1486,9 @@ arc-media-manager {
     }
 
     .size-chip {
-        border: 1px solid var(--border-color, #dee2e6);
-        background: #fff;
-        color: #495057;
+        border: 1px solid var(--border-color, light-dark(#dee2e6, #33383c));
+        background: light-dark(#fff, #1e2124);
+        color: light-dark(#495057, #a1a8af);
         border-radius: 999px;
         font-size: 0.72rem;
         font-weight: 600;
@@ -1510,7 +1510,7 @@ arc-media-manager {
 
     .size-hint {
         text-align: right;
-        color: #5c636a;
+        color: light-dark(#5c636a, #919aa1);
         font-size: 0.72rem;
         padding-top: 0.25rem;
     }
@@ -1587,7 +1587,7 @@ arc-media-manager {
         align-items: center;
         justify-content: center;
         padding: 0.5rem;
-        background: #f1f3f5;
+        background: light-dark(#f1f3f5, #272b2e);
         border-radius: 8px;
         overflow: hidden;
         --arc-cropper-max-height: max(220px, calc(100vh - 330px));
@@ -1667,7 +1667,7 @@ arc-media-manager {
             border: 1px solid var(--border-color);
             border-radius: 6px;
             font-size: 0.85rem;
-            background: #fff;
+            background: light-dark(#fff, #1e2124);
 
             &:focus {
                 outline: none;
@@ -1705,7 +1705,7 @@ arc-media-manager {
     // A file's side panel (Files tab).
     .file-preview-container {
         aspect-ratio: 3 / 2;
-        background-color: #f1f3f5;
+        background-color: light-dark(#f1f3f5, #272b2e);
 
         img {
             width: 100%;
@@ -1722,7 +1722,7 @@ arc-media-manager {
 
         &.fa-file-pdf { color: #c0392b; }
         &.fa-file-word { color: #2b579a; }
-        &.fa-file-excel { color: #217346; }
+        &.fa-file-excel { color: light-dark(#217346, #90dfb4); }
         &.fa-file-powerpoint { color: #b7472a; }
     }
 
@@ -1764,7 +1764,7 @@ arc-media-manager {
         margin: 0.75rem 0;
         padding: 0.5rem 0.625rem;
         border-left: 3px solid var(--bs-primary);
-        background: var(--bs-tertiary-bg, #f8f9fa);
+        background: var(--bs-tertiary-bg, light-dark(#f8f9fa, #232629));
         border-radius: 0.25rem;
 
         .ai-made-prompt {

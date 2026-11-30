@@ -3,8 +3,8 @@
  * why everything stacks and nothing sits side by side except the row header.
  */
 .field-repeater {
-    --rep-border: #dee2e6;
-    --rep-muted: #6c757d;
+    --rep-border: light-dark(#dee2e6, #33383c);
+    --rep-muted: light-dark(#6c757d, #838c95);
     --rep-dark: #1f2937;
     --rep-primary: var(--arc-admin-accent);
 
@@ -38,7 +38,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
 }
 
 .repeater-row-header {
@@ -118,7 +118,7 @@
 
     &:hover:not(:disabled) {
         border-color: var(--rep-primary);
-        background: #f8f9ff;
+        background: light-dark(#f8f9ff, #212427);
     }
 
     &:disabled {

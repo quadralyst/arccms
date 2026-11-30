@@ -1,24 +1,24 @@
 :host {
     display: block;
-    background: var(--bs-body-bg, #fff);
+    background: var(--bs-body-bg, light-dark(#fff, #1e2124));
 }
-.panel-tabs { display: flex; border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
+.panel-tabs { display: flex; border-bottom: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); }
 .panel-tab {
     flex: 1;
     border: 0;
     background: none;
     padding: 10px 8px;
     font-size: 0.9rem;
-    color: var(--bs-secondary-color, #6c757d);
+    color: var(--bs-secondary-color, light-dark(#6c757d, #838c95));
     border-bottom: 2px solid transparent;
     &.active { color: var(--arc-admin-accent); border-bottom-color: currentColor; font-weight: 600; }
 }
 .panel-body { padding: 16px; }
 .panel-field { margin-bottom: 16px; }
-.address { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 6px; font-size: 0.85rem; overflow-wrap: anywhere; a { flex: 1; min-width: 0; } }
+.address { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); border-radius: 6px; font-size: 0.85rem; overflow-wrap: anywhere; a { flex: 1; min-width: 0; } }
 .panel-label { font-size: 0.85rem; font-weight: 600; }
-.form-control::placeholder { color: #9aa0a6; opacity: 1; }
-.counter { font-size: 0.75rem; color: var(--bs-secondary-color, #6c757d); margin-top: 2px; &.over { color: #b02a37; } }
+.form-control::placeholder { color: light-dark(#9aa0a6, #626b73); opacity: 1; }
+.counter { font-size: 0.75rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); margin-top: 2px; &.over { color: #b02a37; } }
 .share-image { display: block; max-width: 100%; max-height: 140px; border-radius: 6px; margin-bottom: 6px; }
 .version { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; font-size: 0.9rem; }
-.version + .version { border-top: 1px solid var(--bs-border-color-translucent, #eee); }
+.version + .version { border-top: 1px solid var(--bs-border-color-translucent, light-dark(#eee, #2b2e32)); }

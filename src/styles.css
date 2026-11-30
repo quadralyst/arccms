@@ -2,6 +2,8 @@
 @import "@angular/material/prebuilt-themes/indigo-pink.css";
 /* The admin's colours, which an app sets (docs/app/admin-look.html) */
 @import "./admin-theme.css";
+/* Dark mode, only while <html data-arc-theme="dark"> (docs/features/dark-mode.html) */
+@import "./dark-theme.css";
 
 /* ============================================================
    THE ROUTED PAGE
@@ -76,14 +78,14 @@ html.arc-full-screen .arc-route-host > :not(router-outlet) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f8f9fa;
+  background: light-dark(#f8f9fa, #232629);
   z-index: 9999;
 }
 
 .app-loading .loading-spinner {
   width: 48px;
   height: 48px;
-  border: 4px solid #e9ecef;
+  border: 4px solid light-dark(#e9ecef, #2c3034);
   border-top-color: var(--arc-admin-accent-dark);
   border-radius: 50%;
   animation: app-spin 1s linear infinite;
@@ -97,7 +99,7 @@ html.arc-full-screen .arc-route-host > :not(router-outlet) {
     BlinkMacSystemFont,
     sans-serif;
   font-size: 14px;
-  color: #6c757d;
+  color: light-dark(#6c757d, #838c95);
 }
 
 @keyframes app-spin {
@@ -113,7 +115,7 @@ html.arc-full-screen .arc-route-host > :not(router-outlet) {
 .arc-skeleton,
 [data-arc-bind] {
   color: transparent !important;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background: linear-gradient(90deg, light-dark(#f0f0f0, #292d30) 25%, light-dark(#e0e0e0, #34393e) 50%, light-dark(#f0f0f0, #292d30) 75%);
   background-size: 200% 100%;
   animation: arc-skeleton-loading 1.5s infinite;
   border-radius: 4px;
@@ -168,14 +170,14 @@ arc-content-partials {
 .arc-ed-panel textarea::placeholder,
 .arc-ed-pop input::placeholder,
 .arc-ed-pop textarea::placeholder {
-  color: var(--arc-admin-placeholder, #9aa0a6);
+  color: var(--arc-admin-placeholder, light-dark(#9aa0a6, #626b73));
   font-style: italic;
   opacity: 1;
 }
 
 .arc-admin .top-bar {
-  background-color: white;
-  border-bottom: 1px solid #e9ecef;
+  background-color: light-dark(white, #1e2124);
+  border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
   padding: 10px 20px;
   height: 60px;
   display: flex;
@@ -279,7 +281,7 @@ arc-content-partials {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
   border-radius: 8px !important;
   margin-top: 8px !important;
-  background: white !important;
+  background: light-dark(white, #1e2124) !important;
 }
 
 /* Container */
@@ -295,7 +297,7 @@ arc-content-partials {
 
 /* Skeleton Base Styles */
 .arc-admin .skeleton {
-  background: linear-gradient(90deg, #d0d0d0 0%, #e0e0e0 50%, #d0d0d0 100%);
+  background: linear-gradient(90deg, light-dark(#d0d0d0, #40464b) 0%, light-dark(#e0e0e0, #34393e) 50%, light-dark(#d0d0d0, #40464b) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
   border-radius: 4px;
@@ -432,12 +434,12 @@ arc-content-partials {
   margin: 0;
   font-size: 28px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: light-dark(#1a1a1a, #ced2d5);
 }
 
 .arc-admin .page-header .subtitle {
   margin: 4px 0 0;
-  color: #666;
+  color: light-dark(#666, #8f979f);
   font-size: 14px;
 }
 
@@ -454,40 +456,40 @@ arc-content-partials {
 }
 
 .arc-admin .status-badge.is-success {
-  background: #d4edda;
-  color: #155724;
+  background: light-dark(#d4edda, #1e4828);
+  color: light-dark(#155724, #8de2a0);
 }
 
 .arc-admin .status-badge.is-warning {
-  background: #fff3cd;
-  color: #856404;
+  background: light-dark(#fff3cd, #4a3f1c);
+  color: light-dark(#856404, #e2cd8d);
 }
 
 .arc-admin .status-badge.is-danger {
-  background: #f8d7da;
-  color: #721c24;
+  background: light-dark(#f8d7da, #4a1c20);
+  color: light-dark(#721c24, #e28d95);
 }
 
 .arc-admin .status-badge.is-info {
-  background: #d1ecf1;
-  color: #0c5460;
+  background: light-dark(#d1ecf1, #1c434a);
+  color: light-dark(#0c5460, #8dd6e2);
 }
 
 .arc-admin .status-badge.is-neutral {
-  background: #e2e3e5;
-  color: #383d41;
+  background: light-dark(#e2e3e5, #32363b);
+  color: light-dark(#383d41, #b1b7bd);
 }
 
 .arc-admin .status-badge.is-dark {
-  background: #d6d8db;
-  color: #1b1e21;
+  background: light-dark(#d6d8db, #3a3f44);
+  color: light-dark(#1b1e21, #cbcfd2);
 }
 
 /* Audience headline counts (Contacts / Lists) — clickable, each filters the
    table below to that consent state. */
 .arc-admin .count-chip {
-  background: #f8f9fa;
-  border: 1px solid #e2e8f0;
+  background: light-dark(#f8f9fa, #232629);
+  border: 1px solid light-dark(#e2e8f0, #2e3236);
   border-radius: 20px;
   padding: 4px 14px;
   font-size: 13px;
@@ -497,12 +499,12 @@ arc-content-partials {
 }
 
 .arc-admin .count-chip:hover {
-  background: #eef2f7;
-  border-color: #cbd5e1;
+  background: light-dark(#eef2f7, #272b2e);
+  border-color: light-dark(#cbd5e1, #3c4146);
 }
 
 .arc-admin .count-chip strong {
-  color: #111827;
+  color: light-dark(#111827, #ccd0d4);
 }
 
 /* Tag chips in the contact drawer — click to add/remove the tag. Colour comes
@@ -537,7 +539,7 @@ arc-content-partials {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid light-dark(#f0f0f0, #292d30);
 }
 
 .arc-admin .side-panel .panel-header h5 {
@@ -549,7 +551,7 @@ arc-content-partials {
   background: transparent;
   border: none;
   font-size: 1.2rem;
-  color: #6c757d;
+  color: light-dark(#6c757d, #838c95);
   cursor: pointer;
   transition: color 0.2s;
 }
@@ -570,8 +572,8 @@ arc-content-partials {
 /* Email preview canvas — the neutral backdrop behind rendered email HTML.
    Consolidates the inline #e9ecef canvases in brand-kit + block editor. */
 .arc-admin .email-preview-canvas {
-  background: #e9ecef;
-  border: 1px solid #dee2e6;
+  background: light-dark(#e9ecef, #2c3034);
+  border: 1px solid light-dark(#dee2e6, #33383c);
   border-radius: 8px;
   padding: 0.5rem;
   overflow: auto;
@@ -925,11 +927,11 @@ arc-content-partials {
    ============================================================ */
 
 .arc-admin .broadcast-composer {
-  --composer-border: #e5e7eb;
-  --composer-muted: #6b7280;
+  --composer-border: light-dark(#e5e7eb, #2f3337);
+  --composer-muted: light-dark(#6b7280, #828b94);
   --composer-ink: #111827;
-  --composer-surface: #ffffff;
-  --composer-bg: #f4f5f7;
+  --composer-surface: light-dark(#ffffff, #1e2124);
+  --composer-bg: light-dark(#f4f5f7, #25292c);
   margin: -24px;
   padding: 0;
 }
@@ -998,7 +1000,7 @@ arc-content-partials {
 }
 
 .arc-admin .composer-topbar .capture-hint.is-ready {
-  color: #15803d;
+  color: light-dark(#15803d, #8de2ad);
 }
 
 /* Body layout */
@@ -1026,7 +1028,7 @@ arc-content-partials {
   gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--composer-border);
-  background: #fbfbfc;
+  background: light-dark(#fbfbfc, #212427);
 }
 
 .arc-admin .composer-card .card-head .head-icon {
@@ -1035,7 +1037,7 @@ arc-content-partials {
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--arc-admin-accent) 8%, #fff);
+  background: color-mix(in srgb, var(--arc-admin-accent) 8%, light-dark(#fff, #1e2124));
   color: var(--arc-admin-accent);
   flex-shrink: 0;
 }
@@ -1121,8 +1123,8 @@ arc-content-partials {
   gap: 12px;
   flex-wrap: wrap;
   padding: 12px 16px;
-  background: #f8f9fb;
-  border-bottom: 1px solid var(--composer-border, #e5e7eb);
+  background: light-dark(#f8f9fb, #222628);
+  border-bottom: 1px solid var(--composer-border, light-dark(#e5e7eb, #2f3337));
 }
 
 .arc-admin .email-block-editor .toolbar-group {
@@ -1135,14 +1137,14 @@ arc-content-partials {
 .arc-admin .email-block-editor .device-toggle {
   display: inline-flex;
   padding: 3px;
-  background: #eceef1;
+  background: light-dark(#eceef1, #2a2e32);
   border-radius: 9px;
 }
 
 .arc-admin .email-block-editor .device-toggle button {
   border: none;
   background: transparent;
-  color: #4b5563;
+  color: light-dark(#4b5563, #9ba3aa);
   font-size: 13px;
   font-weight: 500;
   padding: 5px 12px;
@@ -1163,8 +1165,8 @@ arc-content-partials {
 }
 
 .arc-admin .email-block-editor .device-toggle button.active {
-  background: #ffffff;
-  color: #111827;
+  background: light-dark(#ffffff, #1e2124);
+  color: light-dark(#111827, #ccd0d4);
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
 }
 
@@ -1177,20 +1179,20 @@ arc-content-partials {
 
 .arc-admin .email-block-editor .blocks-pane {
   padding: 18px;
-  border-right: 1px solid var(--composer-border, #e5e7eb);
+  border-right: 1px solid var(--composer-border, light-dark(#e5e7eb, #2f3337));
   min-width: 0;
 }
 
 .arc-admin .email-block-editor .preview-pane {
   padding: 18px;
-  background: #f4f5f7;
+  background: light-dark(#f4f5f7, #25292c);
   min-width: 0;
 }
 
 /* Block cards */
 .arc-admin .email-block-editor .block-card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: light-dark(#ffffff, #1e2124);
+  border: 1px solid light-dark(#e5e7eb, #2f3337);
   border-radius: 11px;
   padding: 12px 14px 14px;
   margin-bottom: 12px;
@@ -1198,7 +1200,7 @@ arc-content-partials {
 }
 
 .arc-admin .email-block-editor .block-card:hover {
-  border-color: #c7d2fe;
+  border-color: light-dark(#c7d2fe, #1c254a);
   box-shadow: 0 2px 8px rgba(16, 24, 40, 0.06);
 }
 
@@ -1216,7 +1218,7 @@ arc-content-partials {
   font-size: 12px;
   font-weight: 600;
   text-transform: capitalize;
-  color: #374151;
+  color: light-dark(#374151, #aab4c5);
 }
 
 .arc-admin .email-block-editor .block-card .block-index {
@@ -1225,7 +1227,7 @@ arc-content-partials {
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--arc-admin-accent) 8%, #fff);
+  background: color-mix(in srgb, var(--arc-admin-accent) 8%, light-dark(#fff, #1e2124));
   color: var(--arc-admin-accent);
   font-size: 11px;
   font-weight: 700;
@@ -1238,26 +1240,26 @@ arc-content-partials {
 }
 
 .arc-admin .email-block-editor .blocks-empty {
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed light-dark(#cbd5e1, #3c4146);
   border-radius: 11px;
   padding: 32px 16px;
   text-align: center;
-  color: var(--composer-muted, #6b7280);
+  color: var(--composer-muted, light-dark(#6b7280, #828b94));
 }
 
 .arc-admin .email-block-editor .blocks-empty mat-icon {
   font-size: 30px;
   width: 30px;
   height: 30px;
-  color: #cbd5e1;
+  color: light-dark(#cbd5e1, #3c4146);
   margin-bottom: 6px;
 }
 
 /* Device-framed preview */
 .arc-admin .email-block-editor .preview-frame {
   margin: 0 auto;
-  background: #ffffff;
-  border: 1px solid #d7dbe0;
+  background: light-dark(#ffffff, #1e2124);
+  border: 1px solid light-dark(#d7dbe0, #383d41);
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 8px 24px rgba(16, 24, 40, 0.10);
@@ -1280,8 +1282,8 @@ arc-content-partials {
   align-items: center;
   gap: 6px;
   padding: 9px 12px;
-  background: #f1f3f5;
-  border-bottom: 1px solid #e2e5e9;
+  background: light-dark(#f1f3f5, #272b2e);
+  border-bottom: 1px solid light-dark(#e2e5e9, #313539);
 }
 
 .arc-admin .email-block-editor .preview-frame.is-mobile .preview-chrome {
@@ -1295,7 +1297,7 @@ arc-content-partials {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #d1d5db;
+  background: light-dark(#d1d5db, #3c4146);
 }
 
 .arc-admin .email-block-editor .preview-chrome .dot.r { background: #ff5f57; }
@@ -1310,7 +1312,7 @@ arc-content-partials {
 }
 
 .arc-admin .email-block-editor .preview-scroll {
-  background: #ffffff;
+  background: light-dark(#ffffff, #1e2124);
   max-height: calc(100vh - 240px);
   overflow: auto;
 }
@@ -1334,7 +1336,7 @@ arc-content-partials {
   }
   .arc-admin .email-block-editor .blocks-pane {
     border-right: none;
-    border-bottom: 1px solid var(--composer-border, #e5e7eb);
+    border-bottom: 1px solid var(--composer-border, light-dark(#e5e7eb, #2f3337));
   }
   .arc-admin .email-block-editor .preview-sticky {
     position: static;

@@ -130,7 +130,7 @@ export function defaultActionLabel(action: string): string {
             color: gray;
             transition: background-color 0.15s, color 0.15s;
         }
-        .action-btn:hover { background: rgba(0, 0, 0, 0.05); color: var(--arc-admin-accent); }
+        .action-btn:hover { background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05)); color: var(--arc-admin-accent); }
         .action-btn:focus-visible { outline: 2px solid var(--arc-admin-accent); outline-offset: 1px; }
         .action-btn .text-danger:hover, .action-btn.text-danger:hover { color: #ef4444 !important; }
         .danger-gap { width: 8px; flex: 0 0 8px; }
@@ -142,9 +142,9 @@ export function defaultActionLabel(action: string): string {
         .menu-divider {
             height: 1px;
             margin: 4px 0;
-            background: rgba(0, 0, 0, 0.08);
+            background: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08));
         }
-        .menu-icon { color: #6b7280; }
+        .menu-icon { color: light-dark(#6b7280, #828b94); }
         button.danger span, button.danger .menu-icon { color: #dc3545; }
     `],
 })

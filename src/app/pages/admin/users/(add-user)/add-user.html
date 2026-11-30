@@ -27,6 +27,15 @@
             </div>
         </div>
 
+        @if (usernamesOn) {
+        <!-- An optional username (specs/usernames-terms-dark-spec.md); empty, the person chooses one when asked -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <arc-username-input #addUsername inputId="add-username" [(value)]="username" [optional]="true" [disabled]="saving()" />
+            </div>
+        </div>
+        }
+
         <div class="row mb-4">
             <div class="col-12">
                 <label for="email" class="form-label">{{ 'admin.users.form.email' | transloco }} <span class="required" aria-hidden="true">*</span></label>

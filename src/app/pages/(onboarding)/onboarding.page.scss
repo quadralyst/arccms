@@ -8,13 +8,13 @@
 // ─── Progress bar at top ───
 .onboarding-progress {
   height: 4px;
-  background-color: #e5e7eb;
+  background-color: light-dark(#e5e7eb, #2f3337);
   width: 100%;
 }
 
 .onboarding-progress-bar {
   height: 100%;
-  background: linear-gradient(90deg, var(--arc-admin-accent), color-mix(in srgb, var(--arc-admin-accent) 60%, #fff));
+  background: linear-gradient(90deg, var(--arc-admin-accent), color-mix(in srgb, var(--arc-admin-accent) 60%, light-dark(#fff, #1e2124)));
   transition: width 0.4s ease;
   border-radius: 0 2px 2px 0;
 }
@@ -25,7 +25,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  // Small text: the dark accent keeps it at 4.5:1 or more (the accent itself is about 4.1:1 on white)
+  // Small text: the dark accent keeps it at 4.5:1 or more (the accent itself is about 4.1:1 on light-dark(white, #1e2124))
   color: var(--arc-admin-accent-dark);
   margin-bottom: 0.5rem;
   text-align: center;
@@ -146,21 +146,21 @@
 .auth-title {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #111827;
+  color: light-dark(#111827, #ccd0d4);
   margin-bottom: 0.5rem;
   text-align: center;
 }
 
 .auth-subtitle {
   font-size: 0.95rem;
-  color: #6b7280;
+  color: light-dark(#6b7280, #828b94);
   margin-bottom: 1rem;
   text-align: center;
 }
 
 .copyright {
   text-align: center;
-  color: #6b7280; // 4.8:1 on white; #9ca3af read at 2.5:1
+  color: light-dark(#6b7280, #828b94); // 4.8:1 on white; #9ca3af read at 2.5:1
   font-size: 0.8rem;
   padding: 20px 0;
   margin-top: auto;
@@ -176,8 +176,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background-color: #f0f4ff;
-  border: 1px solid #dbe4ff;
+  background-color: light-dark(#f0f4ff, #24272a);
+  border: 1px solid light-dark(#dbe4ff, #1c284a);
   border-radius: 8px;
   padding: 0.65rem 1rem;
   margin-bottom: 0.5rem;
@@ -185,7 +185,7 @@
 
 .skip-banner-text {
   font-size: 0.85rem;
-  color: #4b5563;
+  color: light-dark(#4b5563, #9ba3aa);
 }
 
 // ─── Skip link (a button: it acts, it goes nowhere) ───
@@ -214,7 +214,7 @@
 // The labels of the name and email summary on step 2: on the light box, Bootstrap's
 // muted grey reads just under 4.5:1.
 .summary-label {
-  color: #4b5563;
+  color: light-dark(#4b5563, #9ba3aa);
 }
 
 // ─── Step 5: Review section ───
@@ -222,16 +222,16 @@
   .review-section-title {
     font-weight: 600;
     font-size: 0.95rem;
-    color: #111827;
+    color: light-dark(#111827, #ccd0d4);
     margin-bottom: 0.5rem;
   }
 }
 
 .review-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid light-dark(#e5e7eb, #2f3337);
   border-radius: 8px;
   padding: 1rem;
-  background-color: #fafafa;
+  background-color: light-dark(#fafafa, #222528);
 }
 
 .content-type-grid {
@@ -252,7 +252,7 @@
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background-color: #dcfce7;
+  background-color: light-dark(#dcfce7, #1c4a2c);
   color: #16a34a;
   display: flex;
   align-items: center;
@@ -273,8 +273,8 @@
     gap: 0.75rem;
     padding: 0.5rem 0;
     font-size: 0.9rem;
-    color: #374151;
-    border-bottom: 1px solid #f3f4f6;
+    color: light-dark(#374151, #aab4c5);
+    border-bottom: 1px solid light-dark(#f3f4f6, #26292d);
 
     &:last-child {
       border-bottom: none;

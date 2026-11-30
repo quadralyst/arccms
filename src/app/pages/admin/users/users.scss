@@ -27,8 +27,8 @@
 }
 
 .top-bar {
-    background-color: white;
-    border-bottom: 1px solid #e9ecef;
+    background-color: light-dark(white, #1e2124);
+    border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
     padding: 10px 20px;
     height: 60px;
     display: flex;
@@ -76,23 +76,23 @@
 
 .table {
     thead {
-        background-color: #f8f9fa;
+        background-color: light-dark(#f8f9fa, #232629);
 
         th {
             font-weight: 600;
-            color: #495057;
-            border-bottom: 2px solid #dee2e6;
+            color: light-dark(#495057, #a1a8af);
+            border-bottom: 2px solid light-dark(#dee2e6, #33383c);
             padding: 12px 16px;
         }
     }
 
     tbody {
         tr {
-            border-bottom: 1px solid #eee;
+            border-bottom: 1px solid light-dark(#eee, #2b2e32);
             transition: background-color 0.2s;
 
             &:hover {
-                background-color: #f8f9fa;
+                background-color: light-dark(#f8f9fa, #232629);
             }
         }
 
@@ -126,7 +126,7 @@
 .edit,
 .delete,
 .view {
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .edit:hover {
@@ -138,7 +138,7 @@
 }
 
 .view:hover {
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
 }
 
 .action-btn.block {
@@ -146,7 +146,7 @@
 }
 
 .action-btn.block:hover {
-    background-color: #fce8ea !important;
+    background-color: light-dark(#fce8ea, #282b2f) !important;
     border-radius: 4px;
 }
 
@@ -155,7 +155,7 @@
 }
 
 .action-btn.unblock:hover {
-    background-color: #e6f4ea !important;
+    background-color: light-dark(#e6f4ea, #2b2f33) !important;
     border-radius: 4px;
 }
 
@@ -164,12 +164,12 @@
 }
 
 .action-btn.verify:hover {
-    background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff) !important;
+    background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124)) !important;
     border-radius: 4px;
 }
 
 .filter-bar {
-    background-color: #f8f9fa;
+    background-color: light-dark(#f8f9fa, #232629);
     padding: 12px;
     border-radius: 8px;
     margin-bottom: 16px;

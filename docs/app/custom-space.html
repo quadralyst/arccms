@@ -107,17 +107,21 @@
     </table>
 
     <h2 id="scheduled-tasks">Scheduled tasks</h2>
-    <p>Work the app wants done on a timetable, such as a nightly clean-up or a reminder every 15 minutes, goes in <code>functions/src/custom/tasks.ts</code>. Each task runs inside Arc CMS's one scheduled function, <code>scheduledTasks</code>, which runs every minute and starts the tasks due in that minute (see <a href="../reference/cloud-functions.html#scheduled-tasks">Scheduled tasks</a>). Times are UTC.</p>
+    <p>Work the app wants done on a timetable, such as a nightly clean-up or a reminder every 15 minutes, goes in <code>functions/src/custom/tasks.ts</code>. Each task runs inside Arc CMS's one scheduled function, <code>scheduledTasks</code>, which runs every minute and starts the tasks whose next run has come (see <a href="../reference/cloud-functions.html#scheduled-tasks">Scheduled tasks</a>). Times are UTC, unless a daily or weekly task says <code>zone: 'site'</code>.</p>
     <pre><code>import type { ArcTask } from '../app-kit/index.js';
 import { sendLessonReminders } from './reminders.js';
 import { clearOldDrafts } from './drafts.js';
+import { sendWeeklyDigest } from './digest.js';
 
 export const CUSTOM_TASKS: ArcTask[] = [
   { name: 'lessonReminders', when: { every: 15 }, run: sendLessonReminders },
   { name: 'clearOldDrafts', when: { daily: '04:30' }, run: clearOldDrafts },
+  { name: 'weeklyDigest', when: { weekly: { day: 'mon', at: '09:00' }, zone: 'site' }, run: sendWeeklyDigest },
 ];</code></pre>
     <ul>
-      <li><strong>Timetables:</strong> <code>{ every: n }</code> minutes, counted from midnight, where <code>n</code> divides a day (1, 2, 5, 10, 15, 30, 60, 120 and so on); <code>{ hourly: m }</code> at minute <code>m</code> of every hour; <code>{ daily: 'HH:MM' }</code> once a day.</li>
+      <li><strong>Timetables:</strong> <code>{ every: n }</code> minutes, counted from midnight, where <code>n</code> divides a day (1, 2, 5, 10, 15, 30, 60, 120 and so on); <code>{ hourly: m }</code> at minute <code>m</code> of every hour; <code>{ daily: 'HH:MM' }</code> once a day; <code>{ weekly: { day: 'mon', at: 'HH:MM' } }</code> once a week (<code>sun</code>, <code>mon</code>, <code>tue</code>, <code>wed</code>, <code>thu</code>, <code>fri</code>, <code>sat</code>).</li>
+      <li><strong>The site's time zone:</strong> a daily or weekly task with <code>zone: 'site'</code> runs by the site's clock (Settings, Languages and time, see <a href="clock-and-zones.html">Clock and time zones</a>), summer time included, so a task at <code>00:05</code> runs just after the site's midnight all year. Without it, UTC.</li>
+      <li><strong>A run is never lost:</strong> each task's next run is kept in <code>_system/task_runs</code>. A minute the scheduler missed (an outage, a deploy) is caught up once, by the next run; a task never runs twice for the same time. A new task, or one whose timetable changed, starts at its first time from the deploy on, which may be the same minute.</li>
       <li><strong>A task's <code>run</code></strong> is an async function. A one-line summary it returns goes in its log line. It may take up to 540 seconds and shares 1GiB with the tasks running beside it.</li>
       <li><strong>A task that throws</strong> is logged as <code>failed</code> and the others carry on. Make each task pick up where the last run left off, as the next run may come a minute or a day later.</li>
       <li><strong>Names</strong> are letters, digits, <code>-</code> and <code>_</code>, starting with a letter, and unique. In logs they read <code>custom-&lt;name&gt;</code>.</li>

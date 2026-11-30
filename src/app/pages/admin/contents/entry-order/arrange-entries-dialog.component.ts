@@ -75,11 +75,11 @@ export const ARRANGE_WARN_ABOVE = 200;
         .arrange-list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
         .arrange-row {
             display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.5rem;
-            border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 6px; margin-bottom: 0.375rem;
-            background: var(--bs-body-bg, #fff);
+            border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); border-radius: 6px; margin-bottom: 0.375rem;
+            background: var(--bs-body-bg, light-dark(#fff, #1e2124));
         }
-        .arrange-handle { cursor: grab; color: #6c757d; display: inline-flex; }
-        .arrange-position { width: 2rem; text-align: right; color: #6c757d; font-variant-numeric: tabular-nums; }
+        .arrange-handle { cursor: grab; color: light-dark(#6c757d, #838c95); display: inline-flex; }
+        .arrange-position { width: 2rem; text-align: right; color: light-dark(#6c757d, #838c95); font-variant-numeric: tabular-nums; }
         .arrange-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .cdk-drag-preview { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15); }
         .cdk-drag-placeholder { opacity: 0.3; }

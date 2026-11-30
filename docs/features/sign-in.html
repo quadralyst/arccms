@@ -29,6 +29,7 @@
       <li><strong>Phone number</strong> is Arc CMS's own sign-in. The number is kept on the <code>users</code> record, never on the Firebase Auth account. After the right PIN or code the server returns a custom token and the browser signs in with it.</li>
       <li><strong>Google</strong> is Firebase's Google provider. Firebase keeps one account per email, so a Google sign-in with the address of an existing account lands on that account.</li>
     </ul>
+    <p>An app can add usernames: the field then takes an email or a username, and sign-up asks for one (see <a href="../app/sign-in.html#usernames">Usernames</a>).</p>
     <p>After signing in, people go back to the page that sent them to sign in (<code>/signup?redirect=/learn</code>), else to their role's home page, which an app sets in <code>src/custom/home.ts</code> (see <a href="../app/sign-in.html">Set up sign-in</a>).</p>
     <p>Someone already signed in who opens <code>/signup</code> never sees the form. Firebase Auth knows from the device that they are signed in long before their <code>users</code> record arrives, so meanwhile the page shows the site's logo, a spinner and "Opening…", then forwards them once <code>AuthState.recordReady()</code> has their record (from the device's copy when there is one, see <a href="../app/pages-and-routes.html">Add pages and routes</a>). The first frame comes from the signed-in hint this browser keeps (<code>arc:signed-in</code>, see <a href="../website/home-page.html#signed-in-in-your-own-script">Build your home page</a>), so a signed-out visit shows the form at once with no flash. The form shows when Auth says nobody is signed in, when there is no record for them (a deleted account), or after 20 seconds without one (<code>SIGNED_IN_WAIT_MS</code>).</p>
     <p>On a phone the page fits the visible screen (<code>100dvh</code>, <code>100svh</code> where the browser has no <code>dvh</code>), less the "Built with Arc CMS" line when the site shows it: the logo and the card sit together in the middle and the footer stays at the foot. Only a step taller than the screen, such as the sign-up form, scrolls.</p>
@@ -257,6 +258,8 @@ gcloud iam service-accounts add-iam-policy-binding &lt;service-account&gt; --mem
         <tr><td><code>users/{docId}</code></td><td><code>email</code>, <code>emailVerified</code>, <code>phone</code> (E.164) and <code>phoneVerified</code>, and <code>by</code> (how the account was made).</td></tr>
         <tr><td><code>email_lookup/{sha256(email)}</code></td><td>Whether an address is registered.</td></tr>
         <tr><td><code>phone_index/{sha256(number)}</code></td><td>Which record a number belongs to.</td></tr>
+        <tr><td><code>usernames/{name in lower case}</code></td><td>Which record a username belongs to, while the app has usernames; <code>username</code> and <code>usernameLower</code> on the record. Closed to every browser.</td></tr>
+        <tr><td><code>users/{docId}.termsAccepted</code></td><td>The terms version the person accepted, and when, with each acceptance in <code>users/{docId}/terms_acceptances</code> (see <a href="../app/sign-in.html#terms-version">Record which terms people accepted</a>).</td></tr>
         <tr><td><code>signup_otps</code>, <code>phone_otps</code></td><td>Email and SMS codes, hashed, with their purpose (<code>signup</code>, <code>reset</code>, <code>link</code>, <code>device</code>, <code>pin-reset</code> for email, and <code>fresh</code> for a <a href="../app/fresh-code.html">fresh code</a>).</td></tr>
         <tr><td><code>auth_pins/{uid}</code></td><td>PIN hashes (scrypt with a salt and a server secret kept in <code>_system/pin_pepper</code>), and the lock. One per account, for phone and email PIN sign-in.</td></tr>
         <tr><td><code>auth_devices/{uid}</code></td><td>Hashes of the device keys a person proved for PIN sign-in (see <a href="#new-device-code">A code on a new device</a>).</td></tr>
@@ -280,6 +283,8 @@ gcloud iam service-accounts add-iam-policy-binding &lt;service-account&gt; --mem
         <tr><td><code>checkPhoneAccount</code>, <code>requestPhoneOtp</code>, <code>verifyPhoneOtp</code>, <code>completePhoneSignup</code>, <code>signInWithPin</code>, <code>resetPin</code></td><td>Phone sign-in. Built only with the <code>sms</code> feature.</td></tr>
         <tr><td><code>checkIdentifierForLink</code>, <code>requestEmailLinkOtp</code>, <code>linkEmail</code>, <code>linkPhone</code></td><td>Adding or moving an email or number on the profile page.</td></tr>
         <tr><td><code>refreshMyClaims</code></td><td>Puts the Arc CMS claims back on the caller's token when they are missing.</td></tr>
+        <tr><td><code>checkUsername</code>, <code>checkUsernameAccount</code>, <code>signInWithUsername</code>, <code>setUsername</code>, <code>adminSetUsername</code></td><td>Usernames, while the app has them (see <a href="../app/sign-in.html#usernames">Usernames</a>).</td></tr>
+        <tr><td><code>acceptTerms</code></td><td>Records the terms version a signed-in person accepted.</td></tr>
       </tbody>
     </table>
     <p>The <code>onUserCreated</code> trigger fills <code>email_lookup</code> and tells Firebase Auth the email is verified when the sign-up code proved it, so a later Google sign-in keeps the password. See <a href="../reference/cloud-functions.html">Cloud Functions</a>.</p>
@@ -288,7 +293,8 @@ gcloud iam service-accounts add-iam-policy-binding &lt;service-account&gt; --mem
     <ul>
       <li>The sign-in functions need no account, since people call them to sign in. Codes, PINs and requests have the limits under <a href="#use-it">Use it</a>.</li>
       <li>A person cannot create their own <code>users</code> record, and cannot change their own <code>email</code>, <code>phone</code> or <code>phoneVerified</code>; only the server does, after a code. They may only clear <code>emailVerified</code>.</li>
-      <li><code>signup_otps</code>, <code>phone_otps</code>, <code>phone_index</code>, <code>auth_pins</code>, <code>auth_devices</code> and <code>_rate_limits</code> are closed to every browser.</li>
+      <li>A person cannot write their own <code>username</code>, <code>usernameLower</code> or <code>termsAccepted</code>, nor can an admin from the browser: the callables above do, after their checks.</li>
+      <li><code>signup_otps</code>, <code>phone_otps</code>, <code>phone_index</code>, <code>usernames</code>, <code>auth_pins</code>, <code>auth_devices</code> and <code>_rate_limits</code> are closed to every browser.</li>
       <li>Admins can read <code>account_transfers</code> and SMS logs, and are the only ones who read or write <code>Settings/sms</code>. <code>Settings/users</code> is public to read and admin only to write.</li>
     </ul>
 

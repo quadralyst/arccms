@@ -80,12 +80,12 @@ import { MatInputModule } from '@angular/material/input';
             max-width: 500px;
         }
         .intro {
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
         }
         .alert-info {
-            background-color: #cff4fc;
+            background-color: light-dark(#cff4fc, #1c424a);
             border-color: #b6effb;
-            color: #055160;
+            color: light-dark(#055160, #8dd4e2);
             padding: 12px;
             border-radius: 6px;
         }

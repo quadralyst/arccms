@@ -83,16 +83,16 @@ import { PWA, PwaService } from '../../../app/core/pwa/pwa.service';
         :host {
             display: block;
             font-family: inherit;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
         }
         .install-card {
             display: flex;
             gap: 1rem;
             align-items: flex-start;
             padding: 1rem 1.25rem;
-            border: 1px solid var(--bs-border-color, #dee2e6);
+            border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c));
             border-radius: 12px;
-            background: var(--bs-body-bg, #fff);
+            background: var(--bs-body-bg, light-dark(#fff, #1e2124));
             box-sizing: border-box;
         }
         svg {
@@ -115,7 +115,7 @@ import { PWA, PwaService } from '../../../app/core/pwa/pwa.service';
         .install-icon svg { width: 1.4rem; height: 1.4rem; }
         .install-body { flex: 1 1 auto; min-width: 0; }
         h3 { font-size: 1rem; font-weight: 600; line-height: 1.3; margin: 0 0 0.25rem; }
-        p { margin: 0; color: var(--bs-secondary-color, #6c757d); font-size: 0.9rem; line-height: 1.4; }
+        p { margin: 0; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); font-size: 0.9rem; line-height: 1.4; }
         .install-steps { margin: 0; padding-left: 1.25rem; font-size: 0.9rem; line-height: 1.4; }
         .install-steps li { margin: 0.25rem 0; }
         .step-icon {

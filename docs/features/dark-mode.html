@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dark mode | Arc CMS docs</title>
+  <meta name="description" content="Let each person choose Light, Dark or Same as device on their profile, and have Arc CMS's screens follow.">
+  <meta name="docs:sources" content="src/app/core/theme, src/dark-theme.css, src/app/core/features/feature-registry.ts, vite.config.ts, src/app/pages/(auth)/(profile)/profile.page.ts">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="features/dark-mode.html">
+  <main>
+    <h1>Dark mode</h1>
+    <p class="lead">With dark mode on, each person chooses how the app looks: Light, Dark or Same as device. Arc CMS's own screens follow the choice, and your pages can too.</p>
+
+    <h2>What it is</h2>
+    <p>An <strong>Appearance</strong> row on the profile (<code>/profile</code>, and <code>/user/profile</code> in the member area): Same as device (the default), Light or Dark. The page then carries <code>data-bs-theme</code> and <code>data-arc-theme</code> (<code>light</code> or <code>dark</code>) on <code>&lt;html&gt;</code>, and <code>color-scheme</code>. Same as device follows the device as it changes, such as a phone that turns dark at night.</p>
+    <ul>
+      <li><strong>Bootstrap</strong> draws its components dark through its own <code>data-bs-theme</code>.</li>
+      <li><strong>Arc CMS's own screens</strong> (the sign-in page, the member area, the admin, the shared dialogs) write each colour as <code>light-dark(light, dark)</code>, so light stays exactly as it was.</li>
+      <li><strong>Angular Material</strong> and Bootstrap's fixed colour classes (<code>bg-white</code>, <code>bg-light</code>, <code>text-dark</code>, <code>btn-light</code>) get their dark colours from <code>src/dark-theme.css</code>.</li>
+      <li><strong>Emails and their editors and previews</strong> stay light: a mail app decides its own look. The editor's view of a page shows the live site's look, not the person's choice.</li>
+    </ul>
+
+    <h2>Turn it on or off</h2>
+    <p>Dark mode is the <code>dark-mode</code> feature, off by default. Turn it on in <code>src/custom/features.ts</code>:</p>
+    <pre><code>export const CUSTOM_FEATURES: FeatureChoice = {
+    on: ['dark-mode'],
+};</code></pre>
+    <p>It is a build-time choice, like every feature (see <a href="../app/choose-features.html">Choose your app's features</a>), so there is no admin setting. With it off, nothing changes: every page stays light, whatever the device says.</p>
+
+    <h2>Set it up</h2>
+    <p>Nothing else to set up for Arc CMS's screens. Give your own styles and the sign-in page's look dark colours (below), then build and deploy the website.</p>
+
+    <h2>Use it</h2>
+    <p>Each person picks Appearance on their profile. The choice is kept on their record, so it follows them to every device they sign in on, and in the browser, so the next visit opens in it before anything loads, signed in or not: a script in <code>index.html</code>, added only while the feature is on, sets it before the first paint, so a dark page never flashes white.</p>
+
+    <h2>Extend it</h2>
+    <p>Your styles decide your own pages. Write colours with <code>light-dark()</code>, or Bootstrap's variables (<code>var(--bs-body-bg)</code>, <code>var(--bs-body-color)</code>, <code>var(--bs-border-color)</code>), and they follow the choice:</p>
+    <pre><code>/* src/custom/styles.css */
+.collection-card {
+    background: light-dark(#fff, #1e2124);
+    color: var(--bs-body-color);
+}</code></pre>
+    <p>The sign-in page's look comes from your <code>--arc-sign-in-*</code> values (see <a href="../website/sign-in-page.html#dark">Brand the sign-in page</a>). Give them dark values under the dark attribute:</p>
+    <pre><code>/* src/custom/site/sign-in.css */
+html[data-arc-theme="dark"] {
+    --arc-sign-in-page-background: #10141c;
+    --arc-sign-in-text-color: #e6e9ef;
+}</code></pre>
+    <p>In your own code, <code>ThemeService</code> (<code>src/app/core/theme/theme.service.ts</code>) gives <code>theme()</code>, the look on screen as a signal, and <code>choose()</code> to change it.</p>
+    <div class="note"><p>Arc CMS's own stylesheets must keep each colour dark-ready: a test fails on a bare white, black or grey in them outside <code>light-dark()</code> (<code>src/app/core/theme/dark-theme.spec.ts</code>).</p></div>
+
+    <h2>What it stores</h2>
+    <table>
+      <thead><tr><th>Where</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td><code>users/{docId}.appearance</code></td><td><code>system</code>, <code>light</code> or <code>dark</code>, the person's choice.</td></tr>
+        <tr><td><code>arc-appearance</code> in local storage</td><td>The same choice on this device, for the first paint and for pages seen signed out.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Who can do what</h2>
+    <p>Each person sets their own appearance, which the rules let them write on their own record. Nobody chooses for anyone else, and admins have no setting: the app turns the feature on or leaves it off.</p>
+
+    <h2>Troubleshooting</h2>
+    <table>
+      <thead><tr><th>Symptom</th><th>Cause and fix</th></tr></thead>
+      <tbody>
+        <tr><td>No Appearance row on the profile</td><td>The <code>dark-mode</code> feature is off. Add it to <code>on</code> in <code>src/custom/features.ts</code> and build again.</td></tr>
+        <tr><td>Your own pages stay light in dark mode</td><td>Their colours are written plainly. Write them with <code>light-dark()</code> or Bootstrap's variables (see <a href="#extend-it">Extend it</a>).</td></tr>
+        <tr><td>The sign-in page keeps its light colours</td><td>Your <code>--arc-sign-in-*</code> values are light. Give them dark values under <code>html[data-arc-theme="dark"]</code>.</td></tr>
+      </tbody>
+    </table>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

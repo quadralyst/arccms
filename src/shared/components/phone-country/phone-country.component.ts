@@ -75,20 +75,20 @@ let nextId = 0;
     styles: [`
         :host { position: relative; display: inline-flex; align-self: stretch; }
         /* Joined to the number box; on the sign-in page it takes the page's field variables (docs/website/sign-in-page.html). */
-        .chip { display: inline-flex; align-items: center; gap: 0.35rem; height: 100%; padding: 0 0.6rem; border: var(--arc-sign-in-field-border, 1px solid #ced4da); border-right: 0; border-radius: var(--arc-sign-in-field-radius, 0.375rem) 0 0 var(--arc-sign-in-field-radius, 0.375rem); background: var(--arc-sign-in-field-background, #f8f9fa); color: var(--arc-sign-in-field-color, #212529); font-size: 0.95rem; white-space: nowrap; }
+        .chip { display: inline-flex; align-items: center; gap: 0.35rem; height: 100%; padding: 0 0.6rem; border: var(--arc-sign-in-field-border, 1px solid light-dark(#ced4da, #3d4248)); border-right: 0; border-radius: var(--arc-sign-in-field-radius, 0.375rem) 0 0 var(--arc-sign-in-field-radius, 0.375rem); background: var(--arc-sign-in-field-background, light-dark(#f8f9fa, #232629)); color: var(--arc-sign-in-field-color, light-dark(#212529, #c5c9cd)); font-size: 0.95rem; white-space: nowrap; }
         button.chip { cursor: pointer; }
-        button.chip:hover { background: #e9ecef; }
+        button.chip:hover { background: light-dark(#e9ecef, #2c3034); }
         button.chip:focus-visible { outline: 2px solid #86b7fe; outline-offset: -2px; }
         img { border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1); flex: none; }
         /* The ISO letters stand in for a flag that did not load. */
-        .iso { display: none; font-size: 0.75rem; font-weight: 600; color: #6c757d; }
+        .iso { display: none; font-size: 0.75rem; font-weight: 600; color: light-dark(#6c757d, #838c95); }
         .chip.no-flag .iso { display: inline; }
-        .caret { font-size: 0.65rem; color: #6c757d; }
-        .menu { position: absolute; z-index: 1050; top: calc(100% + 4px); left: 0; min-width: 260px; max-width: calc(100vw - 2rem); background: #fff; border: 1px solid #dee2e6; border-radius: 0.375rem; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12); padding: 0.25rem 0; }
+        .caret { font-size: 0.65rem; color: light-dark(#6c757d, #838c95); }
+        .menu { position: absolute; z-index: 1050; top: calc(100% + 4px); left: 0; min-width: 260px; max-width: calc(100vw - 2rem); background: light-dark(#fff, #1e2124); border: 1px solid light-dark(#dee2e6, #33383c); border-radius: 0.375rem; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12); padding: 0.25rem 0; }
         .menu input { margin: 0.25rem 0.5rem 0.4rem; width: calc(100% - 1rem); }
         ul { max-height: 280px; overflow-y: auto; margin: 0; outline: none; }
         li { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.75rem; cursor: pointer; }
-        li.active, li:hover { background: #e9f2ff; }
+        li.active, li:hover { background: light-dark(#e9f2ff, #262a2d); }
         li[aria-selected="true"] .name { font-weight: 600; }
     `],
 })

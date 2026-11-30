@@ -36,6 +36,15 @@ export interface IUserSettings {
     phoneCountry?: string;
     /** Copy of Settings, SMS's allowed countries (ISO ids), the only ones the country chip offers. */
     phoneCountries?: string[];
+    /**
+     * The version of the site's terms new members accept (any text, such as a date); empty
+     * for none. Recorded on each member's record at sign-up (functions/src/auth/terms.ts).
+     */
+    termsVersion?: string;
+    /** "What has changed": the short message members who accepted an earlier version are shown. */
+    termsMessage?: string;
+    /** Ask members who accepted an earlier version (or none) to accept this one. */
+    termsAskExisting?: boolean;
     createdAt?: any;
     updatedAt?: any;
 }

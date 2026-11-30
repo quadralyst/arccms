@@ -116,12 +116,12 @@ import { SiteBrandService } from '../../core/brand/site-brand';
         .who .name { font-size: 0.9rem; }
         .badge { font-size: 0.68rem; padding: 1px 8px; border-radius: 10px; width: fit-content; margin-top: 2px; }
         .badge.pro { background: var(--arc-member-accent, #1b98e0); color: #fff; text-transform: capitalize; }
-        .badge.free { background: #33415522; color: #adb5bd; }
+        .badge.free { background: #33415522; color: light-dark(#adb5bd, #535a61); }
         .menu { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-        .menu a { color: #cdd6e0; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 0.92rem; display: flex; align-items: center; gap: 10px; }
+        .menu a { color: light-dark(#cdd6e0, #3b4145); text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 0.92rem; display: flex; align-items: center; gap: 10px; }
         .menu a i { width: 18px; text-align: center; opacity: 0.85; }
         .menu a:hover { background: var(--arc-member-menu-hover-background, #ffffff12); }
-        .menu .group { color: #8a99a8; padding: 10px 12px 4px; font-size: 0.8rem; display: flex; align-items: center; gap: 10px; }
+        .menu .group { color: light-dark(#8a99a8, #677079); padding: 10px 12px 4px; font-size: 0.8rem; display: flex; align-items: center; gap: 10px; }
         .menu .sub { padding-inline-start: 28px; }
         .menu hr { border-color: #ffffff22; margin: 6px 0; }
         .menu a.active { background: var(--arc-member-accent, #1b98e0); color: #fff; }
@@ -129,8 +129,8 @@ import { SiteBrandService } from '../../core/brand/site-brand';
         /* Light on the dark panel */
         .sign-out { --mat-button-outlined-label-text-color: var(--arc-member-panel-color, #e0e6ed); --mat-button-outlined-outline-color: #ffffff40; }
         .sign-out i { display: none; }
-        .foot .credits { font-size: 0.85rem; color: #adb5bd; }
-        .content { flex: 1; min-width: 0; background: #f6f8fa; }
+        .foot .credits { font-size: 0.85rem; color: light-dark(#adb5bd, #535a61); }
+        .content { flex: 1; min-width: 0; background: light-dark(#f6f8fa, #23272a); }
         /* Collapsed: the menu's icons only, each naming itself on hover */
         .collapsed .sidebar { width: 72px; padding: 20px 12px; }
         .collapsed .top { justify-content: center; }

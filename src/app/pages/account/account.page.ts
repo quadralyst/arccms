@@ -266,7 +266,7 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             margin: 0 auto;
             padding: 40px 24px;
             font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
-            color: #1e293b;
+            color: light-dark(#1e293b, #a0b2cf);
         }
 
         /* Signin Styling */
@@ -280,16 +280,16 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             width: 100%;
             max-width: 460px;
             border-radius: 16px;
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             box-shadow: 0 4px 12px rgba(0,0,0,0.02);
-            background: #ffffff;
+            background: light-dark(#ffffff, #1e2124);
             overflow: hidden;
         }
         .signin-icon {
             width: 56px;
             height: 56px;
-            background: #f1f5f9;
-            color: #64748b;
+            background: light-dark(#f1f5f9, #26292c);
+            color: light-dark(#64748b, #808a93);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -310,7 +310,7 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         .dashboard-header h1 {
             font-size: 2.1rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             margin: 0 0 6px;
             letter-spacing: -0.03em;
         }
@@ -319,9 +319,9 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             font-size: 0.98rem;
         }
         .refresh-btn {
-            background: #ffffff !important;
-            border: 1px solid #cbd5e1 !important;
-            color: #334155 !important;
+            background: light-dark(#ffffff, #1e2124) !important;
+            border: 1px solid light-dark(#cbd5e1, #3c4146) !important;
+            color: light-dark(#334155, #a6b4c9) !important;
             border-radius: 10px !important;
             padding: 8px 18px !important;
             font-weight: 600 !important;
@@ -331,7 +331,7 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             transition: all 0.2s ease !important;
         }
         .refresh-btn:hover {
-            background: #f8fafc !important;
+            background: light-dark(#f8fafc, #222528) !important;
         }
 
         /* Grid */
@@ -348,22 +348,22 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         }
 
         .status-card {
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 16px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.01);
-            background: #ffffff;
+            background: light-dark(#ffffff, #1e2124);
             padding: 0;
             overflow: hidden;
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         .status-card:hover {
-            border-color: #cbd5e1;
+            border-color: light-dark(#cbd5e1, #3c4146);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
         }
 
         .card-header {
             padding: 20px 24px;
-            border-bottom: 1px solid #e2e8f0;
+            border-bottom: 1px solid light-dark(#e2e8f0, #2e3236);
         }
         .header-main {
             display: flex;
@@ -380,18 +380,18 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             font-size: 1.1rem;
         }
         .icon-box.icon-blue {
-            background: #eff6ff;
+            background: light-dark(#eff6ff, #24272a);
             color: #3b82f6;
         }
         .icon-box.icon-yellow {
-            background: #fef9c3;
+            background: light-dark(#fef9c3, #4a461c);
             color: #ca8a04;
         }
         .tier-info h3 {
             font-size: 1.15rem;
             font-weight: 700;
             margin: 0 0 4px;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
         }
 
         /* Badges */
@@ -412,14 +412,14 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             color: #ffffff;
         }
         .plan-badge.free {
-            background: #f1f5f9;
+            background: light-dark(#f1f5f9, #26292c);
             color: #475569;
         }
         .status-badge {
             font-size: 0.72rem;
             font-weight: 700;
-            background: #e6f4ea;
-            color: #137333;
+            background: light-dark(#e6f4ea, #2b2f33);
+            color: light-dark(#137333, #8de2a9);
             padding: 3px 8px;
             border-radius: 6px;
             display: flex;
@@ -461,7 +461,7 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         }
         .info-label {
             font-size: 0.72rem;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             text-transform: uppercase;
             letter-spacing: 0.05em;
             margin-bottom: 1px;
@@ -469,11 +469,11 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         .info-val {
             font-size: 0.92rem;
             font-weight: 600;
-            color: #1e293b;
+            color: light-dark(#1e293b, #a0b2cf);
         }
         .info-val.font-semibold {
             font-weight: 700;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
         }
         .mono {
             font-family: monospace;
@@ -485,7 +485,7 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         .upgrade-section {
             margin-top: 20px;
             padding-top: 16px;
-            border-top: 1px solid #e2e8f0;
+            border-top: 1px solid light-dark(#e2e8f0, #2e3236);
         }
         .upgrade-btn {
             background: #3b82f6 !important;
@@ -499,8 +499,8 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            background: light-dark(#f8fafc, #222528);
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 12px;
             padding: 16px 20px;
             margin-bottom: 20px;
@@ -512,13 +512,13 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         .balance-count .count {
             font-size: 2.2rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             line-height: 1;
             letter-spacing: -0.03em;
         }
         .balance-count .label {
             font-size: 0.8rem;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             font-weight: 600;
             margin-top: 2px;
         }
@@ -535,9 +535,9 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
 
         /* Error */
         .error-banner {
-            background: #fef2f2;
+            background: light-dark(#fef2f2, #23272a);
             color: #991b1b;
-            border: 1px solid #fee2e2;
+            border: 1px solid light-dark(#fee2e2, #4a1c1c);
             padding: 10px 14px;
             border-radius: 8px;
             font-size: 0.85rem;
@@ -564,9 +564,9 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             justify-content: space-between;
             align-items: center;
             padding: 8px 12px;
-            background: #f8fafc;
+            background: light-dark(#f8fafc, #222528);
             border-radius: 10px;
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
         }
         .ledger-main {
             display: flex;
@@ -575,11 +575,11 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         .ledger-main .reason {
             font-size: 0.85rem;
             font-weight: 700;
-            color: #1e293b;
+            color: light-dark(#1e293b, #a0b2cf);
         }
         .ledger-main .date {
             font-size: 0.7rem;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
         }
         .ledger-item .delta {
             font-weight: 700;
@@ -594,8 +594,8 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
 
         /* History Section */
         .history-container {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
+            background: light-dark(#ffffff, #1e2124);
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 16px;
             padding: 24px;
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.01);
@@ -604,13 +604,13 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         .history-header h2 {
             font-size: 1.25rem;
             font-weight: 800;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
             margin: 0 0 20px;
         }
         .table-section h3 {
             font-size: 0.95rem;
             font-weight: 700;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             text-transform: uppercase;
             letter-spacing: 0.05em;
             margin: 0 0 12px;
@@ -619,7 +619,7 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         /* Table */
         .premium-table-wrap {
             overflow-x: auto;
-            border: 1px solid #e2e8f0;
+            border: 1px solid light-dark(#e2e8f0, #2e3236);
             border-radius: 12px;
         }
         .premium-table {
@@ -628,34 +628,34 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             text-align: start;
         }
         .premium-table th {
-            background: #f8fafc;
+            background: light-dark(#f8fafc, #222528);
             padding: 12px 16px;
             font-size: 0.72rem;
             font-weight: 700;
-            color: #64748b;
+            color: light-dark(#64748b, #808a93);
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            border-bottom: 1px solid #e2e8f0;
+            border-bottom: 1px solid light-dark(#e2e8f0, #2e3236);
         }
         .premium-table td {
             padding: 12px 16px;
             font-size: 0.88rem;
-            border-bottom: 1px solid #e2e8f0;
-            color: #334155;
+            border-bottom: 1px solid light-dark(#e2e8f0, #2e3236);
+            color: light-dark(#334155, #a6b4c9);
         }
         .premium-table tr:last-child td {
             border-bottom: none;
         }
         .amount-cell {
             font-weight: 700;
-            color: #0f172a;
+            color: light-dark(#0f172a, #96aad9);
         }
         .plan-indicator {
             font-weight: 700;
             text-transform: uppercase;
             font-size: 0.75rem;
             color: #2563eb;
-            background: #eff6ff;
+            background: light-dark(#eff6ff, #24272a);
             padding: 2px 6px;
             border-radius: 4px;
         }
@@ -673,15 +673,15 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
             border-radius: 6px;
         }
         .status-indicator-pill.succeeded {
-            background: #e6f4ea;
-            color: #137333;
+            background: light-dark(#e6f4ea, #2b2f33);
+            color: light-dark(#137333, #8de2a9);
         }
         .status-indicator-pill.failed {
-            background: #fef2f2;
+            background: light-dark(#fef2f2, #23272a);
             color: #991b1b;
         }
         .status-indicator-pill.refunded {
-            background: #fff9c4;
+            background: light-dark(#fff9c4, #4a451c);
             color: #ca8a04;
         }
 

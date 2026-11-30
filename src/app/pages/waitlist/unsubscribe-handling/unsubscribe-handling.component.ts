@@ -55,7 +55,7 @@ type Step = 'ask' | 'sending' | 'sent';
     styles: [`
         .unsubscribe-container {
             min-height: 100vh;
-            background: linear-gradient(135deg, #f6f8fb 0%, #eef1f5 100%);
+            background: linear-gradient(135deg, light-dark(#f6f8fb, #232629) 0%, light-dark(#eef1f5, #282c2f) 100%);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -68,7 +68,7 @@ type Step = 'ask' | 'sending' | 'sent';
         }
 
         .unsubscribe-card {
-            background: white;
+            background: light-dark(white, #1e2124);
             border-radius: 16px;
             padding: 40px 32px;
             text-align: center;
@@ -85,11 +85,11 @@ type Step = 'ask' | 'sending' | 'sent';
             font-size: 1.5rem;
             font-weight: 700;
             margin-bottom: 15px;
-            color: #1a202c;
+            color: light-dark(#1a202c, #c6cbcf);
         }
 
         p {
-            color: #4b5563;
+            color: light-dark(#4b5563, #9ba3aa);
             margin-bottom: 16px;
         }
 
@@ -104,7 +104,7 @@ type Step = 'ask' | 'sending' | 'sent';
         label {
             display: block;
             font-weight: 600;
-            color: #1a202c;
+            color: light-dark(#1a202c, #c6cbcf);
             margin-bottom: 6px;
         }
 

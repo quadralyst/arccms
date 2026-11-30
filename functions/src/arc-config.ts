@@ -92,6 +92,15 @@ export function userStorageFolder(userDocId: string, env: Env = process.env): st
 }
 
 /**
+ * The project's web API key, from its Firebase web settings (`ARC_WEB_API_KEY`, written
+ * by npm run arc:configure). A public identifier, not a secret: the functions use it only
+ * to check a password for username sign-in (auth/usernames.ts). '' when not written.
+ */
+export function arcWebApiKey(env: Env = process.env): string {
+    return env.ARC_WEB_API_KEY?.trim() || '';
+}
+
+/**
  * The database id as a deploy-time param. Trigger bindings are decided when the
  * Firebase CLI loads this code to deploy it, and at that moment `functions/.env`
  * is NOT in `process.env`; only params are resolved from it. A plain

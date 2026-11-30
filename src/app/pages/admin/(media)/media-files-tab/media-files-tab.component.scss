@@ -13,7 +13,7 @@
 
 .files-public-note {
     font-size: 0.8rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 
     // The media page sizes every icon at 24px (media-manager.scss).
     i {
@@ -35,9 +35,9 @@
     align-items: stretch;
     gap: 0.25rem;
     padding: 0.5rem;
-    border: 1px solid #dee2e6;
+    border: 1px solid light-dark(#dee2e6, #33383c);
     border-radius: 8px;
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     text-align: left;
     cursor: pointer;
     min-width: 0;
@@ -67,7 +67,7 @@
     align-items: center;
     justify-content: center;
     aspect-ratio: 3 / 2;
-    background: #f8f9fa;
+    background: light-dark(#f8f9fa, #232629);
     border-radius: 4px;
     overflow: hidden;
 
@@ -81,12 +81,12 @@
     i {
         font-size: 2.25rem;
         margin: 0;
-        color: #5c636a;
+        color: light-dark(#5c636a, #919aa1);
     }
 
     .fa-file-pdf { color: #c0392b; }
     .fa-file-word { color: #2b579a; }
-    .fa-file-excel { color: #217346; }
+    .fa-file-excel { color: light-dark(#217346, #90dfb4); }
     .fa-file-powerpoint { color: #b7472a; }
 }
 
@@ -100,7 +100,7 @@
 
 .file-card-meta {
     font-size: 0.75rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .file-upload-card {
@@ -108,7 +108,7 @@
     justify-content: center;
     border-style: dashed;
     border-width: 2px;
-    background: #fafbfc;
+    background: light-dark(#fafbfc, #212427);
     min-height: 150px;
     text-align: center;
 
@@ -130,12 +130,12 @@
 
 .file-upload-hint {
     font-size: 0.72rem;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
 }
 
 .files-empty {
     margin: 1rem 0;
-    color: #5c636a;
+    color: light-dark(#5c636a, #919aa1);
     font-size: 0.9rem;
 }
 

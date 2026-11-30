@@ -40,6 +40,14 @@ export interface IUser extends IBaseModel {
      * languages the site publishes in: see core/i18n/admin-language.service.ts.
      */
     preferredLanguage?: string;
+    /** The username, as typed, when the app has usernames (server-written; specs/usernames-terms-dark-spec.md). */
+    username?: string;
+    /** The username in lower case, the key that keeps it unique (server-written). */
+    usernameLower?: string;
+    /** The terms version this person accepted, and when (server-written, functions/src/auth/terms.ts). */
+    termsAccepted?: { version: string; at?: unknown };
+    /** Light, dark or the device's, while the app has dark mode (the `dark-mode` feature). */
+    appearance?: 'system' | 'light' | 'dark';
 
     // ── Premium entitlement (written ONLY by Cloud Functions; clients cannot set these) ──
     /** Master gate: true when the user currently holds a paid entitlement. */
@@ -89,13 +97,14 @@ export const ACCOUNT_KINDS: readonly AccountKind[] = ['all', 'people', 'app'];
 export const MAX_SEARCHED_USERS = 5000;
 
 /**
- * Whether an account matches what was typed: any part of the name, email or phone, in any
- * case. Typed digits also match a number however it is written, so "98765" finds +919876543210.
+ * Whether an account matches what was typed: any part of the name, email, phone or
+ * username, in any case. Typed digits also match a number however it is written, so
+ * "98765" finds +919876543210, and "@ann" finds the username ann.
  */
-export function matchesUserSearch(user: Pick<IUser, 'name' | 'email'> & Partial<Pick<IUser, 'firstName' | 'lastName' | 'phone'>>, typed: string): boolean {
-    const term = typed.trim().toLowerCase();
+export function matchesUserSearch(user: Pick<IUser, 'name' | 'email'> & Partial<Pick<IUser, 'firstName' | 'lastName' | 'phone' | 'username'>>, typed: string): boolean {
+    const term = typed.trim().toLowerCase().replace(/^@(?=\S)/, '');
     if (!term) return true;
-    const texts = [user.name, user.firstName, user.lastName, user.email, user.phone];
+    const texts = [user.name, user.firstName, user.lastName, user.email, user.phone, user.username];
     if (texts.some((text) => typeof text === 'string' && text.toLowerCase().includes(term))) return true;
     // Without leading zeros: a number typed the way it is dialled at home, 098..., is stored as +9198...
     const digits = /^[\d\s()+.-]+$/.test(term) ? term.replace(/\D/g, '').replace(/^0+/, '') : '';

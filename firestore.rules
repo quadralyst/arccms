@@ -412,7 +412,8 @@ service cloud.firestore {
       // bypasses rules) so users cannot self-grant access.
       allow update: if hasNoPassword(request.resource.data) && ((isAdmin()
          && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['role', 'uid', 'isActive', 'status', 'phone', 'phoneVerified', 'by', 'authOwner', 'adminPasswordAt'])) ||
+              .hasAny(['role', 'uid', 'isActive', 'status', 'phone', 'phoneVerified', 'by', 'authOwner', 'adminPasswordAt',
+                       'username', 'usernameLower', 'termsAccepted'])) ||
         (isOwnUserDoc()
          && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['role', 'uid', 'isActive', 'status', 'authOwner', 'by', 'selfService',
@@ -421,7 +422,7 @@ service cloud.firestore {
                        'premiumExpiresAt', 'provider', 'providerSubscriptionId', 'providerCustomerId',
                        'premiumTrialReminderSent', 'premiumEventAt', 'updatesUntil',
                        'premiumTierLabel', 'premiumDiscountCode', 'premiumProductId', 'premiumPaymentId',
-                       'creditBalance', 'adminPasswordAt'])
+                       'creditBalance', 'adminPasswordAt', 'username', 'usernameLower', 'termsAccepted'])
          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['emailVerified'])
              || request.resource.data.emailVerified == false)
          && !(isLockedAppRecord(resource.data)
@@ -654,6 +655,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /phone_index/{phoneHash} {
+      allow read, write: if false;
+    }
+    // Usernames (specs/usernames-terms-dark-spec.md): which record each name belongs to.
+    // Cloud Functions only, admins too: no browser may list names or map one to a person.
+    match /usernames/{nameKey} {
       allow read, write: if false;
     }
     match /auth_pins/{uid} {

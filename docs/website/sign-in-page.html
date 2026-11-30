@@ -159,6 +159,13 @@
     <p>To see each step while you work, run <code>npm run dev</code>, open <code>/signup</code> and, in the browser's console, type <code>ng.getComponent(document.querySelector('arc-signup')).currentStep.set('verify')</code> with any step: <code>request</code>, <code>login</code>, <code>pin</code>, <code>verify</code>, <code>signup</code>, <code>newPin</code>, <code>newPassword</code>, <code>choosePin</code> or <code>disabled</code>.</p>
     <div class="note"><p>Your website's stylesheets are on only while a page of the website or the sign-in page is shown. The admin area and the member area never get them, so a rule in <code>site.css</code> cannot change how they look.</p></div>
 
+    <h2 id="dark">In dark mode</h2>
+    <p>When your app has dark mode (see <a href="../features/dark-mode.html">Offer dark mode</a>), the page's own colours turn dark by themselves, but the values you set stay as you wrote them. Give them dark values under the dark attribute:</p>
+    <pre><code>html[data-arc-theme="dark"] {
+    --arc-sign-in-page-background: #10141c;
+    --arc-sign-in-text-color: #e6e9ef;
+}</code></pre>
+
     <h2 id="own-stylesheet">A stylesheet of its own</h2>
     <p>When your <code>site.css</code> brings a whole theme, such as a bought template with its own Bootstrap and rules for every <code>input</code>, <code>button</code> and heading, those rules reach the sign-in page too: fields shrink, the show-password button drops below its field and the brand panel's heading takes the theme's colour. Give the page a stylesheet of its own instead: <code class="new">src/custom/site/sign-in.css</code>. When it exists, the sign-in page loads it in place of <code>site.css</code>, so none of the theme reaches the form; your website's pages still load <code>site.css</code> as before.</p>
     <p>Put the <code>--arc-sign-in-*</code> variables in it, any web font with <code>@import</code>, and the styles of your brand panel (<code class="new">src/custom/site/sign-in.html</code>). Images in it are linked with their version, as in <code>site.css</code>. It is served at <code>/assets/css/sign-in.css</code> and linked with its version, so a change reaches every visitor; it is found when the app is built, so adding or removing it needs a deploy.</p>

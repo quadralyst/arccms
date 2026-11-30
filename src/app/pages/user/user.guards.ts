@@ -6,6 +6,17 @@ import { from, of } from 'rxjs';
 import { AuthState } from '../(auth)/auth.store';
 import { EntitlementService } from './entitlement.service';
 import { lockedAccountLanding, memberPagesOpen } from '../../core/app-accounts/app-account-lock';
+import { needsUsername } from '../../core/sign-in/continue-step';
+import { SIGN_IN_USERNAMES } from '../../core/sign-in/sign-in-strength';
+
+/**
+ * Signed in, but a step is left before a member page opens (specs/usernames-terms-dark-spec.md,
+ * U-D4): while the app requires usernames, a person with none chooses one on the sign-in
+ * page first, and comes back here after.
+ */
+function stepLeft(router: Router, record: Parameters<typeof needsUsername>[0], url: string) {
+    return needsUsername(record, SIGN_IN_USERNAMES.mode) ? router.createUrlTree(['/signup'], { queryParams: { redirect: url } }) : null;
+}
 
 /**
  * Requires any signed-in user (regardless of role). Redirects anonymous visitors
@@ -23,7 +34,7 @@ export const userGuard: CanActivateFn = (_route, state) => {
     const router = inject(Router);
 
     return from(authState.recordReady()).pipe(
-        map((user) => (user ? true : router.createUrlTree(['/signup'], { queryParams: { redirect: state.url } }))),
+        map((user) => (user ? stepLeft(router, user, state.url) ?? true : router.createUrlTree(['/signup'], { queryParams: { redirect: state.url } }))),
     );
 };
 
@@ -43,6 +54,8 @@ export const memberPagesGuard: CanActivateFn = (_route, state) => {
     return from(authState.recordReady()).pipe(
         map((record) => {
             if (!record) return router.createUrlTree(['/signup'], { queryParams: { redirect: state.url } });
+            const left = stepLeft(router, record, state.url);
+            if (left) return left;
             return memberPagesOpen(record) ? true : router.parseUrl(lockedAccountLanding(record.role));
         }),
     );
@@ -66,6 +79,8 @@ export const entitledGuard: CanActivateFn = (_route, state) => {
             if (!user) {
                 return of(router.createUrlTree(['/signup'], { queryParams: { redirect: state.url } }));
             }
+            const left = stepLeft(router, user, state.url);
+            if (left) return of(left);
             return entitlements.load(user.uid).pipe(
                 map((entitlement) => (entitlement?.isPro ? true : router.createUrlTree(['/pricing']))),
             );

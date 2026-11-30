@@ -233,11 +233,11 @@ export function isRuleEmailTemplate(type: string): boolean {
     </div>
     `,
     styles: [`
-        .automation-event { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 8px; background: var(--bs-body-bg, #fff); }
+        .automation-event { border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); border-radius: 8px; background: var(--bs-body-bg, light-dark(#fff, #1e2124)); }
         .automation-event > summary { cursor: pointer; padding: 12px 16px; list-style: none; flex-wrap: wrap; }
         .automation-event > summary::-webkit-details-marker { display: none; }
         .event-body { padding: 0 16px 16px; }
-        .rule-card { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 6px; padding: 12px; }
+        .rule-card { border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); border-radius: 6px; padding: 12px; }
         .rule-name { max-width: 280px; }
     `],
 })

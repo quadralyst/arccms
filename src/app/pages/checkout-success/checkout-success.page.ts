@@ -60,7 +60,7 @@ const MAX_POLLS = 15; // about 45s: the webhook grants the plan after the paymen
     `,
     styles: [`
         .success { max-width: 560px; margin: 48px auto; padding: 0 24px; }
-        .card { border: 1px solid #dee2e6; }
+        .card { border: 1px solid light-dark(#dee2e6, #33383c); }
         .icon { font-size: 3rem; margin-bottom: 8px; }
         .icon.ok { color: #198754; }
         .icon.wait { color: #fd7e14; }

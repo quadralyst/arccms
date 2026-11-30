@@ -162,9 +162,9 @@ interface Box {
         /* A card's form fits a narrow window too. */
         .page-card-body { width: min(420px, 100vw - 24px); }
         .page-card-body > arc-create-content { overflow-x: hidden; }
-        .page-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
-        .page-card-note { padding: 8px 12px; background: #f8f9fa; border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
-        .page-card-type { font-size: .8rem; color: var(--bs-secondary-color, #6c757d); }
+        .page-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); }
+        .page-card-note { padding: 8px 12px; background: light-dark(#f8f9fa, #232629); border-bottom: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); }
+        .page-card-type { font-size: .8rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .arc-ed-bar-text { width: auto; padding: 0 8px; font-size: 12px; }
     `],
     template: `

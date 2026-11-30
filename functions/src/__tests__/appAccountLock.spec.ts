@@ -239,6 +239,8 @@ describe('every callable that reads the caller\'s own record has been reviewed f
         'auth/googleAccount.ts': 'guarded: refuses a locked account signed in with Google',
         'auth/emailAccount.ts': 'guarded: refuses a locked account signed in with a password',
         'auth/freshCode.ts': 'guarded: requireOwnRecord in both callables',
+        'auth/usernames.ts': 'guarded: setUsername uses requireOwnRecord; adminSetUsername is admin only',
+        'auth/terms.ts': 'guarded: acceptTerms uses requireOwnRecord',
         'users/accountCallables.ts': 'guarded: deleteMyAccount; refreshMyClaims must work for every account',
         'users/syncUserRole.ts': 'guarded: claimFirstAdmin; syncAllUserRoles is admin only',
         'dodo-payments/consumeCredits.ts': 'spends credits the app gave; not a change to the account',

@@ -53,6 +53,11 @@ export class UserService extends DbService<IUser> {
         return (await arcCallable<{ id: string; phone: string }, { updated: boolean; phone: string }>(this.functions, 'adminSetPhone')({ id, phone })).data;
     }
 
+    /** Set or change a person's username (functions/src/auth/usernames.ts, adminSetUsername). */
+    async setUsername(id: string, username: string): Promise<{ username: string }> {
+        return (await arcCallable<{ id: string; username: string }, { username: string }>(this.functions, 'adminSetUsername')({ id, username })).data;
+    }
+
     /** Give every record made before Arc CMS recorded how a `by` (functions/src/users/fillAccountSources.ts). */
     async fillAccountSources(): Promise<{ filled: number; total: number }> {
         const result = await arcCallable<Record<string, never>, { filled: number; total: number }>(this.functions, 'fillAccountSources')({});

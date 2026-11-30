@@ -8,7 +8,7 @@
 .notif-panel {
     height: 100%;
     width: 100%;
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     display: flex;
     flex-direction: column;
     box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
@@ -26,7 +26,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 16px 20px;
-    border-bottom: 1px solid #e9ecef;
+    border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
     flex-shrink: 0;
 }
 
@@ -34,7 +34,7 @@
     margin: 0;
     font-size: 18px;
     font-weight: 600;
-    color: #1a1a1a;
+    color: light-dark(#1a1a1a, #ced2d5);
 }
 
 .header-actions {
@@ -44,9 +44,9 @@
 }
 
 .btn-mark-all {
-    border: 1px solid #ced4da;
-    background: #fff;
-    color: #495057;
+    border: 1px solid light-dark(#ced4da, #3d4248);
+    background: light-dark(#fff, #1e2124);
+    color: light-dark(#495057, #a1a8af);
     border-radius: 6px;
     padding: 6px 12px;
     font-size: 13px;
@@ -55,12 +55,12 @@
     cursor: pointer;
     transition: all 0.15s;
 }
-.btn-mark-all:hover { background: #f1f3f5; border-color: #adb5bd; }
+.btn-mark-all:hover { background: light-dark(#f1f3f5, #272b2e); border-color: light-dark(#adb5bd, #535a61); }
 
 .close-icon-btn {
     border: none;
     background: transparent;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     width: 32px;
     height: 32px;
     border-radius: 6px;
@@ -70,7 +70,7 @@
     cursor: pointer;
     flex-shrink: 0;
 }
-.close-icon-btn:hover { background: #f1f3f5; color: #1a1a1a; }
+.close-icon-btn:hover { background: light-dark(#f1f3f5, #272b2e); color: light-dark(#1a1a1a, #ced2d5); }
 
 .panel-body {
     flex: 1;
@@ -82,45 +82,45 @@
     width: 100%;
     text-align: left;
     border: none;
-    border-bottom: 1px solid #f1f3f5;
-    background: #fff;
+    border-bottom: 1px solid light-dark(#f1f3f5, #272b2e);
+    background: light-dark(#fff, #1e2124);
     padding: 14px 20px;
     cursor: pointer;
 }
-.notif-item:hover { background: #f8f9fa; }
-.notif-item.unread { background: color-mix(in srgb, var(--arc-admin-accent) 7%, #fff); }
-.notif-item.unread:hover { background: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff); }
+.notif-item:hover { background: light-dark(#f8f9fa, #232629); }
+.notif-item.unread { background: color-mix(in srgb, var(--arc-admin-accent) 7%, light-dark(#fff, #1e2124)); }
+.notif-item.unread:hover { background: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124)); }
 
 .notif-title {
     font-weight: 500;
     font-size: 14px;
-    color: #1a1a1a;
+    color: light-dark(#1a1a1a, #ced2d5);
     margin-bottom: 2px;
 }
 .notif-item.unread .notif-title { font-weight: 600; }
 
 .notif-body-text {
     font-size: 13px;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     line-height: 1.4;
 }
 
 .notif-empty {
     text-align: center;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     padding: 48px 20px;
 }
 
 .panel-footer {
     flex-shrink: 0;
     padding: 12px 20px;
-    border-top: 1px solid #e9ecef;
+    border-top: 1px solid light-dark(#e9ecef, #2c3034);
 }
 
 .btn-view-all {
     width: 100%;
-    border: 1px solid #ced4da;
-    background: #fff;
+    border: 1px solid light-dark(#ced4da, #3d4248);
+    background: light-dark(#fff, #1e2124);
     color: var(--arc-admin-accent);
     font-weight: 600;
     font-size: 14px;
@@ -129,4 +129,4 @@
     cursor: pointer;
     transition: all 0.15s;
 }
-.btn-view-all:hover { background: color-mix(in srgb, var(--arc-admin-accent) 7%, #fff); border-color: var(--arc-admin-accent); }
+.btn-view-all:hover { background: color-mix(in srgb, var(--arc-admin-accent) 7%, light-dark(#fff, #1e2124)); border-color: var(--arc-admin-accent); }

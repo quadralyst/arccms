@@ -2,7 +2,7 @@
     -webkit-animation: frames 1s infinite linear;
     animation: frames 1s infinite linear;
     background: transparent;
-    border: 1.75vw solid #fff;
+    border: 1.75vw solid light-dark(#fff, #1e2124);
     border-radius: 100%;
     border-top-color: #df691a;
     width: 20vw;
@@ -43,7 +43,7 @@
 }
 
 .loader-css {
-    background: #fff;
+    background: light-dark(#fff, #1e2124);
     border-radius: 10px;
     display: flex;
     align-items: center;

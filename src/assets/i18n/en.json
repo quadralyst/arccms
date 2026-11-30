@@ -667,7 +667,16 @@
         "set_by_app": "Set by the app.",
         "signups_on": "Sign-up is on.",
         "signups_off": "Sign-up is off.",
-        "default_role_set": "New users now get the {{ role }} role."
+        "default_role_set": "New users now get the {{ role }} role.",
+        "terms_title": "Terms",
+        "terms_version": "Terms version",
+        "terms_version_hint": "Any text, such as the date the terms changed. Every new member's account records it. Leave it empty to record nothing.",
+        "terms_message": "What has changed",
+        "terms_message_hint": "A short note shown to members who are asked to accept the new version.",
+        "terms_ask": "Ask members who accepted an earlier version to accept this one",
+        "terms_ask_hint": "They see the note and a link to your terms the next time they open the site, and go on once they accept.",
+        "terms_save": "Save terms",
+        "terms_saved": "Terms saved."
       },
       "message": {
         "title": "Announcement",
@@ -2328,7 +2337,14 @@
         "none": "None"
       },
       "own_role_hint": "Another admin can change your role.",
-      "password_set_role_failed": "The password is set, but the role was not changed. {{ reason }}"
+      "password_set_role_failed": "The password is set, but the role was not changed. {{ reason }}",
+      "username": "Username",
+      "username_none": "None",
+      "username_saved": "Username saved.",
+      "username_failed": "The username could not be saved.",
+      "terms_accepted": "Terms accepted",
+      "terms_none": "None",
+      "username_change": "Change username"
     },
     "audience": {
       "contacts": {
@@ -4569,7 +4585,8 @@
         "phone_start": "Indian mobile numbers start with 6, 7, 8 or 9.",
         "phone_start_choose": "Indian mobile numbers start with 6, 7, 8 or 9. For a number from another country, choose the country next to it.",
         "phone_country": "Check the country code. A number from another country starts with + and its code, such as +44.",
-        "phone_not_allowed": "This site takes mobile numbers from {{ countries }} only."
+        "phone_not_allowed": "This site takes mobile numbers from {{ countries }} only.",
+        "username": "A username has 3 to 20 letters, numbers or underscores."
       },
       "continue": "Continue",
       "or": "or",
@@ -4720,7 +4737,16 @@
         "delete_failed": "We couldn't delete your account. Please try again with a new code.",
         "on_another_account": "This is on another account, so it can't be added here.",
         "self_delete_off": "Your account can't be deleted here. Please contact the site's team.",
-        "same_pin": "Choose a PIN different from your current one."
+        "same_pin": "Choose a PIN different from your current one.",
+        "username_invalid": "Use 3 to 20 letters, numbers or underscores, with at least one letter.",
+        "username_taken": "That username is taken. Try another.",
+        "username_required": "Choose a username.",
+        "usernames_off": "Usernames are not used on this site.",
+        "wrong_password": "That password didn't work. Try again, or reset it.",
+        "too_many_changes": "You changed your username too often today. Please try again tomorrow.",
+        "terms_changed": "The terms changed while this page was open. Please read them again.",
+        "no_username_account": "We couldn't find that username.",
+        "reset_email_off": "We can't send a reset code right now. Sign in with your email instead."
       },
       "step_title_reset_password": "Reset your password",
       "step_title_new_password": "Choose a new password",
@@ -4737,7 +4763,37 @@
       "save_pin_continue": "Save PIN and continue",
       "show_password": "Show password",
       "name_label": "Your name",
-      "new_account_password_label": "Choose a password"
+      "new_account_password_label": "Choose a password",
+      "identifier_label_email_username": "Email or username",
+      "identifier_label_phone_username": "Phone number, email or username",
+      "identifier_placeholder_email_username": "name@company.com or username",
+      "step_desc_start_email_username": "Enter your email or username to get started",
+      "step_desc_start_phone_username": "Enter your phone number, email or username to get started",
+      "username_unknown": "We couldn't find that username. Check it, or sign up with your email.",
+      "username_no_password": "This account doesn't use a password. Sign in with your email, phone number or Google.",
+      "change_username": "Change username",
+      "username_label": "Username",
+      "username_placeholder": "username",
+      "username_hint": "You can sign in with it instead of your email.",
+      "username_hint_later": "Your name on this site. You keep signing in the way you do now.",
+      "username_error": {
+        "short": "Use 3 to 20 letters, numbers or underscores.",
+        "long": "Use 3 to 20 letters, numbers or underscores.",
+        "characters": "Use 3 to 20 letters, numbers or underscores.",
+        "letter": "Use at least one letter."
+      },
+      "username_checking": "Checking…",
+      "username_taken": "That username is taken. Try another.",
+      "username_taken_try": "That username is taken. Try {{ suggestion }}.",
+      "username_available": "{{ name }} is available",
+      "username_check_failed": "We couldn't check that username. Try again.",
+      "step_title_choose_username": "Choose a username",
+      "step_title_almost_done": "Almost done",
+      "step_desc_choose_username": "Choose the name you will use here.",
+      "step_desc_accept_terms": "Read the terms below, then continue.",
+      "signed_in_as": "Signed in as {{ value }}",
+      "sign_out": "Sign out",
+      "identifier_placeholder_phone_username": "Phone number, email or username"
     },
     "wait": {
       "checking": "Checking…",
@@ -4820,7 +4876,16 @@
       "app_managed": "This account is managed for you, so these details can't be changed here.",
       "time_zone": "Time zone",
       "time_zone_hint": "Times are shown in this zone. Kept on this device.",
-      "show_password": "Show password"
+      "show_password": "Show password",
+      "username": "Username",
+      "username_none": "No username yet",
+      "username_save": "Save username",
+      "username_saved": "Your username is saved.",
+      "appearance": "Appearance",
+      "appearance_hint": "How this site looks on this device and the others you sign in on.",
+      "appearance_system": "Same as device",
+      "appearance_light": "Light",
+      "appearance_dark": "Dark"
     },
     "methods": {
       "fresh_code_needed": "Confirm it's you with the code we send you, then try again.",
@@ -5015,6 +5080,15 @@
         "check_answers": "Please check your answers and try again.",
         "offline": "No internet connection. Check it and try again."
       }
+    },
+    "terms": {
+      "title": "We've updated our terms",
+      "body": "Please read what has changed, then accept the new terms to continue.",
+      "changed": "What has changed",
+      "read": "Read the terms",
+      "accept": "Accept and continue",
+      "sign_out": "Sign out",
+      "accept_failed": "We couldn't save that. Try again."
     }
   }
 }

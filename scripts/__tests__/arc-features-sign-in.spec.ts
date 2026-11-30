@@ -49,10 +49,14 @@ describe('the sign-in strength for the functions', () => {
     it('writes the strength, and the choices the app fixed, as typed constants', () => {
         expect(renderSignInFile('simple')).toBe(
             '// Generated from src/custom/sign-in.ts by scripts/arc-features.mjs. Do not edit.\n'
-                + "import type { FixedSignIn, SignInStrength } from './shared/sign-in-strength.js';\n\n"
+                + "import type { FixedSignIn, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
                 + 'export const SIGN_IN_STRENGTH: SignInStrength = "simple";\n'
                 + 'export const SIGN_IN_PIN_STRENGTH: SignInStrength = "simple";\n'
-                + 'export const SIGN_IN_FIXED: FixedSignIn = {"emailSignIn":null,"newDeviceCode":null};\n',
+                + 'export const SIGN_IN_FIXED: FixedSignIn = {"emailSignIn":null,"newDeviceCode":null};\n'
+                + 'export const SIGN_IN_USERNAMES: UsernameChoice = {"mode":"off","reserved":[]};\n',
+        );
+        expect(renderSignInFile('strict', undefined, 'strict', { mode: 'required', reserved: ['acme'] })).toContain(
+            'export const SIGN_IN_USERNAMES: UsernameChoice = {"mode":"required","reserved":["acme"]};\n',
         );
         expect(renderSignInFile('strict', { emailSignIn: 'pin', newDeviceCode: true })).toContain(
             'export const SIGN_IN_FIXED: FixedSignIn = {"emailSignIn":"pin","newDeviceCode":true};\n',

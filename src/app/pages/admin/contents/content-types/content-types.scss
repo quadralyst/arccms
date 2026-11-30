@@ -95,8 +95,8 @@
 }
 
 .top-bar {
-  background-color: white;
-  border-bottom: 1px solid #e9ecef;
+  background-color: light-dark(white, #1e2124);
+  border-bottom: 1px solid light-dark(#e9ecef, #2c3034);
   padding: 10px 20px;
   height: 60px;
   display: flex;
@@ -110,14 +110,14 @@
 
 .search-box {
   border-radius: 8px;
-  border: 1px solid #dee2e6;
+  border: 1px solid light-dark(#dee2e6, #33383c);
   padding: 6px 12px;
-  background-color: #f8f9fa;
+  background-color: light-dark(#f8f9fa, #232629);
   transition: all 0.2s;
 }
 
 .search-box:focus-within {
-  background-color: white;
+  background-color: light-dark(white, #1e2124);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--arc-admin-accent) 20%, transparent);
 }
 
@@ -162,7 +162,7 @@
 
 .notification-bell {
   font-size: 1.1rem;
-  color: #6c757d;
+  color: light-dark(#6c757d, #838c95);
   margin-right: 15px;
   position: relative;
   transition: all 0.2s;
@@ -191,7 +191,7 @@
   border: none;
   background-color: transparent;
   font-weight: 500;
-  color: #495057;
+  color: light-dark(#495057, #a1a8af);
   font-size: 0.85rem;
 }
 
@@ -207,7 +207,7 @@
 
 .edit,
 .delete {
-  color: #5c636a;
+  color: light-dark(#5c636a, #919aa1);
 }
 
 .edit:hover {
@@ -242,7 +242,7 @@
     font-size: 18px;
     width: 18px;
     height: 18px;
-    color: #6c757d;
+    color: light-dark(#6c757d, #838c95);
     opacity: 0.5;
     transition: opacity 0.2s ease;
   }

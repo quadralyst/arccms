@@ -6,6 +6,9 @@
  * what the record alone cannot (adminSetPassword, adminSetUserRole, adminSetPhone).
  */
 
+import { viewChild } from '@angular/core';
+import { SIGN_IN_USERNAMES } from '../../../../core/sign-in/sign-in-strength';
+import { UsernameInputComponent } from '../../../../../shared/components/username-input/username-input.component';
 import { RouteMeta } from '@analogjs/router';
 import { SiteBrandService } from '../../../../core/brand/site-brand';
 import { ChangeDetectionStrategy, Component, effect, EventEmitter, inject, Input, input, Output, signal, untracked } from '@angular/core';
@@ -37,7 +40,7 @@ export const routeMeta: RouteMeta = {
 @Component({
     selector: 'arc-edit-user',
     standalone: true,
-    imports: [ReactiveFormsModule, MatSlideToggleModule, TranslocoPipe],
+    imports: [ReactiveFormsModule, MatSlideToggleModule, TranslocoPipe, UsernameInputComponent],
     templateUrl: './edit-user.html',
     styleUrl: './edit-user.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,6 +92,15 @@ export default class EditUserComponent extends BaseComponent {
     readonly phoneOpen = signal(false);
     readonly phoneSaving = signal(false);
     readonly phoneError = signal('');
+    /** The username (specs/usernames-terms-dark-spec.md): changed through adminSetUsername. */
+    readonly usernamesOn = SIGN_IN_USERNAMES.mode !== 'off';
+    readonly usernameOptional = SIGN_IN_USERNAMES.mode === 'optional';
+    readonly currentUsername = signal('');
+    readonly canSetUsername = signal(false);
+    readonly usernameOpen = signal(false);
+    readonly usernameSaving = signal(false);
+    readonly usernameDraft = signal('');
+    private editUsername = viewChild<UsernameInputComponent>('editUsername');
     readonly newPhone = new FormControl('', { nonNullable: true });
 
     // Edit form
@@ -179,6 +191,9 @@ export default class EditUserComponent extends BaseComponent {
         this.canSetRole.set(!isLockedAppAccount(currentItem) && !this.ownRecord());
         const shared = currentItem.authOwner === 'shared' || currentItem.authOwner === 'host';
         this.currentPhone.set(typeof currentItem.phone === 'string' ? currentItem.phone : '');
+        this.currentUsername.set(typeof currentItem.username === 'string' ? currentItem.username : '');
+        this.canSetUsername.set(!!currentItem.uid && !isLockedAppAccount(currentItem));
+        this.usernameOpen.set(false);
         this.canSetPhone.set(!!this.currentPhone() && !!currentItem.uid && !shared && !isLockedAppAccount(currentItem));
         this.closePhone();
         const check = this.globalService.emailValidator();
@@ -287,6 +302,26 @@ export default class EditUserComponent extends BaseComponent {
         this.newPhone.setValue('');
         this.phoneError.set('');
         this.phoneOpen.set(true);
+    }
+
+    /** Save the username, checked as at sign-up; the server checks again (adminSetUsername). */
+    async saveUsername(): Promise<void> {
+        const box = this.editUsername();
+        if (!box || this.usernameSaving()) return;
+        if (!(await box.ready())) return;
+        this.usernameSaving.set(true);
+        try {
+            const { username } = await this.userService.setUsername(this.id, box.name());
+            this.currentUsername.set(username);
+            if (this.lastItem) this.lastItem = { ...this.lastItem, username, usernameLower: username.toLowerCase() };
+            this.usernameOpen.set(false);
+            this.toastService.success(this.t('admin.users.username_saved'));
+        } catch (error) {
+            console.error('Error saving the username:', error);
+            this.toastService.error(userActionError(error, (key, params) => this.t(key, params), 'admin.users.username_failed'));
+        } finally {
+            this.usernameSaving.set(false);
+        }
     }
 
     closePhone(): void {

@@ -142,17 +142,17 @@ export type ReviewAnswer =
         }
     </mat-dialog-actions>`,
     styles: [`
-        .change { padding: 10px 0; border-top: 1px solid var(--bs-border-color, #dee2e6); }
+        .change { padding: 10px 0; border-top: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c)); }
         .change:first-of-type { border-top: 0; }
         .change-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
         .change-spacer { flex: 1 1 auto; }
         .card-name { min-width: 0; overflow-wrap: anywhere; }
         .words { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; margin: 0; font-size: .92rem; }
-        del { background: #fde2e1; color: #7a1c16; text-decoration: line-through; }
-        ins { background: #d8f3df; color: #14532d; text-decoration: none; }
+        del { background: light-dark(#fde2e1, #4a1e1c); color: light-dark(#7a1c16, #e2928d); text-decoration: line-through; }
+        ins { background: light-dark(#d8f3df, #1c4a28); color: light-dark(#14532d, #8de2af); text-decoration: none; }
         .pictures { display: flex; gap: 16px; flex-wrap: wrap; }
         .pictures figure { margin: 0; max-width: 45%; }
-        .pictures figcaption { font-size: .75rem; color: var(--bs-secondary-color, #6c757d); }
+        .pictures figcaption { font-size: .75rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .pictures img { max-width: 100%; max-height: 140px; border-radius: 6px; display: block; }
         .review-actions { display: flex; gap: 8px; }
     `],

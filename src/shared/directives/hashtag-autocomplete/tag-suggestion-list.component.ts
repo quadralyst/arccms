@@ -38,8 +38,8 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
             max-height: 260px;
             overflow-y: auto;
             padding: 4px;
-            background: var(--arc-surface, #fff);
-            border: 1px solid var(--arc-border, #e2e5ea);
+            background: var(--arc-surface, light-dark(#fff, #1e2124));
+            border: 1px solid var(--arc-border, light-dark(#e2e5ea, #303539));
             border-radius: 10px;
             box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
             font-family: inherit;
@@ -55,16 +55,16 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
             cursor: pointer;
             font-size: 13px;
             font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
-            color: var(--arc-text, #1f2430);
+            color: var(--arc-text, light-dark(#1f2430, #c3c7cc));
         }
         .arc-tag-suggestions__item.is-active,
         .arc-tag-suggestions__item:hover {
-            background: var(--arc-accent-soft, color-mix(in srgb, var(--arc-admin-accent) 8%, #fff));
+            background: var(--arc-accent-soft, color-mix(in srgb, var(--arc-admin-accent) 8%, light-dark(#fff, #1e2124)));
         }
         .arc-tag-suggestions__empty {
             padding: 10px 12px;
             font-size: 13px;
-            color: var(--arc-text-muted, #8a90a2);
+            color: var(--arc-text-muted, light-dark(#8a90a2, #69727b));
         }
         `,
     ],

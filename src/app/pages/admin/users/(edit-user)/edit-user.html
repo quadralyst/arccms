@@ -67,6 +67,28 @@
         </div>
         }
 
+        @if (usernamesOn && canSetUsername()) {
+        <!-- The username, with the same check as sign-up (adminSetUsername) -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <label class="form-label" [attr.for]="usernameOpen() ? 'edit-username' : null">{{ 'admin.users.username' | transloco }}</label>
+                @if (!usernameOpen()) {
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="username-current">{{ currentUsername() || ('admin.users.username_none' | transloco) }}</span>
+                    <button type="button" class="btn btn-light btn-sm" (click)="usernameDraft.set(currentUsername()); usernameOpen.set(true)">{{ 'admin.users.username_change' | transloco }}</button>
+                </div>
+                } @else {
+                <arc-username-input #editUsername inputId="edit-username" [hideLabel]="true" [(value)]="usernameDraft"
+                    [current]="currentUsername()" [optional]="usernameOptional" [disabled]="usernameSaving()" />
+                <div class="d-flex gap-2 mt-2">
+                    <button type="button" class="btn btn-light btn-sm" (click)="usernameOpen.set(false)" [disabled]="usernameSaving()">{{ 'common.actions.cancel' | transloco }}</button>
+                    <button type="button" class="btn btn-primary btn-sm" (click)="saveUsername()" [disabled]="usernameSaving()">{{ 'common.actions.save' | transloco }}</button>
+                </div>
+                }
+            </div>
+        </div>
+        }
+
         @if (canSetPhone()) {
         <div class="row mb-4">
             <div class="col-12">

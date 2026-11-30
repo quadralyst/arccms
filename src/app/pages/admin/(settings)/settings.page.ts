@@ -140,7 +140,7 @@ const CATEGORIES: SettingCategory[] = [
         .settings-sidebar {
             width: 260px;
             flex-shrink: 0;
-            background: #fff;
+            background: light-dark(#fff, #1e2124);
             border-radius: 8px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
             display: flex;
@@ -166,7 +166,7 @@ const CATEGORIES: SettingCategory[] = [
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            color: #495057;
+            color: light-dark(#495057, #a1a8af);
             margin: 8px 10px 4px;
         }
 
@@ -182,13 +182,13 @@ const CATEGORIES: SettingCategory[] = [
             gap: 10px;
             padding: 8px 10px;
             border-radius: 6px;
-            color: #212529;
+            color: light-dark(#212529, #c5c9cd);
             text-decoration: none;
             min-height: 44px;
         }
 
         .setting-item:hover {
-            background-color: #f1f3f5;
+            background-color: light-dark(#f1f3f5, #272b2e);
         }
 
         .setting-item:focus-visible {
@@ -197,13 +197,13 @@ const CATEGORIES: SettingCategory[] = [
         }
 
         .setting-item.active {
-            background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, #fff);
+            background-color: color-mix(in srgb, var(--arc-admin-accent) 12%, light-dark(#fff, #1e2124));
             color: var(--arc-admin-accent-dark);
         }
 
         .setting-item i {
             font-size: 1rem;
-            color: #5c636a;
+            color: light-dark(#5c636a, #919aa1);
             width: 20px;
             text-align: center;
             margin-top: 2px;
@@ -226,14 +226,14 @@ const CATEGORIES: SettingCategory[] = [
 
         .setting-description {
             font-size: 0.75rem;
-            color: #5c636a; /* 5.9:1 on white and on the hover grey */
+            color: light-dark(#5c636a, #919aa1); /* 5.9:1 on white and on the hover grey */
             margin-top: 1px;
         }
 
         .settings-content {
             flex: 1;
             min-width: 0;
-            background: #fff;
+            background: light-dark(#fff, #1e2124);
             border-radius: 8px;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
             padding: 24px;
@@ -273,7 +273,7 @@ const CATEGORIES: SettingCategory[] = [
                 border: 0;
                 border-radius: 8px;
                 background: transparent;
-                color: #212529;
+                color: light-dark(#212529, #c5c9cd);
                 font: inherit;
                 text-align: left;
                 cursor: pointer;
@@ -292,7 +292,7 @@ const CATEGORIES: SettingCategory[] = [
 
             .toggle-all {
                 font-size: 0.8125rem;
-                color: #495057;
+                color: light-dark(#495057, #a1a8af);
                 white-space: nowrap;
             }
 
@@ -306,7 +306,7 @@ const CATEGORIES: SettingCategory[] = [
 
             .settings-menu {
                 display: none;
-                border-top: 1px solid #dee2e6;
+                border-top: 1px solid light-dark(#dee2e6, #33383c);
             }
 
             .settings-sidebar.open .settings-menu {
