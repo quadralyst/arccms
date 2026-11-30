@@ -72,8 +72,20 @@ describe('arc-rules-build', () => {
             ].join('\n');
             expect(firestore(app)).not.toThrow();
             expect(storage('match /users/{userDocId}/recordings/{fileName} { allow write: if ownsUserRecord(userDocId); }\n'
-                + 'match /{prefix}/users/{userDocId}/recordings/{fileName} { allow write: if ownsUserRecord(userDocId); }\n'
+                + 'match /{prefix}/users/{userDocId}/recordings/{fileName} { allow write: if !isPrivateFolder(prefix) && ownsUserRecord(userDocId); }\n'
                 + 'match /tills/{pos}/{file} { allow read: if isSignedIn(); }')).not.toThrow();
+        });
+
+        it('refuses a rule under the upload folder that does not keep out the private folder (specs/private-files-spec.md)', () => {
+            expect(storage('match /{prefix}/users/{userDocId}/lessons/{f} { allow read, write: if ownsUserRecord(userDocId); }'))
+                .toThrow(/line 1 .*also matches the private folder.*Add "!isPrivateFolder\(prefix\) &&"/);
+            expect(storage('match /{folder}/reports/{f} {\n  allow read: if true;\n}')).toThrow(/Add "!isPrivateFolder\(folder\) &&"/);
+            // A comment that names it is not a condition.
+            expect(storage('match /{prefix}/reports/{f} {\n  // !isPrivateFolder(prefix)\n  allow read: if true;\n}')).toThrow(/private folder/);
+            expect(storage('match /{prefix}/reports/{f} { allow read: if !isPrivateFolder(prefix) && isSignedIn(); }')).not.toThrow();
+            expect(storage('match /{prefix}/users/{userDocId} {\n  match /lessons/{f} { allow read: if ! isPrivateFolder( prefix ) && ownsUserRecord(userDocId); }\n}')).not.toThrow();
+            // A folder of the app's own, by name, needs nothing.
+            expect(storage('match /reports/{f} { allow read: if isSignedIn(); }')).not.toThrow();
         });
 
         it('refuses a recursive match at the top, naming the line and the fix', () => {

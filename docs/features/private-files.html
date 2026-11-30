@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Private files | Arc CMS docs</title>
+  <meta name="description" content="A Storage folder no browser can reach, for files your app must keep out of public reach, with an admin page to browse, view, download and delete them, and a record of every opening.">
+  <meta name="docs:sources" content="storage.rules, firestore.rules, firestore.indexes.json, functions/src/private-files, functions/src/app-kit/privateFiles.ts, functions/src/scheduled/core-tasks.ts, src/app/pages/admin/(private-files), src/app/core/nav/admin-menu.ts">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="features/private-files.html">
+  <main>
+    <h1>Private files</h1>
+    <p class="lead">A folder in the site's Storage bucket that no browser can reach, for files your app must keep out of public reach: a customer's documents, recordings, drafts. Admins browse it on Admin, Private files, where every view, download and delete is recorded.</p>
+
+    <h2>What it is</h2>
+    <p>Most of the bucket is public by path: anyone who has a file's address can fetch it, which is what the site's images need. The private folder, <code>private/</code> (under the install's upload folder when it has one, such as <code>arccms/private/</code>), is the opposite. The Storage rules give nobody a way in from a browser: not a visitor, not a member, not an editor, not an admin. Nothing in it can be read, listed, written or deleted by path. One thing skips the rules: a Firebase download token, the <code>&amp;token=</code> link the Firebase console's Storage page and <code>getDownloadURL()</code> give a file. Never upload private files there or call it on them. Opening a file on Private files removes any token it carries.</p>
+    <p>Files get there and out again through the server only:</p>
+    <ul>
+      <li><strong>Your app's functions</strong> save, read and delete them, and hand a person a link that works for a few minutes (<a href="../app/app-kit.html#private-files">The app kit, Private files</a>).</li>
+      <li><strong>Arc CMS admins</strong> browse them on <strong>Private files</strong>, under Media in the admin menu. Each view and download is a link the server makes after checking the person is an admin right now, and records first.</li>
+    </ul>
+    <p>The project's owners still see every file in the Google Cloud console, which the rules do not govern.</p>
+
+    <h2>Turn it on or off</h2>
+    <p>Private files are always on. They are core and belong to no switchable feature. The folder exists only once something is saved in it.</p>
+
+    <h2>Set it up</h2>
+    <ol class="steps">
+      <li><p><strong>Deploy the Storage and Firestore rules, the indexes and the functions</strong> (see <a href="../operations/deploy.html">Deploy</a>). The rules close the folder; the indexes serve the Activity tab's filters.</p></li>
+      <li><p><strong>Let the functions sign links</strong>, once per project: the IAM Service Account Credentials API on, and the Service Account Token Creator role for the functions' service account. A project with phone sign-in has this already. See <a href="../operations/deploy.html#signing">Signing links and sign-in tokens</a>. Until it is done, View and Download show what is missing, with this project's command.</p></li>
+    </ol>
+
+    <h2>Use it</h2>
+    <h3>Files</h3>
+    <p>Admin, <strong>Private files</strong> opens on the top of the folder. The path bar above the table shows where you are; click any part of it to go back up. Subfolders come first, then the files with their type, size and date, 100 at a time with <strong>Load more</strong>. Each file has:</p>
+    <ul>
+      <li><strong>View</strong>, for images, video, audio and PDFs: the file opens over the page, and over the admin menu. Keyboard focus moves into it and stays there; Escape or Close puts it away and puts focus back on View.</li>
+      <li><strong>Download</strong>, for any file: the browser saves it under its own name.</li>
+      <li><strong>Delete</strong>, after a confirmation that names the file and says it cannot be undone. One file at a time; a whole folder is deleted by the app that made it.</li>
+    </ul>
+    <p>A link works for 15 minutes. Viewing or downloading again asks for a new one, and is recorded again. A file deleted elsewhere since the list loaded says so, and only its row leaves the list. A file named outside Arc CMS with a name no path here can name (an empty part, as in <code>private/a//b.pdf</code>, or a control character) is listed without View, Download or Delete: open or delete it in the Google Cloud console.</p>
+    <h3>Activity</h3>
+    <p>The <strong>Activity</strong> tab is the record: every view, download and delete, newest first, with the admin, the file's path and its size, 50 at a time. Filter it by admin and by action; someone the loaded entries name who is no longer an admin is in the admin filter too, marked so. The page reads the record through the server (<code>listPrivateFileActivity</code>), which checks the admin role on the account first, like the other Private files calls. A delete that was recorded but did not go through shows as <strong>Delete failed</strong>. If the entry Load more would continue after was cleaned up in the meantime, the tab says so and starts again from the newest entry. Browsing folders is not recorded: it shows names and sizes only.</p>
+
+    <h2>Extend it</h2>
+    <ul>
+      <li><strong>Your app's files.</strong> Keep them under a folder of your own inside the private folder, such as <code>private/invoices/{customer}/</code>, and reach them with <code>privateFileLink()</code>, <code>privateFile()</code> and <code>deletePrivateFolder()</code> (<a href="../app/app-kit.html#private-files">The app kit</a>). Your callable decides who may have a link.</li>
+      <li><strong>A browser rule of your own.</strong> To let a browser in to one path after all, write the rule in <code class="new">storage.app.rules</code> (<a href="../app/rules-and-indexes.html">Rules and indexes</a>). Core never opens the folder, and a request is allowed when any rule allows it.</li>
+      <li><strong>The menu.</strong> The item's id is <code>private-files</code> (<a href="../app/admin-menu.html">The admin menu</a>). Showing it to another role gives that role nothing: the page and its functions let in admins only.</li>
+    </ul>
+
+    <h2>What it stores</h2>
+    <table>
+      <thead><tr><th>Where</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td><code>private/...</code> in Storage</td><td>The files, as your app saved them. Under the upload folder when the install has one.</td></tr>
+        <tr><td><code>privateFileActivity/{id}</code> in Firestore</td><td>One entry per view, download or delete: <code>uid</code> and <code>email</code> of the admin, <code>action</code> (<code>view</code>, <code>download</code> or <code>delete</code>), <code>path</code> (from <code>private/</code>), <code>size</code>, <code>contentType</code>, <code>at</code>, and <code>failed: true</code> on a delete that did not go through. Written by the functions only, before the link is returned or the file deleted: when the entry cannot be written, no link is given. Kept 365 days; the daily task <code>purgePrivateFileActivity</code> deletes older entries (<a href="../reference/cloud-functions.html#scheduled-tasks">Scheduled tasks</a>).</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Who can do what</h2>
+    <table>
+      <thead><tr><th>Action</th><th>Who</th></tr></thead>
+      <tbody>
+        <tr><td>Read, list, write or delete in <code>private/</code> from a browser</td><td>Nobody, admins included, unless the app's own rule opens a path</td></tr>
+        <tr><td>Open Private files, browse, view, download, delete</td><td>Admins, as their account is now: the functions read the role from the account in Firebase Auth, not from the sign-in token, so removing someone's admin role stops their access at once. A link they already hold works out its few minutes.</td></tr>
+        <tr><td>Read the record</td><td>Admins, as their account is now, through <code>listPrivateFileActivity</code>: removing someone's admin role stops it at once. No browser reads, writes or edits <code>privateFileActivity</code> directly, admins included.</td></tr>
+        <tr><td>Everything in the bucket</td><td>The project's owners, in the Google Cloud console</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Troubleshooting</h2>
+    <table>
+      <thead><tr><th>Symptom</th><th>Cause and fix</th></tr></thead>
+      <tbody>
+        <tr><td>"The server cannot make links to private files yet."</td><td>The functions' service account cannot sign. The message says which part is missing (the Token Creator role, or the IAM Service Account Credentials API) and shows this project's command and console link. See <a href="../operations/deploy.html#signing">Signing links and sign-in tokens</a>.</td></tr>
+        <tr><td>"Admin access required."</td><td>The account is no longer an admin, or is blocked. Roles are changed under Users.</td></tr>
+        <tr><td>The Activity filters do not load</td><td>The indexes are not deployed yet, or are still building: deploy them and wait a few minutes.</td></tr>
+        <tr><td>Files that used to be public under a folder named <code>private</code> no longer load</td><td>Any folder named <code>private</code> at the first two levels of a path (<code>private/</code>, <code>arccms/private/</code>, <code>site/private/</code>) is closed. Move those files to another folder, or open the path in <code class="new">storage.app.rules</code>.</td></tr>
+        <tr><td>The page says "Private files cannot work with this install's upload folder setting"</td><td>The install's upload folder (<code>ARC_STORAGE_PREFIX</code>) is nested (<code>site/arccms/</code>) or has characters other than letters, digits, <code>_</code> and <code>-</code>, so the private folder under it would sit below the two levels the rules close. Or it is <code>users</code>, <code>email-logs</code>, <code>ai-calls</code>, <code>ai-files</code> or <code>avatars</code>, whose core rules open the next level. The functions then refuse every private file, and the function logs say which: "the upload folder ... must be one plain folder name" or "... cannot be users". Use one plain folder name, such as <code>arccms</code>, with <code>npm run arc:configure</code>, which refuses the same names. The Activity tab still works.</td></tr>
+        <tr><td>A PDF downloads instead of opening, on the local emulators</td><td>The Storage emulator serves files as downloads. A deployed site opens it on the page.</td></tr>
+      </tbody>
+    </table>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

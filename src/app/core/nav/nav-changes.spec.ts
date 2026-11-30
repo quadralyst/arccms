@@ -152,7 +152,7 @@ describe('navChangeProblems', () => {
     it('names an id the menu does not have, with the valid ids', () => {
         const [problem] = admin([{ id: 'dashbord', hide: true }]);
         expect(problem).toContain("admin 'dashbord': not an item of the admin menu");
-        expect(problem).toContain('valid ids: dashboard, signup-forms, media, content,');
+        expect(problem).toContain('valid ids: dashboard, signup-forms, media, private-files, content,');
         expect(admin([{ id: 'media', after: 'dashbord' }])[0]).toContain("before/after 'dashbord' is not an item of the admin menu");
         expect(admin([{ add: { id: 'reports', label: 'Reports', route: '/admin/reports' }, before: 'nope' }])[0]).toContain("admin add 'reports': before/after 'nope'");
     });

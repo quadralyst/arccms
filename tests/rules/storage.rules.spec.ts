@@ -362,3 +362,91 @@ describe('library files (docs/features/media.html, Files)', () => {
         await assertSucceeds(deleteObject(ref(editor(), 'mediaFiles/report-abc123.pdf')));
     });
 });
+
+describe('the private folder (specs/private-files-spec.md, PF-D2, PF-D3)', () => {
+    const owner = () => env.authenticatedContext('alice-uid', { arccms_uid: 'rec-alice' }).storage();
+    const people = { 'signed out': anon, member: alice, 'member who owns the record': owner, editor, admin };
+
+    // Every core rule's path shape, put under `private/`: the catch-all at either level, and each
+    // rule that starts with a folder wildcard. `create` names a new file (a feedback upload must be new).
+    const CASES: Array<{ path: string; create: string; contentType: string }> = [
+        { path: 'private/a.pdf', create: 'private/b.pdf', contentType: 'application/pdf' },
+        { path: 'private/x/y.mp4', create: 'private/x/z.mp4', contentType: 'video/mp4' },
+        { path: 'arccms/private/x.mp4', create: 'arccms/private/y.mp4', contentType: 'video/mp4' },
+        { path: 'arccms/private/x/y.mp4', create: 'arccms/private/x/z.mp4', contentType: 'video/mp4' },
+        // Any folder named private in the second level, not only under the upload folder.
+        { path: 'site/private/a.png', create: 'site/private/b.png', contentType: 'image/png' },
+        { path: 'private/mediaFiles/a.pdf', create: 'private/mediaFiles/b.pdf', contentType: 'application/pdf' },
+        { path: 'private/users/rec-alice/a.jpg', create: 'private/users/rec-alice/b.jpg', contentType: 'image/jpeg' },
+        { path: 'private/users/rec-alice/feedback/f1/screenshot.jpg', create: 'private/users/rec-alice/feedback/f2/screenshot.jpg', contentType: 'image/jpeg' },
+        { path: 'private/email-logs/l1/a.pdf', create: 'private/email-logs/l1/b.pdf', contentType: 'application/pdf' },
+        { path: 'private/ai-calls/r1/a.png', create: 'private/ai-calls/r1/b.png', contentType: 'image/png' },
+        { path: 'private/ai-files/p/a.png', create: 'private/ai-files/p/b.png', contentType: 'image/png' },
+    ];
+    const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/'));
+
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            for (const c of CASES) await uploadBytes(ref(ctx.storage(), c.path), png, { contentType: c.contentType });
+        });
+    });
+
+    for (const [who, storage] of Object.entries(people)) {
+        it(`refuses the ${who} every get, list, create, update and delete`, async () => {
+            for (const c of CASES) {
+                const type = { contentType: c.contentType };
+                await assertFails(getBytes(ref(storage(), c.path)));
+                await assertFails(list(ref(storage(), folderOf(c.path)), { maxResults: 10 }));
+                await assertFails(uploadBytes(ref(storage(), c.create), png, type));
+                // Writing over a file's content is a create; changing its details is an update.
+                await assertFails(uploadBytes(ref(storage(), c.path), png, type));
+                await assertFails(updateMetadata(ref(storage(), c.path), { contentDisposition: 'attachment' }));
+                await assertFails(deleteObject(ref(storage(), c.path)));
+            }
+            for (const folder of ['private', 'arccms/private', 'private/users', 'private/users/rec-alice']) {
+                await assertFails(list(ref(storage(), folder), { maxResults: 10 }));
+                await assertFails(listAll(ref(storage(), folder)));
+            }
+        });
+    }
+
+    it('leaves the paths next to it as they were', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await uploadBytes(ref(ctx.storage(), 'mediaFiles/guide.pdf'), png, { contentType: 'application/pdf' });
+            await uploadBytes(ref(ctx.storage(), 'users/rec-alice/photo.jpg'), png, { contentType: 'image/jpeg' });
+            await uploadBytes(ref(ctx.storage(), 'privates/a.png'), png, asImage);
+            await uploadBytes(ref(ctx.storage(), 'my-private/a.png'), png, asImage);
+            await uploadBytes(ref(ctx.storage(), 'arccms/privates/a.png'), png, asImage);
+            await uploadBytes(ref(ctx.storage(), 'private.pdf'), png, { contentType: 'application/pdf' });
+        });
+        // Public by path, as before.
+        for (const path of ['mediaFiles/guide.pdf', 'privates/a.png', 'my-private/a.png', 'arccms/privates/a.png', 'private.pdf']) {
+            await assertSucceeds(getBytes(ref(anon(), path)));
+        }
+        // A member's own folder: the owner and admins read it.
+        await assertSucceeds(getBytes(ref(owner(), 'users/rec-alice/photo.jpg')));
+        await assertSucceeds(getBytes(ref(admin(), 'users/rec-alice/photo.jpg')));
+        await assertFails(getBytes(ref(anon(), 'users/rec-alice/photo.jpg')));
+        // Staff list and write there, by type.
+        for (const folder of ['privates', 'my-private', 'arccms/privates', 'mediaFiles']) {
+            await assertSucceeds(list(ref(editor(), folder), { maxResults: 10 }));
+        }
+        await assertSucceeds(uploadBytes(ref(editor(), 'privates/b.png'), png, asImage));
+        await assertSucceeds(uploadBytes(ref(admin(), 'my-private/b.png'), png, asImage));
+        await assertSucceeds(uploadBytes(ref(admin(), 'private-notes.txt'), png, { contentType: 'text/plain' }));
+        await assertSucceeds(uploadBytes(ref(admin(), 'mediaFiles/new-a1b2c3.pdf'), png, { contentType: 'application/pdf' }));
+        await assertSucceeds(deleteObject(ref(editor(), 'privates/a.png')));
+        await assertSucceeds(deleteObject(ref(admin(), 'private.pdf')));
+        // A file named private at the root is no folder, and stays as it was. In a folder, the rules
+        // cannot tell a file named private from a folder, so it is closed like one (the upgrade note).
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await uploadBytes(ref(ctx.storage(), 'private'), png, asImage);
+            await uploadBytes(ref(ctx.storage(), 'site/private'), png, asImage);
+        });
+        await assertSucceeds(getBytes(ref(anon(), 'private')));
+        await assertFails(getBytes(ref(anon(), 'site/private')));
+        await assertFails(getBytes(ref(admin(), 'site/private')));
+        // The bucket root still lists for staff (it shows the folder's name, never what is in it).
+        await assertSucceeds(list(ref(admin(), ''), { maxResults: 10 }));
+    });
+});

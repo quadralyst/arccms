@@ -2149,6 +2149,7 @@ export type TranslationKey =
     | 'admin.nav.messages'
     | 'admin.nav.more_pages'
     | 'admin.nav.open_menu'
+    | 'admin.nav.private_files'
     | 'admin.nav.products'
     | 'admin.nav.profile'
     | 'admin.nav.settings'
@@ -2359,6 +2360,61 @@ export type TranslationKey =
     | 'admin.preview.waiting'
     | 'admin.preview.waiting_short'
     | 'admin.preview.width'
+    | 'admin.private_files.action_delete'
+    | 'admin.private_files.action_download'
+    | 'admin.private_files.action_failed'
+    | 'admin.private_files.action_view'
+    | 'admin.private_files.activity_empty'
+    | 'admin.private_files.activity_empty_filtered'
+    | 'admin.private_files.activity_failed'
+    | 'admin.private_files.activity_note'
+    | 'admin.private_files.activity_reloaded'
+    | 'admin.private_files.all_actions'
+    | 'admin.private_files.all_admins'
+    | 'admin.private_files.close_viewer'
+    | 'admin.private_files.col_action'
+    | 'admin.private_files.col_actions'
+    | 'admin.private_files.col_admin'
+    | 'admin.private_files.col_date'
+    | 'admin.private_files.col_file'
+    | 'admin.private_files.col_name'
+    | 'admin.private_files.col_size'
+    | 'admin.private_files.col_type'
+    | 'admin.private_files.col_when'
+    | 'admin.private_files.delete_confirm'
+    | 'admin.private_files.delete_failed'
+    | 'admin.private_files.delete_name'
+    | 'admin.private_files.deleted'
+    | 'admin.private_files.download'
+    | 'admin.private_files.download_name'
+    | 'admin.private_files.empty_folder'
+    | 'admin.private_files.empty_root'
+    | 'admin.private_files.filter_action'
+    | 'admin.private_files.filter_admin'
+    | 'admin.private_files.folder'
+    | 'admin.private_files.former_admin'
+    | 'admin.private_files.gone'
+    | 'admin.private_files.link_note'
+    | 'admin.private_files.load_failed'
+    | 'admin.private_files.load_more'
+    | 'admin.private_files.no_preview'
+    | 'admin.private_files.odd_name'
+    | 'admin.private_files.open_failed'
+    | 'admin.private_files.open_folder'
+    | 'admin.private_files.path_label'
+    | 'admin.private_files.retry'
+    | 'admin.private_files.setup_api_disabled'
+    | 'admin.private_files.setup_console'
+    | 'admin.private_files.setup_fix'
+    | 'admin.private_files.setup_title'
+    | 'admin.private_files.setup_token_creator'
+    | 'admin.private_files.subtitle'
+    | 'admin.private_files.tab_activity'
+    | 'admin.private_files.tab_files'
+    | 'admin.private_files.title'
+    | 'admin.private_files.upload_folder'
+    | 'admin.private_files.view'
+    | 'admin.private_files.view_name'
     | 'admin.products.active'
     | 'admin.products.add_tier'
     | 'admin.products.code'
@@ -6778,6 +6834,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.nav.messages',
     'admin.nav.more_pages',
     'admin.nav.open_menu',
+    'admin.nav.private_files',
     'admin.nav.products',
     'admin.nav.profile',
     'admin.nav.settings',
@@ -6988,6 +7045,61 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.preview.waiting',
     'admin.preview.waiting_short',
     'admin.preview.width',
+    'admin.private_files.action_delete',
+    'admin.private_files.action_download',
+    'admin.private_files.action_failed',
+    'admin.private_files.action_view',
+    'admin.private_files.activity_empty',
+    'admin.private_files.activity_empty_filtered',
+    'admin.private_files.activity_failed',
+    'admin.private_files.activity_note',
+    'admin.private_files.activity_reloaded',
+    'admin.private_files.all_actions',
+    'admin.private_files.all_admins',
+    'admin.private_files.close_viewer',
+    'admin.private_files.col_action',
+    'admin.private_files.col_actions',
+    'admin.private_files.col_admin',
+    'admin.private_files.col_date',
+    'admin.private_files.col_file',
+    'admin.private_files.col_name',
+    'admin.private_files.col_size',
+    'admin.private_files.col_type',
+    'admin.private_files.col_when',
+    'admin.private_files.delete_confirm',
+    'admin.private_files.delete_failed',
+    'admin.private_files.delete_name',
+    'admin.private_files.deleted',
+    'admin.private_files.download',
+    'admin.private_files.download_name',
+    'admin.private_files.empty_folder',
+    'admin.private_files.empty_root',
+    'admin.private_files.filter_action',
+    'admin.private_files.filter_admin',
+    'admin.private_files.folder',
+    'admin.private_files.former_admin',
+    'admin.private_files.gone',
+    'admin.private_files.link_note',
+    'admin.private_files.load_failed',
+    'admin.private_files.load_more',
+    'admin.private_files.no_preview',
+    'admin.private_files.odd_name',
+    'admin.private_files.open_failed',
+    'admin.private_files.open_folder',
+    'admin.private_files.path_label',
+    'admin.private_files.retry',
+    'admin.private_files.setup_api_disabled',
+    'admin.private_files.setup_console',
+    'admin.private_files.setup_fix',
+    'admin.private_files.setup_title',
+    'admin.private_files.setup_token_creator',
+    'admin.private_files.subtitle',
+    'admin.private_files.tab_activity',
+    'admin.private_files.tab_files',
+    'admin.private_files.title',
+    'admin.private_files.upload_folder',
+    'admin.private_files.view',
+    'admin.private_files.view_name',
     'admin.products.active',
     'admin.products.add_tier',
     'admin.products.code',

@@ -113,7 +113,7 @@ export function parseRules(text, fileName = 'rules') {
             if (clean[j] !== '{') throw new Error(`${fileName} line ${lineAt(text, i)}: "match ${path}" has no "{" after it.`);
             const parent = [...stack].reverse().find((frame) => frame);
             const segments = [...(parent ? parent.segments : []), ...path.split('/').filter(Boolean)];
-            const block = { path: segments.join('/'), segments, line: lineAt(text, i), grants: false };
+            const block = { path: segments.join('/'), segments, line: lineAt(text, i), grants: false, start: i, text: '' };
             blocks.push(block);
             stack.push(block);
             i = j + 1;
@@ -123,7 +123,9 @@ export function parseRules(text, fileName = 'rules') {
             stack.push(null);
         } else if (c === '}') {
             if (!stack.length) throw new Error(`${fileName} line ${lineAt(text, i)}: a "}" closes nothing. Check the braces above it.`);
-            stack.pop();
+            const closed = stack.pop();
+            // The block's own text, comments and strings blanked: what its conditions say.
+            if (closed) closed.text = clean.slice(closed.start, i + 1);
         } else if (/^allow\b/.test(clean.slice(i, i + 6)) && (i === 0 || !/[\w.]/.test(clean[i - 1]))) {
             const frame = stack[stack.length - 1];
             if (frame) frame.grants = true;
@@ -199,6 +201,17 @@ export function checkAppRules(core, app, appFileName = 'app rules') {
         const at = `${appFileName} line ${block.line} (match /${block.path})`;
         const segments = storage ? withoutUploadFolder(block.segments) : block.segments;
         const [first, next] = segments;
+        // A rule under the upload folder (`/{prefix}/...`) also matches `private/...` when the
+        // prefix is `private`, and would open the private folder (specs/private-files-spec.md).
+        // Core's own such rules exclude it; an app's must say so too.
+        const keepsOutPrivate = () => {
+            if (!storage || segments === block.segments) return;
+            const prefix = block.segments[0].slice(1, -1);
+            const excludes = new RegExp(`!\\s*isPrivateFolder\\(\\s*${prefix.replace(/[$]/g, '\\$&')}\\s*\\)`);
+            if (!excludes.test(block.text)) {
+                throw new Error(`${at} grants under the upload folder, /{${prefix}}/, which also matches the private folder (private/). Add "!isPrivateFolder(${prefix}) &&" to each of its allow conditions.`);
+            }
+        };
         if (isRecursive(first)) {
             if (!storage && next && !isWildcard(next) && !isCoreName(next)) continue;
             if (!storage && next && !isWildcard(next)) {
@@ -221,11 +234,13 @@ export function checkAppRules(core, app, appFileName = 'app rules') {
             if (userFolders.has(folder)) {
                 throw new Error(`${at} uses "${folder}" under a member's record, which core uses. Choose another name.`);
             }
+            keepsOutPrivate();
             continue;
         }
         if (names.has(first) || prefixes.some((prefix) => first.startsWith(prefix))) {
             throw new Error(`${at} matches the core ${what} "${first}". Rules on core paths belong in Arc CMS, not in an app: use a ${what} of your own.`);
         }
+        keepsOutPrivate();
     }
 }
 

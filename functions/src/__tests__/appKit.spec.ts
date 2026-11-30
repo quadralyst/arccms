@@ -283,6 +283,7 @@ describe('the app kit\'s exports', () => {
         'startPayment', 'readPayment', 'endPayment', 'refundPayment', 'settleRefund', 'resolveHeldPayment', 'capturePaymentHooks', 'pretendPayment',
         'askAi', 'captureAiAsks', 'aiUsage', 'aiTestFailure', 'AI_FAILURE_REASONS', 'AI_TIERS',
         'AI_KINDS', 'AI_UNITS', 'aiJob', 'estimateAiCost', 'moveAiFile',
+        'privateFileLink', 'privateFile', 'deletePrivateFolder',
     ];
 
     it('are exactly the documented ones', () => {

@@ -355,6 +355,22 @@ describe('phone and email sign-in fields (item 1: Google and phone sign-in)', ()
         }
     });
 
+    it('keeps the private files record from every browser, admins included: they read it through the server (specs/private-files-spec.md, PF-D8)', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'privateFileActivity', 'e1'), { uid: 'admin-uid', action: 'view', path: 'private/a.pdf' });
+        });
+        // Admins read it through listPrivateFileActivity, which checks the role on the account.
+        for (const db of [admin(), anon(), alice(), editor(), hostAdmin()]) {
+            await assertFails(getDoc(doc(db, 'privateFileActivity', 'e1')));
+            await assertFails(getDocs(query(collection(db, 'privateFileActivity'), limit(10))));
+        }
+        for (const db of [admin(), editor(), alice()]) {
+            await assertFails(setDoc(doc(db, 'privateFileActivity', 'e2'), { uid: 'admin-uid', action: 'view', path: 'private/a.pdf' }));
+            await assertFails(updateDoc(doc(db, 'privateFileActivity', 'e1'), { path: 'private/b.pdf' }));
+            await assertFails(deleteDoc(doc(db, 'privateFileActivity', 'e1')));
+        }
+    });
+
     it('lets admins read AI records and totals, and nobody write them', async () => {
         for (const path of [['AiCalls', 'c1'], ['AiCalls', 'c1', 'content', 'main'], ['AiUsage', '2026-10'], ['AiUsage', '2026-10', 'keys', 'menu-scan__k'], ['AiUsage', '2026-10', 'days', '28__menu-scan__k']]) {
             await assertSucceeds(getDoc(doc(admin(), path.join('/'))));

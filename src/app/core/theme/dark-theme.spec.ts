@@ -92,8 +92,9 @@ describe('dark mode', () => {
                 if (SKIP_PROPS.has(prop) || prop.startsWith('$')) continue;
                 if (prop.startsWith('--') && !/colou?r|bg|background|border|text|muted|surface/.test(prop)) continue;
                 if (/^\s*(hover|focus|active|not|first|last|nth|before|after|checked|disabled|root|host|is|where|has|visited|placeholder|focus-visible|focus-within|empty|invalid|valid|deep)\b/.test(value)) continue;
-                // The app's branded panels (--arc-member-*, --arc-admin-*) look the same in both modes: their fallbacks stay plain.
-                const rest = outsideLightDark(value).replace(/var\(--arc-(member|admin)-[a-z-]+,\s*#[0-9a-f]{3,8}\)/gi, '').replace(/url\([^)]*\)/g, '').replace(/'[^']*'|"[^"]*"/g, '');
+                // The app's branded panels (--arc-member-*, --arc-admin-*) look the same in both modes, and Bootstrap's
+                // variables (--bs-*) turn dark by themselves: their fallbacks stay plain.
+                const rest = outsideLightDark(value).replace(/var\(--(arc-member|arc-admin|bs)-[a-z-]+,\s*(#[0-9a-f]{3,8}|white|black)\)/gi, '').replace(/url\([^)]*\)/g, '').replace(/'[^']*'|"[^"]*"/g, '');
                 for (const c of rest.match(COLOR) ?? []) if (lightNeutral(c, prop)) found.push(`${rel}: ${prop}: ${value.trim()}`);
             }
         }

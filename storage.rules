@@ -79,6 +79,18 @@ service firebase.storage {
       return name in ['users', 'email-logs', 'ai-calls', 'ai-files'];
     }
 
+    // The private folder (docs/features/private-files.html, specs/private-files-spec.md):
+    // `private/...` at the bucket root or under one upload folder (`arccms/private/...`).
+    // Closed to every browser, admins included: no rule below gets, lists, writes or
+    // deletes in it. Admins reach it through the server, by short-lived links (Admin,
+    // Private files), and an app's functions through the app kit (privateFileLink). An
+    // app that must let a browser in opens a path of its own in storage.app.rules.
+    // Every core rule that could match a path in it excludes it, since a request is
+    // allowed when any rule allows it.
+    function isPrivateFolder(name) {
+      return name == 'private';
+    }
+
     // Everything the admin tools write: the media library (mediaImages/...),
     // imported files, and any other path. Staff only: this was "any signed-in
     // user", and sign-up is open, so anyone could upload to the bucket or
@@ -89,33 +101,39 @@ service firebase.storage {
     // walk the bucket for files never linked anywhere. Not public: the per-user
     // folders (`users/{userDocId}/...`), the files of email logs (`email-logs/...`),
     // of AI records (`ai-calls/...`) and the files AI made (`ai-files/...`). A folder
-    // with one of those names in the first two levels is therefore never public.
+    // with one of those names in the first two levels is therefore never public. The
+    // private folder (`private/...`, isPrivateFolder) is closed further: nobody lists,
+    // reads, writes or deletes there from a browser, admins included.
     match /{fileName} {
       allow get: if true;
       allow list: if isEditor();
       allow delete: if isEditor();
       allow create, update: if isEditor() && isStaffFileType();
     }
-    // Listing a folder: admins anywhere, editors outside the folders above, at the
+    // Listing a folder: admins anywhere but the private folder, editors outside the folders above, at the
     // bucket root or under one upload folder (`arccms/users/...` is as closed as
     // `users/...`). A list is checked against the folder plus one name, so listing
     // `mediaImages/` meets `/{first}/{name}`, and `arccms/users/` meets the match below.
     match /{first}/{name} {
-      allow list: if isAdmin() || (isEditor() && !isOwnFolder(first));
+      allow list: if !isPrivateFolder(first) && (isAdmin() || (isEditor() && !isOwnFolder(first)));
     }
     match /{first}/{second}/{rest=**} {
-      allow get: if !isOwnFolder(first) && !isOwnFolder(second);
-      allow list: if isAdmin() || (isEditor() && !isOwnFolder(first) && !isOwnFolder(second));
+      allow get: if !isPrivateFolder(first) && !isPrivateFolder(second)
+        && !isOwnFolder(first) && !isOwnFolder(second);
+      allow list: if !isPrivateFolder(first) && !isPrivateFolder(second)
+        && (isAdmin() || (isEditor() && !isOwnFolder(first) && !isOwnFolder(second)));
       // Library files (mediaFiles) and member photos (avatars) have their own rules
       // below. Without these exclusions a staff write there would pass here whatever
       // its type, since a request is allowed when any rule allows it. Email log and AI
       // record files are the functions' only; a member's folder is the member's and
       // the app's (storage.app.rules).
       allow delete: if isEditor() && !isOwnFolder(first) && !isOwnFolder(second)
+        && !isPrivateFolder(first) && !isPrivateFolder(second)
         && first != 'mediaFiles' && second != 'mediaFiles'
         && first != 'avatars' && second != 'avatars';
       allow create, update: if isEditor() && isStaffFileType()
         && !isOwnFolder(first) && !isOwnFolder(second)
+        && !isPrivateFolder(first) && !isPrivateFolder(second)
         && first != 'mediaFiles' && second != 'mediaFiles'
         && first != 'avatars' && second != 'avatars';
     }
@@ -127,7 +145,7 @@ service firebase.storage {
       allow read: if isAdmin();
     }
     match /{prefix}/email-logs/{logId}/{fileName} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() && !isPrivateFolder(prefix);
     }
 
     // The pictures and documents of an AI call, kept beside its record when the
@@ -137,7 +155,7 @@ service firebase.storage {
       allow read: if isAdmin();
     }
     match /{prefix}/ai-calls/{recordId}/{fileName} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() && !isPrivateFolder(prefix);
     }
 
     // Files AI made (specs/ai-media-spec.md, AM-D9), until the app moves them to its own
@@ -147,7 +165,7 @@ service firebase.storage {
       allow read: if isAdmin();
     }
     match /{prefix}/ai-files/{rest=**} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() && !isPrivateFolder(prefix);
     }
 
     // Library files (docs/features/media.html, Files): documents only, each
@@ -177,10 +195,10 @@ service firebase.storage {
       allow delete: if isEditor();
     }
     match /{prefix}/mediaFiles/{fileName} {
-      allow get: if !isOwnFolder(prefix);
-      allow list: if isEditor() && !isOwnFolder(prefix);
-      allow create, update: if isEditor() && isLibraryFile(fileName);
-      allow delete: if isEditor();
+      allow get: if !isOwnFolder(prefix) && !isPrivateFolder(prefix);
+      allow list: if isEditor() && !isOwnFolder(prefix) && !isPrivateFolder(prefix);
+      allow create, update: if isEditor() && isLibraryFile(fileName) && !isPrivateFolder(prefix);
+      allow delete: if isEditor() && !isPrivateFolder(prefix);
     }
 
     // Per-user folders (docs/app/account-contract.html): the owner and admins may
@@ -190,7 +208,7 @@ service firebase.storage {
       allow read: if ownsUserRecord(userDocId) || isAdmin();
     }
     match /{prefix}/users/{userDocId}/{rest=**} {
-      allow read: if ownsUserRecord(userDocId) || isAdmin();
+      allow read: if !isPrivateFolder(prefix) && (ownsUserRecord(userDocId) || isAdmin());
     }
 
     // Feedback button files (docs/features/feedback.html): the screenshot and the voice
@@ -213,8 +231,8 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
     match /{prefix}/users/{userDocId}/feedback/{feedbackId}/{fileName} {
-      allow create: if ownsUserRecord(userDocId) && isFeedbackUpload(fileName);
-      allow delete: if isAdmin();
+      allow create: if !isPrivateFolder(prefix) && ownsUserRecord(userDocId) && isFeedbackUpload(fileName);
+      allow delete: if isAdmin() && !isPrivateFolder(prefix);
     }
 
     // Member profile photos. A signed-in user may write a photo only in their own

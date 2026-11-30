@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The app kit | Arc CMS docs</title>
   <meta name="description" content="The supported server exports an app's own Cloud Functions use for accounts, claims, sessions, sign-in and email, from one import that stays stable across Arc CMS updates.">
-  <meta name="docs:sources" content="functions/src/app-kit, functions/src/users/claims.ts, functions/src/auth/accounts.ts, functions/src/app-kit/pins.ts, functions/src/email-core/appEmail.ts, functions/src/email-core/emailAttachments.ts, functions/src/email-core/appEmailOutcome.ts">
+  <meta name="docs:sources" content="functions/src/app-kit, functions/src/users/claims.ts, functions/src/auth/accounts.ts, functions/src/app-kit/pins.ts, functions/src/email-core/appEmail.ts, functions/src/email-core/emailAttachments.ts, functions/src/email-core/appEmailOutcome.ts, functions/src/app-kit/privateFiles.ts">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="app/app-kit.html">
@@ -77,9 +77,59 @@
         <tr><td><code>AI_KINDS</code></td><td>What a purpose can make: <code>text</code>, <code>data</code>, <code>image</code>, <code>speech</code>, <code>audio</code>, <code>video</code>.</td><td><a href="ai.html#files">Use AI in your app</a></td></tr>
         <tr><td><code>AI_UNITS</code></td><td>What a model bills by: <code>tokens</code>, <code>pictures</code>, <code>characters</code>, <code>seconds</code>.</td><td><a href="ai.html#costs">Use AI in your app</a></td></tr>
         <tr><td><code>AI_TIERS</code></td><td>The tiers a purpose can ask for: <code>cheap</code>, <code>fast</code>, <code>thorough</code>.</td><td><a href="ai.html#purposes">Use AI in your app</a></td></tr>
+        <tr><td><code>privateFileLink()</code></td><td>A short-lived signed link to a file in the private folder: to read it (view it, or save it under <code>downloadName</code>) or, with <code>action: 'write'</code>, an upload form that fixes the file's name, its <code>contentType</code> and its <code>maxBytes</code>. Takes <code>(path, { action?, expiresInSeconds?, downloadName?, contentType?, maxBytes? })</code>; 15 minutes by default, 1 hour at most.</td><td><a href="#private-files">Private files</a></td></tr>
+        <tr><td><code>privateFile()</code></td><td>A file in the private folder as a Cloud Storage <code>File</code>, for your functions to save, copy, read, move or delete on the server.</td><td><a href="#private-files">Private files</a></td></tr>
+        <tr><td><code>deletePrivateFolder()</code></td><td>Deletes everything under one folder of the private folder, such as one customer's files when their account goes. Never the private folder itself.</td><td><a href="#private-files">Private files</a></td></tr>
 </tbody>
     </table>
     <p>Errors a person can act on are <code>HttpsError</code>s with code <code>invalid-argument</code> or <code>not-found</code>, so a callable can let them through as they are.</p>
+
+    <h2 id="private-files">Private files</h2>
+    <p>Files that must never be public (a customer's documents, recordings, drafts) go in the private folder, <code>private/</code>, under the install's upload folder when it has one. The Storage rules close it to every browser, admins included: nobody can read, list, write or delete there by path. One thing skips the rules: a Firebase download token, the <code>&amp;token=</code> link the Firebase console's Storage page and <code>getDownloadURL()</code> give a file. Never upload private files there or call it on them. Opening a file on Private files removes any token it carries. Your functions reach it with the three exports above, and Arc CMS admins browse it on <a href="../features/private-files.html">Private files</a>. Every path is written from <code>private/</code>; the kit adds the upload folder. A path outside the folder, with a leading <code>/</code>, a <code>\</code>, or an empty, <code>.</code> or <code>..</code> part, is refused, and so is the folder itself. The upload folder must be one plain folder name, such as <code>arccms</code>, and not <code>users</code>, <code>email-logs</code>, <code>ai-calls</code>, <code>ai-files</code> or <code>avatars</code>: the rules close the private folder in the first two levels only, and those five core folders open their next level. With any other upload folder every call throws, naming the setting.</p>
+    <p>A callable of your own checks who may have the file, then hands back a link. This one gives a customer their invoice:</p>
+    <pre><code>import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { privateFileLink } from '../app-kit/index.js';
+
+export const invoiceLink = onCall(async (request) =&gt; {
+    const customer = request.auth?.token.arccms_uid;
+    if (!customer) throw new HttpsError('unauthenticated', 'Sign in first.');
+    const invoice = String(request.data?.invoice ?? '');
+    if (!/^inv-\d+$/.test(invoice)) throw new HttpsError('invalid-argument', 'Which invoice?');
+    // The customer's own folder only: the path is built here, never taken from the request.
+    const path = `private/invoices/${customer}/${invoice}.pdf`;
+    return privateFileLink(path, { downloadName: `Invoice ${invoice}.pdf` });
+});</code></pre>
+    <p>The answer is <code>{ action: 'read', path, url, expiresAt }</code>. The link works for 15 minutes unless you pass <code>expiresInSeconds</code>, and never for more than an hour: a longer time is cut to an hour. With <code>downloadName</code> the browser saves the file under that name (quotes, slashes and other characters a download name cannot carry are removed); without it, the link opens the file, which suits an <code>&lt;img&gt;</code>, <code>&lt;video&gt;</code> or <code>&lt;audio&gt;</code>. Ask for a new link each time one is needed, rather than storing one.</p>
+
+    <h3 id="private-uploads">Uploads</h3>
+    <p>An upload link is a signed form, not a plain signed address: Cloud Storage itself refuses a file with any other name, any other content type, an empty file, or more than <code>maxBytes</code>. Both <code>contentType</code> and <code>maxBytes</code> are required.</p>
+    <pre><code>const form = await privateFileLink(`private/invoices/${customer}/scan-${Date.now()}.pdf`, {
+    action: 'write', contentType: 'application/pdf', maxBytes: 10 * 1024 * 1024,
+});
+// { action: 'write', path, url, fields, contentType, maxBytes, expiresAt }</code></pre>
+    <p>The page posts the fields as they are, then the file last, as <code>file</code>:</p>
+    <pre><code>const body = new FormData();
+for (const [name, value] of Object.entries(form.fields)) body.append(name, value);
+body.append('file', picked);
+const response = await fetch(form.url, { method: 'POST', body });
+if (!response.ok) throw new Error('The upload was refused.');</code></pre>
+    <p>A browser can post only when the bucket's CORS setting allows your site's address. Set it once with <code>gcloud storage buckets update gs://BUCKET --cors-file=cors.json</code>, allowing <code>POST</code> from your site's origins. An upload form handles a large file in one request; a dropped connection means starting that file again.</p>
+
+    <h3 id="private-on-the-server">On the server</h3>
+    <pre><code>import { deletePrivateFolder, privateFile } from '../app-kit/index.js';
+
+await privateFile(`private/invoices/${customer}/inv-42.pdf`).save(pdfBytes, { contentType: 'application/pdf' });
+const [bytes] = await privateFile(`private/invoices/${customer}/inv-42.pdf`).download();
+// The customer's account went: their invoices go with it.
+await deletePrivateFolder(`private/invoices/${customer}`);</code></pre>
+    <p><code>deletePrivateFolder('private/invoices/c1')</code> deletes only what is under <code>private/invoices/c1/</code>, never <code>private/invoices/c10/</code>.</p>
+
+    <h3 id="private-files-setup">Setup: signing links</h3>
+    <p>A link is signed by the functions' own service account through the IAM Service Account Credentials API, as a phone sign-in's token is. It needs the Service Account Token Creator role on that account and the API turned on: see <a href="../operations/deploy.html#signing">Signing links and sign-in tokens</a>. When either is missing, <code>privateFileLink()</code> throws an error with <code>code: 'private-files/signing-setup'</code>, <code>problem</code> (<code>token-creator-missing</code> or <code>api-disabled</code>) and <code>fix</code> (<code>{ command, consoleUrl, serviceAccount, project }</code>), and its message names the fix. Decide what your own people see; give the fix to whoever runs the project.</p>
+    <p>To let a browser in to a path of the private folder after all, write a rule of your own in <code class="new">storage.app.rules</code> (<a href="rules-and-indexes.html">Rules and indexes</a>). Core's rules never open it.</p>
+
+    <h3 id="private-files-locally">On the local emulator</h3>
+    <p>The emulators cannot sign. When the functions run on the Functions emulator with the Storage emulator beside them (<code>FUNCTIONS_EMULATOR</code> is <code>true</code> and <code>FIREBASE_STORAGE_EMULATOR_HOST</code> is set), <code>privateFileLink()</code> gives plain emulator links instead: a read link to the Storage emulator's Cloud Storage address, which no rules guard, and the same upload form, unsigned. The emulator checks neither the type nor the size of an upload and ignores the expiry, and it may serve a PDF as a download rather than open it in a frame. A deployed function never has both variables, and signs every link.</p>
   </main>
   <script src="../assets/nav.js"></script>
   <script src="../assets/search-index.js"></script>

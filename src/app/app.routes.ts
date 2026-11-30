@@ -101,6 +101,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/admin/(media)/media.page').then((m) => m.default),
       },
+      // Private files: the private Storage folder, for admins only, through the server
+      // (docs/features/private-files.html).
+      {
+        path: 'private-files',
+        title: 'Private files',
+        canActivate: [roleGuard],
+        data: { titleKey: 'admin.nav.private_files', allowedRoles: ['admin'] },
+        loadComponent: () =>
+          import('./pages/admin/(private-files)/private-files.page').then((m) => m.default),
+      },
       // Admin Profile Route
       {
         path: 'profile',
