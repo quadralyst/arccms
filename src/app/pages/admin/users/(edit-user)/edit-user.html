@@ -13,6 +13,9 @@
         </button>
     </div>
 
+    @if (notFound()) {
+    <div class="alert alert-warning m-3" role="status">{{ 'admin.users.errors.not_found' | transloco }}</div>
+    } @else {
     <form [formGroup]="editForm" (ngSubmit)="onSubmit()" class="centered-form rounded">
         <div class="row mb-4">
             <div class="col-12">
@@ -178,6 +181,7 @@
             <button type="submit" class="btn btn-primary btn-sm ms-2" [disabled]="saving()">{{ 'admin.users.form.save_edit' | transloco }}</button>
         </div>
     </form>
+    }
 
     <div class="copyright">
         &copy; {{globalService.showCurrentYear()}} {{ siteName() }}

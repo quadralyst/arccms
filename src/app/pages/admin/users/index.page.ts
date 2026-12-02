@@ -8,7 +8,7 @@
 import { RouteMeta } from '@analogjs/router';
 import { CommonModule, DatePipe } from '@angular/common';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, OnDestroy, signal, ViewChild, TemplateRef } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, computed, effect, inject, OnDestroy, signal, ViewChild, TemplateRef } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -29,8 +29,8 @@ import { followLandedPage } from '../../../../shared/services/generic-store.serv
 import { ToastService } from '../../../../shared/services/toast.service';
 
 import AddUserComponent from './(add-user)/add.page';
-import EditUserComponent from './(edit-user)/edit.[userId].page';
-import ViewUserComponent from './(view-user)/view.[userId].page';
+import EditUserComponent from './(edit-user)/edit-user.component';
+import ViewUserComponent from './(view-user)/view-user.component';
 import { ACCOUNT_KINDS, AccountKind, accountKindConditions, IUser, isAppAccount, matchesUserSearch, MAX_SEARCHED_USERS, roleLabel, signInOffByApp, userActionError } from './user.model';
 import { UserService } from './user.service';
 import { injectT } from '../../../core/i18n/inject-t';
@@ -74,7 +74,7 @@ export const routeMeta: RouteMeta = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { ngSkipHydration: 'true' },
 })
-export default class UsersComponent implements OnDestroy {
+export default class UsersComponent implements AfterViewInit, OnDestroy {
     @ViewChild('drawer') drawer!: MatDrawer;
 
     userStore = inject(UserStore);
@@ -193,9 +193,33 @@ export default class UsersComponent implements OnDestroy {
         if (params['pageSize']) this.pageSize.set(+params['pageSize']);
         if (params['sortField']) this.sortField.set(params['sortField']);
         if (params['sortOrder']) this.sortOrder.set(params['sortOrder']);
+        // A link can open the list already searched: /admin/users?q=ann.
+        if (typeof params['q'] === 'string' && params['q'].trim()) this.searchTerm.set(params['q'].trim());
 
         this.initColumns();
         this.fetchData();
+    }
+
+    /**
+     * A link can open one person's Edit or View in the side panel: /admin/users?edit=<id>
+     * or ?view=<id> (/admin/users/edit/<id> and /view/<id> lead here). The panel is
+     * there once the view is.
+     */
+    ngAfterViewInit(): void {
+        const params = this.route.snapshot.queryParams;
+        if (typeof params['edit'] === 'string' && params['edit']) this.openEdit(params['edit']);
+        else if (typeof params['view'] === 'string' && params['view']) this.openView(params['view']);
+    }
+
+    /** Changes the list's address in place, so Back leaves the list rather than undoing a keystroke. */
+    private setAddress(queryParams: Record<string, string | null>): void {
+        this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+    }
+
+    /** The panel closed, however it was closed: a reload must not open it again. */
+    panelClosed(): void {
+        const params = this.route.snapshot.queryParams;
+        if (params['edit'] || params['view']) this.setAddress({ edit: null, view: null });
     }
 
     /**
@@ -256,6 +280,9 @@ export default class UsersComponent implements OnDestroy {
         const wasSearching = this.searching();
         this.searchTerm.set(typed);
         this.searchPage.set(0);
+        // The address keeps the search, so Back from another page finds it again.
+        const q = typed.trim() || null;
+        if ((this.route.snapshot.queryParams['q'] ?? null) !== q) this.setAddress({ q });
         if (this.searching()) this.openSearchRead();
         else if (wasSearching) {
             this.closeSearchRead();
@@ -332,6 +359,7 @@ export default class UsersComponent implements OnDestroy {
         this.drawer?.close();
         this.currentAction.set('');
         this.currentId.set('');
+        this.panelClosed();
         this.fetchData();
     }
 
@@ -428,6 +456,7 @@ export default class UsersComponent implements OnDestroy {
             this.searchTerm.set('');
             this.searchPage.set(0);
             this.closeSearchRead();
+            if (this.route.snapshot.queryParams['q']) this.setAddress({ q: null });
         }
         this.showDetached.set(false);
         this.accountKind.set('all');

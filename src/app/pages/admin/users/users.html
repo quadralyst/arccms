@@ -1,5 +1,5 @@
 <mat-drawer-container class="example-container" hasBackdrop="true">
-    <mat-drawer #drawer mode="over" position="end" class="drawer" style="width: 500px;">
+    <mat-drawer #drawer mode="over" position="end" class="drawer" style="width: 500px;" (closed)="panelClosed()">
         @if(currentAction() === 'add') {
         <arc-add-user [role]="role" [action]="currentAction()" (close)="closeDrawer()"></arc-add-user>
         } @else if(currentId()) {

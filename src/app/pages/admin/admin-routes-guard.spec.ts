@@ -28,8 +28,6 @@ import { routeMeta as contentsAddMeta } from './contents/[slug]/add.page';
 import { routeMeta as contentsEditMeta } from './contents/[slug]/edit.[contentId].page';
 import { routeMeta as usersIndexMeta } from './users/index.page';
 import { routeMeta as usersAddMeta } from './users/(add-user)/add.page';
-import { routeMeta as usersEditMeta } from './users/(edit-user)/edit.[userId].page';
-import { routeMeta as usersViewMeta } from './users/(view-user)/view.[userId].page';
 import { routeMeta as usersRoleMeta } from './users/[role]/index.page';
 import { routeMeta as contentTypeAddMeta } from './contents/content-types/(add-content-type)/add.page';
 import { routeMeta as contentTypeEditMeta } from './contents/content-types/(edit-content-type)/edit.[contentTypeId].page';
@@ -150,14 +148,6 @@ describe('Admin Routes Guard Verification', () => {
             expect(hasAdminGuard(usersAddMeta)).toBe(true);
         });
 
-        it('should have roleGuard on edit user page', () => {
-            expect(hasAdminGuard(usersEditMeta)).toBe(true);
-        });
-
-        it('should have roleGuard on view user page', () => {
-            expect(hasAdminGuard(usersViewMeta)).toBe(true);
-        });
-
         it('should have roleGuard on users by role page', () => {
             expect(hasAdminGuard(usersRoleMeta)).toBe(true);
         });
@@ -184,8 +174,6 @@ describe('Admin Routes Guard Verification', () => {
                 contentsEditMeta,
                 usersIndexMeta,
                 usersAddMeta,
-                usersEditMeta,
-                usersViewMeta,
                 usersRoleMeta,
                 contentTypeAddMeta,
                 contentTypeEditMeta,
@@ -217,8 +205,6 @@ describe('Admin Routes Guard Verification', () => {
                 contentsEditMeta,
                 usersIndexMeta,
                 usersAddMeta,
-                usersEditMeta,
-                usersViewMeta,
                 usersRoleMeta,
                 contentTypeAddMeta,
                 contentTypeEditMeta,

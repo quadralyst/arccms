@@ -24,6 +24,12 @@ export interface GenericState<T extends IBaseModel> {
     isLoading: boolean;
     isSuccess: boolean;
     error: string;
+    /**
+     * The id getById last found no item for, until it is asked for another. Kept apart from
+     * `error`, which the list's own reads clear: a panel opened from a link to someone
+     * deleted says so (docs/features/users-and-roles.html#links).
+     */
+    missingId: string;
     query: string;
     sortField: string;
     order: 'asc' | 'desc';
@@ -48,6 +54,7 @@ export function getDefaultInitialState<T extends IBaseModel>(): GenericState<T> 
         isLoading: false,
         isSuccess: false,
         error: '',
+        missingId: '',
         query: '',
         sortField: '',
         order: 'desc',
@@ -266,6 +273,7 @@ export function createGenericStore<T extends IBaseModel>(
             getById(itemId: string, collectionSuffix?: string) {
                 // Tell Angular SSR to wait for this item before rendering HTML.
                 const taskCleanup = pendingTasks.add();
+                if (store.missingId()) patchState(store, { missingId: '' });
 
                 service
                     .getById(itemId, collectionSuffix)
@@ -274,7 +282,7 @@ export function createGenericStore<T extends IBaseModel>(
                             if (item) {
                                 patchState(store, { currentItem: item, isSuccess: true, error: '' });
                             } else {
-                                patchState(store, { isSuccess: true, error: 'Item not found' });
+                                patchState(store, { isSuccess: true, error: 'Item not found', missingId: itemId });
                             }
                         }),
                         catchError((error) => {

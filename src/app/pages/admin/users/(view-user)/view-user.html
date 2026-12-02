@@ -107,6 +107,8 @@
         </div>
         }
     </div>
+    } @else if (notFound()) {
+    <div class="alert alert-warning" role="status">{{ 'admin.users.errors.not_found' | transloco }}</div>
     } @else {
     <div class="alert alert-info" role="status">{{ 'admin.users.view.loading' | transloco }}</div>
     }

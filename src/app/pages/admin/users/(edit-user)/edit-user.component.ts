@@ -4,12 +4,13 @@
  * Form component for editing existing users: name and email in the record; the
  * password, the role and the phone number through admin callables, which check
  * what the record alone cannot (adminSetPassword, adminSetUserRole, adminSetPhone).
+ * It is a part of the Users list's side panel, not a page: a link opens it with
+ * /admin/users?edit=<id> (docs/features/users-and-roles.html).
  */
 
 import { viewChild } from '@angular/core';
 import { SIGN_IN_USERNAMES } from '../../../../core/sign-in/sign-in-strength';
 import { UsernameInputComponent } from '../../../../../shared/components/username-input/username-input.component';
-import { RouteMeta } from '@analogjs/router';
 import { SiteBrandService } from '../../../../core/brand/site-brand';
 import { ChangeDetectionStrategy, Component, effect, EventEmitter, inject, Input, input, Output, signal, untracked } from '@angular/core';
 import { Functions } from '@angular/fire/functions';
@@ -22,7 +23,6 @@ import type { TranslationKey } from '../../../../core/i18n/translation-keys';
 import { UserService } from '../user.service';
 import { UserStore } from '../user.store';
 import { AuthState } from '../../../(auth)/auth.store';
-import { roleGuard } from '../../../../guards/role.guard';
 import { arcCallable } from '../../../../core/config/arc-functions';
 import { isLockedAppAccount } from '../../../../core/app-accounts/app-account-lock';
 import { newPasswordValidator, passwordProblemOf, sameAsValidator } from '../../../../../shared/utils/password-validator';
@@ -30,12 +30,6 @@ import { minPasswordLength } from '../../../../../shared/utils/password-rule';
 import { SIGN_IN_STRENGTH } from '../../../../core/sign-in/sign-in-strength';
 import { UserSettingService } from '../../(settings)/user-setting/user-setting.service';
 import { AVAILABLE_ROLES, emailPinOn } from '../../(settings)/user-setting/user-setting.model';
-
-export const routeMeta: RouteMeta = {
-    title: 'Edit user',
-    canActivate: [roleGuard],
-    data: { allowedRoles: ['admin'] },
-};
 
 @Component({
     selector: 'arc-edit-user',
@@ -139,6 +133,11 @@ export default class EditUserComponent extends BaseComponent {
         const item = this.userStore.currentItem();
         if (item && item.id === this.id) untracked(() => this.updateFormData(item));
     });
+
+    /** No record has this id, as from a link to someone deleted: the form is not shown. */
+    notFound(): boolean {
+        return !!this.id && this.userStore.missingId() === this.id;
+    }
 
     // private variable for id
     #id = '';

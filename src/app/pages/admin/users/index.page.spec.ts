@@ -599,6 +599,89 @@ describe('UsersComponent', () => {
         });
     });
 
+    describe('a link to one person or a search (docs/features/users-and-roles.html)', () => {
+        const people = [{ id: 'u1', name: 'Ann Rao', email: 'ann@example.com' }, { id: 'u2', name: 'Ben', email: 'ben@example.com' }];
+        let live: Subject<any>;
+        const opened = (queryParams: Record<string, string>) => {
+            mockActivatedRoute.snapshot.queryParams = queryParams;
+            component.drawer = { open: vi.fn(), close: vi.fn() } as any;
+            component.ngOnInit();
+            component.ngAfterViewInit();
+        };
+
+        beforeEach(() => {
+            live = new Subject();
+            mockUserService.getAll.mockReset();
+            mockUserService.getAll.mockReturnValue(live);
+            mockRouter.navigate.mockClear();
+        });
+        afterEach(() => {
+            mockActivatedRoute.snapshot.queryParams = {};
+        });
+
+        it('opens Edit for the person in ?edit=, in the side panel, so Save and Close lead back to the list', () => {
+            opened({ edit: 'u1' });
+            expect(component.currentAction()).toBe('edit');
+            expect(component.currentId()).toBe('u1');
+            expect(component.drawer.open).toHaveBeenCalled();
+        });
+
+        it('opens View for the person in ?view=', () => {
+            opened({ view: 'u2' });
+            expect(component.currentAction()).toBe('view');
+            expect(component.currentId()).toBe('u2');
+            expect(component.drawer.open).toHaveBeenCalled();
+        });
+
+        it('opens no panel for a plain list', () => {
+            opened({});
+            expect(component.currentAction()).toBe('');
+            expect(component.drawer.open).not.toHaveBeenCalled();
+        });
+
+        it('takes the person out of the address when the panel closes, so a reload does not open it again', () => {
+            opened({ edit: 'u1' });
+            component.closeDrawer();
+            expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+                queryParams: { edit: null, view: null }, queryParamsHandling: 'merge', replaceUrl: true,
+            }));
+        });
+
+        it('leaves the address alone when a panel opened by a click closes', () => {
+            opened({});
+            component.openView('u2');
+            component.closeDrawer();
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+        });
+
+        it('opens with the search in ?q= typed in, and shows its matches', () => {
+            opened({ q: ' ann ' });
+            expect(component.searchTerm()).toBe('ann');
+            expect(mockUserService.getAll).toHaveBeenCalledTimes(1);
+            live.next({ collectionData: people, totalCount: 2, firstVisible: null, lastVisible: null });
+            expect(component.rows().map((user: any) => user.id)).toEqual(['u1']);
+            expect(mockRouter.navigate).not.toHaveBeenCalled();
+        });
+
+        it('keeps the search in the address as it is typed, and drops it when cleared', () => {
+            opened({});
+            component.onSearch('an');
+            expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: 'an' }, replaceUrl: true }));
+            mockActivatedRoute.snapshot.queryParams = { q: 'an' };
+            component.onSearch('an ');
+            expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
+            component.onSearch('');
+            expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null } }));
+        });
+
+        it('drops the search from the address with Clear filters', () => {
+            opened({ q: 'ann' });
+            component.clearAllFilters();
+            expect(component.searchTerm()).toBe('');
+            expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { q: null } }));
+        });
+    });
+
     describe('pages (no reload can reach the middle of a list)', () => {
         it('opens on the first page whatever the address says, keeping its size and order', () => {
             mockActivatedRoute.snapshot.queryParams = { page: '3', pageSize: '25', sortField: 'name', sortOrder: 'asc' };

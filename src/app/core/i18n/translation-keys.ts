@@ -3613,14 +3613,12 @@ export type TranslationKey =
     | 'admin.titles.edit_list_page'
     | 'admin.titles.edit_on_page'
     | 'admin.titles.edit_static_page'
-    | 'admin.titles.edit_user'
     | 'admin.titles.entries'
     | 'admin.titles.list'
     | 'admin.titles.new_content_type'
     | 'admin.titles.new_entry'
     | 'admin.titles.new_user'
     | 'admin.titles.preview'
-    | 'admin.titles.view_user'
     | 'admin.transactions.col_amount'
     | 'admin.transactions.col_customer'
     | 'admin.transactions.col_date'
@@ -8299,14 +8297,12 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.titles.edit_list_page',
     'admin.titles.edit_on_page',
     'admin.titles.edit_static_page',
-    'admin.titles.edit_user',
     'admin.titles.entries',
     'admin.titles.list',
     'admin.titles.new_content_type',
     'admin.titles.new_entry',
     'admin.titles.new_user',
     'admin.titles.preview',
-    'admin.titles.view_user',
     'admin.transactions.col_amount',
     'admin.transactions.col_customer',
     'admin.transactions.col_date',

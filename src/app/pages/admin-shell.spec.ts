@@ -76,7 +76,7 @@ async function start(list: Routes, providers: unknown[] = []) {
 }
 
 const PAGES = [
-    '/admin/dashboard', '/admin/media', '/admin/users', '/admin/users/add', '/admin/users/edit/u1', '/admin/contacts',
+    '/admin/dashboard', '/admin/media', '/admin/users', '/admin/users/add', '/admin/users?edit=u1', '/admin/contacts',
     '/admin/lists', '/admin/lists/waitlist-f1', '/admin/contact-tags', '/admin/contact-fields', '/admin/app-users',
     '/admin/email/brand-kit', '/admin/email/composer', '/admin/email/broadcasts', '/admin/email-logs', '/admin/sms-logs',
     '/admin/feedback', '/admin/messages', '/admin/products', '/admin/transactions', '/admin/data/export-data',
@@ -103,7 +103,7 @@ describe('the admin routes', () => {
         expect(shellsDestroyed).toBe(0);
     });
 
-    it('keeps the redirects inside the admin: /admin, /admin/contents, and the settings and data pages', async () => {
+    it('keeps the redirects inside the admin: /admin, /admin/contents, the settings and data pages, and a person\'s Edit or View', async () => {
         const router = await start(table());
         for (const [from, to] of [
             ['/admin', '/admin/dashboard'],
@@ -111,6 +111,9 @@ describe('the admin routes', () => {
             ['/admin/settings', '/admin/settings/about'],
             ['/admin/data', '/admin/data/export-data'],
             ['/admin/email', '/admin/email/brand-kit'],
+            // One person's Edit or View opens in the Users list's side panel.
+            ['/admin/users/edit/u1', '/admin/users?edit=u1'],
+            ['/admin/users/view/u%2F2', '/admin/users?view=u%2F2'],
         ]) {
             await router.navigateByUrl(from);
             expect(router.url, from).toBe(to);

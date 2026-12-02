@@ -9,7 +9,7 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 
-import ViewUserComponent from './view.[userId].page';
+import ViewUserComponent from './view-user.component';
 import { UserStore } from '../user.store';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { GlobalService } from '../../../../../shared/services/global.service';
@@ -33,6 +33,7 @@ describe('ViewUserComponent', () => {
     const mockUserStore = {
         items: signal([mockUser]),
         currentItem: signal<Record<string, unknown>>(mockUser),
+        missingId: signal(''),
         getById: vi.fn(),
     };
 
@@ -69,6 +70,9 @@ describe('ViewUserComponent', () => {
 
         fixture = TestBed.createComponent(ViewUserComponent);
         component = fixture.componentInstance;
+        mockUserStore.currentItem.set(mockUser);
+        mockUserStore.missingId.set('');
+        component.id = 'user-1';
         fixture.detectChanges();
     });
 
@@ -190,6 +194,26 @@ describe('ViewUserComponent', () => {
             mockUserStore.currentItem.set({ ...mockUser, email: 'a@b.co' });
             fixture.detectChanges();
             expect((fixture.nativeElement as HTMLElement).querySelector('a[href="mailto:a@b.co"]')).not.toBeNull();
+        });
+    });
+
+    describe('opened from a link (docs/features/users-and-roles.html#links)', () => {
+        it("never shows another person's record that the store still holds while this one loads", () => {
+            fixture.componentRef.setInput('id', 'user-2');
+            fixture.detectChanges();
+            const text = (fixture.nativeElement as HTMLElement).textContent!;
+            expect(component.currentItem).toBeNull();
+            expect(text).not.toContain('Test User');
+            expect(text).toContain('Loading');
+        });
+
+        it('says the person no longer exists when no record has the id', () => {
+            fixture.componentRef.setInput('id', 'gone');
+            mockUserStore.missingId.set('gone');
+            fixture.detectChanges();
+            const text = (fixture.nativeElement as HTMLElement).textContent!;
+            expect(text).toContain('That user no longer exists.');
+            expect(text).not.toContain('Test User');
         });
     });
 });

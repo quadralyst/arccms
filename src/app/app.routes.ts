@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes, UrlTree } from '@angular/router';
 import { roleGuard } from './guards/role.guard';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 import { languageRedirect, languageRouteGuard } from './guards/language.guard';
@@ -8,6 +9,11 @@ import { CUSTOM_ADMIN_ROUTES } from '../custom/admin-routes';
 import { CUSTOM_ROUTES } from '../custom/routes';
 import { CUSTOM_USER_DASHBOARD } from '../custom/user-dashboard';
 import { FEATURE_OFF_ROUTE, whenOn } from './core/features/feature-routes';
+
+/** The Users list with one person's Edit or View open in its side panel. */
+function usersPanelUrl(panel: 'edit' | 'view', userId: string): UrlTree {
+  return inject(Router).createUrlTree(['/admin/users'], { queryParams: { [panel]: userId } });
+}
 
 export const routes: Routes = [
   // A feature this app turned off (src/custom/features.ts) answers every one of
@@ -664,20 +670,10 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./pages/admin/users/(add-user)/add.page').then((m) => m.default),
           },
-          {
-            path: 'edit/:userId',
-            title: 'Edit user',
-            data: { titleKey: 'admin.titles.edit_user' },
-            loadComponent: () =>
-              import('./pages/admin/users/(edit-user)/edit.[userId].page').then((m) => m.default),
-          },
-          {
-            path: 'view/:userId',
-            title: 'User',
-            data: { titleKey: 'admin.titles.view_user' },
-            loadComponent: () =>
-              import('./pages/admin/users/(view-user)/view.[userId].page').then((m) => m.default),
-          },
+          // One person's Edit or View opens in the list's side panel, where Save and Close
+          // lead back to the list: the old addresses still work (docs/features/users-and-roles.html).
+          { path: 'edit/:userId', redirectTo: ({ params }) => usersPanelUrl('edit', params['userId']) },
+          { path: 'view/:userId', redirectTo: ({ params }) => usersPanelUrl('view', params['userId']) },
           {
             path: ':role',
             loadComponent: () =>

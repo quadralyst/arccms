@@ -32,6 +32,7 @@ describe('Generic Store Service', () => {
                 isLoading: false,
                 isSuccess: false,
                 error: '',
+                missingId: '',
                 query: '',
                 sortField: '',
                 order: 'desc',
@@ -51,6 +52,7 @@ describe('Generic Store Service', () => {
             expect(state).toHaveProperty('isLoading');
             expect(state).toHaveProperty('isSuccess');
             expect(state).toHaveProperty('error');
+            expect(state).toHaveProperty('missingId');
             expect(state).toHaveProperty('query');
             expect(state).toHaveProperty('sortField');
             expect(state).toHaveProperty('order');
@@ -251,6 +253,20 @@ describe('Generic Store Service', () => {
                 const before = store.currentItem();
                 await new Promise<void>((resolve) => store.update('id-1', { name: 'Saved' }).subscribe(() => resolve()));
                 expect(store.currentItem()).toBe(before);
+            });
+
+            it('keeps the id it found no item for, apart from the list\'s error, until another is asked for', () => {
+                // A panel opened from a link to someone deleted says so (docs/features/users-and-roles.html#links).
+                fakeService.getById.mockReturnValue(of(null));
+                store.getById('gone');
+                expect(store.missingId()).toBe('gone');
+                const pending = new Subject<TestModel | null>();
+                fakeService.getById.mockReturnValue(pending);
+                store.getById('id-2');
+                expect(store.missingId()).toBe('');
+                pending.next({ id: 'id-2', name: 'Two', value: 2 } as TestModel);
+                expect(store.currentItem().id).toBe('id-2');
+                expect(store.missingId()).toBe('');
             });
         });
 

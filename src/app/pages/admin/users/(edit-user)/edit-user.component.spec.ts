@@ -26,7 +26,7 @@ vi.mock('@angular/fire/functions', () => ({
     }),
 }));
 
-import EditUserComponent from './edit.[userId].page';
+import EditUserComponent from './edit-user.component';
 import { UserSettingService } from '../../(settings)/user-setting/user-setting.service';
 
 /** Settings, User Settings as this page reads it: passwords for email accounts unless a test says PIN. */
@@ -67,6 +67,7 @@ describe('EditUserComponent', () => {
     const mockUserStore = {
         items: signal([mockUser]),
         currentItem: signal(mockUser),
+        missingId: signal(''),
         getById: vi.fn(),
         update: vi.fn().mockReturnValue(of({})),
     };
@@ -127,6 +128,16 @@ describe('EditUserComponent', () => {
     describe('Initialization', () => {
         it('should create the component', () => {
             expect(component).toBeTruthy();
+        });
+
+        it('says the person no longer exists, with no form, when no record has the id (docs/features/users-and-roles.html#links)', () => {
+            fixture.componentRef.setInput('id', 'gone');
+            mockUserStore.missingId.set('gone');
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+            expect(el.textContent).toContain('That user no longer exists.');
+            expect(el.querySelector('form')).toBeNull();
+            mockUserStore.missingId.set('');
         });
 
         it('should not show password field initially', () => {

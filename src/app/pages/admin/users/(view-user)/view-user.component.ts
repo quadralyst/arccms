@@ -1,11 +1,11 @@
 /**
  * View User Component
- * 
- * Component for displaying user details in read-only mode.
+ *
+ * A person's details, read-only, in the Users list's side panel. It is a part of the
+ * list, not a page: a link opens it with /admin/users?view=<id> (docs/features/users-and-roles.html).
  */
 
 import { SIGN_IN_USERNAMES } from '../../../../core/sign-in/sign-in-strength';
-import { RouteMeta } from '@analogjs/router';
 import { SiteBrandService } from '../../../../core/brand/site-brand';
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, input, Output } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -15,7 +15,6 @@ import { BaseComponent } from '../../../../../shared/components/base/base.compon
 import { UserStore } from '../user.store';
 import { IUser, roleLabel, signInOffByApp } from '../user.model';
 import type { TranslationKey } from '../../../../core/i18n/translation-keys';
-import { roleGuard } from '../../../../guards/role.guard';
 
 /** The statuses a user record can have (UserStatus, Detached, and Off from setAppSignIn), by their stored value in lower case. */
 const VIEW_STATUSES: Record<string, TranslationKey> = {
@@ -25,12 +24,6 @@ const VIEW_STATUSES: Record<string, TranslationKey> = {
     disabled: 'admin.users.status_blocked',
     detached: 'admin.users.status_detached',
     off: 'admin.users.status_sign_in_off',
-};
-
-export const routeMeta: RouteMeta = {
-    title: 'User details',
-    canActivate: [roleGuard],
-    data: { allowedRoles: ['admin'] },
 };
 
 @Component({
@@ -71,9 +64,15 @@ export default class ViewUserComponent extends BaseComponent {
         }
     }
 
-    // Get the current item from store
+    /** This person's record: never another's that the store still holds while this one loads. */
     get currentItem(): IUser | null {
-        return this.userStore.currentItem() || null;
+        const item = this.userStore.currentItem();
+        return item && item.id === this.id ? item : null;
+    }
+
+    /** No record has this id, as from a link to someone deleted. */
+    notFound(): boolean {
+        return !this.currentItem && !!this.id && this.userStore.missingId() === this.id;
     }
 
     readonly roleName = (role: string) => roleLabel(role, (key) => this.t(key));
