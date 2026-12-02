@@ -10,7 +10,7 @@ import { EVENTS, eventKeyFor, paymentIdFor, PAYMENTS, readAccount, readAccountKe
 import type { PaymentFailure } from './types.js';
 import type { WebhookAnswer } from './webhook.js';
 
-export type PretendOutcome = 'paid' | 'failed' | 'cancelled' | 'waiting' | 'waiting-approval' | 'authorized' | 'charged-back' | 'wrong-amount' | 'wrong-currency' | 'wrong-reference';
+export type PretendOutcome = 'paid' | 'capture-queued' | 'capture-refused' | 'failed' | 'cancelled' | 'waiting' | 'waiting-approval' | 'authorized' | 'charged-back' | 'wrong-amount' | 'wrong-currency' | 'wrong-reference';
 
 export interface PretendInput {
     accountId: string;

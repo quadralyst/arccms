@@ -141,7 +141,7 @@ export const payrexx: PaymentConnector = {
         pageLife: { settable: true, maxMinutes: MAX_LIFE, defaultMinutes: DEFAULT_LIFE },
         canRefund: true,
         canRefundPart: true,
-        proven: false,
+        provenModes: [],
         maxReferenceLength: 200,
     },
 

@@ -20,7 +20,7 @@
     <p>Off unless an app turns it on, with <code>on: ['merchant-payments']</code> in <code>src/custom/features.ts</code> (<a href="../app/choose-features.html">Choose your app's features</a>). While off, its four functions are not deployed and its helpers answer <code>off</code>.</p>
 
     <h2>Set it up</h2>
-    <p>Deploy the functions and the rules, and fill in <code>functions/src/custom/payments.ts</code>. A merchant connects with their provider's keys through the app's own screen, and adds the webhook address in the provider's admin. Worldline Connect and Payrexx cannot be picked until each has been proven on the provider's own account: see <a href="../app/merchant-payments.html#proof">Prove a connector</a>.</p>
+    <p>Deploy the functions and the rules, and fill in <code>functions/src/custom/payments.ts</code>. A merchant connects with their provider's keys through the app's own screen, and adds the webhook address in the provider's admin. A provider can be picked only in a mode it has been proven in on the provider's own account: Worldline Connect in test mode today, Payrexx not yet. See <a href="../app/merchant-payments.html#proof">Prove a connector</a>.</p>
 
     <h2>Use it</h2>
     <p>From an app's own functions: <code>startPayment()</code> gives the page to send the buyer to, the result reaches the app's <code>onResult</code>, and <code>readPayment()</code>, <code>endPayment()</code> and <code>refundPayment()</code> do the rest. The whole of it is in <a href="../app/merchant-payments.html">Take payments on a merchant's account</a>.</p>

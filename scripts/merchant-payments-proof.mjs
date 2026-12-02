@@ -12,7 +12,7 @@
  * the merchant-payments feature on, and deploy them for the events to arrive: this runs the
  * real code against the real project's database, so nothing here is a stand-in.
  *
- * It reports what it saw, marked against what the rules ask. It never sets `proven`.
+ * It reports what it saw, marked against what the rules ask. It never sets `provenModes`.
  */
 import readline from 'node:readline';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -79,7 +79,7 @@ function watchRecord({ peek, paymentId, log, wait, now, tries = LONG_WAIT_TRIES 
 function describeView(view) {
     if (!view) return 'nothing to read';
     if (view.ok === false) return `not read: ${view.reason}`;
-    return [view.status, view.providerStatus ? `the provider says ${view.providerStatus}` : '', view.method ?? '', view.late ? 'late' : '', view.heldReasons?.length ? `held for ${view.heldReasons.join(', ')}` : ''].filter(Boolean).join(', ');
+    return [view.status, view.settling ? 'the provider still moving the money' : '', view.providerStatus ? `the provider says ${view.providerStatus}` : '', view.method ?? '', view.late ? 'late' : '', view.heldReasons?.length ? `held for ${view.heldReasons.join(', ')}` : ''].filter(Boolean).join(', ');
 }
 
 /** The steps of a run, with what they share. */
@@ -237,7 +237,10 @@ function steps(run) {
                 rowsStartWith: 'sweep',
                 label: 'Pay with the webhook removed, so only the sweep can find it',
                 async run() {
-                    if (connector.webhookByHand) await ask("Remove the webhook address in the provider's own admin, then press Enter. ");
+                    if (connector.webhookByHand) {
+                        log('Remove only this account\'s webhook address. The provider may send every event to every address it has, and an address of another account or system never leads to this one, so the others can stay.');
+                        await ask("Remove the webhook address in the provider's own admin, then press Enter. ");
+                    }
                     const { reference, started } = await openPage('sweep', await askAmount());
                     if (!started.ok) return note('sweep', notStarted(started), false);
                     showPage(started);
@@ -258,7 +261,7 @@ function printSummary({ rows, checks, log }) {
     for (const row of rows) log(`  ${row.expected === true ? 'as the rules ask' : row.expected === false ? 'NOT AS THE RULES ASK' : 'for you to judge'}. ${row.check}: ${row.saw}`);
     const missing = checks.filter((check) => !rows.some((row) => row.check.startsWith(check.rowsStartWith)));
     if (missing.length) log(`\nNot tried in this run: ${missing.map((check) => check.short).join(', ')}.`);
-    log("\nBy hand, as no call does it: a part capture in the provider's own admin, which must read as held. Each way of paying needs its own pay row. This command never sets `proven`; you do, in the connector.");
+    log("\nBy hand, as no call does it: a part capture in the provider's own admin, which must read as held. Each way of paying needs its own pay row. This command never sets `provenModes`; you do, in the connector.");
 }
 
 /** One proof run. `kit` is the app kit's calls; every outside thing is passed in, so a test runs it. */
@@ -308,6 +311,7 @@ export async function runProof({ kit, args, ask, askHidden, log, wait, peek, fet
     await forgedCheck(connected.account.webhookAddress);
 
     log(`\nWebhook address. Copy all of it, with the code at the end:\n${connected.account.webhookAddress}`);
+    if (connector.webhookByHand) log('Add it beside any address already there. The provider may send every event of the account to every address it has (Worldline does, up to five per merchant ID): an event for anything not of this account is answered and dropped.');
     if (connector.webhookByHand) await ask("Add it in the provider's own admin, and see that it passes the provider's check, then press Enter. ");
 
     for (;;) {

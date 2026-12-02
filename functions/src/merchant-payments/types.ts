@@ -60,10 +60,11 @@ export interface PaymentConnectorInfo {
     canRefund: boolean;
     canRefundPart: boolean;
     /**
-     * It has passed every rule on the provider's own test account, for each way of paying
-     * (docs/app/merchant-payments.html#proof). Only then may a merchant pick it.
+     * The modes it has passed every rule in, on the provider's own account, for each way of
+     * paying (docs/app/merchant-payments.html#proof). Only in these may a merchant pick it; a
+     * mode not here is offered only where a project tries it (ARC_PAYMENTS_TRY).
      */
-    proven: boolean;
+    provenModes: readonly PaymentMode[];
     /** The longest reference the provider takes. */
     maxReferenceLength: number;
 }
@@ -131,6 +132,12 @@ export interface ConnectorRead {
     method?: string;
     /** A payment exists on this page, finished or not: an open one may yet become money, so it is never closed as unpaid. */
     paymentExists?: boolean;
+    /**
+     * With `paid`: the provider has secured the money for the merchant, such as an authorised
+     * card, and is still moving it, such as a capture it has queued. It counts as paid, and Arc
+     * goes on reading it until the provider says it is done; if it turns back, a person is told.
+     */
+    settling?: boolean;
 }
 
 /** What one delivery says, before anything is believed (rule 4). */
@@ -301,6 +308,11 @@ export interface PaymentView {
     /** A refund with no answer yet: settle it with settleRefund once the provider's own account shows what happened. */
     refundingMinor?: number;
     closesAtIso: string;
+    /**
+     * Paid, and the provider is still moving the money (a capture it has queued). Arc goes on
+     * reading it; if it turns back, the payment is held and onAlert hears it.
+     */
+    settling?: boolean;
     /** The provider's own last word, and how the buyer paid, for the proof and the app's log. */
     providerStatus?: string;
     method?: string;

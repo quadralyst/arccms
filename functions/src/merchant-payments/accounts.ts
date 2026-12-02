@@ -63,7 +63,7 @@ function publicParts(connector: PaymentConnector, keys: PaymentKeys): { publicNa
 function modeRefusal(connector: PaymentConnector, mode: unknown): PaymentFailure | null {
     if (mode !== 'test' && mode !== 'live') return { ok: false, reason: 'bad-input', detail: 'The mode must be test or live.' };
     if (!connector.info.modes.includes(mode)) return { ok: false, reason: 'mode-not-supported', detail: `${connector.info.name} has no ${mode} mode.` };
-    if (!offeredModes(connector).includes(mode)) return { ok: false, reason: 'not-offered', detail: `${connector.info.name} is not offered in ${mode} mode here: it has not been proven on the provider's own test account.` };
+    if (!offeredModes(connector).includes(mode)) return { ok: false, reason: 'not-offered', detail: `${connector.info.name} is not offered in ${mode} mode here: it has not been proven in that mode on the provider's own account.` };
     return null;
 }
 

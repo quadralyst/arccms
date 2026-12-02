@@ -33,6 +33,7 @@ async function inTurn<T>(items: T[], work: (item: T) => Promise<void>): Promise<
  *   cancelled or failed: until the page has closed, as a buyer can finish after the app gave
  *     up, and past it while the provider cannot answer or a payment is under way.
  *   no keys any more: held for a person while it was still payable, as nothing can read it now.
+ *   paid while the provider still moves the money: on, up to the limit, then held for a person.
  */
 export async function sweepPayment(record: PaymentRecord, nowMs: number): Promise<void> {
     const ref = db.collection(PAYMENTS).doc(record.paymentId);
@@ -52,6 +53,18 @@ export async function sweepPayment(record: PaymentRecord, nowMs: number): Promis
     const stop = () => ref.update({ nextCheckAtMs: FieldValue.delete() });
     const again = () => ref.update({ checks: (known.checks ?? 0) + 1, nextCheckAtMs: nowMs + checkGapMs((known.checks ?? 0) + 1) });
 
+    if (known.status === 'paid' && known.settling) {
+        // Paid, while the provider still moves the money: read on until it is done, and a person looks if it never is.
+        if (!answer.ok && answer.failure === 'no-keys') {
+            await holdPayment(record.paymentId, ['disconnected'], nowMs);
+            return void (await stop());
+        }
+        if (overLimit) {
+            await holdPayment(record.paymentId, [answer.ok ? 'provider-status' : 'provider-unread'], nowMs);
+            return void (await stop());
+        }
+        return void (await again());
+    }
     if (known.status === 'paid' || known.status === 'held') return void (await stop());
     if (!answer.ok && answer.failure === 'no-keys') {
         if (known.status === 'open' || !closed) await holdPayment(record.paymentId, ['disconnected'], nowMs);

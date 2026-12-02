@@ -71,6 +71,7 @@ function view(record: PaymentRecord, checked: boolean, detail?: string): Payment
         late: record.late,
         heldReasons: record.heldReasons ?? [],
         refundedMinor: record.refundedMinor ?? 0,
+        ...(record.status === 'paid' && record.settling ? { settling: true } : {}),
         ...(record.refundingMinor ? { refundingMinor: record.refundingMinor } : {}),
         closesAtIso: new Date(record.closesAtMs).toISOString(),
         ...(record.providerStatus ? { providerStatus: record.providerStatus } : {}),
@@ -254,7 +255,7 @@ export async function resolveHeldPayment(input: { accountId: string; reference: 
         const current = snap.data() as PaymentRecord;
         if (current.status !== 'held') return null;
         const fields = { status: input.as, resolvedBy: input.by };
-        tx.update(ref, { ...withPending(current, fields, { status: input.as, late: current.late, resolvedBy: input.by }, nowMs), nextCheckAtMs: FieldValue.delete() });
+        tx.update(ref, { ...withPending(current, fields, { status: input.as, late: current.late, resolvedBy: input.by, ...(current.heldAfterPaid ? { afterPaid: true } : {}) }, nowMs), nextCheckAtMs: FieldValue.delete() });
         return { ...current, ...fields } as PaymentRecord;
     });
     if (!updated) return refuse('not-held', 'This payment is not held.');

@@ -381,9 +381,133 @@ describe('rule 5: paid means the money is secured', () => {
         expect(record().heldReasons).toEqual(['provider-status']);
     });
 
-    it('neither real connector is on the list before its proof', () => {
-        expect(connectorFor('worldline-connect')?.info.proven).toBe(false);
-        expect(connectorFor('payrexx')?.info.proven).toBe(false);
+    it('Worldline Connect is proven in test mode only, from its proof; Payrexx in none (F56)', () => {
+        expect(connectorFor('worldline-connect')?.info.provenModes).toEqual(['test']);
+        expect(connectorFor('payrexx')?.info.provenModes).toEqual([]);
+        expect(offeredModes(connectorFor('worldline-connect')!, {})).toEqual(['test']);
+        expect(offeredModes(connectorFor('payrexx')!, {})).toEqual([]);
+        // What the app's screen reads: proven, and not trying, with only test offered.
+        expect(paymentConnectors({})).toEqual([expect.objectContaining({ id: 'worldline-connect', modes: ['test'], provenModes: ['test'], proven: true, trying: false })]);
+    });
+
+    describe('paid while the provider still moves the money (F56)', () => {
+        async function paidSettling() {
+            await connectPretend();
+            await startPretend();
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'capture-queued', processNow: true });
+        }
+
+        it('an authorised payment whose capture is queued is paid at once, and read on', async () => {
+            await paidSettling();
+            expect(record().status).toBe('paid');
+            expect(record().settling).toBe(true);
+            expect(record().nextCheckAtMs).toEqual(expect.any(Number));
+            expect(results).toEqual([expect.objectContaining({ status: 'paid', amountMinor: 1250 })]);
+            expect(await readPayment({ accountId: ACCOUNT, reference: 'order-1' })).toMatchObject({ status: 'paid', settling: true });
+        });
+
+        it('once the provider says it is done, the watch ends and nothing more is said', async () => {
+            await paidSettling();
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'paid', processNow: true });
+            expect(record()).toMatchObject({ status: 'paid', settling: false });
+            expect(record().nextCheckAtMs).toBeUndefined();
+            expect(results.map((r) => r.status)).toEqual(['paid']);
+            expect(alerts).toEqual([]);
+            expect((await readPayment({ accountId: ACCOUNT, reference: 'order-1' }) as { settling?: boolean }).settling).toBeUndefined();
+        });
+
+        it('a capture refused after paid never goes back to open: held for a person, with its amount, through onAlert', async () => {
+            await paidSettling();
+            const answer = await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'capture-refused', processNow: true });
+            // The event for a paid payment still settling is recorded and read back, not dropped.
+            expect(answer).toMatchObject({ ok: true, answers: [{ status: 200, body: 'Received' }] });
+            expect(record()).toMatchObject({ status: 'held', heldReasons: ['turned-back'], settling: false, late: false });
+            expect(record().nextCheckAtMs).toBeUndefined();
+            expect(results.map((r) => r.status)).toEqual(['paid']);
+            expect(alerts).toEqual([expect.objectContaining({ type: 'payment-held', reference: 'order-1', reasons: ['turned-back'], amountMinor: 1250, currency: 'CHF', detail: expect.stringContaining('was paid') })]);
+            for (const outcome of ['waiting', 'paid'] as const) {
+                await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome, processNow: true });
+                await readPayment({ accountId: ACCOUNT, reference: 'order-1' });
+                expect(record().status).toBe('held');
+            }
+            expect(alerts).toHaveLength(1);
+        });
+
+        it.each(['failed', 'cancelled', 'charged-back'] as const)('a turn back to %s after paid is held, not open', async (outcome) => {
+            await paidSettling();
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome, processNow: true });
+            expect(record()).toMatchObject({ status: 'held', heldReasons: ['turned-back'] });
+        });
+
+        it('a person\'s word on it is a result of its own, as the app already heard paid', async () => {
+            await paidSettling();
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'capture-refused', processNow: true });
+            await resolveHeldPayment({ accountId: ACCOUNT, reference: 'order-1', as: 'failed', by: 'owner-1' });
+            expect(results.map((r) => [r.status, r.resultId.split('.').slice(1).join('.')])).toEqual([['paid', 'paid'], ['failed', 'failed.resolved']]);
+        });
+
+        it('the merchant\'s own refund explains a cancelled or refunded read: the watch ends, no alert', async () => {
+            await paidSettling();
+            expect(await refundPayment({ accountId: ACCOUNT, reference: 'order-1', by: 'owner-1' })).toMatchObject({ ok: true });
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'cancelled', processNow: true });
+            expect(record()).toMatchObject({ status: 'paid', settling: false });
+            expect(alerts).toEqual([]);
+        });
+
+        it('a refund explains no refused capture', async () => {
+            await paidSettling();
+            await refundPayment({ accountId: ACCOUNT, reference: 'order-1', amountMinor: 250, by: 'owner-1' });
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'capture-refused', processNow: true });
+            expect(record()).toMatchObject({ status: 'held', heldReasons: ['turned-back'] });
+        });
+
+        it('after a part refund, a figure the provider changed is not taken for a turn back', async () => {
+            await paidSettling();
+            await refundPayment({ accountId: ACCOUNT, reference: 'order-1', amountMinor: 250, by: 'owner-1' });
+            const lower: PaymentConnector = { ...pretendConnector, read: async () => ({ ok: true, state: 'paid', providerStatus: 'CAPTURED', amountMinor: 1000, currency: 'CHF', reference: 'order-1', mode: 'test' }) };
+            replaceConnectorForTest(lower);
+            await readPayment({ accountId: ACCOUNT, reference: 'order-1' });
+            expect(record()).toMatchObject({ status: 'paid', settling: false });
+            expect(alerts).toEqual([]);
+        });
+
+        it('less captured than was paid is held, with what was paid', async () => {
+            await paidSettling();
+            const short: PaymentConnector = { ...pretendConnector, read: async () => ({ ok: true, state: 'paid', providerStatus: 'CAPTURED', amountMinor: 1000, currency: 'CHF', reference: 'order-1', mode: 'test' }) };
+            replaceConnectorForTest(short);
+            await readPayment({ accountId: ACCOUNT, reference: 'order-1' });
+            expect(record()).toMatchObject({ status: 'held', heldReasons: ['amount'] });
+            expect(alerts[0]).toMatchObject({ reasons: ['amount'], amountMinor: 1250 });
+        });
+
+        it('with no event, the sweep reads it on and finds the capture refused', async () => {
+            await paidSettling();
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'capture-refused', deliver: 'none' });
+            await runPaymentSweep(Date.now() + 3_600_000);
+            expect(record()).toMatchObject({ status: 'held', heldReasons: ['turned-back'] });
+            expect(alerts).toHaveLength(1);
+        });
+
+        it('the sweep reads on while it settles, and a person is asked if it never finishes', async () => {
+            await paidSettling();
+            const later = Date.now() + 3_600_000;
+            await runPaymentSweep(later);
+            expect(record()).toMatchObject({ status: 'paid', settling: true });
+            expect(record().nextCheckAtMs).toBeGreaterThan(later);
+            await sweepPayment(record() as never, record().closesAtMs + UNFINISHED_LIMIT_MS + 1);
+            expect(record()).toMatchObject({ status: 'held', heldReasons: ['provider-status'] });
+            expect(alerts).toEqual([expect.objectContaining({ type: 'payment-held', reasons: ['provider-status'], amountMinor: 1250 })]);
+        });
+
+        it('a payment already final stays as it was: a plain paid is never read again', async () => {
+            await connectPretend();
+            await startPretend();
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'paid', processNow: true });
+            const count = db.all('MerchantPaymentEvents').length;
+            await pretendPayment({ accountId: ACCOUNT, reference: 'order-1', outcome: 'capture-refused', processNow: true });
+            expect(db.all('MerchantPaymentEvents')).toHaveLength(count);
+            expect(record().status).toBe('paid');
+        });
     });
 });
 
@@ -445,26 +569,32 @@ describe('rule 6: no fallback, ever', () => {
         expect(offeredModes(pretendConnector, {})).toEqual([]);
         expect(offeredModes(pretendConnector, { ARC_PAYMENTS_PRETEND: 'on' })).toEqual(['test']);
         expect(offeredModes(pretendConnector, { FUNCTIONS_EMULATOR: 'true' })).toEqual(['test']);
-        expect(paymentConnectors({}).map((c) => c.id)).toEqual([]);
+        expect(paymentConnectors({}).map((c) => c.id)).not.toContain('pretend');
     });
 
     it('an unproven connector cannot be picked; a project trying one gets only the mode it names', async () => {
-        expect(await connectPaymentAccount({ accountId: ACCOUNT, provider: 'worldline-connect', mode: 'test', fields: {}, by: 'o' })).toMatchObject({ ok: false, reason: 'not-offered' });
+        expect(await connectPaymentAccount({ accountId: ACCOUNT, provider: 'worldline-connect', mode: 'live', fields: {}, by: 'o' })).toMatchObject({ ok: false, reason: 'not-offered' });
+        expect(await connectPaymentAccount({ accountId: ACCOUNT, provider: 'payrexx', mode: 'live', fields: {}, by: 'o' })).toMatchObject({ ok: false, reason: 'not-offered' });
         expect(await connectPaymentAccount({ accountId: ACCOUNT, provider: 'nobody', mode: 'test', fields: {}, by: 'o' })).toMatchObject({ ok: false, reason: 'not-offered' });
         const worldline = connectorFor('worldline-connect')!;
         const payrexx = connectorFor('payrexx')!;
+        // Proven in test, so test is always offered; live only where a project tries it.
         expect(offeredModes(worldline, { ARC_PAYMENTS_TRY: 'worldline-connect' })).toEqual(['test']);
-        expect(offeredModes(worldline, { ARC_PAYMENTS_TRY: 'worldline-connect:live' })).toEqual(['live']);
-        expect(offeredModes(worldline, { ARC_PAYMENTS_TRY: 'payrexx:live' })).toEqual([]);
+        expect(offeredModes(worldline, { ARC_PAYMENTS_TRY: 'worldline-connect:live' })).toEqual(['test', 'live']);
+        expect(offeredModes(worldline, { ARC_PAYMENTS_TRY: 'payrexx:live' })).toEqual(['test']);
         expect(offeredModes(payrexx, { ARC_PAYMENTS_TRY: 'payrexx' })).toEqual([]);
         expect(offeredModes(payrexx, { ARC_PAYMENTS_TRY: ' worldline-connect , payrexx:live ' })).toEqual(['live']);
         expect(triedModes('payrexx', { ARC_PAYMENTS_TRY: 'payrexx:staging' })).toEqual([]);
-        expect(paymentConnectors({ ARC_PAYMENTS_TRY: 'worldline-connect' })).toEqual([expect.objectContaining({ id: 'worldline-connect', modes: ['test'], trying: true })]);
+        expect(paymentConnectors({ ARC_PAYMENTS_TRY: 'payrexx:live' })).toEqual([
+            expect.objectContaining({ id: 'worldline-connect', modes: ['test'], proven: true, trying: false }),
+            expect.objectContaining({ id: 'payrexx', modes: ['live'], provenModes: [], proven: false, trying: true }),
+        ]);
+        expect(paymentConnectors({ ARC_PAYMENTS_TRY: 'worldline-connect:live' })).toEqual([expect.objectContaining({ id: 'worldline-connect', modes: ['test', 'live'], provenModes: ['test'], proven: false, trying: true })]);
     });
 
     it('taking a project off the trial stops new payments on it', async () => {
-        await db.collection('MerchantAccounts').doc(ACCOUNT).set({ accountId: ACCOUNT, provider: 'worldline-connect', mode: 'test' });
-        await db.collection('MerchantAccountKeys').doc(ACCOUNT).set({ provider: 'worldline-connect', modes: { test: { merchantId: '1', apiKeyId: 'aaaa', secretApiKey: 'bbbbbbbb', webhookKeyId: 'cccc', webhookSecret: 'dddddddd', pageSubdomain: 'x', countryCode: 'CH' } } });
+        await db.collection('MerchantAccounts').doc(ACCOUNT).set({ accountId: ACCOUNT, provider: 'worldline-connect', mode: 'live' });
+        await db.collection('MerchantAccountKeys').doc(ACCOUNT).set({ provider: 'worldline-connect', modes: { live: { merchantId: '1', apiKeyId: 'aaaa', secretApiKey: 'bbbbbbbb', webhookKeyId: 'cccc', webhookSecret: 'dddddddd', pageSubdomain: 'x', countryCode: 'CH' } } });
         expect(await startPayment({ accountId: ACCOUNT, amountMinor: 100, currency: 'CHF', reference: 'r', returnUrl: 'https://a.example/x' })).toMatchObject({ ok: false, reason: 'not-offered' });
     });
 

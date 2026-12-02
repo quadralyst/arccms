@@ -4,8 +4,11 @@
  *
  * The only code that can say paid. It takes the provider's answer, never an event's, and
  * compares amount, currency, reference and system with the app's own record: any difference
- * is held for a person. Paid and held never change here; a cancelled or failed payment can
- * still become paid, because the money is real, and the app hears it as a late result.
+ * is held for a person. Held never changes here, and paid never goes back to open: a payment
+ * paid while the provider still moves the money (`settling`) is read on until it is done, and
+ * one that turns back then is held for a person, with what was paid. A cancelled or failed
+ * payment can still become paid, because the money is real, and the app hears it as a late
+ * result.
  */
 import { logger } from 'firebase-functions/v2';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -53,6 +56,7 @@ export function decide(record: PaymentRecord, read: ConnectorRead): Decision {
     // A buyer's second try may be the one that paid, and a refund must go to it.
     if (read.providerPaymentId && (read.state === 'paid' || !record.providerPaymentId)) fields.providerPaymentId = read.providerPaymentId;
     if (read.method) fields.method = read.method;
+    if (record.status === 'paid' && record.settling) return afterPaid(record, read, fields);
     // Paid never goes back, and a held payment waits for its person.
     if (record.status === 'paid' || record.status === 'held' || record.status === 'starting') return { fields };
     if (read.state === 'paid') {
@@ -61,13 +65,34 @@ export function decide(record: PaymentRecord, read: ConnectorRead): Decision {
         // The app has already heard this one failed or was cancelled.
         const late = record.status === 'cancelled' || record.status === 'failed';
         if (reasons.length) return { fields: { ...fields, ...said, status: 'held', heldReasons: reasons, late }, pending: { status: 'held', late } };
-        return { fields: { ...fields, ...said, status: 'paid', late }, pending: { status: 'paid', late } };
+        return { fields: { ...fields, ...said, status: 'paid', late, ...(read.settling ? { settling: true } : {}) }, pending: { status: 'paid', late } };
     }
     if (record.status !== 'open') return { fields };
     if (read.state === 'unclear') return { fields: { ...fields, status: 'held', heldReasons: ['provider-status'] }, pending: { status: 'held', late: false } };
     if (read.state === 'failed') return { fields: { ...fields, status: 'failed' }, pending: { status: 'failed', late: false } };
     if (read.state === 'cancelled') return { fields: { ...fields, status: 'cancelled' }, pending: { status: 'cancelled', late: false } };
     return { fields };
+}
+
+/**
+ * A paid payment the provider is still moving. It never goes back to open: done, it simply
+ * stays paid; turned back, or not what was paid, it is held for a person, and the app, which
+ * has already heard paid, hears it through onAlert with the amount. A refund the merchant made
+ * explains a payment that now reads cancelled or refunded, so that only ends the watch; a
+ * refused capture is never explained by one.
+ */
+function afterPaid(record: PaymentRecord, read: ConnectorRead, fields: Partial<PaymentRecord>): Decision {
+    const turnedBack = (reasons: string[]): Decision => ({ fields: { ...fields, status: 'held', heldReasons: reasons, settling: false, heldAfterPaid: true }, pending: { status: 'held', late: false } });
+    if (read.state === 'open') return { fields };
+    const refunded = (record.refundedMinor ?? 0) > 0 || !!record.refundingMinor;
+    if (read.state === 'paid') {
+        // A refund the merchant made may change the figure the provider gives, so then only the rest is compared.
+        const reasons = mismatches({ ...record, amountMinor: record.paidMinor ?? record.amountMinor, currency: record.paidCurrency ?? record.currency }, read).filter((reason) => !(refunded && reason === 'amount'));
+        if (reasons.length) return turnedBack(reasons);
+        return read.settling ? { fields } : { fields: { ...fields, settling: false } };
+    }
+    if (refunded && (read.state === 'cancelled' || read.state === 'unclear')) return { fields: { ...fields, settling: false } };
+    return turnedBack(['turned-back']);
 }
 
 /** Writes what a read means, in one transaction; answers the record as it now is, and whether it changed. */
@@ -89,7 +114,10 @@ export async function applyRead(paymentId: string, read: ConnectorRead, nowMs = 
 export function withPending(record: PaymentRecord, fields: Record<string, unknown>, pending: PendingResult | undefined, nowMs: number): Record<string, unknown> {
     const update: Record<string, unknown> = { ...fields };
     const status = (fields['status'] as PaymentRecord['status'] | undefined) ?? record.status;
-    if (status === 'paid' || status === 'held') update['nextCheckAtMs'] = FieldValue.delete();
+    const settling = (fields['settling'] as boolean | undefined) ?? record.settling;
+    // A paid payment still settling goes on being read, from now, however it was read before.
+    if (status === 'paid' && settling && !record.settling) update['nextCheckAtMs'] = nowMs + checkGapMs(0);
+    else if (status === 'held' || (status === 'paid' && !settling)) update['nextCheckAtMs'] = FieldValue.delete();
     if (pending) {
         update['pending'] = [...(record.pending ?? []), pending];
         update['deliveryNextAtMs'] = nowMs;
@@ -131,15 +159,21 @@ export async function checkPayment(paymentId: string, options: { hint?: string; 
 }
 
 /**
- * Hold a payment for a person, if it can still become money: only what is unfinished right
- * now, against the record as it is now, never a snapshot read earlier (rules 4, 7).
+ * Hold a payment for a person, if it can still become money, or is paid while the provider is
+ * still moving it: only what is unfinished right now, against the record as it is now, never a
+ * snapshot read earlier (rules 4, 7).
  */
 export async function holdPayment(paymentId: string, reasons: string[], nowMs = Date.now()): Promise<boolean> {
     const ref = db.collection(PAYMENTS).doc(paymentId);
     const held = await db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         const record = snap.exists ? (snap.data() as PaymentRecord) : null;
-        if (!record || !['open', 'failed', 'cancelled'].includes(record.status)) return false;
+        if (!record) return false;
+        if (record.status === 'paid' && record.settling) {
+            tx.update(ref, withPending(record, { status: 'held', heldReasons: reasons, settling: false, heldAfterPaid: true }, { status: 'held', late: false }, nowMs));
+            return true;
+        }
+        if (!['open', 'failed', 'cancelled'].includes(record.status)) return false;
         const late = record.status !== 'open';
         tx.update(ref, withPending(record, { status: 'held', heldReasons: reasons, late }, { status: 'held', late }, nowMs));
         return true;
@@ -218,7 +252,9 @@ export async function deliverPending(paymentId: string, nowMs = Date.now()): Pro
 
 export function resultFrom(record: PaymentRecord, item: PendingResult): PaymentResult {
     return {
-        resultId: `${record.paymentId}.${item.status}`,
+        // A person's word on a payment the app already heard paid has an id of its own, so a
+        // `paid` decided then is not taken for the first one.
+        resultId: `${record.paymentId}.${item.status}${item.afterPaid ? '.resolved' : ''}`,
         paymentId: record.paymentId,
         accountId: record.accountId,
         reference: record.reference,
@@ -247,7 +283,9 @@ async function sendToApp(record: PaymentRecord, item: PendingResult): Promise<vo
             // What the provider said reached the account, when it said: not what was asked.
             ...(record.paidMinor !== undefined ? { amountMinor: record.paidMinor } : {}),
             ...(record.paidCurrency !== undefined ? { currency: record.paidCurrency } : {}),
-            detail: `The payment ${record.reference} is held for a person: ${record.heldReasons.join(', ')} did not match.`,
+            detail: record.heldAfterPaid
+                ? `The payment ${record.reference} was paid, and has since turned back at the provider (${record.providerStatus ?? 'no status'}, ${record.heldReasons.join(', ')}): a person must look.`
+                : `The payment ${record.reference} is held for a person: ${record.heldReasons.join(', ')} did not match.`,
         });
         return;
     }

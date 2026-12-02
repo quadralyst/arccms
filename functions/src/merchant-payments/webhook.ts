@@ -5,7 +5,10 @@
  *   1. Where the provider signs: the signature over the exact bytes received, with a key the
  *      server holds, before the body is read at all (rules 2, 3).
  *   2. Which payment it names. An event for no payment of ours is answered and dropped, so
- *      forged events write nothing; one already final writes no event either.
+ *      forged events write nothing; one already final writes no event either. A provider may
+ *      send every event of a merchant's account to every address it has (Worldline does), so
+ *      an event about something else, such as another system's payment or a stored card, is
+ *      normal here: it gets a 2xx, or the provider would send it again and again.
  *   3. Its id written once, with no raw event (rules 7, 9). A duplicate stops here.
  *   4. Answer. All the work happens in onMerchantPaymentEvent, which reads the payment back.
  *
@@ -82,7 +85,8 @@ export async function receivePaymentEvent(request: WebhookRequest): Promise<Webh
     const snap = await db.collection(PAYMENTS).doc(paymentId).get();
     const record = snap.exists ? (snap.data() as PaymentRecord) : null;
     if (!record || record.provider !== target.provider) return { status: 200, body: 'Nothing to do' };
-    if (record.status === 'paid' || record.status === 'held') {
+    // A paid payment the provider is still moving (`settling`) is read on: its event may say it turned back.
+    if (record.status === 'held' || (record.status === 'paid' && !record.settling)) {
         // Nothing more for this payment, but the webhook is plainly on: the app may have read it paid first.
         await noteEventArrived(target.accountId, { fromWebhook: true }).catch(() => undefined);
         // Once, so a flood of unsigned events is not a flood of writes.

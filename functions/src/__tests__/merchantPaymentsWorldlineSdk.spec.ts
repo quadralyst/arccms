@@ -78,6 +78,15 @@ describe('the connector on the real SDK', () => {
         expect(seen[0]).toMatchObject({ method: 'POST', path: '/v1/1234/hostedcheckouts' });
         expect(seen[0].headers['x-gcs-idempotence-key']).toMatch(/^[a-f0-9]{40}$/);
         expect(JSON.parse(seen[0].body).order.references.merchantReference).toBe('order-1');
+        // The SDK sends the no-token setting as it is, for every way of paying (F56).
+        const sent = JSON.parse(seen[0].body);
+        for (const input of ['cardPaymentMethodSpecificInput', 'redirectPaymentMethodSpecificInput', 'mobilePaymentMethodSpecificInput']) expect(sent[input]).toEqual({ requiresApproval: false, tokenize: false });
+    });
+
+    it('a token a page kept is deleted at the documented address, and the read goes on (F56)', async () => {
+        reply = ({ method }) => (method === 'DELETE' ? { status: 204 } : { status: 200, body: { status: 'PAYMENT_CREATED', createdPaymentOutput: { isCheckedRememberMe: true, tokens: 'tok-1', payment: { id: 'p9', status: 'CAPTURE_REQUESTED', statusOutput: { isAuthorized: true, statusCode: 975 }, paymentOutput: { amountOfMoney: { amount: 1, currencyCode: 'CHF' }, references: { merchantReference: 'r' } } } } } });
+        expect(await worldlineConnect.read(context, { providerId: 'hc1', reference: 'r' })).toMatchObject({ ok: true, state: 'paid', settling: true });
+        expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual(['GET /v1/1234/hostedcheckouts/hc1', 'DELETE /v1/1234/tokens/tok-1']);
     });
 
     it('reads a checkout, ends it, reads its payment and refunds', async () => {

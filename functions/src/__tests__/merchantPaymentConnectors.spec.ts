@@ -20,12 +20,13 @@ import { db as initDb } from '../init.js';
 import { connectPaymentAccount } from '../merchant-payments/accounts.js';
 import { payrexx, payrexxState } from '../merchant-payments/connectors/payrexx.js';
 import { safeDetail } from '../merchant-payments/connectors/shared.js';
-import { replaceWorldlineClientForTest, startKey, WORLDLINE_HOSTS, worldlineConnect, worldlineState, type WorldlineClient } from '../merchant-payments/connectors/worldlineConnect.js';
+import { replaceWorldlineClientForTest, startKey, WORLDLINE_HOSTS, worldlineConnect, worldlinePaymentState, worldlineState, type WorldlineClient } from '../merchant-payments/connectors/worldlineConnect.js';
 import { readPayment, startPayment } from '../merchant-payments/payments.js';
 import { paymentIdFor } from '../merchant-payments/store.js';
 import { receivePaymentEvent } from '../merchant-payments/webhook.js';
 import type { PaymentKeys } from '../merchant-payments/types.js';
 import type { MemoryFirestore } from './helpers/memoryFirestore.js';
+import { everythingButKeys } from './helpers/merchantPayments.js';
 
 const db = initDb as unknown as MemoryFirestore;
 
@@ -44,6 +45,7 @@ function fakeClient(answers: Partial<Record<string, { status: number; body?: unk
             hostedcheckouts: { create: answer('create'), get: answer('get'), remove: answer('remove') },
             payments: { get: answer('paymentGet'), find: answer('find'), refund: answer('refund') },
             services: { testconnection: answer('testconnection') },
+            tokens: { remove: answer('tokenRemove') },
         },
     };
     replaceWorldlineClientForTest(async (host) => {
@@ -54,6 +56,25 @@ function fakeClient(answers: Partial<Record<string, { status: number; body?: unk
 }
 
 const context = (mode: 'test' | 'live' = 'test') => ({ mode, keys: worldlineKeys, timeoutMs: 1000 });
+
+/**
+ * A card payment as Connect gave it in the proof run of 2026-12-02 (test mode, pre-production):
+ * authorised, its capture queued, for 14 minutes. Ids and card made up.
+ */
+const captureRequested = (extra: object = {}) => ({
+    id: '000000123410000595980000100001',
+    status: 'CAPTURE_REQUESTED',
+    statusOutput: { isCancellable: false, statusCategory: 'PENDING_CONNECT_OR_3RD_PARTY', statusCode: 975, statusCodeChangeDateTime: '20261202101500', isAuthorized: true, isRefundable: true },
+    paymentOutput: {
+        amountOfMoney: { amount: 1, currencyCode: 'CHF' },
+        references: { merchantReference: 'order-1', paymentReference: '0' },
+        paymentMethod: 'card',
+        cardPaymentMethodSpecificOutput: { paymentProductId: 1, authorisationCode: 'TEST01', card: { cardNumber: '************1111', expiryDate: '1230' } },
+        amountCaptured: 0,
+        amountPaid: 0,
+    },
+    ...extra,
+});
 
 afterEach(() => {
     replaceWorldlineClientForTest(null);
@@ -122,6 +143,11 @@ describe('Worldline Connect', () => {
         expect(body.cardPaymentMethodSpecificInput.requiresApproval).toBe(false);
         expect(body.redirectPaymentMethodSpecificInput.requiresApproval).toBe(false);
         expect(body.mobilePaymentMethodSpecificInput.requiresApproval).toBe(false);
+        // A buyer's card is never kept: no token asked for, for any way of paying, and none named.
+        for (const input of ['cardPaymentMethodSpecificInput', 'redirectPaymentMethodSpecificInput', 'mobilePaymentMethodSpecificInput']) expect(body[input].tokenize).toBe(false);
+        expect(body.hostedCheckoutSpecificInput.tokens).toBeUndefined();
+        expect(body.hostedCheckoutSpecificInput.isRecurring).toBeUndefined();
+        expect(JSON.stringify(body)).not.toMatch(/"token"|recurring|cardOnFile/i);
         expect(ctx.idempotence.key).toBe(startKey({ paymentId: 'pid1', amountMinor: 1250, currency: 'CHF', returnUrl: 'https://a.example/x' }));
         expect(JSON.stringify(body)).not.toContain('CANARY');
     });
@@ -155,6 +181,51 @@ describe('Worldline Connect', () => {
         expect(await worldlineConnect.read(context(), { providerId: 'hc1', reference: 'r' })).toMatchObject({ state: 'open', paymentExists: true });
         fakeClient({ get: { status: 200, isSuccess: true, body: { status: 'IN_PROGRESS' } } });
         expect((await worldlineConnect.read(context(), { providerId: 'hc1', reference: 'r' }) as { paymentExists?: boolean }).paymentExists).toBeUndefined();
+    });
+
+    it('rule 5 (F56): an authorised card whose capture is queued is paid, settling; without the authorisation it is open', async () => {
+        expect(worldlinePaymentState(captureRequested())).toEqual({ state: 'paid', settling: true });
+        expect(worldlinePaymentState(captureRequested({ statusOutput: { isAuthorized: false } }))).toEqual({ state: 'open' });
+        expect(worldlinePaymentState(captureRequested({ statusOutput: undefined }))).toEqual({ state: 'open' });
+        expect(worldlinePaymentState(captureRequested({ statusOutput: { isAuthorized: 'true' } }))).toEqual({ state: 'open' });
+        expect(worldlinePaymentState({ status: 'CAPTURED', statusOutput: { isAuthorized: true } })).toEqual({ state: 'paid' });
+        expect(worldlinePaymentState({ status: 'REJECTED_CAPTURE', statusOutput: { isAuthorized: false } })).toEqual({ state: 'failed' });
+        expect(worldlinePaymentState({ status: 'AUTHORIZATION_REQUESTED', statusOutput: { isAuthorized: true } })).toEqual({ state: 'open' });
+    });
+
+    it('rule 5 (F56): the page the proof run read, at CAPTURE_REQUESTED, is paid for what was asked, settling', async () => {
+        fakeClient({ get: { status: 200, isSuccess: true, body: { status: 'PAYMENT_CREATED', createdPaymentOutput: { payment: captureRequested(), paymentStatusCategory: 'SUCCESSFUL', isCheckedRememberMe: false } } } });
+        expect(await worldlineConnect.read(context(), { providerId: 'hc1', reference: 'order-1' })).toEqual({ ok: true, state: 'paid', settling: true, providerStatus: 'CAPTURE_REQUESTED', amountMinor: 1, currency: 'CHF', reference: 'order-1', providerPaymentId: '000000123410000595980000100001', method: 'card', mode: 'test', paymentExists: true });
+    });
+
+    it('rule 5 (F56): an ended page read through its payment, or looked for, is paid settling as well', async () => {
+        fakeClient({ get: { status: 404, isSuccess: false }, paymentGet: { status: 200, isSuccess: true, body: captureRequested() } });
+        expect(await worldlineConnect.read(context(), { providerId: 'hc1', providerPaymentId: 'p', reference: 'order-1' })).toMatchObject({ state: 'paid', settling: true });
+        fakeClient({ get: { status: 404, isSuccess: false }, find: { status: 200, isSuccess: true, body: { payments: [{ id: 'a', status: 'REJECTED' }, captureRequested(), { id: 'c', status: 'CREATED' }] } } });
+        expect(await worldlineConnect.read(context(), { providerId: 'hc1', reference: 'order-1' })).toMatchObject({ state: 'paid', settling: true, providerPaymentId: '000000123410000595980000100001' });
+    });
+
+    it('a page that kept a card anyway has it deleted, and the read is the same (F56)', async () => {
+        const kept = { status: 200, isSuccess: true, body: { status: 'PAYMENT_CREATED', createdPaymentOutput: { payment: captureRequested(), isCheckedRememberMe: true, tokenizationSucceeded: true, tokens: 'tok-1,tok-2' } } };
+        const { calls } = fakeClient({ get: kept });
+        const read = await worldlineConnect.read(context(), { providerId: 'hc1', reference: 'order-1' });
+        expect(read).toMatchObject({ ok: true, state: 'paid', settling: true });
+        expect(calls.filter((c) => c.name === 'tokenRemove').map((c) => c.args.slice(0, 2))).toEqual([['1234', 'tok-1'], ['1234', 'tok-2']]);
+        // A token that cannot be deleted, or a call that hangs, never stands in the way of the read.
+        replaceWorldlineClientForTest(async () => ({ v1: { hostedcheckouts: { get: async () => kept }, tokens: { remove: () => new Promise(() => undefined) } } }) as unknown as WorldlineClient);
+        expect(await worldlineConnect.read({ ...context(), timeoutMs: 20 }, { providerId: 'hc1', reference: 'order-1' })).toMatchObject({ ok: true, state: 'paid' });
+        replaceWorldlineClientForTest(async () => ({ v1: { hostedcheckouts: { get: async () => kept }, tokens: { remove: async () => { throw new Error('gone'); } } } }) as unknown as WorldlineClient);
+        expect(await worldlineConnect.read(context(), { providerId: 'hc1', reference: 'order-1' })).toMatchObject({ ok: true, state: 'paid' });
+        // Nothing that is not a token's id is sent.
+        const odd = fakeClient({ get: { ...kept, body: { ...kept.body, createdPaymentOutput: { payment: captureRequested(), tokens: '../x, ,a b' } } } });
+        await worldlineConnect.read(context(), { providerId: 'hc1', reference: 'order-1' });
+        expect(odd.calls.filter((c) => c.name === 'tokenRemove')).toEqual([]);
+    });
+
+    it('a page with no token deletes nothing', async () => {
+        const { calls } = fakeClient({ get: { status: 200, isSuccess: true, body: { status: 'PAYMENT_CREATED', createdPaymentOutput: { payment: captureRequested(), isCheckedRememberMe: false } } } });
+        await worldlineConnect.read(context(), { providerId: 'hc1', reference: 'order-1' });
+        expect(calls.map((c) => c.name)).toEqual(['get']);
     });
 
     it('a partial address with a leading dot still makes one good address', async () => {
@@ -289,6 +360,54 @@ describe('Worldline Connect', () => {
             expect(answer).toEqual({ status: 200, body: 'Received' });
             expect(db.all('MerchantPaymentEvents')).toHaveLength(1);
             expect((db.read('MerchantPayments', paymentIdFor('b1', 'order-1')) as any).status).toBe('open');
+        });
+
+        /**
+         * Connect sends every event of a merchant ID to every endpoint it has, up to five: seen in
+         * the proof run, four endpoints each got every event. So most events at an address are not
+         * for it: another account's payment, another system's, or a stored card. Each is answered
+         * 2xx, or Connect sends it again and again, and none writes anything.
+         */
+        describe('every endpoint gets every event (F56)', () => {
+            const sign = (rawBody: Buffer) => ({ 'x-gcs-signature': createHmac('sha256', 'WHSECRET-CANARY').update(rawBody).digest('base64'), 'x-gcs-keyid': 'WHKEYID' });
+            const deliver = (address: string, event: object) => {
+                const rawBody = Buffer.from(JSON.stringify(event));
+                return receivePaymentEvent({ method: 'POST', path: `/${address.split('/').pop()}`, rawBody, headers: sign(rawBody) });
+            };
+            const paymentEvent = (type: string, payment: object) => ({ apiVersion: 'v1', created: '2026-12-02T10:15:00.123+0100', id: `evt-${type}-${Math.random()}`, merchantId: '1234', type, payment });
+
+            it('an event for a payment of no account of ours, from another system on the same merchant ID, is answered and writes nothing', async () => {
+                const { webhookAddress } = await connect();
+                await startPayment({ accountId: 'b1', amountMinor: 1, currency: 'CHF', reference: 'order-1', returnUrl: 'https://a.example/x' });
+                const before = everythingButKeys(db);
+                for (const type of ['payment.created', 'payment.capture_requested', 'payment.paid']) {
+                    expect(await deliver(webhookAddress, paymentEvent(type, captureRequested({ paymentOutput: { ...captureRequested().paymentOutput, references: { merchantReference: 'their-order-77' } } })))).toEqual({ status: 200, body: 'Nothing to do' });
+                }
+                expect(everythingButKeys(db)).toBe(before);
+                expect(db.all('MerchantPaymentEvents')).toEqual([]);
+            });
+
+            it('a token.updated event is answered and writes nothing', async () => {
+                const { webhookAddress } = await connect();
+                await startPayment({ accountId: 'b1', amountMinor: 1, currency: 'CHF', reference: 'order-1', returnUrl: 'https://a.example/x' });
+                const before = everythingButKeys(db);
+                const tokenUpdated = { apiVersion: 'v1', created: '2026-12-02T10:15:02.456+0100', id: 'evt-token-1', merchantId: '1234', type: 'token.updated', token: { id: 'tok-1', paymentProductId: 1, card: { customer: { merchantCustomerId: 'a1b2c3d4e5f6a7b' }, data: { cardWithoutCvv: { cardNumber: '************1111', expiryDate: '1230' } } } } };
+                expect(await deliver(webhookAddress, tokenUpdated)).toEqual({ status: 200, body: 'Nothing to do' });
+                expect(everythingButKeys(db)).toBe(before);
+            });
+
+            it('two accounts on one merchant ID: each event is recorded only at the address of the account that took the payment', async () => {
+                const first = await connect();
+                const second = await connectPaymentAccount({ accountId: 'b2', provider: 'worldline-connect', mode: 'test', fields: worldlineKeys, by: 'o' });
+                if (!second.ok) throw new Error(second.detail);
+                await startPayment({ accountId: 'b1', amountMinor: 1, currency: 'CHF', reference: 'order-1', returnUrl: 'https://a.example/x' });
+                const event = paymentEvent('payment.capture_requested', captureRequested());
+                expect(await deliver(second.account.webhookAddress, event)).toEqual({ status: 200, body: 'Nothing to do' });
+                expect(db.all('MerchantPaymentEvents')).toEqual([]);
+                expect(await deliver(first.webhookAddress, event)).toEqual({ status: 200, body: 'Received' });
+                expect(db.all('MerchantPaymentEvents')).toHaveLength(1);
+                expect((db.all('MerchantPaymentEvents')[0].data as any).accountId).toBe('b1');
+            });
         });
 
         it('a reference too long for Connect is refused before anything is sent', async () => {

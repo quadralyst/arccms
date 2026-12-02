@@ -50,7 +50,7 @@ export const pretendConnector: PaymentConnector = {
         canRefund: true,
         canRefundPart: true,
         // Not a provider a merchant picks: listed only where pretendAllowed() says.
-        proven: false,
+        provenModes: [],
         maxReferenceLength: 200,
     },
 
@@ -86,6 +86,9 @@ export const pretendConnector: PaymentConnector = {
             'waiting-approval': 'open',
             authorized: 'open',
             paid: 'paid',
+            // Paid, as Connect's authorised card with its capture queued, and then the capture refused.
+            'capture-queued': 'paid',
+            'capture-refused': 'failed',
             failed: 'failed',
             cancelled: 'cancelled',
             'charged-back': 'unclear',
@@ -93,6 +96,7 @@ export const pretendConnector: PaymentConnector = {
         return {
             ok: true,
             state: states[providerStatus] ?? 'open',
+            ...(providerStatus === 'capture-queued' ? { settling: true } : {}),
             providerStatus,
             amountMinor: typeof data['amountMinor'] === 'number' ? data['amountMinor'] : undefined,
             currency: typeof data['currency'] === 'string' ? data['currency'] : undefined,

@@ -31,8 +31,9 @@
         <tbody>
           <tr><td>Fields</td><td>Merchant ID, API key ID and secret, webhooks key ID and secret, MyCheckout subdomain, the merchant's country, and optionally the day the API key ends</td><td>Instance name, API secret</td></tr>
           <tr><td>Modes</td><td>Test and live, with separate keys</td><td>Live. Its docs show no test system</td></tr>
-          <tr><td>Webhook</td><td>Added by hand in the Configuration Center, under Merchant settings, Webhooks, Webhooks endpoints. Signed</td><td>Added by hand in its admin, under Settings, API. Not signed, so its events only prompt a read back</td></tr>
+          <tr><td>Webhook</td><td>Added by hand in the Configuration Center, under Merchant settings, Webhooks, Webhooks endpoints. Signed. A merchant ID takes at most five endpoints, and Connect sends every event of the merchant ID to every one of them, not only to the one for this account: see <a href="#shared-endpoints">Every address gets every event</a></td><td>Added by hand in its admin, under Settings, API. Not signed, so its events only prompt a read back</td></tr>
           <tr><td>What the provider is told of the buyer</td><td>Nothing. Connect asks for a customer id for some ways of paying, so <code>order.customer.merchantCustomerId</code> is always sent: the first 15 characters of the payment id, its longest. It holds no person, and each payment has its own, so fraud screening does not see all buyers as one customer. The billing country is the merchant's</td><td>Nothing</td></tr>
+          <tr><td>The buyer's card</td><td>Never kept. Every page asks for no token, for cards, for redirect payments such as TWINT and for wallets (<code>tokenize: false</code>), so the page has nothing to offer to remember. A token a page keeps anyway, as <code>createdPaymentOutput.tokens</code> shows, is deleted on the merchant's account the next time the payment is read</td><td>Arc asks for none</td></tr>
           <tr><td>How long a page stays open</td><td>2 hours, fixed by the provider</td><td>You choose, in minutes</td></tr>
           <tr><td>Ending a page</td><td>Yes, but a buyer already paying can still finish</td><td>Yes, by deleting the gateway</td></tr>
           <tr><td>Refunds</td><td>Whole or in part</td><td>Whole or in part</td></tr>
@@ -40,7 +41,8 @@
         </tbody>
       </table>
     </div>
-    <p>A connector goes on the list only when it has passed every rule on the provider's own account (<a href="#proof">Prove a connector</a>), so a merchant can never pick an untried one. <strong>Neither has yet:</strong> <code>paymentConnectors()</code> lists neither on a project until the proof is done, except where <code>ARC_PAYMENTS_TRY</code> says so.</p>
+    <p>A connector goes on the list, in a mode, only when it has passed every rule in that mode on the provider's own account (<a href="#proof">Prove a connector</a>), so a merchant can never pick an untried one. <strong>Worldline Connect has, in test mode</strong> (<a href="#proof-results">the proof</a>): <code>paymentConnectors()</code> lists it in test mode on every project. Live waits for one small real payment by card and by TWINT on a live account. <strong>Payrexx has not</strong>, in any mode. A mode not proven is offered only where <code>ARC_PAYMENTS_TRY</code> says so.</p>
+    <p>Each listed connector carries <code>modes</code> (what may be connected here), <code>provenModes</code>, <code>proven</code> (every mode listed here is proven) and <code>trying</code> (a mode is listed only because this project tries it). Show a connector you are trying as such.</p>
 
     <h2 id="connect">Connect an account</h2>
     <p>One account for each customer of your app, named by your own id, such as a business id. One provider at a time. Your function decides who may connect, so check the owner and <a href="fresh-code.html">ask for a fresh code</a> first:</p>
@@ -113,6 +115,7 @@ export const PAYMENT_HOOKS: PaymentHooks = {
       <li><strong>Once.</strong> Each status reaches <code>onResult</code> once. If it throws, Arc tries again later with the same <code>resultId</code>, up to every hour, and raises <code>delivery-failed</code> after 10 tries. A crash just after your hook ran is the one way to hear something twice, so write with <code>resultId</code> as the document id, as above.</li>
       <li><strong>Late money.</strong> A payment that failed or that you ended can still become paid, as a buyer may already be paying. It arrives as a second result, <code>paid</code> with <code>late: true</code>. Decide what that means for your app. Connect's page cannot be closed early, so this will happen.</li>
       <li><strong>Test.</strong> <code>mode</code> is on every result. Check it before counting money.</li>
+      <li><strong>Paid before the money has moved.</strong> Some providers secure the money first and move it later: a Connect card authorised with its capture queued is paid at once (<a href="#paid">What counts as paid</a>). Arc goes on reading it until the provider says it is done; <code>readPayment</code> shows <code>settling: true</code> meanwhile. If it turns back instead, such as a capture refused, it never goes back to open: it is held, with <code>heldReasons</code> <code>turned-back</code>, and <code>onAlert</code> hears <code>payment-held</code> with the amount that was paid, for a person to deal with. A person's decision on it then reaches <code>onResult</code> with a <code>resultId</code> of its own, ending <code>.resolved</code>, as you have already heard it paid.</li>
       <li><strong>How it was found.</strong> <code>eventSeen</code> is <code>true</code> when an event from the provider had arrived for the payment by the time the result was handed over, so its webhook works; <code>false</code> when Arc found it by reading the provider, in the sweep or your own <code>readPayment</code>.</li>
     </ul>
     <p>Your hooks are not loaded by the webhook, so what they import cannot slow it down.</p>
@@ -124,7 +127,7 @@ export const PAYMENT_HOOKS: PaymentHooks = {
           <tr><td><code>key-expiring</code></td><td>At 30, 7 and 1 days before the day the merchant typed for the key's end, and when it has come. Worldline's API keys end; no call says when, so ask for the date.</td></tr>
           <tr><td><code>key-refused</code></td><td>The provider refused the keys, in use or in the daily check. Goes away by itself when they work again.</td></tr>
           <tr><td><code>webhook-silent</code></td><td>3 payments in a row finished with no event, whether the sweep or your own <code>readPayment</code> found them. Neither provider's docs show a call that says a webhook was switched off, so this is how Arc notices: it was never added, or it is off. Goes away when an event arrives.</td></tr>
-          <tr><td><code>payment-held</code></td><td>A payment is held for a person (<a href="#held">below</a>). <code>reasons</code> says what did not match; <code>amountMinor</code> and <code>currency</code> say what reached the account, as the provider gave them, when it said (they are left out when nothing paid was read back, as for <code>provider-status</code>).</td></tr>
+          <tr><td><code>payment-held</code></td><td>A payment is held for a person (<a href="#held">below</a>). <code>reasons</code> says what did not match; <code>amountMinor</code> and <code>currency</code> say what reached the account, as the provider gave them, when it said (they are left out when nothing paid was read back, as for an open payment held for <code>provider-status</code>); for <code>turned-back</code>, they are what was paid.</td></tr>
           <tr><td><code>delivery-failed</code></td><td>Your <code>onResult</code> has failed 10 times for one payment.</td></tr>
           <tr><td><code>cleared</code></td><td>A <code>key-expiring</code>, <code>key-refused</code> or <code>webhook-silent</code> you were told of has gone (named in <code>cleared</code>): the keys work again, events arrive again, new keys went in or the daily check finds they no longer end soon. Take your warning down. An event for a payment already final reaches only the webhook, which never calls your code, so that silence is said cleared by the next sweep, within minutes.</td></tr>
         </tbody>
@@ -137,7 +140,7 @@ export const PAYMENT_HOOKS: PaymentHooks = {
       <table>
         <thead><tr><th>Call</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><td><code>readPayment({ accountId, reference })</code></td><td>Reads the provider now, applies what it says and answers the payment: <code>{ status, amountMinor, currency, mode, late, heldReasons, refundedMinor, closesAtIso, providerStatus, method, eventSeen, checked }</code>. Use it while a buyer waits. If the provider cannot answer, <code>checked</code> is <code>false</code> and you get what Arc last knew.</td></tr>
+          <tr><td><code>readPayment({ accountId, reference })</code></td><td>Reads the provider now, applies what it says and answers the payment: <code>{ status, amountMinor, currency, mode, late, heldReasons, refundedMinor, settling, closesAtIso, providerStatus, method, eventSeen, checked }</code>. Use it while a buyer waits. If the provider cannot answer, <code>checked</code> is <code>false</code> and you get what Arc last knew.</td></tr>
           <tr><td><code>endPayment({ accountId, reference })</code></td><td>Reads first, as the money may have come, then ends the page and marks it cancelled. The sweep goes on reading until the page's life is over, looking for a payment made on it even when the page itself can no longer be read. Payrexx offers no such look: once a gateway is deleted, only an event can name its transaction.</td></tr>
           <tr><td><code>refundPayment({ accountId, reference, amountMinor?, by })</code></td><td>Whole (what is left) or in part, through the provider, never more than was paid. If the provider gives no answer, the amount stays set aside and further refunds answer <code>busy</code>, because it may have gone through: look in the provider's own account, then call <code>settleRefund</code>.</td></tr>
           <tr><td><code>settleRefund({ accountId, reference, went, by })</code></td><td>A person says whether a refund left with no answer went through. <code>refundingMinor</code> in <code>readPayment</code> shows one is waiting.</td></tr>
@@ -148,18 +151,22 @@ export const PAYMENT_HOOKS: PaymentHooks = {
     <h3 id="held">A payment held for a person</h3>
     <p>Arc never says paid when something does not add up. <code>heldReasons</code> says why:</p>
     <ul>
-      <li><code>amount</code>, <code>currency</code>, <code>reference</code>: the provider says paid, but not this.</li>
+      <li><code>amount</code>, <code>currency</code>, <code>reference</code>: the provider says paid, but not this. For a payment paid while still settling, the money it then moved is not what was paid.</li>
+      <li><code>turned-back</code>: the payment was paid while the provider was still moving the money, and then turned back: a capture refused, cancelled, reversed or charged back. You have already heard it paid. A refund you made through Arc explains a cancelled or refunded one, so that is not held; it never explains a refused capture.</li>
       <li><code>mode</code>: the provider says the payment was on its other system.</li>
-      <li><code>provider-status</code>: an open payment is now refunded or charged back, or a payment still unfinished 3 days after its page closed.</li>
+      <li><code>provider-status</code>: an open payment is now refunded or charged back, or a payment still unfinished, or paid and still settling, 3 days after its page closed.</li>
       <li><code>provider-unread</code>: the provider has not answered for 3 days after the page closed.</li>
       <li><code>disconnected</code>: the account's keys are gone while its page could still be paid, so nothing can read it now.</li>
     </ul>
+
+    <h3 id="shared-endpoints">Every address gets every event</h3>
+    <p>Connect sends every event of a merchant ID to every webhook endpoint the merchant ID has, not only to the one an event concerns: in the proof, all four endpoints got every event. A merchant ID takes at most five endpoints, so one merchant ID can serve at most five accounts, systems or projects together, with Arc's address as one of them. So most events at an account's address may be about something else: another account's payment, another system's, or a stored card (<code>token.updated</code>). The webhook answers each of them with a 2xx, or Connect would send it again and again, and writes nothing: an event names a payment only by your reference, and only a payment of this account, on this provider, is looked at. Each address checks the signature with the webhooks key its account was connected with, and an event signed with a key the account does not hold is refused with 401 (rule 2). Connect's docs do not say which key it signs with when a merchant ID has more than one: until a run shows it, keep one webhooks key per merchant ID, entered in every system on it.</p>
 
     <h2 id="how-it-works">How it works</h2>
     <ol>
       <li><code>merchantPaymentWebhook</code> takes a delivery at the account's address. Where the provider signs, it checks the signature over the exact bytes, with a key the server holds, before reading the body. It finds the payment, writes the event's id once, and answers.</li>
       <li><code>onMerchantPaymentEvent</code> reads the payment back from the provider. Only that answer can say what happened. Amount, currency, reference and system are compared with your record.</li>
-      <li><code>sweepMerchantPayments</code>, a <a href="../reference/cloud-functions.html#scheduled-tasks">scheduled task</a> every 2 minutes, reads what is still unfinished (further apart each time, up to 15 minutes) and retries results your app has not taken. A lost webhook recovers with no browser. A page nobody paid on is cancelled once it closes. A payment under way is never closed as unpaid: it is read on for 3 days, then held for a person. A cancelled or failed payment goes on being read until its page has closed.</li>
+      <li><code>sweepMerchantPayments</code>, a <a href="../reference/cloud-functions.html#scheduled-tasks">scheduled task</a> every 2 minutes, reads what is still unfinished (further apart each time, up to 15 minutes) and retries results your app has not taken. A lost webhook recovers with no browser. A page nobody paid on is cancelled once it closes. A payment under way is never closed as unpaid: it is read on for 3 days, then held for a person. A cancelled or failed payment goes on being read until its page has closed. A payment paid while the provider still moves the money is read on until the provider says it is done, for up to 3 days after its page closed.</li>
       <li><code>checkMerchantAccounts</code>, a scheduled task daily at 06:00 UTC, warns of keys ending, tries each account's keys, and clears event records older than 7 days.</li>
     </ol>
 
@@ -173,9 +180,9 @@ export const PAYMENT_HOOKS: PaymentHooks = {
           <tr><td>2</td><td>No secret in an address, and no account named by the sender alone.</td><td>The address holds a random public id, which proves nothing. An event signed with a key the server does not hold is refused with 401, and nothing is written. Payrexx's unsigned events only prompt a read back; an id they name counts only if that transaction is this gateway's.</td></tr>
           <tr><td>3</td><td>The signature is checked over the exact bytes received, before anything is read.</td><td>From <code>rawBody</code>, never a body put back together. With no raw bytes it answers 400.</td></tr>
           <tr><td>4</td><td>An event is never enough to say paid.</td><td>Only a read back can, and any difference is held.</td></tr>
-          <tr><td>5</td><td>Paid means the money is secured.</td><td>A strict table per connector (<a href="#paid">below</a>). An unknown status is never paid.</td></tr>
+          <tr><td>5</td><td>Paid means the money is secured for the merchant.</td><td>A strict table per connector (<a href="#paid">below</a>). An unknown status is never paid. Where the provider secures the money before it moves it, as Connect does with an authorised card whose capture is queued, that is paid, and Arc reads on until it has moved: a payment that turns back then is held for a person, never open again.</td></tr>
           <tr><td>6</td><td>No fallback, ever.</td><td>Each connector's address follows the mode alone, and no account value can name a host. Keys of one mode never serve the other. A missing or half-set account is refused with a plain reason. The pretend provider cannot be live.</td></tr>
-          <tr><td>7</td><td>Once, in any order.</td><td>Duplicates are dropped by event id (for Payrexx, which gives none, by a hash of the bytes). Paid and held never change by themselves. Unsigned events prompt at most one read in 30 seconds, so a flood of them cannot become a flood of calls on the merchant's account.</td></tr>
+          <tr><td>7</td><td>Once, in any order.</td><td>Duplicates are dropped by event id (for Payrexx, which gives none, by a hash of the bytes). Held never changes by itself, and paid never goes back to open. Unsigned events prompt at most one read in 30 seconds, so a flood of them cannot become a flood of calls on the merchant's account.</td></tr>
           <tr><td>8</td><td>Answer inside 10 seconds, cold start included.</td><td>The webhook records and answers. A test holds what it loads: no SDK, none of your code. A slow database gets a 503 within 6 seconds of the code starting, and the provider sends it again. Only a real cold start can be measured (<a href="#proof">Prove a connector</a>); if it is too slow on your project, keep the function warm with <code>ARC_KEEP_WARM=merchantPaymentWebhook</code> (<a href="functions.html#keep-warm">Keep a function running</a>).</td></tr>
           <tr><td>9</td><td>Nothing secret or personal in a log.</td><td>Logs carry a type and a provider's name. No raw event is kept, and an event's record is gone after 7 days. A provider's or a library's error words are filtered or dropped.</td></tr>
           <tr><td>10</td><td>A key can expire: tell the app first.</td><td><a href="#alerts">Alerts</a>.</td></tr>
@@ -189,12 +196,12 @@ export const PAYMENT_HOOKS: PaymentHooks = {
       <table>
         <thead><tr><th></th><th>Paid</th><th>Open, not paid</th><th>Failed or cancelled</th><th>Held, on an open payment</th></tr></thead>
         <tbody>
-          <tr><td>Worldline Connect</td><td><code>CAPTURED</code>, <code>PAID</code>, <code>COMPLETED</code></td><td><code>CREATED</code>, <code>REDIRECTED</code>, <code>ACCOUNT_VERIFIED</code>, <code>PENDING_PAYMENT</code>, <code>PENDING_FRAUD_APPROVAL</code>, <code>PENDING_APPROVAL</code>, <code>PENDING_COMPLETION</code>, <code>PENDING_CAPTURE</code>, <code>AUTHORIZATION_REQUESTED</code>, <code>CAPTURE_REQUESTED</code>, <code>CAPTURE_IN_PROGRESS</code>, and any other</td><td><code>REJECTED</code>, <code>REJECTED_CAPTURE</code>; <code>CANCELLED</code></td><td><code>REVERSED</code>, <code>CHARGEBACK_NOTIFICATION</code>, <code>CHARGEBACKED</code>, <code>REFUNDED</code></td></tr>
+          <tr><td>Worldline Connect</td><td><code>CAPTURED</code>, <code>PAID</code>, <code>COMPLETED</code>; <code>CAPTURE_REQUESTED</code> with <code>statusOutput.isAuthorized</code> <code>true</code>, settling</td><td><code>CREATED</code>, <code>REDIRECTED</code>, <code>ACCOUNT_VERIFIED</code>, <code>PENDING_PAYMENT</code>, <code>PENDING_FRAUD_APPROVAL</code>, <code>PENDING_APPROVAL</code>, <code>PENDING_COMPLETION</code>, <code>PENDING_CAPTURE</code>, <code>AUTHORIZATION_REQUESTED</code>, <code>CAPTURE_REQUESTED</code> without the authorisation, <code>CAPTURE_IN_PROGRESS</code>, and any other</td><td><code>REJECTED</code>, <code>REJECTED_CAPTURE</code>; <code>CANCELLED</code></td><td><code>REVERSED</code>, <code>CHARGEBACK_NOTIFICATION</code>, <code>CHARGEBACKED</code>, <code>REFUNDED</code></td></tr>
           <tr><td>Payrexx</td><td><code>confirmed</code>, on a transaction marked <code>LIVE</code></td><td><code>waiting</code>, <code>authorized</code>, <code>reserved</code>, <code>uncaptured</code>, and any other. A gateway saying <code>confirmed</code> with no transaction to prove it stays open</td><td><code>declined</code>, <code>error</code>; <code>cancelled</code>, <code>expired</code></td><td><code>refunded</code>, <code>partially-refunded</code>, <code>refund_pending</code>, <code>chargeback</code></td></tr>
         </tbody>
       </table>
     </div>
-    <p>Neither provider's docs say which status means the money is secured. This table is the strict reading until the proof below says otherwise for each way of paying.</p>
+    <p>Neither provider's docs say which status means the money is secured. This table is the strict reading, with one change the proof made. On Connect, a card payment reached the webhook as <code>CAPTURE_REQUESTED</code> about 2 seconds after the buyer paid, and sat there 14 minutes before <code>PAID</code>, on pre-production; on a live acquirer capture may wait until the day's end. A buyer at a counter does not wait that long, and an app that gives up first would have every card payment end as late money to refund. At that status the card is authorised (<code>isAuthorized: true</code>), Connect's own page calls the payment <code>SUCCESSFUL</code> and it can be refunded, so the money is secured for the merchant: it counts as paid, settling. A capture refused after it (<code>REJECTED_CAPTURE</code>) is held as <code>turned-back</code>, never open again.</p>
 
     <h2 id="pretend">Build and test with the pretend provider</h2>
     <p>A provider with no network, for your unit tests, the emulator and a dev project. It signs its events and is read back like a real one, so your flow runs through every rule. It is test mode only, and offered only on the emulator, in tests, or where you set <code>ARC_PAYMENTS_PRETEND=on</code> in <code>functions/.env.YOUR_PROJECT</code>. Never set that on a live project.</p>
@@ -214,7 +221,7 @@ hooks.stop();</code></pre>
       <table>
         <thead><tr><th>In <code>pretendPayment</code></th><th>What it gives you</th></tr></thead>
         <tbody>
-          <tr><td><code>outcome</code></td><td><code>paid</code>, <code>failed</code>, <code>cancelled</code>, <code>waiting</code>, <code>waiting-approval</code>, <code>authorized</code>, <code>charged-back</code>, <code>wrong-amount</code>, <code>wrong-currency</code>, <code>wrong-reference</code></td></tr>
+          <tr><td><code>outcome</code></td><td><code>paid</code>, <code>capture-queued</code> (paid, settling, as a Connect card with its capture queued), <code>capture-refused</code> (then turned back), <code>failed</code>, <code>cancelled</code>, <code>waiting</code>, <code>waiting-approval</code>, <code>authorized</code>, <code>charged-back</code>, <code>wrong-amount</code>, <code>wrong-currency</code>, <code>wrong-reference</code></td></tr>
           <tr><td><code>deliver</code></td><td><code>now</code> (one event, the default), <code>twice</code> (a duplicate), <code>none</code> (a lost webhook, for the sweep or <code>readPayment</code> to find)</td></tr>
           <tr><td><code>processNow</code></td><td>Do the work here rather than in the trigger, for a unit test</td></tr>
         </tbody>
@@ -223,7 +230,7 @@ hooks.stop();</code></pre>
     <p>For a late payment, call <code>endPayment</code> and then <code>pretendPayment</code> with <code>paid</code>. A secret key of <code>refuse-this-key</code> makes the provider refuse the keys. Its page address (<code>pretend-pay.arccms.invalid</code>) goes nowhere, so a dev screen shows its own stand-in and calls <code>pretendPayment</code> from a dev function.</p>
 
     <h2 id="proof">Prove a connector</h2>
-    <p>A connector's <code>proven</code> is set in code, for each provider, once this has passed on the provider's own account. Until then, no merchant can pick it. Keys are yours to type: <code>npm run payments:proof</code> takes them at a prompt that shows nothing, and goes through the same calls your app makes. Do not put them in chat, a file or a command line.</p>
+    <p>A connector's <code>provenModes</code> is set in code, for each provider and mode, once this has passed in that mode on the provider's own account. Until then, no merchant can pick it in that mode. Keys are yours to type: <code>npm run payments:proof</code> takes them at a prompt that shows nothing, and goes through the same calls your app makes. Do not put them in chat, a file or a command line.</p>
     <ol>
       <li>
         <p>Build the functions with the feature on, and deploy the four functions above to a project you can test on. Leave the change to <code>src/custom/features.ts</code> uncommitted in Arc CMS itself:</p>
@@ -242,23 +249,36 @@ hooks.stop();</code></pre>
           <li><strong>The sweep.</strong> You remove the webhook address and pay. Nothing reads the provider from your machine, so only the deployed sweep can find it, 2 to 15 minutes apart.</li>
         </ul>
       </li>
-      <li>It lists each check as <em>as the rules ask</em>, <em>not as the rules ask</em> or <em>for you to judge</em>, and what this run did not try, then removes the keys. It never sets <code>proven</code>: you do, in the connector.</li>
+      <li>It lists each check as <em>as the rules ask</em>, <em>not as the rules ask</em> or <em>for you to judge</em>, and what this run did not try, then removes the keys. It never sets <code>provenModes</code>: you do, in the connector.</li>
     </ol>
     <p>A payment on a live account moves real money. If you stop with Ctrl+C the keys stay stored. To take them out, run it again with <code>--remove</code> and no keys to type:</p>
     <pre><code>npm run payments:proof -- --provider=payrexx --mode=live --remove</code></pre>
     <p>Where a provider signs nothing, the forged event runs on a page kept for it and ended afterwards, so it never counts as an event on a payment you make. A row saying <code>event arrived</code> is the provider's own.</p>
-    <p>What must be seen, for each provider and each way of paying (card, TWINT), before its <code>proven</code> is set. Only the part capture is done by hand, in the provider's own admin:</p>
+    <p>What must be seen, for each provider, each mode and each way of paying (card, TWINT), before that mode goes in its <code>provenModes</code>. Only the part capture is done by hand, in the provider's own admin:</p>
     <ul>
-      <li>Which status means the money is secured, and whether it comes while a buyer waits. If a Connect card stays at <code>CAPTURE_REQUESTED</code> until the day's end, the table above would keep a buyer waiting at the counter: decide, and write it here.</li>
+      <li>Which status means the money is secured, and whether it comes while a buyer waits. For Connect this is decided (<a href="#paid">What counts as paid</a>).</li>
       <li>A wrong key is refused; a forged event answers 401 (Connect) or changes nothing (Payrexx).</li>
       <li>The webhook answers inside 10 seconds from cold, and Connect's address check passes.</li>
       <li>A paid event reaches the record; with the webhook removed, the sweep still finds it.</li>
       <li>Ending a page works, and what a buyer sees after it. Paying just before it: <code>late</code>.</li>
       <li>A part refund and a whole refund. A part capture reads as its real amount, so it is held.</li>
       <li>Connect: TWINT and wallets go straight to a sale, with <code>requiresApproval: false</code> sent for them as well as for cards.</li>
+      <li>The page offers no "Remember me", and no <code>token.updated</code> event follows a payment.</li>
     </ul>
     <p>On Connect: the live API address; whether it insists on a buyer's email; that a customer id new on every payment trips no fraud rule; the page's real host and subdomain; that an event carries <code>merchantReference</code>, or it is dropped and left to the sweep; the time an API key lasts. On Payrexx: whether it has a test system; the webhook's real shape, as its docs' webhook pages could not be read; that a gateway's answer names its transactions, or a sweep alone can never say paid, and that a transaction carries <code>invoice.paymentRequestId</code>, or an id from an event is never believed; that a transaction on version 1.0 of its API carries <code>mode</code>, or every paid one is held; whether <code>/Transaction/?limit=1</code> tells a good key from a bad one; whether the page can be on a domain of the merchant's own, which would be refused today.</p>
-    <p>To try an unproven connector from your own screens on a project, set <code>ARC_PAYMENTS_TRY</code> in <code>functions/.env.YOUR_PROJECT</code>: <code>worldline-connect</code> for test mode, <code>worldline-connect:live</code> or <code>payrexx:live</code> for live, several with commas. Never set it on a project merchants use.</p>
+    <h3 id="proof-results">What the proofs found</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Connector, mode</th><th>Run</th><th>Seen</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Worldline Connect, test</td><td>2026-12-02, Worldline's pre-production with a real merchant ID, a card payment of 1 rappen</td><td>The keys were taken and a wrong key refused. A forged event answered 401 in 3.8 seconds. <code>payment.created</code> and <code>payment.capture_requested</code> reached the webhook about 2 seconds after the buyer paid, each answered at the first try. The payment sat at <code>CAPTURE_REQUESTED</code> (<code>statusCode</code> 975, <code>statusCategory</code> <code>PENDING_CONNECT_OR_3RD_PARTY</code>, <code>isAuthorized</code> and <code>isRefundable</code> <code>true</code>, the page's <code>paymentStatusCategory</code> <code>SUCCESSFUL</code>) for 859 seconds, then <code>PAID</code>, by its event. A whole refund answered <code>REFUND_REQUESTED</code>. Worldline's logs showed <code>isCheckedRememberMe: true</code> and <code>token.updated</code> events, so that page kept the test card, and every event sent to all four endpoints of the merchant ID</td><td>Proven in test mode. What it showed changed two things, an authorised card with its capture queued is paid, and every page asks for no token with a kept one deleted, and added tests that events for anything not of the account are answered and dropped. TWINT was not run here: it is known to work on this Worldline setup from another project</td></tr>
+          <tr><td>Worldline Connect, live</td><td>Not yet</td><td></td><td>Off until one small real payment by card and by TWINT on a live account</td></tr>
+          <tr><td>Payrexx, live</td><td>Not yet</td><td></td><td>Off</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The next Connect run should also see that its page no longer offers "Remember me" and that no <code>token.updated</code> follows a payment.</p>
+    <p>To try a connector in a mode it is not proven in, from your own screens on a project, set <code>ARC_PAYMENTS_TRY</code> in <code>functions/.env.YOUR_PROJECT</code>: <code>worldline-connect:live</code> or <code>payrexx:live</code> for live, several with commas (Worldline Connect's test mode needs none now). Never set it on a project merchants use.</p>
 
     <h2 id="add-a-provider">Add a provider</h2>
     <p>This is for Arc CMS itself. A provider is one file in <code>functions/src/merchant-payments/connectors/</code> implementing <code>PaymentConnector</code> from <code>types.ts</code>, and one line in <code>connectors/index.ts</code>. No app changes. A provider whose page takes a form posted from a browser, as myPOS does, needs <code>ConnectorStarted</code> to carry the form and a page of Arc's own to send the buyer there. Load any SDK with <code>await import()</code>, so the webhook never pays for it.</p>
@@ -269,12 +289,13 @@ hooks.stop();</code></pre>
         <thead><tr><th>You see</th><th>Why</th><th>Do</th></tr></thead>
         <tbody>
           <tr><td><code>off</code></td><td>The feature is off for this build.</td><td>Add it to <code>on</code> (<a href="#turn-on">Turn it on</a>).</td></tr>
-          <tr><td><code>not-offered</code></td><td>The connector is not proven and this project is not trying it, or the pretend provider is not allowed here.</td><td><a href="#proof">Prove a connector</a>.</td></tr>
+          <tr><td><code>not-offered</code></td><td>The connector is not proven in that mode and this project is not trying it there, or the pretend provider is not allowed here.</td><td><a href="#proof">Prove a connector</a>.</td></tr>
           <tr><td><code>account-incomplete</code>, <code>no-account</code></td><td>The account has no keys for its mode. There is no default to fall back on.</td><td>Connect it.</td></tr>
           <tr><td><code>key-refused</code></td><td>The provider turned the keys down.</td><td>Check them in the provider's admin; replace them.</td></tr>
           <tr><td><code>bad-page-address</code></td><td>The provider gave a page on an unexpected domain, which is refused.</td><td>Check <code>pageHost</code> in the connector against the page's real address.</td></tr>
           <tr><td>A payment stays <code>open</code></td><td>The provider says so. For a paid-looking one, <code>providerStatus</code> shows its word.</td><td>See <a href="#paid">What counts as paid</a>.</td></tr>
           <tr><td>The provider's check of the address fails with a 404, <code>Unknown address</code></td><td>The address was copied without the code at its end, or the account was disconnected since. Connecting again after that gives a new address.</td><td>Copy all of <code>webhookAddress</code> again from the account.</td></tr>
+          <tr><td>Events for payments that are not yours, or <code>token.updated</code>, in the provider's webhook log</td><td>Connect sends every event of a merchant ID to each of its endpoints (<a href="#shared-endpoints">below</a>).</td><td>Nothing: each is answered and dropped.</td></tr>
           <tr><td>No events arrive</td><td>The webhook was not added, or was switched off.</td><td>Add <code>webhookAddress</code> in the provider's admin. The sweep keeps payments moving meanwhile.</td></tr>
         </tbody>
       </table>

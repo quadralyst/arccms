@@ -86,6 +86,11 @@ export interface PaymentRecord {
     currency: string;
     /** What the provider said was paid. */
     paidMinor?: number;
+    /**
+     * Paid while the provider still moves the money, such as a capture it has queued: read on
+     * until it is done, and held for a person if it turns back. False once it is done.
+     */
+    settling?: boolean;
     paidCurrency?: string;
     providerId: string;
     providerPaymentId?: string;
@@ -117,6 +122,8 @@ export interface PaymentRecord {
     deliveryAttempts: number;
     deliveryClaimedAtMs?: number;
     resolvedBy?: string;
+    /** Held after the app had heard it paid: a person's word on it is a result of its own. */
+    heldAfterPaid?: boolean;
 }
 
 /** Something waiting to reach the app: a result, or `held`, which goes to onAlert. */
@@ -124,4 +131,6 @@ export interface PendingResult {
     status: 'paid' | 'failed' | 'cancelled' | 'held';
     late: boolean;
     resolvedBy?: string;
+    /** A person's word on a payment held after the app heard it paid. */
+    afterPaid?: boolean;
 }

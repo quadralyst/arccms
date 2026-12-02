@@ -190,6 +190,19 @@ describe('payments:proof', () => {
         for (const row of started) expect(row.saw).toContain('refused: Worldline refused the request (400) (20000000 PARAMETER_NOT_FOUND_IN_REQUEST order.customer.merchantCustomerId)');
     });
 
+    it('says another address may stay, as every address may get every event (F56)', async () => {
+        const h = harness();
+        await h.run();
+        expect(h.lines.join('\n')).toContain('every event of the account to every address it has (Worldline does, up to five per merchant ID)');
+        expect(h.lines.join('\n')).not.toMatch(/only (one|this) (address|endpoint) gets/i);
+    });
+
+    it('says a paid payment the provider is still moving is settling (F56)', async () => {
+        const h = harness({ readPayment: vi.fn(async () => ({ ok: true, reference: 'r', amountMinor: 1, refundedMinor: 0, status: 'paid', settling: true, providerStatus: 'CAPTURE_REQUESTED', method: 'card 1', eventSeen: true })) }, [[/Merchant ID/, '1234'], [/A number/, '1'], [/Which way/, 'card'], [/Amount/, '1'], [/A number/, ''], [/Disconnect/, 'y']]);
+        const answer = await h.run();
+        expect(answer.rows).toContainEqual({ check: 'pay, card', saw: 'paid, the provider still moving the money, the provider says CAPTURE_REQUESTED, card 1. event arrived', expected: true });
+    });
+
     it('tells you to copy the whole webhook address', async () => {
         const h = harness();
         await h.run();

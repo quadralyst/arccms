@@ -24,11 +24,15 @@ const PREPROD_LABEL = /(^|\.)preprod\./;
 const PAGE_MINUTES = 120;
 /** The longest order.customer.merchantCustomerId Connect takes. */
 const CUSTOMER_ID_LENGTH = 15;
+/** For every way of paying: a sale, and never a token of the buyer's card or account. */
+const NO_APPROVAL_NO_TOKEN = { requiresApproval: false, tokenize: false } as const;
+/** How long deleting a token a page kept may add to a read. */
+const FORGET_WITHIN_MS = 3_000;
 
 /**
- * Every status Connect's guide lists, and what it is here (rule 5). Strict until the proof on
- * a test account says otherwise: `CAPTURE_REQUESTED`, an authorisation, and anything waiting
- * for approval are not paid. A status not listed here is never paid.
+ * Every status Connect's guide lists, and what it is here (rule 5). An authorisation, and
+ * anything waiting for approval, are not paid. A status not listed here is never paid.
+ * `CAPTURE_REQUESTED` is open here, and paid only with the card authorised (worldlinePaymentState).
  */
 const PAYMENT_STATES: Record<string, ConnectorRead['state']> = {
     CREATED: 'open',
@@ -59,6 +63,20 @@ export function worldlineState(status: string | null | undefined): ConnectorRead
     return (status && Object.hasOwn(PAYMENT_STATES, status) ? PAYMENT_STATES[status] : undefined) ?? 'open';
 }
 
+/**
+ * A payment's state, with what its status alone cannot say. At `CAPTURE_REQUESTED` with
+ * `statusOutput.isAuthorized` true, the card is authorised and Connect has queued the capture:
+ * the money is secured for the merchant, Connect's own page calls it SUCCESSFUL and it can be
+ * refunded. A real test payment sat there 14 minutes, and a live acquirer may take until the
+ * day's end, which no buyer at a counter waits for. So it is paid, `settling`: Arc reads on
+ * until it is `CAPTURED` or `PAID`, and a capture refused then (`REJECTED_CAPTURE`) is held for
+ * a person, never open again.
+ */
+export function worldlinePaymentState(payment: Pick<WorldlinePayment, 'status' | 'statusOutput'> | null | undefined): { state: ConnectorRead['state']; settling?: true } {
+    if (payment?.status === 'CAPTURE_REQUESTED' && payment.statusOutput?.isAuthorized === true) return { state: 'paid', settling: true };
+    return { state: worldlineState(payment?.status) };
+}
+
 interface SdkAnswer {
     status: number;
     isSuccess?: boolean;
@@ -79,6 +97,7 @@ export interface WorldlineClient {
             refund(merchantId: string, id: string, body: object, context?: object | null): Promise<SdkAnswer>;
         };
         services: { testconnection(merchantId: string, context?: object | null): Promise<SdkAnswer> };
+        tokens: { remove(merchantId: string, tokenId: string, context: object): Promise<SdkAnswer> };
     };
 }
 
@@ -135,6 +154,7 @@ const isError = (value: SdkAnswer | ConnectorError): value is ConnectorError => 
 interface WorldlinePayment {
     id?: string;
     status?: string;
+    statusOutput?: { isAuthorized?: boolean; statusCategory?: string; statusCode?: number };
     paymentOutput?: {
         amountOfMoney?: { amount?: number; currencyCode?: string };
         amountCaptured?: number;
@@ -161,9 +181,11 @@ export function startKey(input: { paymentId: string; amountMinor: number; curren
 
 function paymentRead(payment: WorldlinePayment | undefined | null, mode: PaymentMode): ConnectorRead {
     const status = payment?.status ?? '';
+    const { state, settling } = worldlinePaymentState(payment);
     return {
         ok: true,
-        state: worldlineState(status),
+        state,
+        ...(settling ? { settling } : {}),
         providerStatus: status || 'no status',
         amountMinor: paidFigure(payment?.paymentOutput),
         currency: payment?.paymentOutput?.amountOfMoney?.currencyCode,
@@ -198,7 +220,9 @@ export const worldlineConnect: PaymentConnector = {
         pageLife: { settable: false, minutes: PAGE_MINUTES },
         canRefund: true,
         canRefundPart: true,
-        proven: false,
+        // Test mode passed npm run payments:proof on 2026-12-02 (docs/app/merchant-payments.html#proof).
+        // Live waits for one small real payment by card and TWINT on a live account.
+        provenModes: ['test'],
         maxReferenceLength: 30,
     },
 
@@ -236,10 +260,11 @@ export const worldlineConnect: PaymentConnector = {
                         ...(input.language ? { locale: input.language } : {}),
                     },
                     // A sale, not an authorisation waiting for the merchant's approval, for every way of paying:
-                    // Arc has no approve call, and a QR buyer is waiting.
-                    cardPaymentMethodSpecificInput: { requiresApproval: false },
-                    redirectPaymentMethodSpecificInput: { requiresApproval: false },
-                    mobilePaymentMethodSpecificInput: { requiresApproval: false },
+                    // Arc has no approve call, and a QR buyer is waiting. And no token, for any of them: a
+                    // buyer's card or account is never kept, so a page never offers to remember it.
+                    cardPaymentMethodSpecificInput: { ...NO_APPROVAL_NO_TOKEN },
+                    redirectPaymentMethodSpecificInput: { ...NO_APPROVAL_NO_TOKEN },
+                    mobilePaymentMethodSpecificInput: { ...NO_APPROVAL_NO_TOKEN },
                 },
                 // A retry of the same record never makes a second page.
                 { idempotence: { key: startKey(input) } },
@@ -267,11 +292,13 @@ export const worldlineConnect: PaymentConnector = {
             if (isError(found)) return found;
             if (!isOk(found)) return failed(found);
             const payments = (found.body as { payments?: WorldlinePayment[] })?.payments ?? [];
-            const best = payments.find((p) => worldlineState(p.status) === 'paid') ?? payments[payments.length - 1];
+            const best = payments.find((p) => worldlinePaymentState(p).state === 'paid') ?? payments[payments.length - 1];
             return best ? paymentRead(best, context.mode) : failed(answer);
         }
         if (!isOk(answer)) return failed(answer);
-        const body = answer.body as { status?: string; createdPaymentOutput?: { payment?: WorldlinePayment } };
+        const body = answer.body as { status?: string; createdPaymentOutput?: { payment?: WorldlinePayment; tokens?: string | null } };
+        // Asked for none, but should the page have kept a card anyway, it is deleted: a buyer's card is never kept.
+        await forgetTokens(context, body?.createdPaymentOutput?.tokens);
         const status = body?.status ?? '';
         if (status === 'PAYMENT_CREATED' || body?.createdPaymentOutput?.payment) return paymentRead(body.createdPaymentOutput?.payment, context.mode);
         if (status === 'CANCELLED_BY_CONSUMER') return { ok: true, state: 'cancelled', providerStatus: status, mode: context.mode };
@@ -330,6 +357,21 @@ export const worldlineConnect: PaymentConnector = {
         return { eventId: id, type: typeof event?.['type'] === 'string' ? (event['type'] as string).slice(0, 60) : 'unknown', reference, providerPaymentId: typeof payment?.id === 'string' ? payment.id : undefined };
     },
 };
+
+/**
+ * Deletes the tokens a page names, on the merchant's own account. It never stands in the way
+ * of reading the payment: a token already gone, or a call that fails, is left for the next read.
+ */
+async function forgetTokens(context: ConnectorContext, tokens: string | null | undefined): Promise<void> {
+    const ids = (tokens ?? '').split(',').map((id) => id.trim()).filter((id) => /^[\w-]{1,100}$/.test(id)).slice(0, 5);
+    if (!ids.length) return;
+    // A buyer may be waiting on this read: a few seconds at most.
+    const limit = { ...context, timeoutMs: Math.min(context.timeoutMs, FORGET_WITHIN_MS) };
+    await call(limit, async (c) => {
+        await Promise.all(ids.map((id) => c.v1.tokens.remove(context.keys['merchantId'], id, {}).catch(() => undefined)));
+        return { status: 204 };
+    });
+}
 
 function parseJson(raw: Buffer): Record<string, unknown> | null {
     try {

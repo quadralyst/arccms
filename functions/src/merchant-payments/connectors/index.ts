@@ -1,11 +1,11 @@
 /**
  * The connectors, and which of them an app may offer.
  *
- * A connector goes on the list only when it has passed every rule on the provider's own test
- * account: its `proven` is set in code, with the proof written in the docs, so a merchant can
- * never pick an untried one. To run that proof, a project names a connector in
- * ARC_PAYMENTS_TRY (functions/.env.<project>): `worldline-connect` for its test mode,
- * `payrexx:live` for live. It is the developer's switch, per project, and is never on by
+ * A connector goes on the list, in a mode, only when it has passed every rule in that mode on
+ * the provider's own account: its `provenModes` is set in code, with the proof written in the
+ * docs, so a merchant can never pick an untried one. To run that proof, a project names a
+ * connector in ARC_PAYMENTS_TRY (functions/.env.<project>): `worldline-connect` for its test
+ * mode, `payrexx:live` for live. It is the developer's switch, per project, and is never on by
  * itself.
  *
  * Adding a provider: a file here that implements PaymentConnector, and a line in CONNECTORS.
@@ -43,14 +43,14 @@ export function triedModes(id: string, env: Record<string, string | undefined> =
 }
 
 /**
- * The modes an account may connect in: every mode of a proven connector, the modes a project
- * tries an unproven one in, and the pretend one's only where it is allowed.
+ * The modes an account may connect in: the modes a connector is proven in, those a project
+ * tries it in, and the pretend one's only where it is allowed.
  */
 export function offeredModes(connector: PaymentConnector, env: Record<string, string | undefined> = process.env): PaymentMode[] {
     if (replaced && connector === replaced) return [...connector.info.modes];
     if (connector.info.id === PRETEND_ID) return pretendAllowed(env) ? ['test'] : [];
-    if (connector.info.proven) return [...connector.info.modes];
-    return triedModes(connector.info.id, env).filter((mode) => connector.info.modes.includes(mode));
+    const tried = triedModes(connector.info.id, env);
+    return connector.info.modes.filter((mode) => connector.info.provenModes.includes(mode) || tried.includes(mode));
 }
 
 /** A connector as the app's screen reads it. A pattern goes as its source, so it can check as you type. */
@@ -58,7 +58,9 @@ export interface OfferedConnector extends Omit<PaymentConnectorInfo, 'fields' | 
     fields: Array<Omit<PaymentConnectorInfo['fields'][number], 'pattern'> & { pattern?: string }>;
     /** The modes a merchant may connect in here, which may be fewer than the provider has. */
     modes: PaymentMode[];
-    /** Offered only because this project is trying it: it has not been proven yet. */
+    /** Every mode offered here has been proven. */
+    proven: boolean;
+    /** A mode is offered only because this project is trying it: it has not been proven in that mode yet. */
     trying: boolean;
 }
 
@@ -68,10 +70,13 @@ export function paymentConnectors(env: Record<string, string | undefined> = proc
     return all.flatMap((connector) => {
         const modes = offeredModes(connector, env);
         if (!modes.length) return [];
+        const unproven = modes.some((mode) => !connector.info.provenModes.includes(mode));
         return [{
             ...connector.info,
+            provenModes: [...connector.info.provenModes],
             modes,
-            trying: !connector.info.proven && connector.info.id !== PRETEND_ID,
+            proven: !unproven,
+            trying: unproven && connector.info.id !== PRETEND_ID,
             fields: connector.info.fields.map(({ pattern, ...field }) => ({ ...field, ...(pattern ? { pattern: pattern.source } : {}) })),
         }];
     });
