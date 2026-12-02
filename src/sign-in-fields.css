@@ -1,0 +1,105 @@
+/*
+ * A field on the sign-in page, with its icon and its show-password eye inside the one
+ * border (docs/website/sign-in-page.html). Used by the sign-in page (signup.page.html) and
+ * by <arc-username-input inside>. The wrapper is drawn as the field, from the
+ * --arc-sign-in-field-* values; the box inside it has no border of its own.
+ *
+ *   <div class="auth-field">
+ *     <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+ *     <input class="form-control" ...>
+ *     <button type="button" class="auth-field-eye" aria-label="Show password">...</button>
+ *   </div>
+ */
+.auth-field {
+    display: flex;
+    align-items: stretch;
+    padding-inline-start: 0.25rem;
+    border: var(--arc-sign-in-field-border, 1px solid light-dark(#D1D5DB, #3c4146));
+    border-radius: var(--arc-sign-in-field-radius, 8px);
+    background-color: var(--arc-sign-in-field-background, light-dark(#F9FAFB, #222528));
+    box-shadow: var(--arc-sign-in-field-shadow, none);
+    min-height: var(--arc-sign-in-field-height, auto);
+    transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+
+.auth-field:focus-within {
+    border-color: var(--arc-sign-in-field-focus-border, var(--arc-sign-in-accent, #3C76F5));
+    box-shadow: var(--arc-sign-in-field-focus-shadow, none);
+    background-color: var(--arc-sign-in-field-background, light-dark(#fff, #1e2124));
+}
+
+/* In error: the border takes the error colour, focused or not. */
+.auth-field:has(> .is-invalid) {
+    border-color: var(--arc-sign-in-error-color, light-dark(#dc3545, #ea868f));
+}
+
+/* The box itself: no border, background or shadow of its own; the wrapper draws them. */
+.auth-field > .form-control {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 0.75rem;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: var(--arc-sign-in-field-color, var(--bs-body-color));
+    font-size: 0.95rem;
+}
+
+.auth-field > .form-control:focus {
+    outline: none;
+}
+
+/* A field in error keeps its own room: no Bootstrap warning sign inside it. */
+.auth-field > .form-control.is-invalid,
+.auth-field > .form-control.is-valid {
+    padding-inline-end: 0.75rem !important;
+}
+
+/* The icon in front (a person, a lock); --arc-sign-in-field-icons: none hides it. */
+.auth-field-icon {
+    display: var(--arc-sign-in-field-icons, flex);
+    align-items: center;
+    padding-inline-start: 0.75rem;
+    color: var(--arc-sign-in-muted-color, light-dark(#6B7280, #828b94));
+    font-size: 0.95rem;
+}
+
+/* The eye that shows the password, at the field's end. */
+.auth-field-eye {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    padding: 0 0.85rem;
+    border: 0;
+    border-start-end-radius: inherit;
+    border-end-end-radius: inherit;
+    background: var(--arc-sign-in-secondary-background, transparent);
+    color: var(--arc-sign-in-secondary-color, light-dark(#6c757d, #838c95));
+    cursor: pointer;
+}
+
+.auth-field-eye:hover {
+    color: var(--arc-sign-in-field-color, var(--bs-body-color));
+}
+
+.auth-field-eye:focus-visible {
+    outline: 2px solid var(--arc-sign-in-field-focus-border, var(--arc-sign-in-accent, #3C76F5));
+    outline-offset: -2px;
+}
+
+/* Words in error beside a sign-in field outside the page's own styles (the username box). */
+.text-danger.auth-field-error {
+    color: var(--arc-sign-in-error-color, light-dark(#dc3545, #ea868f)) !important;
+}
+
+/* A sign-in field's label outside the page's own styles (the username box). */
+.auth-field-label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--arc-sign-in-label-color, light-dark(#374151, #aab4c5));
+    margin-bottom: 0.5rem;
+}

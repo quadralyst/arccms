@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { compile } from 'sass';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 const css = compile(resolve(__dirname, 'signup.page.scss')).css;
 
@@ -42,33 +43,45 @@ describe('the sign-in page fits a phone screen (F19)', () => {
     });
 });
 
-describe('the show-password eye beside a field (F25)', () => {
-    // Measured in a browser on a phone, a tablet, at 150% text and with dir="rtl": a gap
-    // between the field and the eye, each rounded all round.
-    const eye = rule('.input-group > .form-control + .btn');
-    const field = rule('.input-group > .form-control:has(+ .btn)');
+describe('the icon and the show-password eye inside the field', () => {
+    // src/sign-in-fields.css, shared with the username box. Checked in a browser on a phone,
+    // light and dark: one border round the icon, the box and the eye.
+    const fields = readFileSync(resolve(__dirname, '../../../../sign-in-fields.css'), 'utf8');
+    const html = readFileSync(resolve(__dirname, 'signup.page.html'), 'utf8');
+    const block = (selector: string) => rule(selector, fields.replace(/\/\*[\s\S]*?\*\//g, ''));
 
-    it('has a gap from the field on the eye\'s start side, whatever the direction, not Bootstrap\'s overlap', () => {
-        expect(eye).toMatch(/margin-inline: 0\.5rem 0 !important/);
-        expect(eye).not.toMatch(/margin-left/);
+    it('draws the field round all three, from the field variables', () => {
+        const field = block('.auth-field');
+        expect(field).toContain('border: var(--arc-sign-in-field-border');
+        expect(field).toContain('border-radius: var(--arc-sign-in-field-radius, 8px)');
+        expect(field).toContain('background-color: var(--arc-sign-in-field-background');
+        expect(block('.auth-field:focus-within')).toContain('border-color: var(--arc-sign-in-field-focus-border');
     });
 
-    it('rounds the eye all round and the field\'s end corners, by the field radius variable', () => {
-        expect(eye).toContain('border-radius: var(--arc-sign-in-field-radius, 8px) !important');
-        expect(field).toContain('border-start-end-radius: var(--arc-sign-in-field-radius, 8px) !important');
-        expect(field).toContain('border-end-end-radius: var(--arc-sign-in-field-radius, 8px) !important');
+    it('gives the box inside no border, background or shadow of its own', () => {
+        const box = block('.auth-field > .form-control');
+        expect(box).toContain('border: 0 !important');
+        expect(box).toContain('background-color: transparent !important');
+        expect(box).toContain('box-shadow: none !important');
     });
 
-    it('rounds the field\'s end corners focused or invalid too, which the field rules give 3px', () => {
-        expect(field).not.toContain(':not(:focus)');
-        expect(css).toContain('.input-group > .form-control:has(+ .btn) {');
+    it('takes the error colour on a field in error, and hides the icon with --arc-sign-in-field-icons: none', () => {
+        expect(block('.auth-field:has(> .is-invalid)')).toContain('var(--arc-sign-in-error-color');
+        expect(block('.auth-field-icon')).toContain('display: var(--arc-sign-in-field-icons, flex)');
     });
 
-    it('uses logical corners beside the lock icon, so a right-to-left language joins the right side', () => {
-        const joined = rule('.input-group > .input-group-text + .form-control:not(:focus):not(.is-invalid)');
-        expect(joined).toContain('border-start-start-radius');
-        expect(joined).toContain('border-end-start-radius');
-        expect(joined).not.toMatch(/border-(top|bottom)-(left|right)-radius/);
+    it('rounds the eye with the field\'s end corners, the right ones in a right-to-left language too', () => {
+        const eye = block('.auth-field-eye');
+        expect(eye).toContain('border-start-end-radius: inherit');
+        expect(eye).not.toMatch(/border-(top|bottom)-(left|right)-radius/);
+    });
+
+    it('uses it for every name and password field, with a label anyone can see', () => {
+        expect(html).not.toContain('input-group-text');
+        expect(html).not.toContain('btn-outline-secondary');
+        expect(html).not.toContain('visually-hidden');
+        expect(html.match(/class="auth-field"/g)?.length).toBe(6);
+        expect(html.match(/class="auth-field-eye"/g)?.length).toBe(5);
     });
 });
 

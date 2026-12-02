@@ -831,8 +831,8 @@ export function usd(n: number): string {
         .nav-tabs .nav-link { white-space: nowrap; }
         .stat { border: 1px solid var(--bs-border-color); border-radius: 0.5rem; padding: 0.5rem 0.75rem; height: 100%; }
         .progress { height: 0.4rem; }
-        pre.kept { white-space: pre-wrap; max-height: 16rem; overflow: auto; background: var(--bs-light); padding: 0.5rem; border-radius: 0.25rem; }
-        .active-call { background: var(--bs-light); }
+        pre.kept { white-space: pre-wrap; max-height: 16rem; overflow: auto; background: var(--bs-tertiary-bg); padding: 0.5rem; border-radius: 0.25rem; }
+        .active-call { background: var(--bs-tertiary-bg); }
         .check { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.4rem 0; }
         .check > i { margin-top: 0.2rem; color: var(--bs-secondary-color); }
         .check.done > i { color: var(--bs-success); }

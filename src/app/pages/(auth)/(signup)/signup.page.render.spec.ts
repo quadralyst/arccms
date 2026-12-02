@@ -460,7 +460,9 @@ describe('SignupComponent: the first frame and the way out (F22)', () => {
         // The step's history entry comes off first (RF6, 6.4); this test's router never answers, so its timer moves on.
         await vi.waitFor(() => expect(navigateByUrl).toHaveBeenCalled(), { timeout: FIRST_ENTRY_WAIT_MS + 1000 });
         fixture.detectChanges();
-        expect(button().disabled).toBe(true);
+        // The form gives way to the Opening screen (the logo and a spinner), so nothing can be pressed twice.
+        expect(button()).toBeNull();
+        expect(fixture.nativeElement.querySelector('.auth-opening')).not.toBeNull();
         expect(signIn['completePhoneSignup']).toHaveBeenCalledTimes(1);
     });
 

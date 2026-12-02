@@ -86,7 +86,7 @@
 
 // Links: the change-address link was dark, the rest Bootstrap's link and primary blues.
 .change-email {
-    color: var(--arc-sign-in-link-color, var(--bs-dark));
+    color: var(--arc-sign-in-link-color, light-dark(#212529, #dee2e6));
 }
 
 .signup-card .change-email {
@@ -99,7 +99,7 @@
 
 // The seconds left before a code can be sent again, inside the resend line.
 .auth-link .counter {
-    color: var(--arc-sign-in-text-color, var(--bs-dark));
+    color: var(--arc-sign-in-text-color, light-dark(#212529, #dee2e6));
 }
 
 /* ===================Request email============================ */
@@ -386,28 +386,21 @@ input:focus {
     background-color: var(--arc-sign-in-field-background, light-dark(#fff, #1e2124));
 }
 
-// A field after a boxed icon has square start corners, joined to the icon. With a
-// radius of its own (--arc-sign-in-field-radius) it is rounded all round, for when
-// the icons are off (--arc-sign-in-field-icons: none). Focused or invalid fields take
-// their corners from the rules above. The corners are logical (start, end), so they
-// sit on the right sides in a right-to-left language too.
-.input-group > .input-group-text + .form-control:not(:focus):not(.is-invalid) {
-    border-start-start-radius: var(--arc-sign-in-field-radius, 0) !important;
-    border-end-start-radius: var(--arc-sign-in-field-radius, 0) !important;
+// The name and password fields carry their icon and eye inside one border: .auth-field,
+// in src/sign-in-fields.css, shared with the username box.
+
+// Words in error and a field in error: --arc-sign-in-error-color, else Bootstrap's red.
+:host {
+    --bs-form-invalid-color: var(--arc-sign-in-error-color, light-dark(#dc3545, #ea868f));
+    --bs-form-invalid-border-color: var(--arc-sign-in-error-color, light-dark(#dc3545, #ea868f));
 }
 
-// The eye that shows the password (a button beside the field) stands a small gap from
-// the field, and both are rounded all round by the field's radius (--arc-sign-in-field-radius),
-// focused or not, invalid or not. The gap is on the eye's start side, which is beside the
-// field in either direction; it replaces Bootstrap's overlap of the two borders.
-.input-group > .form-control:has(+ .btn) {
-    border-start-end-radius: var(--arc-sign-in-field-radius, 8px) !important;
-    border-end-end-radius: var(--arc-sign-in-field-radius, 8px) !important;
+.text-danger {
+    color: var(--arc-sign-in-error-color, light-dark(#dc3545, #ea868f)) !important;
 }
 
-.input-group > .form-control + .btn {
-    margin-inline: 0.5rem 0 !important;
-    border-radius: var(--arc-sign-in-field-radius, 8px) !important;
+.alert-danger {
+    --bs-alert-color: var(--arc-sign-in-error-color, var(--bs-danger-text-emphasis));
 }
 
 // The number box beside the country chip (arc-phone-country, F49). The chip has no end
@@ -417,11 +410,6 @@ input:focus {
 .input-group > arc-phone-country + .form-control {
     border-start-start-radius: 0 !important;
     border-end-start-radius: 0 !important;
-}
-
-// The boxed icons in front of fields (a lock, a person); --arc-sign-in-field-icons: none hides them.
-.input-group > .input-group-text:first-child {
-    display: var(--arc-sign-in-field-icons, flex);
 }
 
 .form-text {
@@ -456,15 +444,6 @@ input:focus {
     transform: translateY(-2px);
     box-shadow: var(--arc-sign-in-button-shadow, 0 4px 10px rgba(60, 118, 245, 0.3));
     background: var(--arc-sign-in-button-hover-background, linear-gradient(135deg, #2654BD, #20b2c7));
-}
-
-// The button beside a password field that shows it.
-.btn-outline-secondary {
-    --bs-btn-bg: var(--arc-sign-in-secondary-background, transparent);
-    --bs-btn-color: var(--arc-sign-in-secondary-color, light-dark(#6c757d, #838c95));
-    --bs-btn-border-color: var(--arc-sign-in-secondary-border, light-dark(#6c757d, #838c95));
-    // It sits beside a field, so it takes the field's corners.
-    --bs-btn-border-radius: var(--arc-sign-in-field-radius, var(--bs-border-radius));
 }
 
 .btn-secondary {

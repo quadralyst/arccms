@@ -14,6 +14,7 @@ export const USERNAME_CHECK_PAUSE_MS = 400;
  * its form at once ("Use 3 to 20 letters, numbers or underscores."), then, after a pause,
  * whether it is free ("Checking…", "That username is taken. Try …", "… is available").
  * Used on the sign-up step, the Choose a username step, the profile and Users, Edit.
+ * `inside` draws it as the sign-in page's fields: its label and the @ inside the border.
  *
  * `current` is the name the record already has: typing it again is fine. `optional`
  * lets the box stay empty. The form around it asks `ready()` before saving: true once the
@@ -24,18 +25,19 @@ export const USERNAME_CHECK_PAUSE_MS = 400;
     imports: [TranslocoModule],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <label class="form-label" [class.visually-hidden]="hideLabel()" [for]="inputId()">{{ 'member.auth.username_label' | transloco }}</label>
-        <div class="input-group has-validation">
-            <span class="input-group-text" aria-hidden="true">&#64;</span>
+        <label class="form-label" [class.auth-field-label]="inside()" [class.visually-hidden]="hideLabel()" [for]="inputId()">{{ 'member.auth.username_label' | transloco }}</label>
+        <!-- inside: the sign-in page's field, the @ inside its border (src/sign-in-fields.css) -->
+        <div [class]="inside() ? 'auth-field' : 'input-group has-validation'">
+            <span [class]="inside() ? 'auth-field-icon' : 'input-group-text'" aria-hidden="true">&#64;</span>
             <input type="text" class="form-control" [id]="inputId()" [value]="value()" [disabled]="disabled()"
                 [attr.maxlength]="max" autocomplete="username" autocapitalize="off" spellcheck="false"
                 [placeholder]="'member.auth.username_placeholder' | transloco"
                 [class.is-invalid]="bad()" [class.is-valid]="state() === 'available' && !!value()"
                 [attr.aria-invalid]="bad()" [attr.aria-describedby]="inputId() + '-status'"
-                (input)="typed($any($event.target).value)" (blur)="touched.set(true)" />
+                (input)="typed($any($event.target).value)" />
         </div>
         <div class="username-status small mt-1" [id]="inputId() + '-status'" [attr.role]="bad() ? 'alert' : 'status'"
-            [class.text-danger]="bad()" [class.text-success]="state() === 'available' && !!value()" [class.text-body-secondary]="!bad() && state() !== 'available'">
+            [class.text-danger]="bad()" [class.auth-field-error]="inside() && bad()" [class.text-success]="state() === 'available' && !!value()" [class.text-body-secondary]="!bad() && state() !== 'available'">
             @switch (state()) {
                 @case ('format') { {{ ('member.auth.username_error.' + problem()) | transloco }} }
                 @case ('checking') { {{ 'member.auth.username_checking' | transloco }} }
@@ -60,13 +62,15 @@ export class UsernameInputComponent {
     readonly disabled = input(false);
     readonly hint = input('');
     readonly hideLabel = input(false);
+    /** On the sign-in page: drawn as its fields are, from the --arc-sign-in-* values. */
+    readonly inside = input(false);
     readonly inputId = input('username');
     readonly max = USERNAME_MAX;
 
     readonly state = signal<UsernameState>('empty');
     readonly problem = signal<UsernameProblem | null>(null);
     readonly suggestion = signal('');
-    /** Left the box once, or tried to save: a missing name is said then. */
+    /** Tried to save: a missing name is said then, not on the way to another field. */
     readonly touched = signal(false);
     readonly bad = computed(() => {
         const state = this.state();

@@ -25,7 +25,9 @@ import { SentCodes } from '../sent-codes';
 import { homeFor } from '../../../core/home/home';
 import { english } from '../../../../test/english';
 import { standInText } from '../../../../test/live-text';
-import { FormControl, FormGroup } from '@angular/forms';
+import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { identifierProblem } from '../../../../shared/utils/identifier.util';
 
 /** The page's "moving on" state (F22) on a test context: the signal and the methods that set it. */
@@ -33,6 +35,7 @@ function withLeaving<T extends Record<string, any>>(c: T): T & { leaving: Return
     const proto = SignupComponent.prototype as any;
     const out = c as any;
     out.leaving = signal(false);
+    out.opening ??= signal(false);
     out.isLoading ??= signal(false);
     out.working = () => out.isLoading() || out.leaving();
     for (const name of ['startLeaving', 'stopLeaving', 'navigationFailed']) out[name] = proto[name].bind(out);
@@ -159,6 +162,76 @@ describe('SignupComponent', () => {
         it('should have hasPasswordMismatch method', () => {
             expect(SignupComponent.prototype.hasPasswordMismatch).toBeDefined();
             expect(typeof SignupComponent.prototype.hasPasswordMismatch).toBe('function');
+        });
+    });
+
+    describe('errors while filling in a step (WCAG 3.3.1)', () => {
+        const proto = SignupComponent.prototype as any;
+        function ctx() {
+            const form = new FormGroup({
+                name: new FormControl('', [Validators.required, Validators.minLength(2)]),
+                password: new FormControl('', [Validators.required]),
+                confirmPassword: new FormControl(''),
+            }, { validators: proto.passwordMatchValidator });
+            const c: any = { registrationForm: form, tried: signal(false) };
+            c.isFieldInvalid = proto.isFieldInvalid.bind(c);
+            c.hasPasswordMismatch = proto.hasPasswordMismatch.bind(c);
+            c.showErrors = proto.showErrors.bind(c);
+            return c;
+        }
+
+        it('says nothing about an empty field that was only left, on the way to the next one', () => {
+            const c = ctx();
+            c.registrationForm.get('name').markAsTouched();
+            expect(c.isFieldInvalid('name')).toBe(false);
+            c.registrationForm.get('name').setValue('   ');
+            expect(c.isFieldInvalid('name')).toBe(false);
+        });
+
+        it('says what is wrong with what was typed as soon as the field is left', () => {
+            const c = ctx();
+            c.registrationForm.get('name').setValue('A');
+            c.registrationForm.get('name').markAsTouched();
+            expect(c.isFieldInvalid('name')).toBe(true);
+        });
+
+        it('asks for a name when there is none, and says how long when one is too short', () => {
+            const c = ctx();
+            c.nameErrorKey = proto.nameErrorKey.bind(c);
+            expect(c.nameErrorKey()).toBe('member.auth.name_required');
+            c.registrationForm.get('name').setValue('A');
+            expect(c.nameErrorKey()).toBe('member.auth.name_too_short');
+        });
+
+        it('says every empty field once the step was sent', () => {
+            const c = ctx();
+            c.showErrors('name', 'password');
+            expect(c.isFieldInvalid('name')).toBe(true);
+            expect(c.isFieldInvalid('password')).toBe(true);
+        });
+
+        it('says "do not match" for a second password typed wrong, not for one still empty', () => {
+            const c = ctx();
+            c.registrationForm.get('password').setValue('a-long-password');
+            c.registrationForm.get('confirmPassword').markAsTouched();
+            expect(c.hasPasswordMismatch()).toBe(false);
+            c.registrationForm.get('confirmPassword').setValue('a-long-passwore');
+            expect(c.hasPasswordMismatch()).toBe(true);
+        });
+
+        it('says a wrong password one way, by email or by username, in every language', () => {
+            for (const lang of ['en', 'hi']) {
+                const words = JSON.parse(readFileSync(resolve(__dirname, `../../../../assets/i18n/${lang}.json`), 'utf8')).member;
+                expect(words.errors.wrong_password, lang).toBe(words.auth.server_error.wrong_password);
+                expect(words.errors.invalid_credential, lang).toBe(words.auth.server_error.wrong_password);
+            }
+        });
+
+        it('shows the password rule before typing, and the error in its place when broken', () => {
+            const html = readFileSync(resolve(__dirname, 'signup.page.html'), 'utf8');
+            expect(html.match(/'member\.auth\.password_rule_hint' \| transloco: passwordMin/g)?.length).toBe(2);
+            expect(html).toContain(`isFieldInvalid('password') ? 'password-error' : 'password-hint'`);
+            expect(html).toContain(`isFieldInvalid('password') ? 'new-password-error' : 'new-password-hint'`);
         });
     });
 
@@ -1064,12 +1137,21 @@ describe('SignupComponent', () => {
             c.stopLeaving();
         });
 
+        it('shows the Opening screen in place of the form, and no toast that would outlive the move', () => {
+            const c = ctx(false);
+            handleLoginSuccess.call(c);
+            expect(c.opening()).toBe(true);
+            expect(c.toastService.success).not.toHaveBeenCalled();
+            c.stopLeaving();
+        });
+
         it('a move a guard refuses gives the buttons back, and the next success moves again', async () => {
             const c = ctx(false, false, '/signup', 'user', Promise.resolve(false));
             handleLoginSuccess.call(c);
             await Promise.resolve();
             await Promise.resolve();
             expect(c.leaving()).toBe(false);
+            expect(c.opening()).toBe(false);
             expect(c.navigationInProgress).toBe(false);
         });
 

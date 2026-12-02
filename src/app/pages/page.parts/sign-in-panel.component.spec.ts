@@ -17,10 +17,11 @@ const shared = (file: string) => readFileSync(resolve(__dirname, '../../../share
 const docs = readFileSync(resolve(__dirname, '../../../../docs/website/sign-in-page.html'), 'utf8');
 
 // The parts of the sign-in page that read the --arc-sign-in-* variables: the page and
-// the shared pieces it shows (the code boxes, the phone country chip, the language
+// the shared pieces it shows (its fields, src/sign-in-fields.css, the code boxes, the phone country chip, the language
 // picker and the legal notice).
 const styles = {
     page: page('signup.page.scss'),
+    fields: readFileSync(resolve(__dirname, '../../../sign-in-fields.css'), 'utf8'),
     codeBoxes: shared('code-input/code-input.component.ts'),
     phoneCountry: shared('phone-country/phone-country.component.ts'),
     languagePicker: shared('member-language-picker/member-language-picker.component.ts'),
@@ -39,7 +40,7 @@ const VARIABLES = [
     'field-background', 'field-border', 'field-focus-border', 'field-radius', 'field-height', 'field-color',
     'field-shadow', 'field-focus-shadow', 'field-icons',
     'button-color', 'button-radius', 'button-height', 'button-shadow',
-    'secondary-background', 'secondary-color', 'secondary-border',
+    'secondary-background', 'secondary-color', 'error-color',
     'link-color', 'language-background', 'language-border', 'language-color',
 ].map((name) => `--arc-sign-in-${name}`);
 

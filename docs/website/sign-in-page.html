@@ -73,9 +73,8 @@
     --arc-sign-in-button-radius: 12px;
     --arc-sign-in-button-height: 52px;
     --arc-sign-in-button-shadow: none;
-    --arc-sign-in-secondary-background: #f4ecd0;
     --arc-sign-in-secondary-color: #2b271d;
-    --arc-sign-in-secondary-border: transparent;
+    --arc-sign-in-error-color: #b3261e;
     --arc-sign-in-link-color: #0d8478;
     --arc-sign-in-language-background: #fdf8e3;
     --arc-sign-in-language-border: #ebe1c0;
@@ -117,12 +116,13 @@
         <tr><td><code>--arc-sign-in-title-align</code></td><td>Where the title and the lines under it sit: <code>left</code>, <code>center</code> or <code>right</code></td></tr>
         <tr><td><code>--arc-sign-in-muted-color</code></td><td>The quieter words: the lines under the title, hints, the legal notice and the footer. The notice's size and link look have variables of their own (<a href="../app/sign-up-notice.html#style-it">Word the sign-up notice</a>)</td></tr>
         <tr><td><code>--arc-sign-in-label-color</code></td><td>The labels over fields</td></tr>
+        <tr><td><code>--arc-sign-in-error-color</code></td><td>What is wrong: the words under a field, the message over the button, and the border of a field in error</td></tr>
         <tr><td><code>--arc-sign-in-link-color</code></td><td>The links: change the email or number, forgot password or PIN, show PIN, resend the code</td></tr>
       </tbody>
     </table>
 
     <h3>Fields</h3>
-    <p>These reach every field, the boxes for a code or a PIN and the phone country beside a number included.</p>
+    <p>These reach every field, the boxes for a code or a PIN and the phone country beside a number included. Each field has its label above it, and its icon and, for a password, the eye that shows it inside its border. A new password says its rule under the field before anything is typed ("Use at least 8 characters.").</p>
     <table>
       <thead><tr><th>Variable</th><th>Sets</th></tr></thead>
       <tbody>
@@ -132,10 +132,10 @@
         <tr><td><code>--arc-sign-in-accent</code></td><td>The border of the field being typed in, when <code>--arc-sign-in-field-focus-border</code> is not set, and the spinner while a signed-in account opens</td></tr>
         <tr><td><code>--arc-sign-in-field-focus-shadow</code></td><td>The glow round the field being typed in, any CSS box shadow, or <code>none</code></td></tr>
         <tr><td><code>--arc-sign-in-field-shadow</code></td><td>The field's shadow while it is not typed in, or <code>none</code></td></tr>
-        <tr><td><code>--arc-sign-in-field-radius</code></td><td>The field's corners. With it set, every field is rounded all round, and so is the show-password button beside a password field. Without it, the field and that button are rounded 8px, with a small gap between them, on every screen size and in a right-to-left language</td></tr>
+        <tr><td><code>--arc-sign-in-field-radius</code></td><td>The field's corners, 8px without it</td></tr>
         <tr><td><code>--arc-sign-in-field-height</code></td><td>The field's height, the code boxes' too</td></tr>
         <tr><td><code>--arc-sign-in-field-color</code></td><td>The colour of what is typed</td></tr>
-        <tr><td><code>--arc-sign-in-field-icons</code></td><td><code>none</code> hides the boxed icons in front of fields (a lock, a person); the field then starts at the edge</td></tr>
+        <tr><td><code>--arc-sign-in-field-icons</code></td><td><code>none</code> hides the icons at the start of fields (a person, a lock, the <code>@</code> of a username)</td></tr>
       </tbody>
     </table>
 
@@ -148,9 +148,8 @@
         <tr><td><code>--arc-sign-in-button-radius</code></td><td>The main button's corners</td></tr>
         <tr><td><code>--arc-sign-in-button-height</code></td><td>The main button's height</td></tr>
         <tr><td><code>--arc-sign-in-button-shadow</code></td><td>The main button's shadow, or <code>none</code></td></tr>
-        <tr><td><code>--arc-sign-in-secondary-background</code></td><td>The button that shows a password, beside or inside its field</td></tr>
-        <tr><td><code>--arc-sign-in-secondary-color</code></td><td>Its icon's colour</td></tr>
-        <tr><td><code>--arc-sign-in-secondary-border</code></td><td>Its border colour; <code>transparent</code> for none</td></tr>
+        <tr><td><code>--arc-sign-in-secondary-background</code></td><td>The eye that shows a password, at the end of its field: its background, none without it</td></tr>
+        <tr><td><code>--arc-sign-in-secondary-color</code></td><td>The eye's colour</td></tr>
         <tr><td><code>--arc-sign-in-language-background</code></td><td>The language picker at the top, when the app has member languages (see <a href="../app/member-languages.html#sign-in-page">Member languages</a>)</td></tr>
         <tr><td><code>--arc-sign-in-language-border</code></td><td>Its border colour</td></tr>
         <tr><td><code>--arc-sign-in-language-color</code></td><td>Its words and globe</td></tr>

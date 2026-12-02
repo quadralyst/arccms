@@ -141,7 +141,7 @@ gcloud iam service-accounts add-iam-policy-binding &lt;service-account&gt; --mem
     <p>Every screen that sets a PIN or password asks for it twice, so one typo never locks anyone out: the sign-in page's sign-up, Forgot PIN, Choose PIN and Forgot password steps, the profile's Change PIN and change of password, the PIN or password chosen when adding a number or an email, Users, Add user and Edit user, Set a new password, and the first-run wizard. Two that differ save nothing. Typing an existing PIN or password to sign in is asked once.</p>
     <ul>
       <li><strong>A PIN</strong> is two rows of six boxes, "Your new PIN" and "Type it again" (the <code>arc-new-pin</code> component, <code>src/shared/components/new-pin-input/new-pin-input.component.ts</code>). The second row takes the cursor once the first is full. Where saving is the step's only action (Forgot PIN, Choose PIN, Change PIN), the second row's last digit saves. Two that differ say "Those two did not match. Start again." and empty both rows, as does a PIN the server refuses as too easy to guess.</li>
-      <li><strong>A password</strong> has a second box, "Type the new password again", and says "Passwords do not match" until the two agree. Users, Add user and Edit user, Set a new password use <code>sameAsValidator()</code> from <code>src/shared/utils/password-validator.ts</code>.</li>
+      <li><strong>A password</strong> has a second box, "Type it again", and says "Passwords do not match" once something typed there differs. Users, Add user and Edit user, Set a new password use <code>sameAsValidator()</code> from <code>src/shared/utils/password-validator.ts</code>.</li>
     </ul>
 
     <h3 id="keeping-it-quick">Keeping it quick</h3>
@@ -222,8 +222,10 @@ gcloud iam service-accounts add-iam-policy-binding &lt;service-account&gt; --mem
       <li>Every step has one heading (<code>h1</code>): its title. The site's name above it is a line of text, not a heading.</li>
       <li>On the profile's sign-in methods, the email or number box and the new password have labels, <strong>Sign in to that account instead</strong> is a button, and errors are read out. The profile's show-password buttons are named "Show password" and use <code>aria-pressed</code>, as on the sign-in page.</li>
       <li><strong>Change email</strong>, <strong>Forgot password</strong>, <strong>Forgot PIN</strong>, <strong>Resend</strong>, <strong>Not now</strong> and the like look like links but are buttons, so the keyboard reaches them and a screen reader says what they do.</li>
-      <li>The eye beside a password is a button named "Show password", and says whether the password is shown (<code>aria-pressed</code>).</li>
-      <li>Every field has a label, the name and the password typed again too, though only the placeholder shows.</li>
+      <li>The eye inside a password field is a button named "Show password", and says whether the password is shown (<code>aria-pressed</code>).</li>
+      <li>Every field has a label anyone can see above it: Name, Username, Password, Type it again. A new password says its rule under the field before anything is typed ("Use at least 8 characters."), and the error takes its place when it is broken.</li>
+      <li>An error about what was typed shows once the field is left. An empty field says nothing on the way to the next one, only once the step is sent.</li>
+      <li>A wrong password says "That password didn't work. Try again, or reset it.", by email or by username.</li>
       <li>Every error is read out as it appears (<code>role="alert"</code>) and is tied to its field. The first step's "Please wait" countdown is not, so it is not read every second.</li>
     </ul>
 

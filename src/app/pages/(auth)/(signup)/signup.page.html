@@ -156,18 +156,19 @@
                                 <div class="alert alert-info" role="status">{{ successMessage() }}</div>
                                 }
 
-                                <div class="mb-3 mt-4">
-                                    <label for="password" class="form-label visually-hidden">{{ 'member.auth.password_label' | transloco }}</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text"><i class="fas fa-lock" aria-hidden="true"></i></span>
+                                <div class="mb-3 mt-4 text-start">
+                                    <label for="password" class="form-label">{{ 'member.auth.password_label' | transloco }}</label>
+                                    <div class="auth-field">
+                                        <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showLoginPassword() ? 'text' : 'password'"
-                                            formControlName="loginPassword" class="form-control p-2" id="password"
-                                            placeholder="********" autocomplete="current-password"
+                                            formControlName="loginPassword" class="form-control" id="password"
+                                           
+                                            autocomplete="current-password"
                                             [attr.aria-invalid]="isFieldInvalid('loginPassword')"
                                             [attr.aria-describedby]="isFieldInvalid('loginPassword') ? 'password-error' : null"
                                             [class.is-invalid]="isFieldInvalid('loginPassword')" />
                                         <!-- One name, "Show password"; aria-pressed says whether it is shown -->
-                                        <button type="button" class="btn btn-outline-secondary"
+                                        <button type="button" class="auth-field-eye"
                                             [attr.aria-label]="'member.auth.show_password' | transloco"
                                             [attr.aria-pressed]="showLoginPassword()"
                                             (click)="showLoginPassword.set(!showLoginPassword())">
@@ -381,11 +382,11 @@
                                     {{ (channel() === 'phone' ? 'member.auth.change_number' : 'member.auth.change_email') | transloco }}
                                 </button>
 
-                                <div class="mb-3 mt-4">
-                                    <label for="name" class="form-label visually-hidden">{{ 'member.auth.name_label' | transloco }}</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text"><i class="fas fa-user" aria-hidden="true"></i></span>
-                                        <input #nameBox type="text" formControlName="name" class="form-control p-2" id="name"
+                                <div class="mb-3 mt-4 text-start">
+                                    <label for="name" class="form-label">{{ 'member.auth.name_label' | transloco }}</label>
+                                    <div class="auth-field">
+                                        <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-user"></i></span>
+                                        <input #nameBox type="text" formControlName="name" class="form-control" id="name"
                                             [placeholder]="'member.auth.name_placeholder' | transloco" autocomplete="name"
                                             [attr.aria-invalid]="isFieldInvalid('name')"
                                             [attr.aria-describedby]="isFieldInvalid('name') ? 'name-error' : null"
@@ -393,7 +394,7 @@
                                     </div>
                                     @if(isFieldInvalid('name')){
                                     <div class="text-danger mt-2" id="name-error" role="alert">
-                                        {{ 'member.auth.name_required' | transloco }}
+                                        {{ nameErrorKey() | transloco }}
                                     </div>
                                     }
                                 </div>
@@ -402,7 +403,7 @@
                                 <!-- A username, checked as it is typed (specs/usernames-terms-dark-spec.md) -->
                                 <div class="mb-3 text-start">
                                     <arc-username-input #signupUsername inputId="signup-username" [(value)]="newUsername"
-                                        [optional]="usernameOptional" [disabled]="working()" [hideLabel]="true"
+                                        [optional]="usernameOptional" [disabled]="working()" [inside]="true"
                                         [hint]="'member.auth.username_hint' | transloco" />
                                 </div>
                                 }
@@ -418,17 +419,17 @@
                                     <div class="form-text text-center">{{ 'member.auth.pin_next_time' | transloco }}</div>
                                 </div>
                                 } @else {
-                                <div class="mb-3">
-                                    <label for="password" class="form-label visually-hidden">{{ 'member.auth.new_account_password_label' | transloco }}</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text"><i class="fas fa-lock" aria-hidden="true"></i></span>
+                                <div class="mb-3 text-start">
+                                    <label for="password" class="form-label">{{ 'member.auth.new_account_password_label' | transloco }}</label>
+                                    <div class="auth-field">
+                                        <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showPassword() ? 'text' : 'password'" formControlName="password"
-                                            class="form-control p-2" id="password" placeholder="********"
+                                            class="form-control" id="password"
                                             autocomplete="new-password"
                                             [attr.aria-invalid]="isFieldInvalid('password')"
-                                            [attr.aria-describedby]="isFieldInvalid('password') ? 'password-error' : null"
+                                            [attr.aria-describedby]="isFieldInvalid('password') ? 'password-error' : 'password-hint'"
                                             [class.is-invalid]="isFieldInvalid('password')" [readOnly]="working()" />
-                                        <button type="button" class="btn btn-outline-secondary"
+                                        <button type="button" class="auth-field-eye"
                                             [attr.aria-label]="'member.auth.show_password' | transloco"
                                             [attr.aria-pressed]="showPassword()"
                                             (click)="showPassword.set(!showPassword())">
@@ -440,21 +441,25 @@
                                     <div class="text-danger mt-2" id="password-error" role="alert">
                                         {{ passwordErrorKey() | transloco: passwordMin }}
                                     </div>
+                                    } @else {
+                                    <!-- The rule before typing; it turns into the error when broken -->
+                                    <div class="form-text mt-2" id="password-hint">{{ 'member.auth.password_rule_hint' | transloco: passwordMin }}</div>
                                     }
                                 </div>
 
-                                <div class="mb-3">
-                                    <label for="confirmPassword" class="form-label visually-hidden">{{ 'member.auth.password_again_label' | transloco }}</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text"><i class="fas fa-lock" aria-hidden="true"></i></span>
+                                <div class="mb-3 text-start">
+                                    <label for="confirmPassword" class="form-label">{{ 'member.auth.password_again_label' | transloco }}</label>
+                                    <div class="auth-field">
+                                        <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showConfirmPassword() ? 'text' : 'password'"
-                                            formControlName="confirmPassword" class="form-control p-2" id="confirmPassword"
-                                            placeholder="********" autocomplete="new-password"
+                                            formControlName="confirmPassword" class="form-control" id="confirmPassword"
+                                           
+                                            autocomplete="new-password"
                                             [attr.aria-invalid]="isFieldInvalid('confirmPassword') || hasPasswordMismatch()"
                                             [attr.aria-describedby]="hasPasswordMismatch() ? 'confirm-password-error' : null"
                                             [class.is-invalid]="isFieldInvalid('confirmPassword') || hasPasswordMismatch()"
                                             [readOnly]="working()" />
-                                        <button type="button" class="btn btn-outline-secondary"
+                                        <button type="button" class="auth-field-eye"
                                             [attr.aria-label]="'member.auth.show_password' | transloco"
                                             [attr.aria-pressed]="showConfirmPassword()"
                                             (click)="showConfirmPassword.set(!showConfirmPassword())">
@@ -564,7 +569,7 @@
                                 @if (continueNeedsUsername()) {
                                 <div class="mt-4 text-start">
                                     <arc-username-input #continueUsername inputId="continue-username" [(value)]="newUsername"
-                                        [disabled]="working()" [hint]="'member.auth.username_hint_later' | transloco" />
+                                        [disabled]="working()" [inside]="true" [hint]="'member.auth.username_hint_later' | transloco" />
                                 </div>
                                 }
 
@@ -659,18 +664,17 @@
                                 <h1 class="card-title login-title mb-3">{{ getStepTitle() }}</h1>
                                 <p class="login-subtitle">{{ getStepDescription() }}</p>
 
-                                <div class="mb-3 mt-4">
-                                    <label for="newPassword" class="form-label visually-hidden">{{ 'member.auth.new_password_label' | transloco }}</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text"><i class="fas fa-lock" aria-hidden="true"></i></span>
+                                <div class="mb-3 mt-4 text-start">
+                                    <label for="newPassword" class="form-label">{{ 'member.auth.new_password_label' | transloco }}</label>
+                                    <div class="auth-field">
+                                        <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showPassword() ? 'text' : 'password'" formControlName="password"
-                                            class="form-control p-2" id="newPassword"
-                                            [placeholder]="'member.auth.new_password_label' | transloco"
+                                            class="form-control" id="newPassword"
                                             autocomplete="new-password"
                                             [attr.aria-invalid]="isFieldInvalid('password')"
-                                            [attr.aria-describedby]="isFieldInvalid('password') ? 'new-password-error' : null"
+                                            [attr.aria-describedby]="isFieldInvalid('password') ? 'new-password-error' : 'new-password-hint'"
                                             [class.is-invalid]="isFieldInvalid('password')" [readOnly]="working()" />
-                                        <button type="button" class="btn btn-outline-secondary"
+                                        <button type="button" class="auth-field-eye"
                                             [attr.aria-label]="'member.auth.show_password' | transloco"
                                             [attr.aria-pressed]="showPassword()"
                                             (click)="showPassword.set(!showPassword())">
@@ -679,22 +683,23 @@
                                     </div>
                                     @if (isFieldInvalid('password')) {
                                     <div class="text-danger mt-2" id="new-password-error" role="alert">{{ passwordErrorKey() | transloco: passwordMin }}</div>
+                                    } @else {
+                                    <div class="form-text mt-2" id="new-password-hint">{{ 'member.auth.password_rule_hint' | transloco: passwordMin }}</div>
                                     }
                                 </div>
 
                                 <!-- Typed twice, as every new password -->
-                                <div class="mb-3">
-                                    <label for="newPasswordAgain" class="form-label visually-hidden">{{ 'member.auth.password_again_label' | transloco }}</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text"><i class="fas fa-lock" aria-hidden="true"></i></span>
+                                <div class="mb-3 text-start">
+                                    <label for="newPasswordAgain" class="form-label">{{ 'member.auth.password_again_label' | transloco }}</label>
+                                    <div class="auth-field">
+                                        <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showConfirmPassword() ? 'text' : 'password'" formControlName="confirmPassword"
-                                            class="form-control p-2" id="newPasswordAgain"
-                                            [placeholder]="'member.auth.password_again_label' | transloco"
+                                            class="form-control" id="newPasswordAgain"
                                             autocomplete="new-password"
                                             [attr.aria-invalid]="hasPasswordMismatch()"
                                             [attr.aria-describedby]="hasPasswordMismatch() ? 'new-password-again-error' : null"
                                             [class.is-invalid]="hasPasswordMismatch()" [readOnly]="working()" />
-                                        <button type="button" class="btn btn-outline-secondary"
+                                        <button type="button" class="auth-field-eye"
                                             [attr.aria-label]="'member.auth.show_password' | transloco"
                                             [attr.aria-pressed]="showConfirmPassword()"
                                             (click)="showConfirmPassword.set(!showConfirmPassword())">

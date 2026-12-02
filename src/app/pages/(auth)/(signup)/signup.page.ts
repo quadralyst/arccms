@@ -132,6 +132,11 @@ export function replacesStep(from: string, to: string): boolean {
   return to === 'verify' && (from === 'newPin' || from === 'newPassword');
 }
 
+/** A field nothing was typed in (spaces count as nothing): its error waits for the step to be sent. */
+export function emptyField(control: AbstractControl): boolean {
+  return !String(control.value ?? '').trim();
+}
+
 /** The project line under the footer's copyright, for developers running `npm run dev` only; '' otherwise. */
 export function instanceLabelFor(devServer: boolean, production: boolean, projectId: string, databaseId: string): string {
   return devServer && !production ? `${projectId} · ${databaseId} database` : '';
@@ -173,6 +178,8 @@ export default class SignupComponent extends BaseComponent implements OnInit {
    * them. Firebase Auth answers from the device well before the record arrives.
    */
   readonly opening = signal(false);
+  /** The step on screen was sent once: its empty fields say so now (isFieldInvalid). */
+  readonly tried = signal(false);
   private openingTimer: ReturnType<typeof setTimeout> | undefined;
   private openingSettled = false;
 
@@ -640,6 +647,12 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   /** The shortest new password, for the messages that say it (src/custom/sign-in.ts). */
   readonly passwordMin = { min: minPasswordLength(SIGN_IN_STRENGTH) };
 
+  /** An empty name asks for one; one typed too short says how long it must be. */
+  nameErrorKey(): TranslationKey {
+    const name = this.registrationForm.get('name');
+    return name && emptyField(name) ? 'member.auth.name_required' : 'member.auth.name_too_short';
+  }
+
   passwordErrorKey(): TranslationKey {
     return `member.auth.password_error.${passwordProblemOf(this.registrationForm.get('password')) ?? 'short'}` as TranslationKey;
   }
@@ -774,6 +787,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     this.errorMessage.set('');
     this.successMessage.set('');
     this.otpError.set('');
+    this.tried.set(false);
     this.updateValidators(step);
     if (isPlatformBrowser(this.platformId)) {
       this.signIn.warm(this.stepFunctions(step));
@@ -984,7 +998,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     const control = this.registrationForm.get('identifier');
     control?.updateValueAndValidity();
     if (control?.invalid) {
-      control.markAsTouched();
+      this.showErrors('identifier');
       return;
     }
     if (this.usernamesOn && looksLikeUsername(control?.value)) {
@@ -1396,9 +1410,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     // The name may have changed since the password was typed: check it against the name now.
     this.registrationForm.get('password')?.updateValueAndValidity();
     if (this.registrationForm.invalid || this.hasPasswordMismatch()) {
-      Object.keys(this.registrationForm.controls).forEach((key) => {
-        this.registrationForm.get(key)?.markAsTouched();
-      });
+      this.showErrors(...Object.keys(this.registrationForm.controls));
       return;
     }
 
@@ -1436,7 +1448,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   private async registerWithPin(): Promise<void> {
     const nameControl = this.registrationForm.get('name');
     if (nameControl?.invalid) {
-      nameControl.markAsTouched();
+      this.showErrors('name');
       return;
     }
     const pin = this.readNewPin();
@@ -1538,7 +1550,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
   login() {
     if (this.registrationForm.get('loginPassword')?.invalid) {
-      this.registrationForm.get('loginPassword')?.markAsTouched();
+      this.showErrors('loginPassword');
       return;
     }
 
@@ -1607,13 +1619,13 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     const control = this.registrationForm.get('password');
     control?.updateValueAndValidity();
     if (control?.invalid) {
-      control.markAsTouched();
+      this.showErrors('password');
       return;
     }
     const password = String(control?.value ?? '');
     // Typed twice: two that differ save nothing.
     if (this.hasPasswordMismatch() || String(this.registrationForm.get('confirmPassword')?.value ?? '') !== password) {
-      this.registrationForm.get('confirmPassword')?.markAsTouched();
+      this.showErrors('confirmPassword');
       return;
     }
     this.isLoading.set(true);
@@ -1756,7 +1768,9 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       const asked = safeRedirect(this.router.parseUrl(this.router.url).queryParams['redirect']);
       const route = asked ?? homeFor(role);
 
-      this.toastService.success(this.t('member.auth.redirecting'));
+      // The page's Opening screen (the logo and a spinner) until the next page draws, in
+      // place of the form: no toast, which outlived the move over the next page.
+      this.opening.set(true);
       this.startLeaving();
       // A move a guard refuses leaves the page here: its buttons work again.
       const move = () => this.router.navigateByUrl(route, { replaceUrl: true }).then(
@@ -1879,6 +1893,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   private navigationFailed(): void {
     this.navigationInProgress = false;
     this.stopLeaving();
+    this.opening.set(false);
     // The steps' entries came off before the move: the step on screen gets its entry
     // back, so back still goes to the first step rather than out of sign-in (RF6, 6.4).
     const flow = this.stepHistory;
@@ -1893,7 +1908,11 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   private startLeaving(): void {
     this.leaving.set(true);
     clearTimeout(this.leavingTimer);
-    this.leavingTimer = setTimeout(() => this.leaving.set(false), LEAVING_LIMIT_MS);
+    this.leavingTimer = setTimeout(() => {
+      this.leaving.set(false);
+      // Never came through: the form again, its buttons working.
+      if (!this.navigationInProgress) this.opening.set(false);
+    }, LEAVING_LIMIT_MS);
   }
 
   private stopLeaving(): void {
@@ -1901,13 +1920,26 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     this.leaving.set(false);
   }
 
+  /**
+   * A field's error shows once it was left. An empty field says nothing until the step is
+   * sent (`tried`): moving on to the next field is not a mistake (WCAG 3.3.1, 3.3.2).
+   */
   isFieldInvalid(fieldName: string): boolean {
     const control = this.registrationForm.get(fieldName);
-    return !!(control && control.invalid && control.touched);
+    if (!control || !control.invalid || !control.touched) return false;
+    return this.tried() || !emptyField(control);
   }
 
   hasPasswordMismatch(): boolean {
-    return !!(this.registrationForm.errors?.['mismatch'] && this.registrationForm.get('confirmPassword')?.touched);
+    const again = this.registrationForm.get('confirmPassword');
+    if (!this.registrationForm.errors?.['mismatch'] || !again?.touched) return false;
+    return this.tried() || !!String(again.value ?? '');
+  }
+
+  /** The step's fields after it was sent: every error shows, empty fields included. */
+  private showErrors(...names: string[]): void {
+    this.tried.set(true);
+    for (const name of names) this.registrationForm.get(name)?.markAsTouched();
   }
 
   ngOnDestroy() {

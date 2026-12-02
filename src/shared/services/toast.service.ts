@@ -80,11 +80,12 @@ export class ToastService {
         toast.className = `toast toast-${type}`;
         toast.setAttribute('data-id', toastId.toString());
 
+        // `dark`: Bootstrap's dark tints, for a page in dark mode (docs/features/dark-mode.html).
         const colors = {
-            success: { bg: '#d4edda', border: '#28a745', text: '#155724', icon: '✓' },
-            error: { bg: '#f8d7da', border: '#dc3545', text: '#721c24', icon: '✕' },
-            warning: { bg: '#fff3cd', border: '#ffc107', text: '#856404', icon: '⚠' },
-            info: { bg: '#d1ecf1', border: '#17a2b8', text: '#0c5460', icon: 'ℹ' },
+            success: { bg: '#d4edda', darkBg: '#051b11', border: '#28a745', text: '#155724', darkText: '#75b798', icon: '✓' },
+            error: { bg: '#f8d7da', darkBg: '#2c0b0e', border: '#dc3545', text: '#721c24', darkText: '#ea868f', icon: '✕' },
+            warning: { bg: '#fff3cd', darkBg: '#332701', border: '#ffc107', text: '#856404', darkText: '#ffda6a', icon: '⚠' },
+            info: { bg: '#d1ecf1', darkBg: '#032830', border: '#17a2b8', text: '#0c5460', darkText: '#6edff6', icon: 'ℹ' },
         };
 
         const style = colors[type];
@@ -102,6 +103,10 @@ export class ToastService {
       animation: slideIn 0.3s ease-out;
       font-family: system-ui, -apple-system, sans-serif;
     `;
+
+        // Dark in dark mode; a browser without light-dark() ignores these and keeps the light ones.
+        toast.style.setProperty('background', `light-dark(${style.bg}, ${style.darkBg})`);
+        toast.style.setProperty('color', `light-dark(${style.text}, ${style.darkText})`);
 
         // Built with DOM calls and textContent, never innerHTML: a message can carry
         // a file name, a content title or a server's words, and must show as text.

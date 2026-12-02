@@ -101,6 +101,17 @@ describe('dark mode', () => {
         expect(found, 'write these as light-dark(light, dark): docs/features/dark-mode.html').toEqual([]);
     });
 
+    it("uses none of Bootstrap's fixed colours, which stay the same in dark mode", () => {
+        // --bs-dark stayed near black on a dark page: the sign-in page's Change email went unseen.
+        const found: string[] = [];
+        for (const path of files(SRC).filter((p) => /\.(css|scss|ts)$/.test(p))) {
+            const rel = relative(ROOT, path).split('\\').join('/');
+            if (EXCLUDED.some((part) => rel.includes(part)) || rel.endsWith('.spec.ts')) continue;
+            for (const m of cssOf(path).matchAll(/var\(--bs-(dark|light|black|white)(?:-rgb)?\)/g)) found.push(`${rel}: ${m[0]}`);
+        }
+        expect(found, 'use light-dark() or a Bootstrap variable that turns dark, such as --bs-body-color').toEqual([]);
+    });
+
     it("keeps Angular Material's neutral dark colours in step with the installed version", () => {
         const tokens = (file: string) => {
             const css = readFileSync(join(ROOT, 'node_modules/@angular/material/prebuilt-themes', file), 'utf8');

@@ -4164,6 +4164,7 @@ export type TranslationKey =
     | 'member.auth.name_label'
     | 'member.auth.name_placeholder'
     | 'member.auth.name_required'
+    | 'member.auth.name_too_short'
     | 'member.auth.new_account_password_label'
     | 'member.auth.new_password_label'
     | 'member.auth.no_access'
@@ -4179,6 +4180,7 @@ export type TranslationKey =
     | 'member.auth.password_error.short'
     | 'member.auth.password_label'
     | 'member.auth.password_required'
+    | 'member.auth.password_rule_hint'
     | 'member.auth.password_update_failed'
     | 'member.auth.passwords_mismatch'
     | 'member.auth.pin_again'
@@ -4188,7 +4190,6 @@ export type TranslationKey =
     | 'member.auth.pin_next_time'
     | 'member.auth.pins_mismatch'
     | 'member.auth.profile_update_failed'
-    | 'member.auth.redirecting'
     | 'member.auth.resend'
     | 'member.auth.resend_in'
     | 'member.auth.reset_failed'
@@ -8849,6 +8850,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.name_label',
     'member.auth.name_placeholder',
     'member.auth.name_required',
+    'member.auth.name_too_short',
     'member.auth.new_account_password_label',
     'member.auth.new_password_label',
     'member.auth.no_access',
@@ -8864,6 +8866,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.password_error.short',
     'member.auth.password_label',
     'member.auth.password_required',
+    'member.auth.password_rule_hint',
     'member.auth.password_update_failed',
     'member.auth.passwords_mismatch',
     'member.auth.pin_again',
@@ -8873,7 +8876,6 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.pin_next_time',
     'member.auth.pins_mismatch',
     'member.auth.profile_update_failed',
-    'member.auth.redirecting',
     'member.auth.resend',
     'member.auth.resend_in',
     'member.auth.reset_failed',
