@@ -394,7 +394,7 @@ const USERS_COLLECTION = 'users';
  * site an active admin and checks a new number (functions/src/users/adminUserAccess.ts,
  * adminSetPhone.ts).
  */
-export const USER_ACCESS_FIELDS = ['role', 'uid', 'isActive', 'status', 'phone', 'phoneVerified', 'by', 'authOwner', 'adminPasswordAt'] as const;
+export const USER_ACCESS_FIELDS = ['role', 'uid', 'isActive', 'status', 'phone', 'phoneVerified', 'by', 'authOwner', 'adminPasswordAt', 'passwordChangedAt'] as const;
 
 /**
  * An imported users record keeps the access it has on this site: the file's role,

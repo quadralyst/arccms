@@ -25,6 +25,7 @@ import { HOST_ACCOUNT, keepsPassword } from './emailPinRules.js';
 import { emailForLog } from './logSafe.js';
 import { emailOfUsername } from './usernames.js';
 import { maskEmail } from '../shared/username-rule.js';
+import { notePasswordChanged } from './passwordChanged.js';
 
 /** What someone whose account signs in with a PIN is told on Forgot password. */
 export const PIN_ACCOUNT = 'This account signs in with a PIN. Use Forgot PIN to choose a new one.';
@@ -148,6 +149,7 @@ export const resetPassword = onCall(async (request) => {
     if (!(await verifiedResetCode(email, request.data?.ticket, true))) throw expired();
     await owner.updateUser(target.uid, { password });
     await owner.revokeRefreshTokens(target.uid);
+    await notePasswordChanged(target.uid);
     logger.info(`resetPassword: a new password was set for ${emailForLog(email)} with a reset code.`);
     return { reset: true };
 });

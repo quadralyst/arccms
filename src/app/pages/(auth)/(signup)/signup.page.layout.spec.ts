@@ -133,3 +133,44 @@ describe('the number box beside the country chip (F49)', () => {
         expect(rule('.form-control.is-invalid,\n.was-validated .form-control:invalid')).toContain('!important');
     });
 });
+
+describe('a field the browser fills in (autofill)', () => {
+    // The browser paints its tint on the box alone, so before this the icon kept the
+    // field's colour beside a tinted box. Now one colour runs across the whole field.
+    const fields = readFileSync(resolve(__dirname, '../../../../sign-in-fields.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const colour = 'var(--arc-sign-in-field-autofill-background, var(--arc-sign-in-field-background, light-dark(#F9FAFB, #222528)))';
+
+    it('gives the field with an icon one colour, wrapper and box alike', () => {
+        expect(rule('.auth-field:has(> .form-control:autofill)', fields)).toContain(`background-color: ${colour}`);
+        const box = rule('.auth-field > .form-control:-webkit-autofill', fields);
+        // Over the box's own `box-shadow: none !important`, which would let the tint show.
+        expect(box).toContain(`box-shadow: 0 0 0 100vmax ${colour} inset !important`);
+        expect(box).toContain('-webkit-text-fill-color: var(--arc-sign-in-field-color');
+    });
+
+    it('gives a field without an icon the same colour, keeping a focus shadow on top', () => {
+        expect(rule('.form-control:-webkit-autofill,\n.form-control:-webkit-autofill:focus')).toContain(`0 0 0 100vmax ${colour} inset`);
+        // Its own rule, after the shared one (whose second selector `rule` would find first).
+        expect(css).toMatch(/\}\n\n?\.form-control:-webkit-autofill:focus \{\s*box-shadow: var\(--arc-sign-in-field-focus-shadow, 0 0 rgba\(0, 0, 0, 0\)\),\s*0 0 0 100vmax/);
+    });
+});
+
+describe('the hints inside the sign-in fields (placeholders)', () => {
+    const fields = readFileSync(resolve(__dirname, '../../../../sign-in-fields.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const html = readFileSync(resolve(__dirname, 'signup.page.html'), 'utf8');
+    const en = JSON.parse(readFileSync(resolve(__dirname, '../../../../assets/i18n/en.json'), 'utf8')).member.auth;
+
+    it('styles every field\'s hint from the placeholder variables, Bootstrap\'s look when a site sets none', () => {
+        const hint = rule('.arc-signup .form-control::placeholder,\n.auth-field > .form-control::placeholder', fields);
+        expect(hint).toContain('color: var(--arc-sign-in-placeholder-color, var(--bs-secondary-color))');
+        expect(hint).toContain('font-style: var(--arc-sign-in-placeholder-font-style, inherit)');
+        expect(hint).toContain('font-weight: var(--arc-sign-in-placeholder-font-weight, inherit)');
+    });
+
+    it('gives every password box a hint from a key an app can reword', () => {
+        const boxes = [...html.matchAll(/<input [^>]*type\]="[^"]*'password'"[^>]*>/g)].map((m) => m[0]);
+        expect(boxes).toHaveLength(5);
+        for (const box of boxes) expect(box).toMatch(/\[placeholder\]="'member\.auth\.(password|new_password|password_again)_placeholder' \| transloco"/);
+        expect([en.password_placeholder, en.new_password_placeholder, en.password_again_placeholder]).toEqual(['Your password', 'Choose a password', 'Type it again']);
+    });
+});

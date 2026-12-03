@@ -4165,11 +4165,13 @@ export type TranslationKey =
     | 'member.auth.name_too_short'
     | 'member.auth.new_account_password_label'
     | 'member.auth.new_password_label'
+    | 'member.auth.new_password_placeholder'
     | 'member.auth.no_access'
     | 'member.auth.not_now'
     | 'member.auth.opening'
     | 'member.auth.or'
     | 'member.auth.password_again_label'
+    | 'member.auth.password_again_placeholder'
     | 'member.auth.password_changed'
     | 'member.auth.password_error.common'
     | 'member.auth.password_error.personal'
@@ -4177,6 +4179,7 @@ export type TranslationKey =
     | 'member.auth.password_error.sequence'
     | 'member.auth.password_error.short'
     | 'member.auth.password_label'
+    | 'member.auth.password_placeholder'
     | 'member.auth.password_required'
     | 'member.auth.password_rule_hint'
     | 'member.auth.password_update_failed'
@@ -4476,6 +4479,7 @@ export type TranslationKey =
     | 'member.profile.password_change_error'
     | 'member.profile.password_change_failed'
     | 'member.profile.password_changed'
+    | 'member.profile.password_changed_on'
     | 'member.profile.passwords_mismatch'
     | 'member.profile.personal_info'
     | 'member.profile.photo_alt'
@@ -8849,11 +8853,13 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.name_too_short',
     'member.auth.new_account_password_label',
     'member.auth.new_password_label',
+    'member.auth.new_password_placeholder',
     'member.auth.no_access',
     'member.auth.not_now',
     'member.auth.opening',
     'member.auth.or',
     'member.auth.password_again_label',
+    'member.auth.password_again_placeholder',
     'member.auth.password_changed',
     'member.auth.password_error.common',
     'member.auth.password_error.personal',
@@ -8861,6 +8867,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.password_error.sequence',
     'member.auth.password_error.short',
     'member.auth.password_label',
+    'member.auth.password_placeholder',
     'member.auth.password_required',
     'member.auth.password_rule_hint',
     'member.auth.password_update_failed',
@@ -9160,6 +9167,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.profile.password_change_error',
     'member.profile.password_change_failed',
     'member.profile.password_changed',
+    'member.profile.password_changed_on',
     'member.profile.passwords_mismatch',
     'member.profile.personal_info',
     'member.profile.photo_alt',

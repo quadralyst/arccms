@@ -52,6 +52,35 @@
     outline: none;
 }
 
+/*
+ * Filled in by the browser (a saved name, email or password): the whole field, icon and
+ * eye included, takes one colour, --arc-sign-in-field-autofill-background, else the
+ * field's own. The browser paints its tint on the box alone, under any background the
+ * page sets, so a shadow inside the box covers it, and the wrapper takes the same colour.
+ * The words keep the field's colour, which the browser changes too (dark mode).
+ */
+.auth-field:has(> .form-control:autofill) {
+    background-color: var(--arc-sign-in-field-autofill-background, var(--arc-sign-in-field-background, light-dark(#F9FAFB, #222528)));
+}
+
+.auth-field > .form-control:-webkit-autofill {
+    box-shadow: 0 0 0 100vmax var(--arc-sign-in-field-autofill-background, var(--arc-sign-in-field-background, light-dark(#F9FAFB, #222528))) inset !important;
+    -webkit-text-fill-color: var(--arc-sign-in-field-color, var(--bs-body-color));
+    caret-color: var(--arc-sign-in-field-color, var(--bs-body-color));
+}
+
+/*
+ * The hint inside an empty sign-in field: its words come from the translation keys
+ * (member.auth.*_placeholder, docs/website/sign-in-page.html), its look from these.
+ */
+.arc-signup .form-control::placeholder,
+.auth-field > .form-control::placeholder {
+    color: var(--arc-sign-in-placeholder-color, var(--bs-secondary-color));
+    font-style: var(--arc-sign-in-placeholder-font-style, inherit);
+    font-weight: var(--arc-sign-in-placeholder-font-weight, inherit);
+    opacity: 1;
+}
+
 /* A field in error keeps its own room: no Bootstrap warning sign inside it. */
 .auth-field > .form-control.is-invalid,
 .auth-field > .form-control.is-valid {

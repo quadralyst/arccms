@@ -141,6 +141,21 @@ describe('users: update', () => {
         await assertSucceeds(updateDoc(doc(alice(), 'users', 'alice-doc'), { appearance: 'dark' }));
     });
 
+    it('lets the person note when their password changed, as the server\'s time only, and never an admin from the browser', async () => {
+        await assertSucceeds(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: serverTimestamp() }));
+        await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: new Date('2020-01-01') }));
+        await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: null }));
+        await assertFails(updateDoc(doc(alice(), 'users', 'bob-doc'), { passwordChangedAt: serverTimestamp() }));
+        await assertFails(updateDoc(doc(admin(), 'users', 'alice-doc'), { passwordChangedAt: serverTimestamp() }));
+    });
+
+    it('lets the person read when their password changed', async () => {
+        await env.withSecurityRulesDisabled((ctx) =>
+            updateDoc(doc(ctx.firestore(), 'users', 'alice-doc'), { passwordChangedAt: new Date('2026-11-10') }));
+        const snap = await assertSucceeds(getDoc(doc(alice(), 'users', 'alice-doc')));
+        expect(snap.data()?.['passwordChangedAt']).toBeTruthy();
+    });
+
     it('lets an admin edit the rest of a record, writing the same role and block back included', async () => {
         await assertSucceeds(updateDoc(doc(admin(), 'users', 'alice-doc'), { name: 'Alice A', role: 'user', isActive: true, status: 'Active' }));
     });

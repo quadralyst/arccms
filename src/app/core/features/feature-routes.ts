@@ -48,6 +48,8 @@ export const FEATURE_URLS: Record<FeatureId, readonly string[]> = {
     // No pages: an app's own screens use it (docs/app/merchant-payments.html).
     'merchant-payments': [],
     'dark-mode': [],
+    // No pages: a panel on the dashboard.
+    'setup-panel': [],
 };
 
 /**

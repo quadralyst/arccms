@@ -60,7 +60,7 @@ beforeEach(() => {
     sent.emailStatus = 'pending';
     sent.smsStatus = 'sent';
     sms.settings = { provider: 'twilio', showResetCodes: false, defaultCountryCode: '91', allowedCountryCodes: [] };
-    mem.seed('EmailTemplate', 't1', { type: 'signup_otp_email', subject: 'Your verification code', template: '##OTP##', isActive: true });
+    mem.seed('EmailTemplate', 't1', { type: 'fresh_code_email', subject: 'Your code to ##CODE_FOR##', template: '##OTP##', isActive: true });
 });
 
 describe('where the code goes', () => {
@@ -77,7 +77,9 @@ describe('requestFreshCode and confirmFreshCode', () => {
     it('emails a code to the person\'s own address, and its confirmation gives a proof the app uses up once', async () => {
         person('u1', { email: 'asha@example.com', emailVerified: true });
         await expect(request(as('u1', { purpose: 'pos-setup' }))).resolves.toMatchObject({ sent: true, via: 'email', to: 'a•••@example.com' });
-        expect(sent.emails[0]).toMatchObject({ toEmail: 'asha@example.com', type: 'signup_otp_email' });
+        // An app's purpose nobody worded: the email's own "confirm it's you" (no codeFor).
+        expect(sent.emails[0]).toMatchObject({ toEmail: 'asha@example.com', type: 'fresh_code_email' });
+        expect((sent.emails[0] as { data: Record<string, unknown> }).data).not.toHaveProperty('codeFor');
 
         const { proof } = await confirm(as('u1', { purpose: 'pos-setup', code: emailCode() }));
         expect(typeof proof).toBe('string');
@@ -85,6 +87,12 @@ describe('requestFreshCode and confirmFreshCode', () => {
         await expect(useFreshCodeProof(as('u1'), proof, 'pos-setup')).resolves.toBeUndefined();
         // One use only
         await expect(useFreshCodeProof(as('u1'), proof, 'pos-setup')).rejects.toMatchObject({ code: 'permission-denied', details: { reason: 'fresh-code-required' } });
+    });
+
+    it('says in the email what the code is for: delete your account (docs/app/fresh-code.html#the-email)', async () => {
+        person('u1', { email: 'asha@example.com', emailVerified: true });
+        await request(as('u1', { purpose: 'delete-account', language: 'en' }));
+        expect(sent.emails[0]).toMatchObject({ type: 'fresh_code_email', data: { codeFor: 'delete your account' } });
     });
 
     it('sends an SMS to a person with only a verified number', async () => {

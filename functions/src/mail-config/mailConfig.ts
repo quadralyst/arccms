@@ -5,7 +5,7 @@ import nodemailer from 'nodemailer';
 import { EmailLogData, EmailSettings, ProcessedTemplate } from '../types.js';
 import { checkQuota, incrementSendCount, resolveProviderLimits } from './emailCounter.js';
 import { getMiscSettings } from '../shared/site-settings.js';
-import { addressLine, senderNameFor } from '../email-core/sender.js';
+import { addressLine, senderNameFor, siteName } from '../email-core/sender.js';
 import { POWERED_BY_EMAIL_HTML } from '../shared/html-document.js';
 import { buildUnsubscribeUrl, buildPreferencesUrl } from '../email-core/unsubscribeToken.js';
 import { getUnsubscribeSecret } from '../email-core/unsubscribeSecret.js';
@@ -13,6 +13,7 @@ import { APP_TAG_PATTERN } from '../app-audience/mergeFields.js';
 import { loadAttachments } from '../email-core/emailAttachments.js';
 import { emitEmailOutcome } from '../email-core/appEmailOutcome.js';
 import { codeHidden } from '../email-core/codeHidden.js';
+import { DEFAULT_CODE_FOR } from '../auth/freshCodeWords.js';
 
 /** A file as the providers take it. */
 type MailAttachment = { filename: string; contentType: string; content: Buffer };
@@ -386,6 +387,12 @@ export async function processEmailTemplate(
     const unsubscribe_link = buildUnsubscribeUrl(emailLogsData.toEmail, configData?.unsubscribeSecret, configData?.liveUrl);
     const preferences_link = buildPreferencesUrl(emailLogsData.toEmail, configData?.unsubscribeSecret, configData?.liveUrl);
 
+    // The company name for ##COMPANY_NAME## (the footer, the logo's alt text): Settings,
+    // Email's, else the site's name, so a site that never filled it in is still named
+    // ("© 2026 My Site", not "© 2026 ."). The site is read only when the email needs it.
+    const usesCompanyName = /##COMPANY_NAME##/.test(`${emailLogsData.template || ''}${emailLogsData.subject || ''}`);
+    const companyName = configData?.companyName?.trim() || (usesCompanyName ? await siteName() : '');
+
     // Default tag mappings - automatically maps tags to data paths
     const defaultMappings: Record<string, () => string> = {
         OTP: () => emailLogsData.otp || '',
@@ -396,7 +403,9 @@ export async function processEmailTemplate(
         NAME: () =>
             emailLogsData?.toName ||
             emailLogsData?.toEmail?.split('@')[0] || '',
-        COMPANY_NAME: () => configData?.companyName || '',
+        COMPANY_NAME: () => companyName,
+        // What a code is for, said in its email (fresh_code_email, auth/freshCodeWords.ts).
+        CODE_FOR: () => emailLogsData.codeFor || DEFAULT_CODE_FOR,
         PAYMENT_AMOUNT: () => {
             const currency = emailLogsData?.currency || 'INR';
             const price = emailLogsData?.price || '';

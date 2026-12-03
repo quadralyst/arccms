@@ -100,6 +100,7 @@ beforeEach(() => {
     for (const k of Object.keys(accounts)) delete accounts[k];
     mem.seed('EmailTemplate', 't1', { type: 'signup_otp_email', subject: 'Your verification code', template: '##OTP##', isActive: true });
     mem.seed('EmailTemplate', 't2', { type: 'pin_reset_otp_email', subject: 'Your PIN reset code', template: '##OTP##', isActive: true });
+    mem.seed('EmailTemplate', 't4', { type: 'fresh_code_email', subject: 'Your code to ##CODE_FOR##', template: '##OTP##', isActive: true });
     settings({ emailSignIn: 'pin', newDeviceCode: true });
 });
 
@@ -167,7 +168,9 @@ describe('checkEmailAccount for a registered address', () => {
         await setPin('u1', '604175');
         const reply = await call(checkEmailAccount, { email: EMAIL, deviceKey: PHONE_KEY, sendCode: true });
         expect(reply).toMatchObject({ status: 'registered', signInWith: 'pin', deviceCode: true, code: { sent: true } });
-        expect(lastTemplate()).toBe('signup_otp_email');
+        // It says what it is for, not "Verify your email" (docs/app/fresh-code.html#the-email).
+        expect(lastTemplate()).toBe('fresh_code_email');
+        expect(sent.emails.at(-1)).toMatchObject({ data: { codeFor: 'sign in on a new device' } });
     });
 
     it('a PIN account on a known device: straight to the PIN, nothing sent', async () => {

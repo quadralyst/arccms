@@ -28,7 +28,7 @@ export interface AppEmailTemplate {
 }
 
 /** Core's account emails an app may word in its languages (ACCOUNT_EMAIL_LANGUAGES). */
-export const ACCOUNT_EMAIL_TYPES = ['signup_otp_email', 'password_reset_otp_email', 'pin_reset_otp_email'] as const;
+export const ACCOUNT_EMAIL_TYPES = ['signup_otp_email', 'password_reset_otp_email', 'pin_reset_otp_email', 'fresh_code_email'] as const;
 export type AccountEmailType = (typeof ACCOUNT_EMAIL_TYPES)[number];
 
 /** The app's wording of core's account emails, by template and language. English is the template in Settings. */

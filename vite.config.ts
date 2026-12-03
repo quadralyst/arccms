@@ -9,6 +9,8 @@ import { minimal2023Preset } from '@vite-pwa/assets-generator/config';
 import { appleIconAsset, resolvePwaConfig, resolvePwaIcon } from './src/app/core/pwa/pwa-config';
 import { CUSTOM_PWA } from './src/custom/pwa';
 import { resolveFeatures } from './src/app/core/features/feature-registry';
+import { resolveAdminLanguages } from './src/app/core/i18n/admin-languages';
+import { CUSTOM_ADMIN_LANGUAGES } from './src/custom/admin-languages';
 import { CUSTOM_FEATURES } from './src/custom/features';
 import { THEME_START_SCRIPT } from './src/app/core/theme/theme';
 import { resolveFixedSignIn, resolvePinStrength, resolveSignInStrength } from './src/shared/utils/sign-in-strength';
@@ -43,6 +45,8 @@ resolveFixedSignIn(CUSTOM_SIGN_IN);
 resolveOwnAccount(CUSTOM_OWN_ACCOUNT);
 // The same for the clock's skew threshold (src/custom/clock.ts).
 resolveClock(CUSTOM_CLOCK);
+// The same for the admin languages the app keeps (src/custom/admin-languages.ts).
+resolveAdminLanguages(CUSTOM_ADMIN_LANGUAGES);
 // The same for the app's sign-up and contact notices (src/custom/notices.ts): a link that
 // goes nowhere allowed or an unknown placeholder stops here, before a visitor sees it.
 const noticeErrors = noticeProblems(CUSTOM_NOTICES);

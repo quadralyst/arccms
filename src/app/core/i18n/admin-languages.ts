@@ -6,8 +6,10 @@
  * enabling a content language must not half-translate the admin UI — a
  * language belongs here only once its `src/assets/i18n/{code}.json` exists.
  *
- * Spec: specs/multilingual-spec.md — Phase M6, decision M-D11.
+ * Spec: specs/multilingual-spec.md, Phase M6, decision M-D11. An app keeps only some of
+ * them with src/custom/admin-languages.ts (docs/app/admin-languages.html).
  */
+import { CUSTOM_ADMIN_LANGUAGES } from '../../../custom/admin-languages';
 
 export interface AdminLanguage {
     /** BCP-47 code, and the name of the translation file. */
@@ -16,13 +18,51 @@ export interface AdminLanguage {
     label: string;
 }
 
-export const ADMIN_LANGUAGES: readonly AdminLanguage[] = [
+/** Every admin language Arc CMS ships a translation file for. */
+export const ARC_ADMIN_LANGUAGES = [
     { code: 'en', label: 'English' },
     { code: 'hi', label: 'हिन्दी' },
-];
+] as const satisfies readonly AdminLanguage[];
+
+/** A language an app may keep for its admin pages. */
+export type AdminLanguageCode = (typeof ARC_ADMIN_LANGUAGES)[number]['code'];
 
 /** Falls back to English for anything missing, so a partial file is safe. */
 export const DEFAULT_ADMIN_LANGUAGE = 'en';
+
+/** An app's list that cannot be used. The message says what to change. */
+export class AdminLanguageError extends Error {
+    constructor(problems: readonly string[]) {
+        super(`src/custom/admin-languages.ts:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+        this.name = 'AdminLanguageError';
+    }
+}
+
+/**
+ * The admin languages this app keeps, in Arc CMS's order: all of them for an empty
+ * list. Throws on a language Arc CMS has no translation for, or a list without English,
+ * which fills what a translation lacks. Read by vite.config.ts too, so a mistake stops
+ * `npm run dev` and `npm run build`.
+ */
+export function resolveAdminLanguages(chosen: readonly string[] | undefined): AdminLanguage[] {
+    const list: unknown = chosen ?? [];
+    if (!Array.isArray(list)) throw new AdminLanguageError([`it must be a list of language codes, like ['en']`]);
+    if (list.length === 0) return [...ARC_ADMIN_LANGUAGES];
+    const known = ARC_ADMIN_LANGUAGES.map((l) => l.code as string);
+    const problems: string[] = [];
+    const unknown = list.filter((code) => !known.includes(code));
+    if (unknown.length) {
+        problems.push(`Arc CMS has no admin translation for ${unknown.map((c) => `"${String(c)}"`).join(', ')}. Admin languages: ${known.join(', ')}`);
+    }
+    if (!list.includes(DEFAULT_ADMIN_LANGUAGE)) {
+        problems.push(`keep '${DEFAULT_ADMIN_LANGUAGE}' in the list: English fills what a translation lacks.`);
+    }
+    if (problems.length) throw new AdminLanguageError(problems);
+    return ARC_ADMIN_LANGUAGES.filter((l) => list.includes(l.code));
+}
+
+/** The admin languages: the app's choice of Arc CMS's (src/custom/admin-languages.ts). */
+export const ADMIN_LANGUAGES: readonly AdminLanguage[] = resolveAdminLanguages(CUSTOM_ADMIN_LANGUAGES);
 
 export const ADMIN_LANGUAGE_CODES = ADMIN_LANGUAGES.map(language => language.code);
 

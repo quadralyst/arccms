@@ -25,6 +25,7 @@ import { APP_MANAGED, isLockedAppAccount } from './lockedAppAccount.js';
 import { refuse, refuseWeakPassword } from '../auth/refusal.js';
 import { keepsPassword } from '../auth/emailPinRules.js';
 import { readSignInSettings } from '../auth/accounts.js';
+import { passwordChangedFields } from '../auth/passwordChanged.js';
 
 export const SHARED_ACCOUNT = "This person's sign-in is shared with another app, so their password is changed there.";
 export const NO_ACCOUNT = 'This person has no sign-in account, so there is no password to set.';
@@ -61,6 +62,7 @@ export const adminSetPassword = onCall(async (request) => {
 
     await owner.updateUser(uid, { password });
     await owner.revokeRefreshTokens(uid);
-    await ref.update({ [ADMIN_PASSWORD_FIELD]: Timestamp.now(), modifiedAt: Timestamp.now(), modifiedBy: request.auth!.uid });
+    const now = Timestamp.now();
+    await ref.update({ [ADMIN_PASSWORD_FIELD]: now, ...passwordChangedFields(now), modifiedAt: now, modifiedBy: request.auth!.uid });
     return { updated: true };
 });

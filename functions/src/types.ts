@@ -74,6 +74,8 @@ export interface EmailLogData {
   type: string;
   createdAt: Timestamp;
   otp?: string;
+  /** What a code is for, in the code email's own words (`##CODE_FOR##`, auth/freshCodeWords.ts). */
+  codeFor?: string;
   currency?: string;
   price?: string;
   waitlistName?: string;

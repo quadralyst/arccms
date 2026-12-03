@@ -38,6 +38,11 @@ describe('getComposerTags', () => {
         expect(getComposerTags('signup_otp_email')).toContain(EMAIL_TAG.OTP);
     });
 
+    it('offers the code and what it is for in the confirm code email, and CODE_FOR nowhere else', () => {
+        expect(getComposerTags('fresh_code_email')).toEqual(expect.arrayContaining([EMAIL_TAG.OTP, EMAIL_TAG.CODE_FOR]));
+        expect(getComposerTags('signup_otp_email')).not.toContain(EMAIL_TAG.CODE_FOR);
+    });
+
     it('adds payment tags for payment-type templates', () => {
         const tags = getComposerTags('payment_receipt');
         expect(tags).toContain(EMAIL_TAG.PAYMENT_AMOUNT);

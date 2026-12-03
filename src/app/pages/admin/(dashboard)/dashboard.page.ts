@@ -85,7 +85,9 @@ export default class DashboardComponent extends BaseComponent {
 
   /** Finish setting up: the outside services still to connect, read each time the dashboard opens. */
   readonly setupStatus = inject(SetupStatusService);
-  readonly showSetup = computed(() => this.setupStatus.loaded() && this.setupStatus.rows().length > 0);
+  /** The app may turn the panel off (feature `setup-panel`): then it, and its folded button, never show. */
+  readonly setupPanelOn = isOn('setup-panel');
+  readonly showSetup = computed(() => this.setupPanelOn && this.setupStatus.loaded() && this.setupStatus.rows().length > 0);
   /** The open panel takes a right-hand column; folded, it is a small button above the cards. */
   readonly setupColumn = computed(() => this.showSetup() && !this.setupStatus.collapsed());
   /** The panel's Google Analytics row, while it shows. */
@@ -240,7 +242,7 @@ export default class DashboardComponent extends BaseComponent {
     this.loadGrowthAndLeadsCounts();
     if (this.formsOn) this.loadRecentWaitlistSignups();
     if (this.pwaEnabled) void this.pwaStats.load();
-    void this.setupStatus.load();
+    if (this.setupPanelOn) void this.setupStatus.load();
     // Auto-refresh is handled reactively by the effect in the constructor
   }
 

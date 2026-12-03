@@ -25,6 +25,7 @@ import { readSmsSettings } from '../sms/smsSettings.js';
 import { newOtpTicket, ticketMatches } from './otpTicket.js';
 import { refuse } from './refusal.js';
 import { isBlank } from '../shared/blank.js';
+import { codeForWords } from './freshCodeWords.js';
 
 /** Proofs waiting to be used: `auth_fresh_proofs/<uid>__<purpose>`, closed to every browser. */
 export const FRESH_PROOFS = 'auth_fresh_proofs';
@@ -77,7 +78,7 @@ const proofRef = (uid: string, purpose: string) => db.collection(FRESH_PROOFS).d
 
 export const requestFreshCode = onCall(async (request) => {
     const record = await requireOwnRecord(request);
-    readFreshPurpose(request.data?.purpose);
+    const purpose = readFreshPurpose(request.data?.purpose);
     const uid = String(record.data['uid']);
     const target = targetOf(record);
     const to = target.via === 'email' ? maskEmail(target.email) : maskPhone(target.phone);
@@ -104,7 +105,10 @@ export const requestFreshCode = onCall(async (request) => {
         return { sent: true, via: 'phone', to, ...test, ...(sameCode ? { sameCode } : {}) };
     }
     const name = typeof record.data['name'] === 'string' ? record.data['name'] : undefined;
-    const reply = await issueEmailOtp(target.email, 'fresh', { uid, name, language: requestedLanguage(request.data) }).catch(async (err) => {
+    const language = requestedLanguage(request.data);
+    // The email says what the code is for (fresh_code_email, docs/app/fresh-code.html#the-email).
+    const codeFor = codeForWords(purpose, language);
+    const reply = await issueEmailOtp(target.email, 'fresh', { uid, name, language, ...(codeFor ? { codeFor } : {}) }).catch(async (err) => {
         await giveBack();
         throw err;
     });

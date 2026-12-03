@@ -33,6 +33,12 @@ export interface IAuth extends IBaseModel {
     username?: string;
     /** The terms version accepted, and when (server only, functions/src/auth/terms.ts). */
     termsAccepted?: { version: string; at?: unknown } | null;
+    /**
+     * When the password was last set or changed through Arc CMS: sign-up, Change password,
+     * Forgot password, an admin's Set a new password (docs/app/account-contract.html#password-changed).
+     * A Firestore Timestamp; missing until the next change for anyone who signed up before it existed.
+     */
+    passwordChangedAt?: { toDate(): Date } | null;
     /** Light, dark or the device's, while the app has dark mode. */
     appearance?: 'system' | 'light' | 'dark';
 }

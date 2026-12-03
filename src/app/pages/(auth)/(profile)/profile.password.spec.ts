@@ -20,7 +20,7 @@ import { translocoTestingModule } from '../../../../test/transloco-test-provider
 @Component({ selector: 'arc-sign-in-methods', standalone: true, template: '' })
 class SignInMethodsStub {}
 
-async function render(settings: Record<string, unknown> = {}, role = 'user'): Promise<ProfileComponent> {
+async function render(settings: Record<string, unknown> = {}, role = 'user', user: Record<string, unknown> = {}): Promise<ProfileComponent> {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
         imports: [ProfileComponent, translocoTestingModule()],
@@ -29,7 +29,7 @@ async function render(settings: Record<string, unknown> = {}, role = 'user'): Pr
             provideRouter([]),
             provideNoopAnimations(),
             { provide: AuthState, useValue: {
-                currentUser: () => ({ id: 'doc-1', uid: 'uid-1', name: 'Anna Berg', email: 'anna.berg@example.com', role, isActive: true }),
+                currentUser: () => ({ id: 'doc-1', uid: 'uid-1', name: 'Anna Berg', email: 'anna.berg@example.com', role, isActive: true, ...user }),
                 isAdmin: () => false, updateUserProfile: vi.fn(), isSuccess: () => true, error: () => '',
             } },
             { provide: SignInService, useValue: { hasPassword: () => true, deleteMyAccount: vi.fn() } },
@@ -43,8 +43,29 @@ async function render(settings: Record<string, unknown> = {}, role = 'user'): Pr
         .compileComponents();
     const fixture = TestBed.createComponent(ProfileComponent);
     fixture.detectChanges();
+    // The page waits for the sign-in settings before it shows the cards.
+    await fixture.whenStable();
+    fixture.detectChanges();
+    shown = fixture.nativeElement;
     return fixture.componentInstance;
 }
+
+let shown: HTMLElement;
+
+describe('ProfileComponent: when the password last changed (docs/app/account-contract.html#password-changed)', () => {
+    it('says the date under the password', async () => {
+        // Noon UTC, so the day is the same in any zone the test runs in.
+        await render({}, 'user', { passwordChangedAt: { toDate: () => new Date('2026-11-10T12:00:00Z') } });
+        expect(shown.querySelector('[data-testid="password-changed"]')?.textContent?.trim()).toBe('Changed Nov 10, 2026');
+    });
+
+    it('says nothing without one: never changed since it was kept, or the server has not written it yet', async () => {
+        await render({}, 'user', { passwordChangedAt: null });
+        expect(shown.querySelector('[data-testid="password-changed"]')).toBeNull();
+        await render();
+        expect(shown.querySelector('[data-testid="password-changed"]')).toBeNull();
+    });
+});
 
 describe('ProfileComponent: a new password (F22)', () => {
     it('refuses one too easy to guess, saying why', async () => {

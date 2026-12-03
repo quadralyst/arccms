@@ -14,6 +14,8 @@ export const EMAIL_TAG = {
     NAME: '##NAME##',
     EMAIL: '##EMAIL##',
     OTP: '##OTP##',
+    // What a code is for, in fresh_code_email (functions/src/auth/freshCodeWords.ts).
+    CODE_FOR: '##CODE_FOR##',
     COMPANY_NAME: '##COMPANY_NAME##',
     UNSUBSCRIBE_LINK: '##UNSUBSCRIBE_LINK##',
     PREFERENCES_LINK: '##PREFERENCES_LINK##',
@@ -34,6 +36,7 @@ export type EmailTagContext =
     | 'brand_kit_footer'
     | 'composer_common'
     | 'composer_otp'
+    | 'composer_code'
     | 'composer_payment';
 
 const T = EMAIL_TAG;
@@ -54,6 +57,7 @@ const EMAIL_TAG_REGISTRY: Record<EmailTagContext, string[]> = {
     // Generic email composer (block editor)
     composer_common: [T.NAME, T.EMAIL, T.COMPANY_NAME, T.UNSUBSCRIBE_LINK, T.PREFERENCES_LINK],
     composer_otp: [T.NAME, T.EMAIL, T.COMPANY_NAME, T.UNSUBSCRIBE_LINK, T.PREFERENCES_LINK, T.OTP],
+    composer_code: [T.NAME, T.EMAIL, T.COMPANY_NAME, T.UNSUBSCRIBE_LINK, T.PREFERENCES_LINK, T.OTP, T.CODE_FOR],
     composer_payment: [
         T.NAME, T.EMAIL, T.COMPANY_NAME, T.UNSUBSCRIBE_LINK, T.PREFERENCES_LINK,
         T.PAYMENT_AMOUNT, T.SUBSCRIPTION_PLAN, T.RENEWAL_DATE,
@@ -70,6 +74,7 @@ export function getEmailTags(context: EmailTagContext): string[] {
  * Mirrors the old `placeholdersFor()` substring matching, but sourced centrally.
  */
 export function getComposerTags(type?: string): string[] {
+    if (type === 'fresh_code_email') return getEmailTags('composer_code');
     if (type?.includes('otp')) return getEmailTags('composer_otp');
     if (type?.includes('payment')) return getEmailTags('composer_payment');
     return getEmailTags('composer_common');

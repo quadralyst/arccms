@@ -9,6 +9,7 @@ import { computeEmailHash } from '../email-core/unsubscribeToken.js';
 import { ensureDefaultTemplates } from '../email-core/defaultTemplates.js';
 import type { EmailSettings, EmailTemplateData } from '../types.js';
 import { accountEmailInLanguage } from '../email-core/appEmailTemplates.js';
+import { codeForWords, NEW_DEVICE_PURPOSE } from './freshCodeWords.js';
 import { normalizeLanguage } from '../email-core/emailLanguages.js';
 import { callerKey, consumeRateLimits, releaseRateLimit, requireOwnRecord } from './accounts.js';
 import { newOtpTicket, ticketMatches } from './otpTicket.js';
@@ -62,8 +63,9 @@ export const EMAIL_OTP_TEMPLATE: Record<EmailOtpPurpose, string> = {
   signup: 'signup_otp_email',
   link: 'signup_otp_email',
   reset: 'password_reset_otp_email',
-  fresh: 'signup_otp_email',
-  device: 'signup_otp_email',
+  // A fresh code and a new device's code say what they are for (##CODE_FOR##).
+  fresh: 'fresh_code_email',
+  device: 'fresh_code_email',
   'pin-reset': 'pin_reset_otp_email',
 };
 
@@ -184,7 +186,7 @@ export async function emailCodeAskedAgain(
 export async function issueEmailOtp(
   email: string,
   purpose: EmailOtpPurpose,
-  options: { name?: string; uid?: string; language?: string } = {},
+  options: { name?: string; uid?: string; language?: string; codeFor?: string } = {},
 ): Promise<{
   sent: boolean; status: string; testMode?: boolean; testCode?: string; testCodeInLogs?: boolean; sameCode?: boolean;
   alreadySent?: boolean; wait?: number;
@@ -194,6 +196,8 @@ export async function issueEmailOtp(
   const now = Date.now();
 
   const type = EMAIL_OTP_TEMPLATE[purpose];
+  // What the code is for, in its email (fresh_code_email): the caller's words, else a new device's.
+  const codeFor = options.codeFor ?? (purpose === 'device' ? codeForWords(NEW_DEVICE_PURPOSE, options.language) : undefined);
   // The template, the app's wording, the seal key (before the transaction, not inside it)
   // and the email settings together, the settings read once for the whole send
   // (specs/sign-in-speed-spec.md, SP-D11). Unreadable settings: queueEmail reads them itself.
@@ -260,7 +264,7 @@ export async function issueEmailOtp(
     ...(worded ? { language: worded.language } : {}),
     type,
     templateIsActive: template.isActive !== false,
-    data: { otp: code },
+    data: { otp: code, ...(codeFor ? { codeFor } : {}) },
     // The person is waiting for this code: send it now, not from the trigger.
     sendNow: true,
     ...(emailSettings ? { emailSettings: emailSettings as EmailSettings } : {}),

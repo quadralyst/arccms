@@ -36,6 +36,7 @@ import { checkedUsername, claimUsernameInTx, usernamesOn, usernamesRequired } fr
 import { cleanUsername } from '../shared/username-rule.js';
 import { logTermsAcceptance, termsFields } from './terms.js';
 import { readDeviceKey } from './devices.js';
+import { hasPassword, passwordChangedFields } from './passwordChanged.js';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -191,6 +192,8 @@ export const createAccountRecord = onCall(async (request) => {
         modifiedAt: now,
         // The sign-up form showed the notice: the terms version it stood for (auth/terms.ts).
         ...termsFields(settings.termsVersion, now),
+        // The password chosen at sign-up (none for a PIN sign-up): auth/passwordChanged.ts.
+        ...(hasPassword(account) ? passwordChangedFields(now) : {}),
     };
     if (username) {
         await db.runTransaction(async (tx) => {

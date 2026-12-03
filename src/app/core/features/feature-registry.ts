@@ -23,6 +23,7 @@ export const FEATURE_IDS = [
     'ai',
     'merchant-payments',
     'dark-mode',
+    'setup-panel',
 ] as const;
 
 export type FeatureId = (typeof FEATURE_IDS)[number];
@@ -60,6 +61,9 @@ export const FEATURE_INFO: Record<FeatureId, FeatureInfo> = {
     // Light, dark or the device's look, chosen by each person on their profile (docs/features/dark-mode.html).
     // Off, so a site whose styles were made for light only is never shown dark.
     'dark-mode': { label: 'Dark mode', defaultOn: false, needs: [] },
+    // The dashboard's "Finish setting up" panel (docs/features/setup-panel.html). On; an app
+    // whose admins set nothing up themselves turns it off.
+    'setup-panel': { label: 'Finish setting up panel', defaultOn: true, needs: [] },
 };
 
 /** What `src/custom/features.ts` exports. Empty: every feature on except the PWA and merchant payments. */

@@ -8,7 +8,8 @@
  * - User profile updates
  */
 
-import { Inject, inject, Injectable, InjectionToken } from '@angular/core';
+import { Inject, inject, Injectable, InjectionToken, runInInjectionContext } from '@angular/core';
+import { doc, serverTimestamp, updateDoc } from '@angular/fire/firestore';
 import {
     Auth,
     createUserWithEmailAndPassword,
@@ -109,6 +110,20 @@ export class GlobalAuthService<T extends IAuth> extends DbService<IAuth> {
     async reAuthenticate(user: any, password: string): Promise<any> {
         const credential = EmailAuthProvider.credential(user.email, password);
         return reauthenticateWithCredential(user, credential);
+    }
+
+    /**
+     * After Change password: the person's record notes when (`passwordChangedAt`,
+     * docs/app/account-contract.html#password-changed). The rules take only the server's
+     * time for it. The password has already changed, so a failed note is only logged.
+     */
+    async notePasswordChanged(docId: string | undefined): Promise<void> {
+        if (!docId) return;
+        try {
+            await runInInjectionContext(this.injector, () => updateDoc(doc(this.getCollectionRef(), docId), { passwordChangedAt: serverTimestamp() }));
+        } catch (err) {
+            console.warn('The password changed, but its date could not be noted:', err);
+        }
     }
 
     async updatePassword(userData: { currentPassword: string; newPassword: string }): Promise<string> {

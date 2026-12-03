@@ -43,10 +43,31 @@ export const setUpTill = onCall(async (request) =&gt; {
 });</code></pre>
     <p>It throws <code>permission-denied</code> with <code>details.reason</code> <code>fresh-code-required</code> when the proof is missing, already used, more than 5 minutes old, another person's or for another purpose. Your page then asks for a code again.</p>
 
+    <h2 id="the-email">The email</h2>
+    <p>The code email is the <code>fresh_code_email</code> template (Email templates in the admin): "Your code to <em>delete your account</em>", then "Use this code to <em>delete your account</em>." The words come from the purpose, through the <code>##CODE_FOR##</code> tag:</p>
+    <table>
+      <thead><tr><th>Purpose</th><th>The email says</th></tr></thead>
+      <tbody>
+        <tr><td><code>delete-account</code></td><td>delete your account</td></tr>
+        <tr><td><code>link-email</code></td><td>add or change the email on your account</td></tr>
+        <tr><td><code>link-phone</code></td><td>add or change the phone number on your account</td></tr>
+        <tr><td>A PIN account's code on a new device (not a fresh code, the same email)</td><td>sign in on a new device</td></tr>
+        <tr><td>Any other</td><td>confirm it's you</td></tr>
+      </tbody>
+    </table>
+    <p>Word your own purposes, or reword Arc CMS's, in <code>functions/src/custom/fresh-code-purposes.ts</code>, which Arc CMS ships empty. Write the words that finish "Use this code to ...", in English, or by language for an app with <a href="member-languages.html">member languages</a>:</p>
+    <pre><code>import type { FreshCodePurposes } from '../app-kit/index.js';
+
+export const FRESH_CODE_PURPOSES: FreshCodePurposes = {
+    'pos-setup': 'set up a new till',
+    'export-all': { en: 'export all your data', de: 'alle Ihre Daten exportieren' },
+};</code></pre>
+    <p>The words for the language the dialog was showing are used, else that language's base (<code>de</code> for <code>de-CH</code>), else English. Plain words only, under 80 characters, since they go in the subject. A mistake stops the functions from loading, so the deploy fails with the reason. The rest of the email is the template: change it in Email templates, or word it in another language with <code>ACCOUNT_EMAIL_LANGUAGES</code> (see <a href="app-email.html#account-emails">Arc CMS's account emails in your languages</a>), keeping <code>##CODE_FOR##</code> and <code>##OTP##</code> in it.</p>
+
     <h2 id="how-it-works">How it works</h2>
     <ul>
       <li><strong>Where the code goes.</strong> The person's verified email address, which costs nothing to send to; with none, their verified phone number by SMS; with neither, an email address on the account that is not verified yet. The person never types an address, and nobody can name another. An account with neither (an <a href="app-accounts.html">app account</a>) is refused with <code>no-contact</code>.</li>
-      <li><strong>The code</strong> is a sign-in code: 6 digits, good for 10 minutes, 5 tries, one a minute (asking again sooner sends nothing new), 5 an hour per person and 20 an hour per caller's address; checking it allows 60 checks an hour per caller and 20 wrong codes a day per person. The email uses the "Your verification code" template.</li>
+      <li><strong>The code</strong> is a sign-in code: 6 digits, good for 10 minutes, 5 tries, one a minute (asking again sooner sends nothing new), 5 an hour per person and 20 an hour per caller's address; checking it allows 60 checks an hour per caller and 20 wrong codes a day per person. The email says what the code is for (see <a href="#the-email">The email</a>); an SMS is the plain sign-in code text.</li>
       <li><strong>The proof</strong> is a random value only its hash is kept of, in <code>auth_fresh_proofs</code>, which no browser can read. It works once, for that person and purpose, within 5 minutes of confirming the code. A new confirmation for the same purpose replaces it. Deleting the account deletes any left unused.</li>
       <li><strong>Who may ask.</strong> Only a signed-in person, for themselves. A blocked account is refused, and so is a <a href="app-accounts.html#locked">locked app account</a>.</li>
       <li><strong>While testing</strong> with the Simulated email provider or the Test SMS provider, nothing is sent and the code is in Email logs or SMS logs. It shows in the dialog only when an admin turned on showing reset codes on screen, as for Forgot PIN, since a fresh code guards what a session alone may not do.</li>

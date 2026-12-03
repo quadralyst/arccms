@@ -22,6 +22,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Each starter file, from the repo root, and its exports as Arc CMS ships them. */
 export const CUSTOM_STARTERS = [
+    { file: 'src/custom/admin-languages.ts', exports: { CUSTOM_ADMIN_LANGUAGES: [] } },
     { file: 'src/custom/admin-routes.ts', exports: { CUSTOM_ADMIN_ROUTES: [] } },
     { file: 'src/custom/app-accounts.ts', exports: { CUSTOM_APP_ACCOUNTS: {} } },
     { file: 'src/custom/brand.ts', exports: { CUSTOM_BRAND: {} } },
@@ -45,6 +46,7 @@ export const CUSTOM_STARTERS = [
     { file: 'functions/src/custom/search-sources.ts', exports: { SEARCH_COLLECTIONS: [], CUSTOM_SEARCH_SOURCES: [] } },
     { file: 'functions/src/custom/email-templates.ts', exports: { APP_EMAIL_TEMPLATES: [], ACCOUNT_EMAIL_LANGUAGES: {} } },
     { file: 'functions/src/custom/ai.ts', exports: { AI_PURPOSES: {} } },
+    { file: 'functions/src/custom/fresh-code-purposes.ts', exports: { FRESH_CODE_PURPOSES: {} } },
     { file: 'functions/src/custom/payments.ts', exports: { PAYMENT_HOOKS: {} } },
     { file: 'functions/src/custom/tasks.ts', exports: { CUSTOM_TASKS: [] } },
 ];
@@ -64,12 +66,14 @@ export const SHIPPED_FILES = {
     'docs/custom/README.md': '155f5a1e1e588b44',
     'functions/src/custom/ai.ts': '454e15a999fac573',
     'functions/src/custom/email-templates.ts': 'a15388a8c3cc73ec',
+    'functions/src/custom/fresh-code-purposes.ts': 'e2fe83a3e121f985',
     'functions/src/custom/index.ts': 'bc37230ec1e6fa32',
     'functions/src/custom/payments.ts': '04a936ba0d3523a1',
     'functions/src/custom/public-callables.txt': 'bd3f72e171f12f56',
     'functions/src/custom/search-sources.ts': '74da7f252bd88529',
     'functions/src/custom/tasks.ts': 'f85645f72f973f77',
     'src/custom/README.md': '19d24bc0d239b2e1',
+    'src/custom/admin-languages.ts': 'b4fcc0e1dd67e0d5',
     'src/custom/admin-routes.ts': '6aff666bfefdd201',
     'src/custom/app-accounts.ts': '98766b44091a8f0c',
     'src/custom/brand.ts': '1d20a8595c79ea1f',

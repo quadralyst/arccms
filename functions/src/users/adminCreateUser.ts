@@ -33,6 +33,7 @@ import { setRecordClaims } from './claims.js';
 import { isBlank } from '../shared/blank.js';
 import { MIN_PASSWORD_LENGTH, minPasswordLength, passwordProblem, passwordProblemText } from '../shared/password-rule.js';
 import { signInStrength } from '../sign-in-choice.js';
+import { passwordChangedFields } from '../auth/passwordChanged.js';
 
 /** The same rule as every new password a member chooses (shared/password-rule.ts, F22). */
 export { MIN_PASSWORD_LENGTH };
@@ -171,6 +172,8 @@ export const adminCreateUser = onCall(async (request) => {
             modifiedBy: request.auth!.uid,
             createdAt: now,
             modifiedAt: now,
+            // Its password, when this set one (docs/app/account-contract.html#password-changed).
+            ...(passwordSet ? passwordChangedFields(now) : {}),
         };
         if (username) {
             await db.runTransaction(async (tx) => {

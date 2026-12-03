@@ -136,8 +136,36 @@
         <tr><td><code>--arc-sign-in-field-height</code></td><td>The field's height, the code boxes' too</td></tr>
         <tr><td><code>--arc-sign-in-field-color</code></td><td>The colour of what is typed</td></tr>
         <tr><td><code>--arc-sign-in-field-icons</code></td><td><code>none</code> hides the icons at the start of fields (a person, a lock, the <code>@</code> of a username)</td></tr>
+        <tr><td><code>--arc-sign-in-field-autofill-background</code></td><td>The whole field, icon and eye included, when the browser fills it in with something saved; without it, the field's own background, so the browser's tint never shows</td></tr>
+        <tr><td><code>--arc-sign-in-placeholder-color</code></td><td>The hint inside an empty field (its placeholder); Bootstrap's grey without it</td></tr>
+        <tr><td><code>--arc-sign-in-placeholder-font-style</code>, <code>--arc-sign-in-placeholder-font-weight</code></td><td>The hint's style (<code>italic</code>) and weight; the field's own without them</td></tr>
       </tbody>
     </table>
+
+    <h3 id="placeholders">The hints inside the fields</h3>
+    <p>Every field has a short hint inside it while it is empty. The words are translation keys, so an app or site rewords them in <code>src/custom/i18n/en.json</code> (and each other language's file), with the same nesting:</p>
+    <pre><code>{
+  "member": {
+    "auth": {
+      "name_placeholder": "First and last name",
+      "password_placeholder": "Your password",
+      "new_password_placeholder": "Something only you know",
+      "password_again_placeholder": "The same password again"
+    }
+  }
+}</code></pre>
+    <table>
+      <thead><tr><th>Key</th><th>Field</th><th>Arc CMS's words</th></tr></thead>
+      <tbody>
+        <tr><td><code>member.auth.identifier_placeholder_email</code> and the other <code>identifier_placeholder_*</code> keys</td><td>The first field: email, number or username, by what the site accepts</td><td>name@company.com</td></tr>
+        <tr><td><code>member.auth.name_placeholder</code></td><td>Name, at sign-up</td><td>Your full name</td></tr>
+        <tr><td><code>member.auth.username_placeholder</code></td><td>Username, at sign-up</td><td>username</td></tr>
+        <tr><td><code>member.auth.password_placeholder</code></td><td>Password, to sign in</td><td>Your password</td></tr>
+        <tr><td><code>member.auth.new_password_placeholder</code></td><td>The new password, at sign-up and Forgot password</td><td>Choose a password</td></tr>
+        <tr><td><code>member.auth.password_again_placeholder</code></td><td>The new password typed again</td><td>Type it again</td></tr>
+      </tbody>
+    </table>
+    <p>Leave a key out to keep Arc CMS's words. Never set one to empty text, which counts as missing. To show no hint at all, hide it in the stylesheet instead: <code>--arc-sign-in-placeholder-color: transparent</code>.</p>
 
     <h3>Buttons and the language picker</h3>
     <table>

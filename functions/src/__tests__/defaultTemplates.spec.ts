@@ -55,6 +55,7 @@ describe('ensureDefaultTemplates', () => {
     const types = DEFAULT_TEMPLATES.map((t) => t.type).sort();
     expect(types).toEqual([
       'admin_digest_email',
+      'fresh_code_email',
       'notification_generic_email',
       'password_reset_otp_email',
       'payment_failed_email',

@@ -106,6 +106,8 @@ describe('adminCreateUser', () => {
             isActive: true, status: 'Active', emailVerified: false, authOwner: 'arccms', by: 'admin', createdBy: 'admin-uid',
         });
         expect(m.written[0].data).not.toHaveProperty('password');
+        // When its password was set (docs/app/account-contract.html#password-changed).
+        expect(m.written[0].data['passwordChangedAt']).toBe(m.written[0].data['createdAt']);
         // Claims in their first ID token: the role and the record id.
         expect(m.setRecordClaims).toHaveBeenCalledWith('new-asha@x.com', 'admin', 'doc-1');
     });
@@ -117,6 +119,8 @@ describe('adminCreateUser', () => {
         expect(m.owner.updateUser).not.toHaveBeenCalled();
         expect(m.owner.revokeRefreshTokens).not.toHaveBeenCalled();
         expect(m.written[0].data).toMatchObject({ uid: 'host-uid', authOwner: 'shared', emailVerified: true });
+        // Its own password, untouched: no date for it here.
+        expect(m.written[0].data).not.toHaveProperty('passwordChangedAt');
     });
 
     it('takes over an unverified account: the admin\'s password, every session ended', async () => {

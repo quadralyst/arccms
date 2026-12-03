@@ -77,6 +77,23 @@ export const DEFAULT_TEMPLATES: DefaultTemplateDef[] = [
       <p style="margin:0;font-size:14px;color:#6b7280;">If you didn't ask for this, you can ignore this email: your password stays as it is.</p>`),
   },
   {
+    // A code before a sensitive action (auth/freshCode.ts) or on a new device: ##CODE_FOR##
+    // says what for, such as "delete your account" (auth/freshCodeWords.ts).
+    type: 'fresh_code_email',
+    category: 'transactional',
+    subject: 'Your code to ##CODE_FOR##',
+    title: 'Confirm Code Email',
+    previewText: "Your code to confirm it's you",
+    body: shell(`
+      <h1 style="font-size:22px;color:#111827;margin:0 0 20px;">Confirm it's you</h1>
+      <p style="margin:0 0 20px;">Hello ##NAME##,</p>
+      <p style="margin:0 0 20px;">Use this code to ##CODE_FOR##. It is valid for 10 minutes.</p>
+      <div style="text-align:center;margin:0 0 20px;">
+        <span style="display:inline-block;background:#e0f2fe;color:#0369a1;font-size:32px;font-weight:700;letter-spacing:6px;padding:14px 28px;border-radius:8px;border:2px dashed #93c5fd;">##OTP##</span>
+      </div>
+      <p style="margin:0;font-size:14px;color:#6b7280;">If you didn't ask for this, you can ignore this email: nothing changes without the code.</p>`),
+  },
+  {
     // Forgot PIN, or a first PIN, for an email account (auth/emailPin.ts).
     type: 'pin_reset_otp_email',
     category: 'transactional',

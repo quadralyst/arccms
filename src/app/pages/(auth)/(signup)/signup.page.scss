@@ -386,6 +386,20 @@ input:focus {
     background-color: var(--arc-sign-in-field-background, light-dark(#fff, #1e2124));
 }
 
+// Filled in by the browser: the field's own colour, not the browser's tint, as the fields
+// with an icon (src/sign-in-fields.css). Focused, a site's focus shadow stays on top.
+.form-control:-webkit-autofill,
+.form-control:-webkit-autofill:focus {
+    box-shadow: 0 0 0 100vmax var(--arc-sign-in-field-autofill-background, var(--arc-sign-in-field-background, light-dark(#F9FAFB, #222528))) inset;
+    -webkit-text-fill-color: var(--arc-sign-in-field-color, var(--bs-body-color));
+    caret-color: var(--arc-sign-in-field-color, var(--bs-body-color));
+}
+
+.form-control:-webkit-autofill:focus {
+    box-shadow: var(--arc-sign-in-field-focus-shadow, 0 0 #0000),
+        0 0 0 100vmax var(--arc-sign-in-field-autofill-background, var(--arc-sign-in-field-background, light-dark(#F9FAFB, #222528))) inset;
+}
+
 // The name and password fields carry their icon and eye inside one border: .auth-field,
 // in src/sign-in-fields.css, shared with the username box.
 

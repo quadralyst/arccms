@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin languages | Arc CMS docs</title>
+  <meta name="description" content="Choose which of Arc CMS's admin languages your app offers its admins, such as English only, which also hides the admin language picker.">
+  <meta name="docs:sources" content="src/custom/admin-languages.ts, src/app/core/i18n/admin-languages.ts, src/app/core/i18n/admin-language.service.ts, src/shared/components/admin-language-picker, vite.config.ts">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="app/admin-languages.html">
+  <main>
+    <h1>Admin languages</h1>
+    <p class="lead">Arc CMS's admin pages come in English and Hindi, and an admin picks one with the language button in the page header. Your app can keep only some of them. With one left, the button goes.</p>
+
+    <h2 id="choose">Choose the languages</h2>
+    <p>List the ones to keep in <code>src/custom/admin-languages.ts</code>. For English only:</p>
+    <pre><code>import type { AdminLanguageCode } from '../app/core/i18n/admin-languages';
+
+export const CUSTOM_ADMIN_LANGUAGES: readonly AdminLanguageCode[] = ['en'];</code></pre>
+    <ul>
+      <li><strong>Empty</strong>, as Arc CMS ships it: every admin language Arc CMS has (<code>en</code>, <code>hi</code>).</li>
+      <li><strong>Only languages Arc CMS translates.</strong> The admin pages are Arc CMS's own, so a language is offered only where Arc CMS has its translation file.</li>
+      <li><strong>English stays in the list.</strong> It fills any text a translation lacks.</li>
+    </ul>
+    <p>A mistake, such as <code>'de'</code> or a list without <code>'en'</code>, stops <code>npm run dev</code> and <code>npm run build</code> with a message saying what to change.</p>
+
+    <h2 id="what-changes">What changes for an admin</h2>
+    <ul>
+      <li><strong>One language left:</strong> the language button in the page header does not show, on any page.</li>
+      <li><strong>An admin who had chosen a language you removed</strong> sees English. Their old choice, on the device or on their record, is not used.</li>
+    </ul>
+
+    <h2 id="members">Members are separate</h2>
+    <p>This list is the admin's only. The languages your members see are in <code>src/custom/languages.ts</code> (see <a href="member-languages.html">Member languages</a>), and the site's content languages are in Settings (see <a href="../features/languages.html">Languages</a>).</p>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

@@ -19,6 +19,7 @@ vi.mock('../custom/index.js', (actual) => starter('functions/src/custom/index.ts
 vi.mock('../custom/search-sources.js', (actual) => starter('functions/src/custom/search-sources.ts', actual));
 vi.mock('../custom/email-templates.js', (actual) => starter('functions/src/custom/email-templates.ts', actual));
 vi.mock('../custom/ai.js', (actual) => starter('functions/src/custom/ai.ts', actual));
+vi.mock('../custom/fresh-code-purposes.js', (actual) => starter('functions/src/custom/fresh-code-purposes.ts', actual));
 vi.mock('../custom/payments.js', (actual) => starter('functions/src/custom/payments.ts', actual));
 vi.mock('../custom/tasks.js', (actual) => starter('functions/src/custom/tasks.ts', actual));
 

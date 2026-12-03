@@ -189,7 +189,12 @@
         <label>{{ 'member.profile.password' | transloco }}</label>
         @if (!isChangingPassword()) {
           <div class="info-value">
-            <span class="text-muted">********</span>
+            <span class="text-muted">********
+              <!-- When it last changed, once the server has the time (docs/app/account-contract.html#password-changed) -->
+              @if (passwordChangedAt(); as changedAt) {
+              <small class="password-changed d-block" data-testid="password-changed">{{ 'member.profile.password_changed_on' | transloco: { date: (changedAt | arcTime: 'date') } }}</small>
+              }
+            </span>
             <button class="btn btn-sm btn-outline-secondary" (click)="startChangePassword()">
               <i class="fas fa-key me-1"></i> {{ 'member.profile.change_password' | transloco }}
             </button>

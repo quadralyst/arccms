@@ -75,7 +75,9 @@ describe('adminSetPassword', () => {
         expect(doc.set).not.toHaveBeenCalled();
         expect(doc.update).toHaveBeenCalledTimes(1);
         const written = doc.update.mock.calls[0][0];
-        expect(Object.keys(written).sort()).toEqual(['adminPasswordAt', 'modifiedAt', 'modifiedBy']);
+        expect(Object.keys(written).sort()).toEqual(['adminPasswordAt', 'modifiedAt', 'modifiedBy', 'passwordChangedAt']);
+        // The person sees when it changed (docs/app/account-contract.html#password-changed), at the same moment.
+        expect(written.passwordChangedAt).toBe(written.adminPasswordAt);
         expect(JSON.stringify(written)).not.toContain(GOOD);
     });
 

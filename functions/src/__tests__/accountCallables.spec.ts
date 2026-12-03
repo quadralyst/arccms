@@ -65,6 +65,19 @@ describe('createAccountRecord (email sign-up)', () => {
         expect(claims['u1']).toEqual({ arccms_role: 'propertyOwner', arccms_uid: id });
     });
 
+    it('notes when the password was chosen, for a sign-in with a password only (docs/app/account-contract.html#password-changed)', async () => {
+        const at = (uid: string, providers: string[]) => owner.getUser.mockImplementation(async () => ({
+            uid, customClaims: claims[uid], providerData: providers.map((providerId) => ({ providerId })), metadata: { creationTime: new Date().toUTCString() },
+        }));
+        at('u1', ['password']);
+        const withPassword = await call(createAccountRecord, { name: 'Asha' }, 'u1', password);
+        expect(mem.read('users', withPassword.id)!['passwordChangedAt']).toBeInstanceOf(FakeTimestamp);
+        mem.store.get('users')!.clear();
+        at('u1', []);
+        const withoutPassword = await call(createAccountRecord, { name: 'Asha' }, 'u1', password);
+        expect(mem.read('users', withoutPassword.id)).not.toHaveProperty('passwordChangedAt');
+    });
+
     it('takes emailVerified from the server\'s sign-up code, not the browser', async () => {
         const { id } = await call(createAccountRecord, { name: 'Asha', emailVerified: true }, 'u1', password);
         expect(mem.read('users', id)!['emailVerified']).toBe(false);

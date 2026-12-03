@@ -162,7 +162,7 @@
                                         <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showLoginPassword() ? 'text' : 'password'"
                                             formControlName="loginPassword" class="form-control" id="password"
-                                           
+                                            [placeholder]="'member.auth.password_placeholder' | transloco"
                                             autocomplete="current-password"
                                             [attr.aria-invalid]="isFieldInvalid('loginPassword')"
                                             [attr.aria-describedby]="isFieldInvalid('loginPassword') ? 'password-error' : null"
@@ -425,6 +425,7 @@
                                         <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showPassword() ? 'text' : 'password'" formControlName="password"
                                             class="form-control" id="password"
+                                            [placeholder]="'member.auth.new_password_placeholder' | transloco"
                                             autocomplete="new-password"
                                             [attr.aria-invalid]="isFieldInvalid('password')"
                                             [attr.aria-describedby]="isFieldInvalid('password') ? 'password-error' : 'password-hint'"
@@ -453,7 +454,7 @@
                                         <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showConfirmPassword() ? 'text' : 'password'"
                                             formControlName="confirmPassword" class="form-control" id="confirmPassword"
-                                           
+                                            [placeholder]="'member.auth.password_again_placeholder' | transloco"
                                             autocomplete="new-password"
                                             [attr.aria-invalid]="isFieldInvalid('confirmPassword') || hasPasswordMismatch()"
                                             [attr.aria-describedby]="hasPasswordMismatch() ? 'confirm-password-error' : null"
@@ -670,6 +671,7 @@
                                         <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showPassword() ? 'text' : 'password'" formControlName="password"
                                             class="form-control" id="newPassword"
+                                            [placeholder]="'member.auth.new_password_placeholder' | transloco"
                                             autocomplete="new-password"
                                             [attr.aria-invalid]="isFieldInvalid('password')"
                                             [attr.aria-describedby]="isFieldInvalid('password') ? 'new-password-error' : 'new-password-hint'"
@@ -695,6 +697,7 @@
                                         <span class="auth-field-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
                                         <input [type]="showConfirmPassword() ? 'text' : 'password'" formControlName="confirmPassword"
                                             class="form-control" id="newPasswordAgain"
+                                            [placeholder]="'member.auth.password_again_placeholder' | transloco"
                                             autocomplete="new-password"
                                             [attr.aria-invalid]="hasPasswordMismatch()"
                                             [attr.aria-describedby]="hasPasswordMismatch() ? 'new-password-again-error' : null"

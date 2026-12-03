@@ -223,6 +223,8 @@ describe('linkEmail', () => {
         expect(mem.read('email_lookup', computeEmailHash('new@example.com'))).toEqual({ exists: true });
         expect(mem.read('email_lookup', computeEmailHash('asha@example.com'))).toBeUndefined();
         expect(mocks.upsertContact).toHaveBeenCalledWith(expect.objectContaining({ email: 'new@example.com', userId: 'uid-a' }));
+        // An account that had a password keeps its date: no new password was set.
+        expect(mem.read('users', 'a-doc')).not.toHaveProperty('passwordChangedAt');
     });
 
     it('moves an email from another account, releasing it on that sign-in and unlinking its Google', async () => {
@@ -246,6 +248,8 @@ describe('linkEmail', () => {
             .rejects.toMatchObject({ details: { reason: 'password-required' } });
         await linked(link.linkEmail, { email: 'new@example.com', password: 'longenough' }, 'uid-a');
         expect(owner.updateUser).toHaveBeenCalledWith('uid-a', { email: 'new@example.com', emailVerified: true, password: 'longenough' });
+        // When that password was set (docs/app/account-contract.html#password-changed).
+        expect(mem.read('users', 'a-doc')!['passwordChangedAt']).toBeTruthy();
     });
 
     it('refuses a first password that is too easy to guess, saying why, and keeps the verified code (F22)', async () => {

@@ -38,6 +38,7 @@ import { SIGN_IN_USERNAMES } from '../../../core/sign-in/sign-in-strength';
 import { UsernameInputComponent } from '../../../../shared/components/username-input/username-input.component';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { readAppearance } from '../../../core/theme/theme';
+import { ArcTimePipe } from '../../../core/time/arc-time.pipe';
 
 /** The fresh code's purpose for deleting your own account (functions/src/auth/freshCode.ts). */
 export const DELETE_ACCOUNT_PURPOSE = 'delete-account';
@@ -50,7 +51,7 @@ export const routeMeta: RouteMeta = {
 @Component({
   selector: 'arc-profile',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslocoPipe, SignInMethodsComponent, ZonePickerComponent, UsernameInputComponent],
+  imports: [ReactiveFormsModule, TranslocoPipe, SignInMethodsComponent, ZonePickerComponent, UsernameInputComponent, ArcTimePipe],
   templateUrl: './profile.page.html',
   styleUrls: ['./profile.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -112,6 +113,8 @@ export default class ProfileComponent extends BaseComponent {
 
   /** An app account its app manages: everything here is read-only (the server refuses changes too). */
   locked = computed(() => isLockedAppAccount(this.currentUser()));
+  /** When the password last changed; null until the server has written it (a pending write reads as null). */
+  passwordChangedAt = computed(() => this.currentUser()?.passwordChangedAt ?? null);
 
   /** Only an admin's own profile names the role: a member's says nothing about roles or status (RF6 6.10). */
   isAdmin(): boolean {

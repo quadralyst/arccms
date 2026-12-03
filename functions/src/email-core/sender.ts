@@ -21,7 +21,8 @@ export async function senderNameFor(own: string | undefined, settings: EmailSett
   return siteName();
 }
 
-async function siteName(): Promise<string> {
+/** The site's name (Settings, About, else the site settings), '' when there is none or it cannot be read. */
+export async function siteName(): Promise<string> {
   try {
     return (await getSiteConfig()).siteName?.trim() || '';
   } catch (err) {

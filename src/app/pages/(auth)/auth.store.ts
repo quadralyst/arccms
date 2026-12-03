@@ -369,6 +369,7 @@ export const AuthState = signalStore(
                     try {
                         const result = await authService.updatePassword(passwordData);
                         if (result === 'Password updated') {
+                            await authService.notePasswordChanged(store.currentUser()?.id);
                             patchState(store, { isLoading: false, isSuccess: true, error: '' });
                         } else {
                             // A Firebase code reads as its message; anything else is shown as it came.

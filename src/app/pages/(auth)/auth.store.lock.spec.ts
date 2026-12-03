@@ -30,6 +30,7 @@ describe('AuthState with a locked app account', () => {
         watchCurrentUserByUid: vi.fn(),
         updateUser: vi.fn(async () => 'Profile updated'),
         updatePassword: vi.fn(async () => 'Password updated'),
+        notePasswordChanged: vi.fn(async () => undefined),
     };
 
     async function signedInAs(record: Record<string, unknown>) {
@@ -68,7 +69,15 @@ describe('AuthState with a locked app account', () => {
         const store = await signedInAs({ by: 'app' });
         await store.changePassword({ currentPassword: 'old password', newPassword: 'new password' });
         expect(authService.updatePassword).not.toHaveBeenCalled();
+        expect(authService.notePasswordChanged).not.toHaveBeenCalled();
         expect(store.isSuccess()).toBe(false);
+    });
+
+    it('notes on the record when an ordinary account changes its password (docs/app/account-contract.html#password-changed)', async () => {
+        const store = await signedInAs({ by: 'email' });
+        await store.changePassword({ currentPassword: 'old password', newPassword: 'new password' });
+        expect(authService.notePasswordChanged).toHaveBeenCalledWith('doc-1');
+        expect(store.isSuccess()).toBe(true);
     });
 
     it('still saves what is not its identity, such as a language', async () => {

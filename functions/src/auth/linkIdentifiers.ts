@@ -66,6 +66,7 @@ import { queueEmail } from '../email-core/queueEmail.js';
 import { readEmailBrand, wrapInEmailLayout } from '../email-core/emailLayout.js';
 import { isActiveAdmin, requireAnotherActiveAdmin } from '../users/activeAdmins.js';
 import { ownAccount } from '../own-account-choice.js';
+import { passwordChangedFields } from './passwordChanged.js';
 
 const HOUR = 60 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -381,7 +382,7 @@ export const linkEmail = onCall(async (request) => {
     const now = Timestamp.now();
     const oldEmail = typeof me.data['email'] === 'string' ? me.data['email'] : '';
     const batch = db.batch();
-    batch.update(me.ref, { email, emailVerified: true, modifiedAt: now });
+    batch.update(me.ref, { email, emailVerified: true, modifiedAt: now, ...(needsPassword ? passwordChangedFields(now) : {}) });
     if (from) batch.update(from.ref, removalUpdate(from.data, 'email', now));
     batch.set(db.collection('email_lookup').doc(computeEmailHash(email)), { exists: true });
     if (oldEmail) batch.delete(db.collection('email_lookup').doc(computeEmailHash(oldEmail)));

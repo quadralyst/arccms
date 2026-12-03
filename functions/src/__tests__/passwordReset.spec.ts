@@ -172,6 +172,13 @@ describe('resetPassword', () => {
         await expect(call(resetPassword, { email: EMAIL, password: GOOD, ticket })).rejects.toMatchObject({ details: { reason: 'code-expired' } });
     });
 
+    it('notes on the record when the password changed', async () => {
+        const ticket = await verifiedTicket();
+        expect(mem.read('users', 'a-doc')).not.toHaveProperty('passwordChangedAt');
+        await call(resetPassword, { email: EMAIL, password: GOOD, ticket });
+        expect(mem.read('users', 'a-doc')!['passwordChangedAt']).toBeTruthy();
+    });
+
     it.each([
         ['short', 'abc123'],
         ['sequence', '12345678'],

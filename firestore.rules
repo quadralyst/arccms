@@ -403,7 +403,7 @@ service cloud.firestore {
       allow read: if isAdmin() || isOwnUserDoc();
       allow create: if false;
       // Admin can update a user doc, except who it is and their access (role,
-      // block, sign-in: the callables above). A
+      // block, sign-in: the callables above), nor when its password changed. A
       // user may update their own doc EXCEPT the fields above. `phone` and
       // `email` are sign-in methods, changed only by the server after a code
       // (functions/src/auth/linkIdentifiers.ts); authOwner is Admin SDK only
@@ -413,7 +413,7 @@ service cloud.firestore {
       allow update: if hasNoPassword(request.resource.data) && ((isAdmin()
          && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['role', 'uid', 'isActive', 'status', 'phone', 'phoneVerified', 'by', 'authOwner', 'adminPasswordAt',
-                       'username', 'usernameLower', 'termsAccepted'])) ||
+                       'username', 'usernameLower', 'termsAccepted', 'passwordChangedAt'])) ||
         (isOwnUserDoc()
          && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['role', 'uid', 'isActive', 'status', 'authOwner', 'by', 'selfService',
@@ -425,6 +425,10 @@ service cloud.firestore {
                        'creditBalance', 'adminPasswordAt', 'username', 'usernameLower', 'termsAccepted'])
          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['emailVerified'])
              || request.resource.data.emailVerified == false)
+         // When the password last changed (functions/src/auth/passwordChanged.ts): after
+         // Change password, the person's browser notes it, as the server's time only.
+         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['passwordChangedAt'])
+             || request.resource.data.passwordChangedAt == request.time)
          && !(isLockedAppRecord(resource.data)
               && request.resource.data.diff(resource.data).affectedKeys().hasAny(['name', 'photo', 'emailVerified']))));
       allow delete: if false;

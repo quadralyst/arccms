@@ -19,6 +19,7 @@ export { issueSignInToken } from '../auth/accounts.js';
 export { signedInByApp } from '../auth/appAccountLock.js';
 // A fresh code before a sensitive action: the proof the page got from confirmFreshCode, used up once (F31)
 export { useFreshCodeProof } from '../auth/freshCode.js';
+export type { FreshCodePurposes, FreshCodeWords } from '../auth/freshCodeWords.js';
 // A call that only starts the function, so a page can wake it before it is needed: answered at
 // once with WARM, before any check (docs/app/functions.html#cold-starts, F33)
 export { isWarmUp, WARM } from '../auth/warmUp.js';
