@@ -98,7 +98,9 @@ export const onUserRecordDeleted = onDocumentDeleted(arcDocument('users/{docId}'
     <pre><code>const changed = this.auth.currentUser()?.passwordChangedAt;   // { toDate(): Date } or missing
 // In the template: {{ changed | arcTime: 'date' }}</code></pre>
     <ul>
-      <li><strong>Missing</strong> for someone who has not set a password since this was added, for a PIN or Google account, and for a sign-in another app owns, whose password that app changes.</li>
+      <li><strong>Missing</strong> for someone who has not set a password since this was added, for a PIN or Google account, and for a sign-in another app made, whose password was set there.</li>
+      <li><strong>Kept</strong> when the password goes (a person who moves to a PIN): read it only while the person has a password.</li>
+      <li><strong>Not noted</strong> when the site sends no reset code and Forgot password falls back to Firebase's own reset email: that reset happens on Firebase's page.</li>
       <li><strong>Server-written</strong> everywhere but Change password, where the person's own browser writes it: the rules let only the person set it, and only to the server's time (<code>serverTimestamp()</code>), and refuse it from an admin's browser. Data import leaves it as it is.</li>
       <li>Right after Change password it reads as <code>null</code> until the server's time arrives, a moment later.</li>
     </ul>

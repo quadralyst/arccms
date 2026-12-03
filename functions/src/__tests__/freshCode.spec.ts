@@ -138,6 +138,33 @@ describe('requestFreshCode and confirmFreshCode', () => {
         expect(sent.emails).toHaveLength(1);
     });
 
+    it('a code is for the purpose its email names: confirmed for another it is refused, and asked for another a new one replaces it', async () => {
+        person('u1', { email: 'asha@example.com', emailVerified: true });
+        await request(as('u1', { purpose: 'pos-setup' }));
+        const first = emailCode();
+        await expect(confirm(as('u1', { purpose: 'delete-account', code: first }))).rejects.toMatchObject({ details: { reason: 'code-expired' } });
+        expect(mem.all(FRESH_PROOFS)).toEqual([]);
+        // Asked for another purpose within the minute: a new code, in an email that names it.
+        await expect(request(as('u1', { purpose: 'delete-account' }))).resolves.not.toHaveProperty('alreadySent');
+        expect(sent.emails).toHaveLength(2);
+        expect(sent.emails[1]).toMatchObject({ data: { codeFor: 'delete your account' } });
+        const second = emailCode();
+        // The first code no longer confirms anything; the second, its own purpose only.
+        if (first !== second) await expect(confirm(as('u1', { purpose: 'pos-setup', code: first }))).rejects.toMatchObject({ details: { reason: 'code-expired' } });
+        await expect(confirm(as('u1', { purpose: 'pos-setup', code: second }))).rejects.toMatchObject({ details: { reason: 'code-expired' } });
+        await expect(confirm(as('u1', { purpose: 'delete-account', code: second }))).resolves.toHaveProperty('proof');
+    });
+
+    it('binds a texted code to its purpose the same way', async () => {
+        person('u2', { phone: '+919812345678', phoneVerified: true });
+        await request(as('u2', { purpose: 'export' }));
+        await expect(confirm(as('u2', { purpose: 'delete-account', code: smsCode() }))).rejects.toMatchObject({ details: { reason: 'code-expired' } });
+        await expect(request(as('u2', { purpose: 'delete-account' }))).resolves.not.toHaveProperty('alreadySent');
+        expect(sent.sms).toHaveLength(2);
+        await expect(confirm(as('u2', { purpose: 'export', code: smsCode() }))).rejects.toMatchObject({ details: { reason: 'code-expired' } });
+        await expect(confirm(as('u2', { purpose: 'delete-account', code: smsCode() }))).resolves.toHaveProperty('proof');
+    });
+
     it('stops at 5 codes an hour for the person', async () => {
         person('u1', { email: 'asha@example.com', emailVerified: true });
         const later = (ms: number) => vi.setSystemTime(Date.now() + ms);

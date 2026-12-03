@@ -37,6 +37,7 @@ import { cleanUsername } from '../shared/username-rule.js';
 import { logTermsAcceptance, termsFields } from './terms.js';
 import { readDeviceKey } from './devices.js';
 import { hasPassword, passwordChangedFields } from './passwordChanged.js';
+import { AUTH_OWNER } from '../users/authOwner.js';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -175,6 +176,7 @@ export const createAccountRecord = onCall(async (request) => {
     }
     const ref = db.collection('users').doc();
     const now = Timestamp.now();
+    const authOwner = authOwnerFor(account.metadata.creationTime);
     const record = {
         id: ref.id,
         uid,
@@ -184,7 +186,7 @@ export const createAccountRecord = onCall(async (request) => {
         role: settings.defaultRole,
         status: 'Active',
         isActive: true,
-        authOwner: authOwnerFor(account.metadata.creationTime),
+        authOwner,
         by: 'email',
         createdBy: uid,
         modifiedBy: uid,
@@ -193,7 +195,8 @@ export const createAccountRecord = onCall(async (request) => {
         // The sign-up form showed the notice: the terms version it stood for (auth/terms.ts).
         ...termsFields(settings.termsVersion, now),
         // The password chosen at sign-up (none for a PIN sign-up): auth/passwordChanged.ts.
-        ...(hasPassword(account) ? passwordChangedFields(now) : {}),
+        // A sign-in another app made had its password set there, at a time unknown here.
+        ...(hasPassword(account) && authOwner === AUTH_OWNER.ARCCMS ? passwordChangedFields(now) : {}),
     };
     if (username) {
         await db.runTransaction(async (tx) => {

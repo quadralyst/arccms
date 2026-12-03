@@ -45,13 +45,17 @@ export async function siteDefaultLanguage(): Promise<string> {
  * An account email (`signup_otp_email`, `password_reset_otp_email`) in the member's
  * language (AE-D4, AE-D5): the app's version for that language, else the site's
  * default, inside the site's layout; null for the template in Settings. Nothing is
- * read when the app words this email in no language.
+ * read when the app words this email in no language. An app that words `signup_otp_email`
+ * but not `fresh_code_email` gets its `signup_otp_email` words for the latter too.
  */
 export async function accountEmailInLanguage(
   type: string,
   language: unknown,
 ): Promise<{ language: string; subject: string; template: string; previewText: string } | null> {
   const worded = ACCOUNT_EMAIL_LANGUAGES[type as keyof AccountEmailLanguages];
+  // Fresh and new-device codes went as signup_otp_email before fresh_code_email existed:
+  // an app that words only that one keeps its own words for them, in its languages.
+  if ((!worded || !Object.keys(worded).length) && type === 'fresh_code_email') return accountEmailInLanguage('signup_otp_email', language);
   if (!worded || !Object.keys(worded).length) return null;
   const picked = pickAccountEmailVersion(type, ACCOUNT_EMAIL_LANGUAGES, language, await siteDefaultLanguage());
   return picked ? await rendered(picked.language, picked.version) : null;

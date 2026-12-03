@@ -85,7 +85,10 @@ export const requestFreshCode = onCall(async (request) => {
     const sms = target.via === 'phone' ? await readSmsSettings() : null;
 
     // Asked again within the minute: the code already sent, nothing new, nothing counted.
-    const asked = target.via === 'email' ? await emailCodeAskedAgain(target.email, 'fresh', uid) : await phoneCodeAskedAgain(target.phone, 'fresh', uid);
+    // Each code is for one purpose (its `scope`): asked for another, a new code replaces it.
+    const asked = target.via === 'email'
+        ? await emailCodeAskedAgain(target.email, 'fresh', uid, undefined, purpose)
+        : await phoneCodeAskedAgain(target.phone, 'fresh', uid, undefined, purpose);
     if (asked) {
         const shown = target.via === 'email' ? await resetCodesShown() : sms!.provider === 'log' && sms!.showResetCodes;
         return { sent: true, via: target.via, to, alreadySent: true, wait: asked.wait, ...(shown ? { testMode: true, testCode: asked.code } : {}) };
@@ -97,7 +100,7 @@ export const requestFreshCode = onCall(async (request) => {
     // Counted but not sent (a refusal from the provider, email off): given back.
     const giveBack = () => Promise.all(counted.map((key) => releaseRateLimit(key)));
     if (target.via === 'phone') {
-        const { testCode, sameCode } = await issuePhoneOtp(target.phone, 'fresh', sms!, uid).catch(async (err) => {
+        const { testCode, sameCode } = await issuePhoneOtp(target.phone, 'fresh', sms!, uid, purpose).catch(async (err) => {
             await giveBack();
             throw err;
         });
@@ -108,7 +111,7 @@ export const requestFreshCode = onCall(async (request) => {
     const language = requestedLanguage(request.data);
     // The email says what the code is for (fresh_code_email, docs/app/fresh-code.html#the-email).
     const codeFor = codeForWords(purpose, language);
-    const reply = await issueEmailOtp(target.email, 'fresh', { uid, name, language, ...(codeFor ? { codeFor } : {}) }).catch(async (err) => {
+    const reply = await issueEmailOtp(target.email, 'fresh', { uid, name, language, scope: purpose, ...(codeFor ? { codeFor } : {}) }).catch(async (err) => {
         await giveBack();
         throw err;
     });
@@ -129,11 +132,12 @@ export const confirmFreshCode = onCall(async (request) => {
     const uid = String(record.data['uid']);
     const target = targetOf(record);
     if (target.via === 'email') {
-        await verifyEmailCode(target.email, code, 'fresh', uid, request);
-        await consumeVerifiedEmailLinkOtp(target.email, uid, 'fresh');
+        // A code sent for another purpose is refused as expired (matchesPurpose's scope).
+        await verifyEmailCode(target.email, code, 'fresh', uid, request, purpose);
+        await consumeVerifiedEmailLinkOtp(target.email, uid, 'fresh', purpose);
     } else {
-        await verifyPhoneOtp(target.phone, code, 'fresh', uid, request);
-        await consumeVerifiedPhoneOtp(target.phone, 'fresh', { uid });
+        await verifyPhoneOtp(target.phone, code, 'fresh', uid, request, purpose);
+        await consumeVerifiedPhoneOtp(target.phone, 'fresh', { uid, scope: purpose });
     }
     const { ticket, ticketHash } = newOtpTicket();
     await proofRef(uid, purpose).set({ uid, purpose, proofHash: ticketHash, expiresAt: Timestamp.fromMillis(Date.now() + FRESH_PROOF_MS) });

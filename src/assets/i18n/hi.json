@@ -4671,7 +4671,7 @@
       "name_placeholder": "आपका पूरा नाम",
       "password_placeholder": "आपका पासवर्ड",
       "new_password_placeholder": "पासवर्ड चुनें",
-      "password_again_placeholder": "फिर से लिखें",
+      "password_again_placeholder": "पासवर्ड फिर से लिखें",
       "name_required": "कृपया अपना नाम दर्ज करें",
       "name_too_short": "कम से कम 2 अक्षर लिखें।",
       "choose_pin": "6 अंकों का PIN चुनें",

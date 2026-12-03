@@ -58,9 +58,14 @@ export function otpSmsText(code: string): string {
     return `${code} is your verification code. It expires in 10 minutes. Do not share it with anyone.`;
 }
 
-/** The stored code is for this same request: the purpose, and for `link` and `fresh` the same account. */
-function sameRequest(data: Record<string, unknown> | undefined, purpose: PhoneOtpPurpose, uid?: string): boolean {
-    return !!data && data['purpose'] === purpose && (!forSignedInAccount(purpose) || data['uid'] === (uid ?? null));
+/**
+ * The stored code is for this same request: the purpose, for `link` and `fresh` the same
+ * account, and for a fresh code the same `scope` (what it is for), so a code sent for one
+ * action never confirms another.
+ */
+function sameRequest(data: Record<string, unknown> | undefined, purpose: PhoneOtpPurpose, uid?: string, scope?: string): boolean {
+    return !!data && data['purpose'] === purpose && (!forSignedInAccount(purpose) || data['uid'] === (uid ?? null))
+        && (data['scope'] ?? null) === (scope ?? null);
 }
 
 /**
@@ -74,10 +79,11 @@ export async function phoneCodeAskedAgain(
     purpose: PhoneOtpPurpose,
     uid?: string,
     now = Date.now(),
+    scope?: string,
 ): Promise<{ wait: number; code: string } | null> {
     const key = phoneHash(e164);
     const data = (await db.collection(PHONE_OTPS).doc(key).get()).data();
-    if (!sameRequest(data, purpose, uid)) return null;
+    if (!sameRequest(data, purpose, uid, scope)) return null;
     return codeAskedAgain(data, {
         samePurpose: true, docId: key, key: await codeSealKey(), now, maxAttempts: MAX_OTP_ATTEMPTS,
         hash: (code) => hashCode(code, key), gapMs: RESEND_THROTTLE_MS,
@@ -95,6 +101,7 @@ export async function issuePhoneOtp(
     purpose: PhoneOtpPurpose,
     settings: SmsSettings,
     uid?: string,
+    scope?: string,
 ): Promise<{ testCode?: string; sameCode?: boolean }> {
     const key = phoneHash(e164);
     const ref = db.collection(PHONE_OTPS).doc(key);
@@ -104,7 +111,7 @@ export async function issuePhoneOtp(
     // The wait, the choice of code and the write in one go, for two requests at once (SC-D11).
     const issued = await db.runTransaction(async (tx) => {
         const data = (await tx.get(ref)).data();
-        const samePurpose = sameRequest(data, purpose, uid);
+        const samePurpose = sameRequest(data, purpose, uid, scope);
         // A code for another purpose never holds this one back: the new one replaces it (F22).
         if (samePurpose) refuseWithinWait(data, now, RESEND_THROTTLE_MS);
         const again = reusableCode(data, {
@@ -120,6 +127,7 @@ export async function issuePhoneOtp(
         tx.set(ref, {
             purpose,
             uid: uid ?? null,
+            ...(scope ? { scope } : {}),
             codeHash: hashCode(code, key),
             codeSealed: sealCode(code, key, sealKey),
             issuedAt: Timestamp.fromMillis(now),
@@ -155,6 +163,7 @@ export async function verifyPhoneOtp(
     purpose: PhoneOtpPurpose,
     uid: string | undefined,
     caller: CallableRequest,
+    scope?: string,
 ): Promise<string> {
     const key = phoneHash(e164);
     const ref = db.collection(PHONE_OTPS).doc(key);
@@ -164,7 +173,8 @@ export async function verifyPhoneOtp(
     const outcome = await db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         const data = snap.data();
-        if (!snap.exists || !data || data['purpose'] !== purpose || (forSignedInAccount(purpose) && data['uid'] !== uid)) return 'missing';
+        if (!snap.exists || !data || data['purpose'] !== purpose || (forSignedInAccount(purpose) && data['uid'] !== uid)
+            || (data['scope'] ?? null) !== (scope ?? null)) return 'missing';
         const expiresAt = (data['expiresAt'] as Timestamp | undefined)?.toMillis?.() ?? 0;
         if (expiresAt < Date.now()) return 'expired';
         const attempts = Number(data['attempts'] ?? 0);
@@ -192,13 +202,14 @@ export async function verifyPhoneOtp(
 export async function consumeVerifiedPhoneOtp(
     e164: string,
     purpose: PhoneOtpPurpose,
-    proof: { uid?: string; ticket?: unknown },
+    proof: { uid?: string; ticket?: unknown; scope?: string },
 ): Promise<boolean> {
     const ref = db.collection(PHONE_OTPS).doc(phoneHash(e164));
     return db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         const data = snap.data();
-        if (!snap.exists || !data || data['verified'] !== true || data['purpose'] !== purpose) return false;
+        if (!snap.exists || !data || data['verified'] !== true || data['purpose'] !== purpose
+            || (data['scope'] ?? null) !== (proof.scope ?? null)) return false;
         if (forSignedInAccount(purpose) ? !proof.uid || data['uid'] !== proof.uid : !ticketMatches(proof.ticket, data['ticketHash'])) return false;
         const verifiedAt = (data['verifiedAt'] as Timestamp | undefined)?.toMillis?.() ?? 0;
         if (Date.now() - verifiedAt > VERIFIED_WINDOW_MS) return false;

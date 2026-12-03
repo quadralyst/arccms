@@ -164,11 +164,12 @@ export async function emailCodeAskedAgain(
   purpose: EmailOtpPurpose,
   uid?: string,
   now = Date.now(),
+  scope?: string,
 ): Promise<{ wait: number; code: string } | null> {
   const emailHash = computeEmailHash(email);
   const existing = await db.collection(SIGNUP_OTP_COLLECTION).doc(emailHash).get();
   const data = existing.exists ? existing.data() : undefined;
-  if (!data || !matchesPurpose(data, purpose, uid)) return null;
+  if (!data || !matchesPurpose(data, purpose, uid, scope)) return null;
   return codeAskedAgain(data, {
     samePurpose: true, docId: emailHash, key: await codeSealKey(), now, maxAttempts: MAX_ATTEMPTS,
     hash: (c) => hashCode(c, emailHash), gapMs: RESEND_THROTTLE_MS,
@@ -186,7 +187,7 @@ export async function emailCodeAskedAgain(
 export async function issueEmailOtp(
   email: string,
   purpose: EmailOtpPurpose,
-  options: { name?: string; uid?: string; language?: string; codeFor?: string } = {},
+  options: { name?: string; uid?: string; language?: string; codeFor?: string; scope?: string } = {},
 ): Promise<{
   sent: boolean; status: string; testMode?: boolean; testCode?: string; testCodeInLogs?: boolean; sameCode?: boolean;
   alreadySent?: boolean; wait?: number;
@@ -218,7 +219,7 @@ export async function issueEmailOtp(
   const { code, sameCode, before } = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.exists ? snap.data() : undefined;
-    const samePurpose = !!data && matchesPurpose(data, purpose, options.uid);
+    const samePurpose = !!data && matchesPurpose(data, purpose, options.uid, options.scope);
     // A code for another purpose never holds this one back: the new one replaces it (F22).
     if (samePurpose) refuseWithinWait(data, now, RESEND_THROTTLE_MS);
     const again = reusableCode(data, {
@@ -237,6 +238,7 @@ export async function issueEmailOtp(
       emailHash,
       purpose,
       uid: options.uid ?? null,
+      ...(options.scope ? { scope: options.scope } : {}),
       codeHash: hashCode(fresh, emailHash),
       codeSealed: sealCode(fresh, emailHash, sealKey),
       issuedAt: Timestamp.fromMillis(now),
@@ -379,6 +381,7 @@ export async function verifyEmailCode(
   purpose: EmailOtpPurpose,
   uid: string | undefined,
   caller: CallableRequest,
+  scope?: string,
 ): Promise<string> {
   const emailHash = computeEmailHash(email);
   const ref = db.collection(SIGNUP_OTP_COLLECTION).doc(emailHash);
@@ -388,7 +391,7 @@ export async function verifyEmailCode(
   const outcome = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data();
-    if (!snap.exists || !data || !matchesPurpose(data, purpose, uid)) return 'missing';
+    if (!snap.exists || !data || !matchesPurpose(data, purpose, uid, scope)) return 'missing';
     const expiresAt = (data['expiresAt'] as Timestamp | undefined)?.toMillis?.() ?? 0;
     if (expiresAt < Date.now()) return 'expired';
     const attempts = (data['attempts'] as number) || 0;
@@ -411,9 +414,15 @@ export async function verifyEmailCode(
   return ticket;
 }
 
-function matchesPurpose(data: Record<string, unknown>, purpose: EmailOtpPurpose, uid: string | undefined): boolean {
+/**
+ * The stored code is for this request: the purpose, for `link` and `fresh` the same account,
+ * and for a fresh code the same `scope` (what it is for, which its email names), so a code
+ * sent for one action never confirms another.
+ */
+function matchesPurpose(data: Record<string, unknown>, purpose: EmailOtpPurpose, uid: string | undefined, scope?: string): boolean {
   const stored = (data['purpose'] as EmailOtpPurpose | undefined) ?? 'signup';
   if (stored !== purpose) return false;
+  if ((data['scope'] ?? null) !== (scope ?? null)) return false;
   return (purpose !== 'link' && purpose !== 'fresh') || (!!uid && data['uid'] === uid);
 }
 
@@ -473,12 +482,12 @@ export async function signupCodeVerifiedAt(email: string): Promise<number | null
 }
 
 /** Use up a verified link (or fresh) code. Returns false when there is none for this caller. */
-export async function consumeVerifiedEmailLinkOtp(email: string, uid: string, purpose: 'link' | 'fresh' = 'link'): Promise<boolean> {
+export async function consumeVerifiedEmailLinkOtp(email: string, uid: string, purpose: 'link' | 'fresh' = 'link', scope?: string): Promise<boolean> {
   const ref = db.collection(SIGNUP_OTP_COLLECTION).doc(computeEmailHash(normalizeEmail(email)));
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data();
-    if (!snap.exists || !data || data['verified'] !== true || !matchesPurpose(data, purpose, uid)) return false;
+    if (!snap.exists || !data || data['verified'] !== true || !matchesPurpose(data, purpose, uid, scope)) return false;
     const verifiedAt = (data['verifiedAt'] as Timestamp | undefined)?.toMillis?.() ?? 0;
     if (Date.now() - verifiedAt > EMAIL_VERIFIED_WINDOW_MS) return false;
     tx.delete(ref);

@@ -66,8 +66,8 @@ describe('createAccountRecord (email sign-up)', () => {
     });
 
     it('notes when the password was chosen, for a sign-in with a password only (docs/app/account-contract.html#password-changed)', async () => {
-        const at = (uid: string, providers: string[]) => owner.getUser.mockImplementation(async () => ({
-            uid, customClaims: claims[uid], providerData: providers.map((providerId) => ({ providerId })), metadata: { creationTime: new Date().toUTCString() },
+        const at = (uid: string, providers: string[], created = new Date()) => owner.getUser.mockImplementation(async () => ({
+            uid, customClaims: claims[uid], providerData: providers.map((providerId) => ({ providerId })), metadata: { creationTime: created.toUTCString() },
         }));
         at('u1', ['password']);
         const withPassword = await call(createAccountRecord, { name: 'Asha' }, 'u1', password);
@@ -76,6 +76,12 @@ describe('createAccountRecord (email sign-up)', () => {
         at('u1', []);
         const withoutPassword = await call(createAccountRecord, { name: 'Asha' }, 'u1', password);
         expect(mem.read('users', withoutPassword.id)).not.toHaveProperty('passwordChangedAt');
+        // A sign-in another app made two days ago: its password was set there, at a time unknown here.
+        mem.store.get('users')!.clear();
+        at('u1', ['password'], new Date(Date.now() - 48 * 3_600_000));
+        const shared = await call(createAccountRecord, { name: 'Asha' }, 'u1', password);
+        expect(mem.read('users', shared.id)).toMatchObject({ authOwner: 'shared' });
+        expect(mem.read('users', shared.id)).not.toHaveProperty('passwordChangedAt');
     });
 
     it('takes emailVerified from the server\'s sign-up code, not the browser', async () => {

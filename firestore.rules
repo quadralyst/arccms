@@ -367,10 +367,10 @@ service cloud.firestore {
     //     `uid`, whose claims it would then replace.
     //   - update: never `role`, `uid`, the admin switches (`isActive`,
     //     `status`), `by`, `selfService`, or the premium fields; `emailVerified`
-    //     may only go to false. A locked app account (isLockedAppRecord) also
-    //     never changes its `name` or `photo`.
+    //     may only go to false; `passwordChangedAt` only to the server's time. A
+    //     locked app account (isLockedAppRecord) also never changes its `name` or `photo`.
     //   - admins too never write `role`, `uid`, `isActive`, `status`, `phone`,
-    //     `phoneVerified`, `by`, `authOwner` or `adminPasswordAt`, and never
+    //     `phoneVerified`, `by`, `authOwner`, `adminPasswordAt` or `passwordChangedAt`, and never
     //     delete a record: Users does those through the callables
     //     adminSetUserRole, adminSetUserBlocked, adminDeleteUser
     //     (functions/src/users/adminUserAccess.ts) and adminSetPhone, which

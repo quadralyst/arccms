@@ -145,6 +145,7 @@ describe('users: update', () => {
         await assertSucceeds(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: serverTimestamp() }));
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: new Date('2020-01-01') }));
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: null }));
+        await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: deleteField() }));
         await assertFails(updateDoc(doc(alice(), 'users', 'bob-doc'), { passwordChangedAt: serverTimestamp() }));
         await assertFails(updateDoc(doc(admin(), 'users', 'alice-doc'), { passwordChangedAt: serverTimestamp() }));
     });

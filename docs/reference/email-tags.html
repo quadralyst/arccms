@@ -23,7 +23,7 @@
       <tbody>
         <tr><td><code>##NAME##</code></td><td>The recipient's name, or the part of their email address before the <code>@</code>.</td><td>Every editor except the brand kit footer.</td></tr>
         <tr><td><code>##EMAIL##</code></td><td>An <code>email</code> value in the email's data. Arc CMS's own senders do not add one, so it comes out empty unless an app event's data has an <code>email</code> field.</td><td>Form verification and welcome templates, broadcasts, the composer.</td></tr>
-        <tr><td><code>##OTP##</code></td><td>The one-time sign-in or verification code.</td><td>The form verification email template; composer templates whose type contains <code>otp</code>.</td></tr>
+        <tr><td><code>##OTP##</code></td><td>The one-time sign-in or verification code.</td><td>The form verification email template; composer templates whose type contains <code>otp</code>, and <code>fresh_code_email</code>.</td></tr>
         <tr><td><code>##COMPANY_NAME##</code></td><td>The company name in the email settings, else the site's name (Settings, About), so a footer never reads "© 2026 .".</td><td>The brand kit footer, the composer.</td></tr>
         <tr><td><code>##CODE_FOR##</code></td><td>What a code is for, such as "delete your account"; "confirm it's you" when nobody worded the purpose.</td><td><code>fresh_code_email</code> (see <a href="../app/fresh-code.html#the-email">Ask for a fresh code</a>).</td></tr>
         <tr><td><code>##UNSUBSCRIBE_LINK##</code></td><td>A signed one-click unsubscribe link for the recipient, on the site's address.</td><td>The brand kit footer, broadcasts, the form welcome email template, the composer.</td></tr>

@@ -55,6 +55,8 @@ export const setUpTill = onCall(async (request) =&gt; {
         <tr><td>Any other</td><td>confirm it's you</td></tr>
       </tbody>
     </table>
+    <p>A code works only for the purpose its email names: confirmed for another purpose it is refused as expired, and asking for a code for another purpose sends a new one in place of the first.</p>
+    <p>In a <a href="member-languages.html">member language</a> the email is your app's version of <code>fresh_code_email</code> in <code>ACCOUNT_EMAIL_LANGUAGES</code>. An app that words only <code>signup_otp_email</code> there, as fresh codes used before this email existed, keeps its <code>signup_otp_email</code> words for them, which do not name the purpose. Arc CMS words its own purposes in English: give them in your languages too, below.</p>
     <p>Word your own purposes, or reword Arc CMS's, in <code>functions/src/custom/fresh-code-purposes.ts</code>, which Arc CMS ships empty. Write the words that finish "Use this code to ...", in English, or by language for an app with <a href="member-languages.html">member languages</a>:</p>
     <pre><code>import type { FreshCodePurposes } from '../app-kit/index.js';
 
