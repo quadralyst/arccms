@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Change the admin menu | Arc CMS docs</title>
-  <meta name="description" content="Add your app's links and groups to the admin side menu with CUSTOM_NAV, change, hide, add and move Arc CMS's items by id with CUSTOM_NAV_CHANGES, for every role or some, and pick Font Awesome icons.">
-  <meta name="docs:sources" content="src/custom/nav.ts, src/custom/nav-changes.ts, src/shared/components/side-navbar, src/app/core/nav, src/app/custom-space.spec.ts, src/custom/i18n, index.html, public/assets/icons, scripts/generate-icon-index.mjs, src/vendor-styles.css">
+  <meta name="description" content="Add your app's links to the admin menu with CUSTOM_NAV, change, hide, add and move Arc CMS's items with CUSTOM_NAV_CHANGES, hide Settings panels with CUSTOM_SETTINGS_CHANGES, and pick icons.">
+  <meta name="docs:sources" content="src/custom/nav.ts, src/custom/nav-changes.ts, src/custom/settings-changes.ts, src/app/core/settings, src/shared/components/side-navbar, src/app/core/nav, src/app/custom-space.spec.ts, src/custom/i18n, index.html, public/assets/icons, scripts/generate-icon-index.mjs, src/vendor-styles.css">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="app/admin-menu.html">
@@ -171,6 +171,45 @@ export const CUSTOM_NAV_CHANGES: NavChanges = {
       </tbody>
     </table>
     <p>The ids are in <code>src/app/core/nav/admin-menu.ts</code>; the changes are made by <code>applyNavChanges()</code> in <code>src/app/core/nav/nav-changes.ts</code>.</p>
+
+    <h2>Hide a Settings panel</h2>
+    <p>To take a panel out of the admin Settings hub, list its id in <code>CUSTOM_SETTINGS_CHANGES</code>, in <code>src/custom/settings-changes.ts</code>. Arc CMS ships the list empty, so every panel shows until you add one.</p>
+    <pre><code>import type { SettingsChanges } from '../app/core/settings/settings-panels';
+
+export const CUSTOM_SETTINGS_CHANGES: SettingsChanges = {
+    hide: ['localization', 'automations'],
+};</code></pre>
+    <p>A hidden panel:</p>
+    <ul>
+      <li>leaves the hub. A group with no panel left loses its heading too;</li>
+      <li>answers its address, <code>/admin/settings/&lt;id&gt;</code>, with the not-found page, and also the file router's second address where the page has one (<code>SETTING_PANEL_URLS</code> in <code>src/app/core/settings/settings-panels.ts</code>);</li>
+      <li>is left out of the dashboard's <a href="../features/setup-panel.html">Finish setting up</a> panel, with every row whose button leads to it;</li>
+      <li>is skipped when <code>/admin/settings</code> opens: it goes to the first panel left, so hiding About is fine.</li>
+    </ul>
+    <p>An id that is not a panel fails the type check (<code>npm run typecheck</code>).</p>
+    <div class="trap"><p>Hiding a panel hides a screen, not a setting. What it holds keeps its saved or default value, Cloud Functions read it as before, and the security rules still let an admin write it. Buttons on other admin pages that open the panel, such as Forms opening Email sending, lead to the not-found page.</p></div>
+    <div class="note"><p>To turn a whole feature off, use <code>src/custom/features.ts</code> instead (<a href="choose-features.html">Choose your app's features</a>). That takes away the feature's pages, menu items and Cloud Functions as well as its panel. Hide a panel when the feature stays on and only its settings screen should go.</p></div>
+    <table>
+      <thead><tr><th>Id</th><th>Panel</th><th>Also gone when this feature is off</th></tr></thead>
+      <tbody>
+        <tr><td><code>about</code></td><td>Site details</td><td></td></tr>
+        <tr><td><code>localization</code></td><td>Languages</td><td></td></tr>
+        <tr><td><code>misc</code></td><td>Branding and uploads</td><td></td></tr>
+        <tr><td><code>message</code></td><td>Announcement</td><td></td></tr>
+        <tr><td><code>site-usage</code></td><td>Cookie notice</td><td></td></tr>
+        <tr><td><code>discoverability</code></td><td>Search engines and AI</td><td><code>seo</code></td></tr>
+        <tr><td><code>user</code></td><td>Sign-up and roles</td><td></td></tr>
+        <tr><td><code>app-audience</code></td><td>App users</td><td><code>audience</code></td></tr>
+        <tr><td><code>email</code></td><td>Email sending</td><td></td></tr>
+        <tr><td><code>sms</code></td><td>Text messages</td><td><code>sms</code></td></tr>
+        <tr><td><code>automations</code></td><td>Automations</td><td></td></tr>
+        <tr><td><code>payments</code></td><td>Payments</td><td><code>payments</code></td></tr>
+        <tr><td><code>analytics</code></td><td>Analytics</td><td><code>analytics</code></td></tr>
+        <tr><td><code>ai</code></td><td>AI</td><td><code>ai</code></td></tr>
+        <tr><td><code>integrations</code></td><td>Integrations</td><td></td></tr>
+        <tr><td><code>search</code></td><td>Search</td><td><code>search</code></td></tr>
+      </tbody>
+    </table>
 
     <h2>Choose an icon</h2>
     <p>The admin has Font Awesome Free 6.5.1, served with the app (<code>src/vendor-styles.css</code>), so any free icon works. Write the style class and the icon class: <code>fa-solid fa-book-open</code>, <code>fa-regular fa-calendar</code>, <code>fa-brands fa-youtube</code>.</p>

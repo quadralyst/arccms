@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Notifications | Arc CMS docs</title>
   <meta name="description" content="How in-app notifications reach admins and members through the bell, when they are also emailed, and how your code creates them.">
-  <meta name="docs:sources" content="functions/src/email-core/notifications.ts, functions/src/email-core/onNotificationCreate.ts, functions/src/email-core/notificationPrefs.ts, functions/src/email-core/adminAlerts.ts, src/app/pages/(notifications), src/shared/components/notification-bell, src/shared/components/page-header/page-header.component.ts, src/shared/services/notification.service.ts, src/shared/services/notification.model.ts, firestore.rules">
+  <meta name="docs:sources" content="functions/src/email-core/notifications.ts, functions/src/email-core/onNotificationCreate.ts, functions/src/email-core/notificationPrefs.ts, functions/src/email-core/adminAlerts.ts, functions/src/email-core/emailLinks.ts, src/app/pages/(notifications), src/shared/components/notification-bell, src/shared/components/page-header/page-header.component.ts, src/shared/services/notification.service.ts, src/shared/services/notification.model.ts, firestore.rules">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="features/notifications.html">
@@ -70,7 +70,7 @@
       <li>the type's email template exists;</li>
       <li>the email engine lets it through: the master switch, an active template, the contact not disabled, consent for marketing types, and the suppression list (see <a href="email.html#how-a-send-works">Email engine</a>).</li>
     </ol>
-    <p>The email uses the <code>notification_generic_email</code> template, filled with the title, body and link. The outcome is written on the notification as <code>emailDelivery</code>, with a <code>skippedReason</code> when it was not sent.</p>
+    <p>The email uses the <code>notification_generic_email</code> template, filled with the title, body and link. A mail client cannot open an in-app path such as <code>/admin/users</code>, so the email carries it as a full address on the site: the path joined to <code>liveUrl</code> in Settings, Email sending, or to the build's site address when that is empty (the same base as the unsubscribe link). A link that is already a full address (<code>https://</code>, <code>http://</code>, <code>mailto:</code> or <code>tel:</code>) goes out as written. A notification with no link, or one that is neither a path nor a full address, links to the recipient's own notifications: <code>/admin/notifications</code> for an admin, <code>/notifications</code> for anyone else. The notification itself keeps its link as written, for the bell. The outcome is written on the notification as <code>emailDelivery</code>, with a <code>skippedReason</code> when it was not sent.</p>
     <div class="note"><p>People's email choices are stored on their contact record (<code>Contacts</code>, field <code>notificationPrefs</code>), which only Cloud Functions can write. The page reads and saves them through the <code>getMyNotificationPrefs</code> and <code>updateMyNotificationPrefs</code> functions.</p></div>
 
     <h2>Extend it</h2>
@@ -82,7 +82,7 @@ await createNotification({
   type: 'order_shipped',       // a type in the registry
   title: 'Your order has shipped',
   body: 'It should arrive on Friday.',
-  link: '/user/dashboard',     // optional
+  link: '/user/dashboard',     // optional: a path, made a full address in the email
 });</code></pre>
     <p>A new type needs an entry under <code>types</code> in <code>Settings/notification_types</code>, or it stays in-app only (its email is skipped as <code>unknown_type</code>):</p>
     <pre><code>"order_shipped": {

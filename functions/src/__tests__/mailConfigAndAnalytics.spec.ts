@@ -883,3 +883,34 @@ describe('processEmailTemplate — merge values are data, never tags or markup (
     expect(result.usedTags).toEqual(['NAME']);
   });
 });
+
+describe('processEmailTemplate (a link that is only a path)', () => {
+  it('warns about a path, written or filled in by a tag, and still sends the email as written', async () => {
+    const { processEmailTemplate } = await import('../mail-config/mailConfig.js');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const result = await processEmailTemplate({
+        id: 'log2',
+        toEmail: 'reader@example.com',
+        subject: 'News',
+        type: 'broadcast',
+        appData: { LINK: '/admin/users' },
+        template: '<a href="/pricing">a</a><a href="##LINK##">b</a><a href="https://example.com/x">c</a><a href="#top">d</a><a href="//cdn.example.com/x">e</a><a href="mailto:a@example.com">f</a>',
+      } as any, {});
+      expect(result.pathLinks).toEqual(['/pricing', '##LINK##']);
+      expect(result.template).toContain('href="/pricing"');
+      const said = warn.mock.calls.map((call) => String(call[0])).find((line) => line.includes('no site address'));
+      expect(said).toContain("template 'broadcast'");
+      expect(said).toContain('(log log2)');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('says nothing when every link is a full address', async () => {
+    const { processEmailTemplate, linksWithPathOnly } = await import('../mail-config/mailConfig.js');
+    const result = await processEmailTemplate({ toEmail: 'r@example.com', subject: 'Hi', template: '<a href="https://example.com">d</a>' } as any, {});
+    expect(result.pathLinks).toBeUndefined();
+    expect(linksWithPathOnly('<a data-href="/x" href="https://example.com">x</a>', (h) => h)).toEqual([]);
+  });
+});

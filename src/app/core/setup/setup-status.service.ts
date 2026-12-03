@@ -8,14 +8,23 @@ import { isPlatformBrowser } from '@angular/common';
 import { Firestore, doc, getDoc } from '@angular/fire/firestore';
 import { CUSTOM_SETUP_ITEMS } from '../../../custom/setup-items';
 import { isOn } from '../features/features';
+import { isHiddenSettingRoute } from '../settings/settings-panels';
 import { orderRows, setupItemsFor, type SettingsReader, type SetupItem, type SetupRow } from './setup-items';
 
-/** Each check's rows, in order; a check that throws is left out rather than raising a false alarm. */
-export async function pendingRows(items: readonly SetupItem[], read: SettingsReader): Promise<SetupRow[]> {
-    const results = await Promise.all(items.map(async (item) => {
+/**
+ * Each check's rows, in order; a check that throws is left out rather than raising a false
+ * alarm. So is a row whose button goes to a Settings panel the app hides
+ * (src/custom/settings-changes.ts): it could never be done.
+ */
+export async function pendingRows(
+    items: readonly SetupItem[],
+    read: SettingsReader,
+    hiddenRoute: (route: string) => boolean = isHiddenSettingRoute,
+): Promise<SetupRow[]> {
+    const results = await Promise.all(items.filter((item) => !hiddenRoute(item.route)).map(async (item) => {
         try {
             const need = await item.pending(read);
-            return need ? { item, need } : null;
+            return need && !hiddenRoute(need.route ?? item.route) ? { item, need } : null;
         } catch (error) {
             console.error(`Setup item "${item.id}" could not be checked:`, error);
             return null;

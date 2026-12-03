@@ -102,13 +102,16 @@ async function alreadySuppressed(emailHash: string): Promise<boolean> {
   return (await db.collection('Suppression').doc(emailHash).get()).exists;
 }
 
+/** The words of the "Your unsubscribe link" email, inside the site's email layout when sent. */
+export const UNSUBSCRIBE_LINK_BODY = [
+  '<h2 style="margin:0 0 16px;font-size:20px;">Unsubscribe</h2>',
+  '<p>Someone asked to stop emails to this address. If it was you, use this link. One click is all it takes.</p>',
+  '<p style="margin:24px 0;"><a href="##UNSUBSCRIBE_LINK##" style="font-weight:600;">Unsubscribe</a></p>',
+  '<p>If it was not you, ignore this email. Nothing changes.</p>',
+].join('\n');
+
 async function sendUnsubscribeLink(email: string): Promise<void> {
-  const inner = [
-    '<h2 style="margin:0 0 16px;font-size:20px;">Unsubscribe</h2>',
-    '<p>Someone asked to stop emails to this address. If it was you, use this link. One click is all it takes.</p>',
-    '<p style="margin:24px 0;"><a href="##UNSUBSCRIBE_LINK##" style="font-weight:600;">Unsubscribe</a></p>',
-    '<p>If it was not you, ignore this email. Nothing changes.</p>',
-  ].join('\n');
+  const inner = UNSUBSCRIBE_LINK_BODY;
   await queueEmail({
     // For a link in an old form email. An account email, so switching the forms' emails
     // off does not hold it back, and transactional, so marketing consent does not either.

@@ -120,3 +120,44 @@ describe('onNotificationCreate decision matrix', () => {
     expect(lastDelivery()).toEqual({ requested: false, skippedReason: 'no_email' });
   });
 });
+
+describe('onNotificationCreate links', () => {
+  const sentLink = () => mockQueueEmail.mock.calls[mockQueueEmail.mock.calls.length - 1][0].data.link;
+  const settings = (extra: Record<string, unknown> = {}) =>
+    mockSettingsGet.mockResolvedValue({ data: () => ({ isEnabled: true, features: { notificationEmails: true }, ...extra }) });
+  const user = (role?: string) =>
+    mockUsersGet.mockResolvedValue({ empty: false, docs: [{ data: () => ({ email: 'u@x.com', ...(role ? { role } : {}) }) }] });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetConfig.mockResolvedValue(NON_CONFIGURABLE);
+    mockTemplateGet.mockResolvedValue({ empty: false, docs: [{ data: () => ({ subject: 'x', template: 'y', isActive: true }) }] });
+    mockQueueEmail.mockResolvedValue({ id: 'log-1', status: 'pending' });
+    settings({ liveUrl: 'https://site.example.com' });
+    user('admin');
+  });
+
+  it('sends an in-app path as a full address on the site', async () => {
+    await handler(event({ userId: 'u1', type: 'new_user', title: 'T', body: 'B', link: '/admin/users?view=u2' }));
+    expect(sentLink()).toBe('https://site.example.com/admin/users?view=u2');
+  });
+
+  it('keeps a full address exactly as written', async () => {
+    await handler(event({ userId: 'u1', type: 'announcement', title: 'T', body: 'B', link: 'https://elsewhere.example.org/a?b=1#c' }));
+    expect(sentLink()).toBe('https://elsewhere.example.org/a?b=1#c');
+  });
+
+  it('sends a notification with no link to the recipient\'s own notifications', async () => {
+    await handler(event({ userId: 'u1', type: 'new_user', title: 'T', body: 'B' }));
+    expect(sentLink()).toBe('https://site.example.com/admin/notifications');
+    user();
+    await handler(event({ userId: 'u1', type: 'payment_succeeded', title: 'T', body: 'B', link: 'javascript:alert(1)' }));
+    expect(sentLink()).toBe('https://site.example.com/notifications');
+  });
+
+  it('uses the build\'s site address when Settings has none', async () => {
+    settings();
+    await handler(event({ userId: 'u1', type: 'new_user', title: 'T', body: 'B', link: '/admin/users' }));
+    expect(sentLink()).toBe('http://l/admin/users');
+  });
+});

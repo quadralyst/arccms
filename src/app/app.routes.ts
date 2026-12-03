@@ -9,6 +9,7 @@ import { CUSTOM_ADMIN_ROUTES } from '../custom/admin-routes';
 import { CUSTOM_ROUTES } from '../custom/routes';
 import { CUSTOM_USER_DASHBOARD } from '../custom/user-dashboard';
 import { FEATURE_OFF_ROUTE, whenOn } from './core/features/feature-routes';
+import { HIDDEN_SETTINGS_ROUTE, settingsLanding } from './core/settings/settings-panels';
 
 /** The Users list with one person's Edit or View open in its side panel. */
 function usersPanelUrl(panel: 'edit' | 'view', userId: string): UrlTree {
@@ -19,6 +20,8 @@ export const routes: Routes = [
   // A feature this app turned off (src/custom/features.ts) answers every one of
   // its URLs with the not-found page, whichever route or file would serve it.
   FEATURE_OFF_ROUTE,
+  // A Settings panel this app hides (src/custom/settings-changes.ts) answers the same way.
+  HIDDEN_SETTINGS_ROUTE,
 
   // The 403 page stands alone: someone without access to the admin has no use for its
   // side menu. Listed here, so the admin shell (pages/admin.page.ts) is never drawn around it.
@@ -143,7 +146,8 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./pages/admin/(settings)/settings.page').then((m) => m.default),
             children: [
-              { path: '', redirectTo: 'about', pathMatch: 'full' },
+              // The first panel the hub shows: About, unless the app hides it.
+              { path: '', redirectTo: () => settingsLanding(), pathMatch: 'full' },
               {
                 path: 'about',
                 title: 'Site details',

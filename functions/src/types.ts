@@ -319,6 +319,8 @@ export interface ProcessedTemplate {
   unmappedTags: string[];
   /** The links, as written, left with no address once the tags were filled in. */
   emptyLinks?: string[];
+  /** Links that are only a path once filled in, such as /pricing: a mail client cannot open one. */
+  pathLinks?: string[];
 }
 
 /** Return type of getAnalyticsPropertyInfo */

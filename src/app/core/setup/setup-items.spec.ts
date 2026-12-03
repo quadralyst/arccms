@@ -6,6 +6,7 @@ import {
     type SetupItem, type SetupNeed,
 } from './setup-items';
 import { onceEach, pendingRows } from './setup-status.service';
+import { isHiddenSettingRoute } from '../settings/settings-panels';
 
 const en = JSON.parse(readFileSync(resolve(__dirname, '../../../assets/i18n/en.json'), 'utf8'));
 const hi = JSON.parse(readFileSync(resolve(__dirname, '../../../assets/i18n/hi.json'), 'utf8'));
@@ -180,6 +181,24 @@ describe('pendingRows', () => {
         await pendingRows(CORE_SETUP_ITEMS, read);
         await read('ai');
         expect(fetch.mock.calls.map((c) => c[0]).sort()).toEqual(['ai', 'analytics_status', 'dodo-payments', 'email_status', 'integrations', 'site-usage', 'sms', 'users']);
+    });
+
+    it('leaves out a row whose button goes to a Settings panel the app hides', async () => {
+        const hidden = (route: string) => isHiddenSettingRoute(route, new Set(['email', 'site-usage'] as const));
+        const at = (id: string, route: string, need: SetupNeed): SetupItem => ({ ...item(id, need), route });
+        const rows = await pendingRows([
+            at('email', '/admin/settings/email', needed),
+            at('analytics', '/admin/settings/analytics', { ...optional, route: '/admin/settings/site-usage' }),
+            at('ai', '/admin/settings/ai', optional),
+        ], async () => undefined, hidden);
+        expect(rows.map((r) => r.item.id)).toEqual(['ai']);
+    });
+
+    it('keeps every row as shipped, with no panel hidden', async () => {
+        const ids = async (hiddenRoute?: (route: string) => boolean) =>
+            (await pendingRows(CORE_SETUP_ITEMS, async () => undefined, hiddenRoute)).map((r) => r.item.id);
+        expect(await ids()).toEqual(await ids(() => false));
+        expect((await ids()).length).toBeGreaterThan(0);
     });
 
     it('orderRows keeps the order within each group', () => {

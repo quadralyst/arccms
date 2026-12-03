@@ -30,7 +30,7 @@
     <p>While the Google Analytics row asks to connect, the dashboard's analytics section is one line saying it is not connected, with no button of its own, so the panel is the one place to set it up. While the row is the amber nobody-tracked warning, the dashboard leaves out its own line saying the same above the numbers. An admin who cannot see the panel's row gets the full card with <strong>Set up analytics</strong>, as before. Geolocation is not a row: it is off unless you turn it on, and works without a key.</p>
 
     <h2>Turn it on or off</h2>
-    <p>The panel is core, always there for admins (the dashboard is admin-only). A row whose feature is off in <code>src/custom/features.ts</code> is never checked or shown (see <a href="../app/choose-features.html">Choose your app's features</a>). There is no switch for the panel itself, and no button to hide a row: it lists strictly what is pending.</p>
+    <p>The panel is core, always there for admins (the dashboard is admin-only). A row whose feature is off in <code>src/custom/features.ts</code> is never checked or shown (see <a href="../app/choose-features.html">Choose your app's features</a>), and neither is a row whose button would open a Settings panel the app hides (see <a href="../app/admin-menu.html#hide-a-settings-panel">Hide a Settings panel</a>): it could never be done. There is no switch for the panel itself, and no button to hide a row: it lists strictly what is pending.</p>
 
     <h2>Set it up</h2>
     <p>Nothing to set up for the panel itself. Open the admin dashboard, and for each row click <strong>Set up</strong> or <strong>Check</strong>: it opens that service's settings page, which explains the rest. Come back to the dashboard and the row is gone once the service is connected.</p>
@@ -99,7 +99,7 @@ export const CUSTOM_SETUP_ITEMS: SetupItem[] = [
       <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
       <tbody>
         <tr><td>A service is connected but its row is still there</td><td>Read the row's line: an amber row means connected but not live yet (a test provider, test mode, or a key that failed since it last worked). Switch to the real provider or live mode, or test the key on its settings page, then reopen the dashboard.</td></tr>
-        <tr><td>A row you expected is missing</td><td>Its feature may be off in <code>src/custom/features.ts</code>, or its check could not read its settings: look in the browser console for "could not be checked".</td></tr>
+        <tr><td>A row you expected is missing</td><td>Its feature may be off in <code>src/custom/features.ts</code>, its button may lead to a panel hidden in <code>src/custom/settings-changes.ts</code>, or its check could not read its settings: look in the browser console for "could not be checked".</td></tr>
         <tr><td>An app's row does not show</td><td>Look in the browser console for "is listed twice": another row has its id. Check that its <code>feature</code>, if set, is on, and that <code>pending</code> returns an object, not <code>true</code>.</td></tr>
       </tbody>
     </table>

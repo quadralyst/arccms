@@ -3,7 +3,8 @@ import { logger } from 'firebase-functions/v2';
 import { db } from '../init.js';
 import type { EmailSettings, EmailTemplateData } from '../types.js';
 import { getNotificationTypeConfig } from './notifications.js';
-import { computeEmailHash } from './unsubscribeToken.js';
+import { computeEmailHash, getPublicBaseUrl } from './unsubscribeToken.js';
+import { emailLink, notificationsPage } from './emailLinks.js';
 import { ensureDefaultTemplates } from './defaultTemplates.js';
 import { queueEmail } from './queueEmail.js';
 import { arcDocument } from '../arc-config.js';
@@ -43,7 +44,8 @@ export const onNotificationCreate = onDocumentCreated(arcDocument('Notifications
 
     // 2. Resolve the recipient user + email.
     const userSnap = await db.collection('users').where('uid', '==', notif['userId']).limit(1).get();
-    const email: string | undefined = userSnap.empty ? undefined : userSnap.docs[0].data()['email'];
+    const user = userSnap.empty ? undefined : userSnap.docs[0].data();
+    const email: string | undefined = user?.['email'];
     if (!email) return record(false, { skippedReason: 'no_email' });
 
     // 3. Per-user preference (only when the type is user-configurable).
@@ -83,7 +85,14 @@ export const onNotificationCreate = onDocumentCreated(arcDocument('Notifications
       templateIsActive: template.isActive !== false,
       isSubscribed: true, // marketing consent still checked against Contacts inside queueEmail
       emailSettings: settings,
-      data: { title: notif['title'], body: notif['body'], link: notif['link'] || '' },
+      // A notification's link is an in-app path, such as /admin/users, which a mail client
+      // cannot open: the email carries it as a full address on the site. One with no link
+      // goes to the recipient's own notifications, so "View details" always leads somewhere.
+      data: {
+        title: notif['title'],
+        body: notif['body'],
+        link: emailLink(notif['link'], getPublicBaseUrl(settings?.liveUrl), notificationsPage(user?.['role'])),
+      },
     });
 
     if (result.status === 'pending') {

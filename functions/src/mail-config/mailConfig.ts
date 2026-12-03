@@ -472,16 +472,28 @@ export async function processEmailTemplate(
     // A link the email left with no address once its tags were filled in: the recipient
     // gets a link that goes nowhere. The email still goes, for the rest of what it says;
     // the warning names the template and the address as written, for the app's developer.
-    const emptyLinks = linksWithoutAddress(template, (href) => href.replace(MERGE_TAG_PATTERN, (_m, f, ff, a, af, t) => {
+    const mergeHref = (href: string) => href.replace(MERGE_TAG_PATTERN, (_m, f, ff, a, af, t) => {
         const value = valueOf(f, ff, a, af, t);
         return typeof value === 'string' ? value : htmlAsText(value.html);
-    }));
+    });
+    const emptyLinks = linksWithoutAddress(template, mergeHref);
     if (emptyLinks.length > 0) {
         const name = emailLogsData.appTemplate || emailLogsData.type || emailLogsData.source || 'email';
         const written = emptyLinks.map((href) => (href.trim() ? href : '(empty)')).join(', ');
         console.warn(
             `sendMail: template '${name}'${emailLogsData.id ? ` (log ${emailLogsData.id})` : ''} has ${emptyLinks.length} link(s) ` +
             `with no address after its tags were filled in: ${written}. A tag used as an address needs a full address, such as https://example.com/page.`,
+        );
+    }
+
+    // A link that is only a path, such as /pricing: fine on a page of the site, but a mail
+    // client has no page to read it against. The email still goes, as written.
+    const pathLinks = linksWithPathOnly(template, mergeHref);
+    if (pathLinks.length > 0) {
+        const name = emailLogsData.appTemplate || emailLogsData.type || emailLogsData.source || 'email';
+        console.warn(
+            `sendMail: template '${name}'${emailLogsData.id ? ` (log ${emailLogsData.id})` : ''} has ${pathLinks.length} link(s) ` +
+            `with a path but no site address: ${pathLinks.join(', ')}. In an email a link needs a full address, such as https://example.com/page.`,
         );
     }
 
@@ -497,6 +509,7 @@ export async function processEmailTemplate(
         usedTags: Array.from(foundTags),
         unmappedTags,
         ...(emptyLinks.length ? { emptyLinks } : {}),
+        ...(pathLinks.length ? { pathLinks } : {}),
     };
 }
 
@@ -517,6 +530,22 @@ export function linksWithoutAddress(html: string, merge: (href: string) => strin
         if (!merge(written).trim()) empty.push(written);
     }
     return empty;
+}
+
+/**
+ * The addresses, as written, of the links in `html` that are only a path once `merge` has
+ * filled in their tags, such as `/pricing` or `##LINK##` filled with `/admin/users`. A mail
+ * client cannot open one. `//host` and `#part` are not paths here.
+ */
+export function linksWithPathOnly(html: string, merge: (href: string) => string): string[] {
+    const paths: string[] = [];
+    for (const tag of html.match(/<a\b[^>]*>/gi) ?? []) {
+        const href = LINK_HREF.exec(tag);
+        if (!href) continue;
+        const written = href[1] ?? href[2] ?? href[3] ?? '';
+        if (/^\/(?!\/)/.test(merge(written).trim())) paths.push(written);
+    }
+    return paths;
 }
 
 /** A tag value an app gave as `{ html }`. */

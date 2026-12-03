@@ -38,6 +38,7 @@ vi.mock('../custom/notices', (actual) => starter('src/custom/notices.ts', actual
 vi.mock('../custom/own-account', (actual) => starter('src/custom/own-account.ts', actual));
 vi.mock('../custom/pwa', (actual) => starter('src/custom/pwa.ts', actual));
 vi.mock('../custom/routes', (actual) => starter('src/custom/routes.ts', actual));
+vi.mock('../custom/settings-changes', (actual) => starter('src/custom/settings-changes.ts', actual));
 vi.mock('../custom/setup-items', (actual) => starter('src/custom/setup-items.ts', actual));
 vi.mock('../custom/sign-in', (actual) => starter('src/custom/sign-in.ts', actual));
 vi.mock('../custom/sign-in-page', (actual) => starter('src/custom/sign-in-page.ts', actual));

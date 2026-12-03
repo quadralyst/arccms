@@ -8,8 +8,8 @@ import { BaseComponent } from '../../../../shared/components/base/base.component
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { roleGuard } from '../../../guards/role.guard';
-import { isOn } from '../../../core/features/features';
 import type { FeatureId } from '../../../core/features/feature-registry';
+import { visibleSettings } from '../../../core/settings/settings-panels';
 
 export const routeMeta: RouteMeta = {
     title: 'Settings',
@@ -27,7 +27,7 @@ export interface SettingCategory {
     group: SettingGroupId;
     icon: string;
     route: string;
-    /** The feature this page belongs to; it is left out when that feature is off. */
+    /** The feature this page belongs to; it is left out when that feature is off, or when the app hides it. */
     feature?: FeatureId;
 }
 
@@ -333,10 +333,9 @@ const CATEGORIES: SettingCategory[] = [
     `],
 })
 export default class SettingsPageComponent extends BaseComponent {
-    /** Every setting page this build has, in group order. */
+    /** Every setting page this build has, in group order: features that are on, panels the app does not hide. */
     readonly settingCategories = signal<SettingCategory[]>(
-        SETTING_GROUPS.flatMap((group) => CATEGORIES.filter((c) => c.group === group))
-            .filter((category) => !category.feature || isOn(category.feature)),
+        visibleSettings(SETTING_GROUPS.flatMap((group) => CATEGORIES.filter((c) => c.group === group))),
     );
 
     /** The groups with at least one page in this build. */
