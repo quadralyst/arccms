@@ -16,13 +16,14 @@
 import './region.js';
 import { loadFunctions } from './load-functions.js';
 import { applyKeepWarm, keepWarmSetting, keptWarmNotice, parseKeepWarm } from './keep-warm.js';
+import { applyFunctionsCpu, functionsCpuNotice, functionsCpuSetting } from './functions-cpu.js';
 
 const target = process.env.FUNCTION_TARGET;
 
 export const arccms = await loadFunctions(target);
 
 // Every function loaded: a deploy reading what to deploy, so the ones the project
-// keeps running get their instances (ARC_KEEP_WARM, keep-warm.ts).
+// keeps running get their instances (ARC_KEEP_WARM, keep-warm.ts), and the CPU it chose.
 if (!target) {
     const counts = parseKeepWarm(keepWarmSetting());
     const missing = applyKeepWarm(arccms, counts);
@@ -30,4 +31,8 @@ if (!target) {
     // Said on every deploy that keeps any, so the running cost is never a surprise.
     const notice = keptWarmNotice(counts, missing);
     if (notice) console.warn(notice);
+    // A project that asks for it runs its light functions on less CPU (ARC_FUNCTIONS_CPU, functions-cpu.ts).
+    const cpu = functionsCpuSetting();
+    const cpuNotice = functionsCpuNotice(cpu, applyFunctionsCpu(arccms, cpu));
+    if (cpuNotice) console.warn(cpuNotice);
 }

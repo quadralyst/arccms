@@ -47,12 +47,13 @@
  * - before a deploy that includes functions with the sms feature, checks once per
  *   project that phone sign-in can sign people in (scripts/arc-sign-in-setup.mjs),
  *   and on a terminal offers to set it up; never stops the deploy;
- * - with --probe, after a deploy that included functions, runs the callable
- *   access check. A callable whose creation timed out is left without public
- *   access, and every browser call to it then fails with 403 (found 2026-09-23).
- *   Off by default since 2026-09-28: it calls every callable one by one, which
- *   made even a one-function deploy slow. Only a newly created callable can
- *   lose its access; run it after a deploy that adds one, and before a release;
+ * - after a deploy that included functions, checks that the callables it created
+ *   can be called from a browser, and grants the public access Firebase should
+ *   have given to any that cannot (scripts/arc-callable-access.mjs). A callable
+ *   whose creation timed out is left without it, and every browser call then fails
+ *   with 403 (found 2026-09-23; 59 of 81 on a new project, 2026-12-04). It checks
+ *   every callable on a project's first functions deploy, after retries, and with
+ *   --probe; --no-probe skips it;
  * - deploys the website without a gap (scripts/arc-hosting-release.mjs): the
  *   build goes to a preview channel first, then one live release holds the build
  *   and the pages the functions published, so the home page and content pages
@@ -80,7 +81,8 @@ import {
     DEFAULT_DATABASE_ID, ROOT, configForProject, isMarkedProduction, readArcInstallConfig, readFirebaseAliases, resolveProjectId,
 } from './arc-install-config.mjs';
 import { deployedParts, gitHead, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
-import { builtArccms, isCloudFunction } from './arc-built-functions.mjs';
+import { builtArccms, callableNames, isCloudFunction, triggerIds } from './arc-built-functions.mjs';
+import { accessProblem, callablesToCheck, checkAndGrant, targetNames } from './arc-callable-access.mjs';
 import { main as configure, normalizeConfig, refreshFirebaseConfig, updateFunctionsEnv } from './arc-configure.mjs';
 import { checkSignInSetup, smsBuilt } from './arc-sign-in-setup.mjs';
 import {
@@ -96,6 +98,8 @@ import {
 
 /** Retry rounds for functions that never reported success, and the wait before each. */
 export const RETRY_ROUNDS = 2;
+/** How many times one run deletes trigger stubs and runs again (httpsStubs). */
+export const STUB_ROUNDS = 3;
 export const RETRY_WAIT_MS = 65_000;
 /** The wait before a retry while Google sets up Eventarc for a project's first triggers. */
 export const FIRST_DEPLOY_WAIT_MS = 300_000;
@@ -157,11 +161,16 @@ export function functionIds(group, prefix = 'arccms-') {
     });
 }
 
+/** Whether a deployed function is one of Arc CMS's (the arccms codebase). */
+export function inArccms(fn) {
+    return (fn.codebase || fn.labels?.['firebase-functions-codebase']) === 'arccms';
+}
+
 /** Deployed functions of the arccms codebase that the build does not have. */
 export function removedDeployed(deployed, builtIds) {
     const built = new Set(builtIds);
     return deployed
-        .filter((fn) => (fn.codebase || fn.labels?.['firebase-functions-codebase']) === 'arccms' && !built.has(fn.id))
+        .filter((fn) => inArccms(fn) && !built.has(fn.id))
         .sort((a, b) => a.id.localeCompare(b.id));
 }
 
@@ -205,6 +214,61 @@ export async function confirmDeletes(removed, args, { isTTY = !!process.stdin.is
     if (/^y(es)?$/i.test(answer.trim())) return { proceed: true, force: true };
     console.log('Nothing was deployed.');
     return { proceed: false, force: false };
+}
+
+/**
+ * Functions the CLI refused to turn from HTTPS into a trigger. A trigger whose create
+ * failed (Eventarc not ready, a quota) is left behind as an HTTPS stub, and every later
+ * deploy then stops on it (found 2026-12-04). The CLI checks this before it changes
+ * anything, so after deleting them the same deploy can simply run again.
+ */
+export function httpsStubs(output) {
+    const stubs = new Map();
+    for (const line of output.replace(/\x1b\[[0-9;]*m/g, '').split('\n')) {
+        // Only the arccms codebase: a stub of another app sharing the project is never ours to delete.
+        const found = /\[arccms:([\w-]+)\(([\w-]+)\)\] Changing from an HTTPS function to .+ function is not allowed/.exec(line);
+        if (found) stubs.set(found[1], { id: found[1], region: found[2] });
+    }
+    return [...stubs.values()];
+}
+
+/**
+ * Every stub in the project, not only the one the CLI named: it stops on the first, and a
+ * failed first deploy (Eventarc not ready) leaves one for every trigger. A stub is an
+ * Arc CMS function deployed as HTTPS whose build is a trigger.
+ */
+export function stubsInProject(deployed, triggers) {
+    const isTrigger = new Set(triggers);
+    return (deployed ?? [])
+        .filter((fn) => inArccms(fn) && fn.httpsTrigger && isTrigger.has(fn.id))
+        .map((fn) => ({ id: fn.id, region: fn.region }));
+}
+
+/**
+ * Whether the stubs may be deleted so they can be created again. One this deploy left
+ * behind (not deployed when it started) goes without asking. One that was there before
+ * may be a function someone changed from a callable to a trigger, so --yes, --force or
+ * a yes at a terminal says so; anything else stops with the commands to run.
+ */
+export async function confirmStubDeletes(stubs, deployedBefore, args, projectId, { isTTY = !!process.stdin.isTTY, ask, ours = new Set() } = {}) {
+    const before = Array.isArray(deployedBefore) ? deployedBefore : null;
+    // `ours`: stubs this deploy already deleted once, so it made the ones there now.
+    const asking = stubs.filter((stub) => !ours.has(stub.id) && (!before || before.some((fn) => fn.id === stub.id)));
+    console.log(`\n${stubs.length} trigger function(s) exist only as HTTPS functions, which the Firebase CLI will not turn into triggers: `
+        + `most likely a create that failed part way (Eventarc not ready yet, or a quota). Deleting them lets this deploy create them properly.`
+        + `\n  ${stubs.map((stub) => `${stub.id}(${stub.region})`).join('\n  ')}`);
+    if (!asking.length || args.includes('--yes') || args.includes('--force')) return true;
+    if (isTTY) {
+        // Said apart from the question, since the guided deploy asks its own short one.
+        console.log(`${asking.map((stub) => stub.id).join(', ')} ${asking.length === 1 ? 'was' : 'were'} deployed before this deploy started.`);
+        const answer = await (ask ?? askOnce)('Delete and create again? [y/N] ');
+        if (/^y(es)?$/i.test(answer.trim())) return true;
+    }
+    console.error('\nNot deleted. Delete them, then deploy again:');
+    for (const [region, ids] of Object.entries(deletesByRegion(stubs))) {
+        console.error(`  firebase functions:delete ${ids.join(' ')} --region ${region} --project ${projectId} --force`);
+    }
+    return false;
 }
 
 async function askOnce(question) {
@@ -454,16 +518,6 @@ export function retryWaitMs(output) {
     return eventarcSettingUp(output) ? FIRST_DEPLOY_WAIT_MS : RETRY_WAIT_MS;
 }
 
-/**
- * What the deploy says when the callable check (check-callable-access.sh) fails:
- * exit 2 means it checked nothing, so it must not claim anything is blocked.
- */
-export function probeFailureMessage(status) {
-    return status === 2
-        ? 'The callable check could not run, so the callables were not checked (the reason is above). The deploy itself finished.'
-        : 'Some callables are blocked or not deployed (listed above). The list says how to fix each one.';
-}
-
 /** What a deploy that included the website says when an earlier step failed, so the website was skipped. */
 export function websiteSkippedMessage(projectId) {
     return `\nThe website was not deployed: the deploy failed before it. Once the rest is deployed, deploy the website alone `
@@ -569,6 +623,62 @@ export function productionGuard(args, projectId, { marked = false, isTTY = false
     if (!marked || given === projectId) return 'ok';
     if (isTTY) return 'ask';
     return `${projectId} is marked production. Add --confirm-production=${projectId} to deploy it. Nothing was deployed.`;
+}
+
+/**
+ * Run a firebase command; when it stops on half-created trigger stubs (httpsStubs), delete
+ * every stub in the project (stubsInProject: the CLI names only the first) and run it again,
+ * STUB_ROUNDS times at most. `deletedStubs` carries over between the runs of one deploy,
+ * so a stub it deleted once is never asked about again.
+ */
+export async function runDeletingStubs(cmdArgs, { run, projectId, list, readTriggers, confirm, deletedStubs = new Set() }) {
+    let result = await run('firebase', cmdArgs);
+    for (let round = 0; round < STUB_ROUNDS && result.status !== 0; round++) {
+        const named = httpsStubs(result.output);
+        if (!named.length) break;
+        // Named again in this same call after being deleted: the delete did not take. Stop.
+        if (round > 0 && named.every((stub) => deletedStubs.has(stub.id))) break;
+        let triggers = [];
+        try { triggers = await readTriggers(); } catch { /* the named ones still go */ }
+        const found = new Map([...named, ...stubsInProject(list(projectId), triggers)].map((stub) => [stub.id, stub]));
+        const stubs = [...found.values()];
+        if (!(await confirm(stubs))) break;
+        let deleted = true;
+        for (const [region, ids] of Object.entries(deletesByRegion(stubs))) {
+            const del = ['functions:delete', ...ids, '--region', region, '--project', projectId, '--force'];
+            console.log(`> firebase ${del.join(' ')}`);
+            if ((await run('firebase', del)).status !== 0) { deleted = false; break; }
+            for (const id of ids) deletedStubs.add(id);
+        }
+        if (!deleted) break;
+        console.log(`> firebase ${cmdArgs.join(' ')}`);
+        result = await run('firebase', cmdArgs);
+    }
+    return result;
+}
+
+/**
+ * After a deploy that included functions, even a failed one (the next would not create
+ * those callables again): check the callables and grant the access any lacks. Returns the
+ * deploy's status, 1 when a callable is still blocked, or one is missing after a deploy
+ * that otherwise worked.
+ */
+export async function checkCallablesAfterDeploy({ args, status, created, retried, deployedBefore, projectId, region, readBuild, checkAccess }) {
+    let callables = [];
+    try {
+        callables = callableNames(await readBuild());
+    } catch (error) {
+        console.warn(`Could not read the functions build to check the callables: ${error.message}`);
+    }
+    const names = callablesToCheck({
+        args, created, callables, retried, targets: targetNames(args),
+        firstDeploy: Array.isArray(deployedBefore) && !deployedBefore.some(inArccms),
+    });
+    const access = await checkAccess(names, { projectId, region });
+    const problem = accessProblem({ ...access, missing: status === 0 ? access.missing : [] }, projectId, region);
+    if (!problem) return status;
+    console.error(`\n${problem}`);
+    return status || 1;
 }
 
 /**
@@ -678,14 +788,27 @@ export async function runDeploy(allArgs, options = {}) {
             state: readState(), save: writeState, ask: options.askSignInSetup ?? askOnce, isTTY: options.isTTY ?? !!process.stdin.isTTY,
         });
     }
+    // The functions deployed before this deploy: what it may delete, whether it is the
+    // project's first, and which functions it is creating (half-created trigger stubs).
+    // Listed for a deploy of all the functions only: a targeted one skips the wait.
+    const list = options.listDeployed ?? listDeployed;
+    const deployedBefore = deploysFunctions(args) && deploysWholeFunctions(args) && !args.includes('--dry-run') ? list(projectId) : null;
     // Functions the user agreed to delete, so they can be finished off if the CLI skips them.
     let toDelete = [];
     if (deploysFunctions(args) && deploysWholeFunctions(args)) {
-        const deployed = listDeployed(projectId);
+        const deployed = deployedBefore ?? listDeployed(projectId);
         if (!deployed) {
             console.warn('Could not list the deployed functions; the Firebase CLI will ask before deleting any.');
         } else {
-            const removed = removedDeployed(deployed, functionIds(await builtArccms()));
+            let built;
+            try {
+                built = await (options.builtArccms ?? builtArccms)();
+            } catch (error) {
+                // A setting the build refuses (ARC_FUNCTIONS_CPU, ARC_KEEP_WARM): say it, not a stack trace.
+                console.error(`\nThe functions build could not be read, so nothing was deployed: ${error.message}`);
+                return { status: 1, created: [] };
+            }
+            const removed = removedDeployed(deployed, functionIds(built));
             const { proceed, force } = await confirmDeletes(removed.map((fn) => fn.id), args, options);
             if (!proceed) return { status: 1, created: [] };
             if (force && !firebaseArgs.includes('--force')) firebaseArgs.push('--force');
@@ -701,10 +824,17 @@ export async function runDeploy(allArgs, options = {}) {
         const first = await ensureCleanupPolicy(projectId, cleanup);
         if (first === 'missing' || first === 'failed') cleanupWatch = watchForRepository(projectId, cleanup);
     }
+    // A run that stopped on half-created trigger stubs: delete every stub and run it again.
+    const deletedStubs = new Set();
+    const runFixingStubs = (cmdArgs) => runDeletingStubs(cmdArgs, {
+        run, projectId, list, deletedStubs,
+        readTriggers: async () => triggerIds(await (options.builtArccms ?? builtArccms)()),
+        confirm: (stubs) => confirmStubDeletes(stubs, deployedBefore, args, projectId, { ...options, ours: deletedStubs }),
+    });
     let deploy = { status: 0, output: '' };
     if (firebaseArgs) {
         console.log(`> firebase ${firebaseArgs.join(' ')}`);
-        deploy = await run('firebase', firebaseArgs);
+        deploy = await runFixingStubs(firebaseArgs);
     }
     // A first deploy has created the repository by now; the retries below find the policy set.
     if (cleanupWatch) await cleanupWatch.stop();
@@ -719,7 +849,9 @@ export async function runDeploy(allArgs, options = {}) {
 
     let missing = unconfirmed(deploy.output);
     let lastOutput = deploy.output;
+    let retried = false;
     for (let round = 1; round <= RETRY_ROUNDS && retryTargets(missing).length; round++) {
+        retried = true;
         const targets = retryTargets(missing);
         const deletes = missing.filter((fn) => fn.deleting);
         const wait = retryWaitMs(lastOutput);
@@ -732,7 +864,7 @@ export async function runDeploy(allArgs, options = {}) {
         await new Promise((done) => setTimeout(done, wait));
         const again = retryArgs(firebaseArgs, targets);
         console.log(`> firebase ${again.join(' ')}`);
-        const retry = await run('firebase', again);
+        const retry = await runFixingStubs(again);
         lastOutput = retry.output;
         for (const name of createdFunctions(retry.output)) created.add(name);
         missing = [...deletes, ...unconfirmed(retry.output)];
@@ -768,16 +900,12 @@ export async function runDeploy(allArgs, options = {}) {
     if (website && status === 0) status = await deployWebsite(projectId, generated ? generatedConfigPath(projectId) : null, firebaseConfig, redirects, headers);
     else if (website) console.error(websiteSkippedMessage(projectId));
 
-    if (status === 0 && projectId && deploysFunctions(args) && args.includes('--probe')) {
-        console.log(`\n> Checking that every callable is publicly invocable on ${projectId}`);
-        const probe = spawnSync('bash', [resolve(ROOT, 'functions/scripts/check-callable-access.sh')], {
-            stdio: 'inherit',
-            env: { ...process.env, FIREBASE_PROJECT: projectId, FIREBASE_REGION: functionsRegionOf(projectId) },
+    // Every callable the deploy created can be called from a browser (arc-callable-access.mjs).
+    if (projectId && deploysFunctions(args) && !args.includes('--dry-run')) {
+        status = await checkCallablesAfterDeploy({
+            args, status, created: [...created], retried, deployedBefore, projectId, region: functionsRegionOf(projectId),
+            readBuild: options.builtArccms ?? builtArccms, checkAccess: options.checkAccess ?? checkAndGrant,
         });
-        if (probe.status !== 0) {
-            console.error(`\n${probeFailureMessage(probe.status)}`);
-            status = probe.status ?? 1;
-        }
     }
     if (status === 0 && options.record !== false) {
         const i = args.findIndex((a) => a === '--only' || a.startsWith('--only='));

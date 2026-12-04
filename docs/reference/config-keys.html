@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Configuration keys | Arc CMS docs</title>
   <meta name="description" content="Every key of arccms.config.json, the environment variables the scripts and functions read, and the exports of the custom space's starter files.">
-  <meta name="docs:sources" content="arccms.config.example.json, scripts/arc-install-config.mjs, scripts/arc-configure.mjs, scripts/arc-region.mjs, scripts/arc-artifact-cleanup.mjs, functions/src/region.ts, src/app/core/config/arc-config.ts, src/environments/arc-install.ts, functions/src/arc-config.ts, functions/src/app-audience/config.ts, functions/scripts/arc-env.cjs, functions/.env, vite.config.ts, src/custom, functions/src/custom">
+  <meta name="docs:sources" content="arccms.config.example.json, functions/src/functions-cpu.ts, functions/src/keep-warm.ts, scripts/arc-install-config.mjs, scripts/arc-configure.mjs, scripts/arc-region.mjs, scripts/arc-artifact-cleanup.mjs, functions/src/region.ts, src/app/core/config/arc-config.ts, src/environments/arc-install.ts, functions/src/arc-config.ts, functions/src/app-audience/config.ts, functions/scripts/arc-env.cjs, functions/.env, vite.config.ts, src/custom, functions/src/custom">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="reference/config-keys.html">
@@ -69,6 +69,8 @@
         <tr><td><code>ARC_STORAGE_BUCKET</code></td><td>The project's default bucket</td><td>The functions: the bucket Arc CMS files live in, such as the folder deleted with an account.</td></tr>
         <tr><td><code>ARC_STORAGE_PREFIX</code></td><td>Empty (bucket root)</td><td>The functions: the upload folder, ending in <code>/</code>.</td></tr>
         <tr><td><code>ARC_WEB_API_KEY</code></td><td>None</td><td>The functions: the project's web API key, from its <code>firebaseConfig</code>, which username sign-in uses to check a password on the server (see <a href="../app/sign-in.html#usernames">Usernames</a>). A public identifier, not a secret. Written when known; a functions deploy stops without it only while the app has usernames.</td></tr>
+        <tr><td><code>ARC_KEEP_WARM</code></td><td>Not set</td><td>The functions, when they are deployed: the callables that keep instances running all the time (see <a href="../app/functions.html#keep-warm">Keep a function running</a>). Written by hand; <code>arc:configure</code> keeps the line.</td></tr>
+        <tr><td><code>ARC_FUNCTIONS_CPU</code></td><td><code>standard</code></td><td>The functions, when they are deployed: <code>light</code> gives each function on the default memory about 0.167 vCPU and one call at a time, for a new project held to 20 vCPU (see <a href="../app/functions.html#cpu">Less CPU on a new project</a>). Written by hand; <code>arc:configure</code> keeps the line.</td></tr>
         <tr><td><code>ARC_APP_USERS_DATABASE</code></td><td><code>(default)</code></td><td>The functions, as a deploy-time parameter: the database of the host app's users.</td></tr>
         <tr><td><code>ARC_APP_USERS_PATH</code></td><td><code>_arccms_app_users_not_configured/{id}</code></td><td>The functions, as a deploy-time parameter: the host app's user documents, watched by the App audience trigger. The default is a path nothing writes to.</td></tr>
         <tr><td><code>PORT</code></td><td>Vite's own (5173)</td><td><code>npm run dev</code>: the dev server's port, so a second one can run beside the first.</td></tr>

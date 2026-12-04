@@ -64,7 +64,8 @@
       <tbody>
         <tr><td>No wizard on a fresh project</td><td>The Firestore rules are not deployed, so the check cannot read the database and assumes setup is done. Deploy them and reload.</td></tr>
         <tr><td>"Email sign-in is turned off"</td><td>Turn on the Email/Password provider; the message links to the right console page.</td></tr>
-        <tr><td>Creating the account fails or never finishes</td><td>The Cloud Functions are not deployed to this project. Deploy them, then try again.</td></tr>
+        <tr><td>Creating the account fails or never finishes</td><td>The Cloud Functions are not deployed to this project, or could not start (on a new project, see <a href="../app/functions.html#cpu">Less CPU on a new project</a>). Deploy them, then try again with the same email and password: setup signs in to the login it already made and finishes the account.</td></tr>
+        <tr><td>"This email started setting up the site before. Use the same password, or another email."</td><td>An earlier try made the login with another password. Enter that password, or use another email.</td></tr>
         <tr><td>"Your admin permissions are not ready yet"</td><td>Wait a few seconds and try again. If it stays, check that <code>claimFirstAdmin</code> is deployed, and look in the function logs for "Refused role" from <code>onUserRoleChange</code>: it means the role trigger did not recognize the server's write, so deploy the current functions and reopen the wizard.</td></tr>
         <tr><td>"This site already has an administrator" in the browser console</td><td>An admin exists. Sign in at <code>/signup</code> with that account, or ask that admin for access.</td></tr>
         <tr><td>Setup fails on the last step</td><td>Click <strong>Retry</strong>, or <strong>Skip and go to the dashboard</strong>, which still tries to create the defaults and finishes setup.</td></tr>

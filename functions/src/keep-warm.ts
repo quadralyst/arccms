@@ -51,11 +51,24 @@ export function keepWarmSetting(
     env: Record<string, string | undefined> = process.env,
     read: (file: string) => string | null = readFunctionsFile,
 ): string | undefined {
-    if (env[KEEP_WARM_KEY] !== undefined) return env[KEEP_WARM_KEY];
+    return deploySetting(KEEP_WARM_KEY, env, read);
+}
+
+/**
+ * A setting read when the functions are deployed (ARC_KEEP_WARM, ARC_FUNCTIONS_CPU): the
+ * environment, then functions/.env.<project>, then functions/.env. Firebase reads what to
+ * deploy without the project's .env values, so the file is read here.
+ */
+export function deploySetting(
+    key: string,
+    env: Record<string, string | undefined> = process.env,
+    read: (file: string) => string | null = readFunctionsFile,
+): string | undefined {
+    if (env[key] !== undefined) return env[key];
     const project = env['GCLOUD_PROJECT'];
     for (const file of [...(project ? [`.env.${project}`] : []), '.env']) {
         const text = read(file);
-        const value = text === null ? undefined : envFileValue(text);
+        const value = text === null ? undefined : envFileValue(text, key);
         if (value !== undefined) return value;
     }
     return undefined;

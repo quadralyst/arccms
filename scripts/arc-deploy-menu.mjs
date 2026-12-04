@@ -23,7 +23,7 @@ import {
     DEFAULT_DATABASE_ID, ROOT, configForProject, hasInstallSettings, isMarkedProduction, readArcInstallConfig, readFirebaseAliases,
 } from './arc-install-config.mjs';
 import {
-    checkFunctionsRegion, cliActiveProject, functionsRegionOf, generatedConfigPath, runDeploy,
+    checkFunctionsRegion, cliActiveProject, generatedConfigPath, runDeploy,
 } from './arc-deploy.mjs';
 import { builtArccms, isCloudFunction } from './arc-built-functions.mjs';
 import { DEFAULT_FUNCTIONS_REGION } from './arc-region.mjs';
@@ -291,7 +291,13 @@ async function deployableFunctions() {
         encoding: 'utf8', shell: process.platform === 'win32',
     });
     if (build.status !== 0) return null;
-    return deployableNames(await builtArccms());
+    try {
+        return deployableNames(await builtArccms());
+    } catch (error) {
+        // A setting the build refuses (ARC_FUNCTIONS_CPU, ARC_KEEP_WARM) stops it: say which.
+        console.error(`\nThe functions build could not be read: ${error.message}`);
+        return null;
+    }
 }
 
 /**
@@ -403,7 +409,7 @@ function optionHelp() {
         '  npm run deploy -- --only firestore --project default               database rules and indexes',
         '  npm run deploy -- --only storage --project default                 storage rules',
         '  npm run deploy -- --only hosting --project default                 the website (build it first)',
-        'Add --probe to check afterwards that the callables are reachable.',
+        'The callables a deploy creates are checked afterwards; add --probe to check every one.',
         'A project marked production also needs --confirm-production=<project id>.',
     ].join('\n');
 }
@@ -556,19 +562,7 @@ async function menu(rl) {
         ask: async () => ((await yes(rl, 'Delete them?', false)) ? 'y' : 'n'),
         askSignInSetup: async () => ((await yes(rl, 'Set it up now?', true)) ? 'y' : 'n'),
     });
-    // Only a newly created callable can be left unreachable: check just those.
-    const newCallables = result.created.filter((name) => callableNames().has(name));
-    if (result.status === 0 && newCallables.length) {
-        const check = spawnSync('bash', [resolve(ROOT, 'functions/scripts/check-callable-access.sh'), ...newCallables], {
-            stdio: 'inherit', env: { ...process.env, FIREBASE_PROJECT: projectId, FIREBASE_REGION: functionsRegionOf(projectId) },
-        });
-        if (check.status !== 0) {
-            console.error(check.status === 2
-                ? '\nThe callable check could not run, so the new callables were not checked (the reason is above). The deploy itself finished.'
-                : '\nA new callable is blocked. Delete it and deploy again (a fresh create grants access).');
-            return check.status ?? 1;
-        }
-    }
+    // runDeploy has checked the callables it created, and granted any blocked one its access.
     if (result.status === 0 && choice.website) {
         spawnSync('node', [resolve(ROOT, 'functions/scripts/call-seed.cjs'), projectId], { stdio: 'inherit' });
     }
@@ -584,22 +578,6 @@ async function menu(rl) {
         console.log(`\nDone: ${choice.label} on ${projectId}.`);
     }
     return result.status;
-}
-
-/** Callables, by the names the access check takes: onCall exports, and the app's listed ones as custom-<name>. */
-function callableNames() {
-    const names = new Set();
-    for (const path of sourceFiles(FUNCTIONS_SRC)) {
-        for (const match of readFileSync(path, 'utf8').matchAll(/export const (\w+)\s*=\s*onCall\s*(?:<[^>]*>)?\s*\(/g)) names.add(match[1]);
-    }
-    const custom = resolve(FUNCTIONS_SRC, 'custom/public-callables.txt');
-    if (existsSync(custom)) {
-        for (const line of readFileSync(custom, 'utf8').split('\n')) {
-            const name = line.replace(/#.*/, '').trim();
-            if (name) names.add(`custom-${name}`);
-        }
-    }
-    return names;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

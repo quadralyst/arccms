@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { builtArccms, callableNames } from '../arc-built-functions.mjs';
 import { builtCallables, checkTarget } from '../arc-callables.mjs';
-import { functionIds, probeFailureMessage } from '../arc-deploy.mjs';
+import { functionIds } from '../arc-deploy.mjs';
 import { deployableNames } from '../arc-deploy-menu.mjs';
 import { exportedFunctionNames } from '../arc-upgrade.mjs';
 
@@ -86,12 +86,9 @@ describe('the real functions build, read without GCLOUD_PROJECT', () => {
 });
 
 describe('the callable check, when it cannot check', () => {
-    it('says why when the build cannot be read, and claims nothing is blocked', async () => {
+    it('says why when the build cannot be read', async () => {
         const result = await builtCallables(async () => { throw new Error('process.env.GCLOUD_PROJECT is not set.'); });
         expect(result.error).toContain('Could not read the functions build');
-        expect(probeFailureMessage(2)).toContain('could not run, so the callables were not checked');
-        expect(probeFailureMessage(2)).not.toContain('blocked');
-        expect(probeFailureMessage(1)).toContain('blocked');
     });
 
     it('defaults to the project a deploy would go to and that project\'s region, never a fixed one', () => {

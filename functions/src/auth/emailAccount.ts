@@ -158,7 +158,10 @@ export const createAccountRecord = onCall(async (request) => {
     }
     const username = wantedUsername ? checkedUsername(wantedUsername) : '';
     const account = await owner.getUser(uid);
-    if (request.data?.finish === true && !isUnfinishedSignup(account.metadata?.creationTime)) {
+    // The setup wizard's first admin finishes their own earlier try at any age, while the
+    // site has no admin: anyone may become that admin then, so it opens nothing more.
+    const firstAdminFinishing = request.data?.firstAdmin === true && !(await siteHasAdmin());
+    if (request.data?.finish === true && !isUnfinishedSignup(account.metadata?.creationTime) && !firstAdminFinishing) {
         throw new HttpsError('permission-denied', "This account doesn't have access to this site.", { reason: 'no-access' });
     }
     // Verified only with the ticket from this browser's own code check. Checked here and

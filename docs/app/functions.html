@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Write your own Cloud Functions | Arc CMS docs</title>
   <meta name="description" content="Add your app's callables and Firestore triggers in functions/src/custom, call them from the browser, read the right database, and test and deploy them.">
-  <meta name="docs:sources" content="functions/src/custom, functions/src/all.ts, functions/src/index.ts, functions/src/load-functions.ts, functions/src/keep-warm.ts, scripts/arc-function-map.mjs, functions/src/function-names.ts, functions/src/init.ts, functions/src/arc-config.ts, functions/src/users/claims.ts, functions/src/email-core/appEvents.ts, functions/src/email-core/appEmail.ts, functions/scripts/check-callable-access.sh, scripts/arc-deploy.mjs, scripts/arc-deploy-menu.mjs, src/app/core/config/arc-functions.ts, functions/src/__tests__/arcConfigGuard.spec.ts, functions/src/auth/warmUp.ts, functions/src/shared/lazy-cheerio.ts">
+  <meta name="docs:sources" content="functions/src/custom, functions/src/all.ts, functions/src/index.ts, functions/src/load-functions.ts, functions/src/keep-warm.ts, functions/src/functions-cpu.ts, scripts/arc-function-map.mjs, functions/src/function-names.ts, functions/src/init.ts, functions/src/arc-config.ts, functions/src/users/claims.ts, functions/src/email-core/appEvents.ts, functions/src/email-core/appEmail.ts, functions/scripts/check-callable-access.sh, scripts/arc-deploy.mjs, scripts/arc-deploy-menu.mjs, src/app/core/config/arc-functions.ts, functions/src/__tests__/arcConfigGuard.spec.ts, functions/src/auth/warmUp.ts, functions/src/shared/lazy-cheerio.ts">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="app/functions.html">
@@ -38,8 +38,8 @@ export const completeLesson = onCall(async (request) =&gt; {
         <pre><code>completeLesson</code></pre>
       </li>
       <li>
-        <p>Deploy just that function (<a href="../operations/targeted-deploys.html">Deploy only what changed</a>). The first time, add <code>--probe</code> to check that the new callable is reachable (<a href="#what-public-callables-txt-is-for">What public-callables.txt is for</a>):</p>
-        <pre><code>npm run deploy -- --only functions:arccms:arccms.custom.completeLesson --probe</code></pre>
+        <p>Deploy just that function (<a href="../operations/targeted-deploys.html">Deploy only what changed</a>). The first time, the deploy checks that the new callable can be called from a browser (<a href="#what-public-callables-txt-is-for">What public-callables.txt is for</a>):</p>
+        <pre><code>npm run deploy -- --only functions:arccms:arccms.custom.completeLesson</code></pre>
       </li>
     </ol>
     <div class="warn"><p><code>npm run dev</code> talks to your real Firebase project; there is no emulator for functions. A function you changed is not live until it is deployed, so browser tests of it before the deploy use the old version.</p></div>
@@ -160,11 +160,22 @@ export const createWorkspace = onCall(async (request) =&gt; {
     </ul>
     <div class="trap"><p>Google bills a kept instance every second, at a lower rate while it is idle: roughly 5 to 10 US dollars a month for each, at the default size. Check Google's Cloud Run prices before turning it on, and set it only on the live project, for the one or two functions people wait on, such as the PIN sign-in.</p></div>
 
+    <h2 id="cpu">Less CPU on a new project</h2>
+    <p>Every function gets 1 whole vCPU and takes up to 80 calls at once. A new Google Cloud project may run only 20 vCPU of Cloud Run in a region, and Google refuses to raise that until the project has some history. Opening the app starts 10 to 15 functions at once, which can go over it: Cloud Run then answers 503 ("exceeded its quota limit for run.googleapis.com/cpu_allocation"), and a browser reports that as a CORS error ("No 'Access-Control-Allow-Origin' header"), so it looks like a fault in the app. On such a project, add to its <code>functions/.env.YOUR_PROJECT</code>:</p>
+    <pre><code>ARC_FUNCTIONS_CPU=light</code></pre>
+    <ul>
+      <li>Each function on the default memory (256 MiB) then gets the CPU that goes with its memory, about 0.167 vCPU, and one call at a time, as Cloud Run requires below 1 vCPU. About a hundred instances fit in 20 vCPU.</li>
+      <li>A function that asks for more memory keeps its 1 vCPU: Arc CMS's heavy ones (search reindexing, AI and image calls, publishing, <code>scheduledTasks</code>) all do. Give your own heavy function its memory (<code>onCall({ memory: '512MiB' }, ...)</code>) and it keeps its CPU too. So does a function that names its own <code>cpu</code> or <code>concurrency</code>.</li>
+      <li>Cold starts and CPU-heavy work are slower; a warm callable that mostly waits on the database barely changes. With one call at a time, calls that arrive together each start an instance, so a busy site has more cold starts.</li>
+      <li>Read when the functions are deployed (<code>functions/src/functions-cpu.ts</code>), like <code>ARC_KEEP_WARM</code>; deploy all the functions after changing it. Leave it out, or write <code>standard</code>, for 1 vCPU each: the next deploy of all the functions puts a project that used <code>light</code> back on it. Anything else stops the deploy, saying what to write. The deploy's output says how many functions it changed.</li>
+    </ul>
+    <p>Use it on a new project, such as a staging one, while Google holds it to 20 vCPU; keep the default on a project that has the room.</p>
+
     <h2>What public-callables.txt is for</h2>
     <p>Firebase makes a callable publicly invocable when it creates it. If that step fails, for example in a deploy that timed out, every browser call to the function fails with HTTP 403, and a later deploy does not fix it. <code>functions/scripts/check-callable-access.sh</code> calls each callable and reports the blocked ones with the command that fixes them.</p>
     <ul>
-      <li>The guided <code>npm run deploy</code> checks every callable the deploy created. It recognizes your callables by the names in <code>public-callables.txt</code>, so a callable missing from the file is not checked.</li>
-      <li><code>--probe</code> added to a deploy that includes functions checks every callable in the build afterwards, and reports a listed callable that was not deployed.</li>
+      <li><code>npm run deploy</code> checks every callable the deploy created, and every callable on a project's first functions deploy or after a deploy that needed retries. One that cannot be called gets the access Firebase should have given it, and the deploy says so (see <a href="../operations/deploy.html#check-the-callables">Check the callables</a>).</li>
+      <li><code>--probe</code> added to a deploy that includes functions checks every callable in the build afterwards; <code>check-callable-access.sh</code> also reports a callable in <code>public-callables.txt</code> that was not deployed.</li>
     </ul>
     <p>Lines starting with <code>#</code> are comments.</p>
 

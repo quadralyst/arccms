@@ -210,4 +210,59 @@ describe('AuthState.login', () => {
         expect(signIn.createAccountRecord).toHaveBeenCalledTimes(1);
         expect(store.error()).toBe("New accounts can't be created on this site right now.");
     });
+
+    it('finishes the setup wizard\'s first admin when an earlier try left the sign-in without a record', async () => {
+        authService.register.mockReturnValue(throwError(() => ({ code: 'auth/email-already-in-use' })));
+        authService.login.mockReturnValue(of({ uid: 'u1' }));
+        signIn.createAccountRecord.mockResolvedValue({ id: 'rec-1', created: true });
+        authService.getCurrentUserByUid.mockReturnValue(of({ id: 'rec-1', uid: 'u1', role: 'user' }));
+        const store = TestBed.inject(AuthState);
+        store.signup({ name: 'Site Owner', email: 'o@x.com', password: 'longenough', firstAdmin: true });
+        await vi.waitFor(() => expect(store.isSuccess()).toBe(true));
+        expect(authService.login).toHaveBeenCalledWith('o@x.com', 'longenough');
+        expect(signIn.createAccountRecord).toHaveBeenCalledWith('Site Owner', { firstAdmin: true, finish: true });
+        expect(store.error()).toBe('');
+    });
+
+    it('tells the first admin with another password that the email started setting up before', async () => {
+        authService.register.mockReturnValue(throwError(() => ({ code: 'auth/email-already-in-use' })));
+        authService.login.mockReturnValue(throwError(() => ({ code: 'auth/invalid-credential' })));
+        const store = TestBed.inject(AuthState);
+        store.signup({ name: 'Site Owner', email: 'o@x.com', password: 'other-one', firstAdmin: true });
+        await vi.waitFor(() => expect(store.error()).toBe(english('member.auth.setup_started')));
+        expect(signIn.createAccountRecord).not.toHaveBeenCalled();
+        expect(store.isLoading()).toBe(false);
+    });
+
+    it('signs the first admin out again when the server refuses to finish, so the next try starts clean', async () => {
+        authService.register.mockReturnValue(throwError(() => ({ code: 'auth/email-already-in-use' })));
+        authService.login.mockReturnValue(of({ uid: 'u1' }));
+        signIn.createAccountRecord.mockRejectedValue({ code: 'functions/permission-denied', message: 'This site already has an administrator' });
+        const store = TestBed.inject(AuthState);
+        store.signup({ name: 'Site Owner', email: 'o@x.com', password: 'longenough', firstAdmin: true });
+        await vi.waitFor(() => expect(store.isLoading()).toBe(false));
+        expect(authService.logout).toHaveBeenCalled();
+        expect(store.isSuccess()).toBe(false);
+        expect(store.error()).toBe('This site already has an administrator');
+    });
+
+    it('never leaves the first admin waiting when the finished account cannot be read', async () => {
+        authService.register.mockReturnValue(throwError(() => ({ code: 'auth/email-already-in-use' })));
+        authService.login.mockReturnValue(of({ uid: 'u1' }));
+        signIn.createAccountRecord.mockResolvedValue({ id: 'rec-1', created: true });
+        authService.getCurrentUserByUid.mockReturnValue(throwError(() => new Error('offline')));
+        const store = TestBed.inject(AuthState);
+        store.signup({ name: 'Site Owner', email: 'o@x.com', password: 'longenough', firstAdmin: true });
+        await vi.waitFor(() => expect(store.isLoading()).toBe(false));
+        expect(store.isSuccess()).toBe(false);
+    });
+
+    it('leaves an ordinary sign-up with a taken email as it was: no sign-in tried', async () => {
+        authService.register.mockReturnValue(throwError(() => ({ code: 'auth/email-already-in-use' })));
+        const store = TestBed.inject(AuthState);
+        store.signup({ name: 'Asha', email: 'a@x.com', password: 'longenough' });
+        await vi.waitFor(() => expect(store.isLoading()).toBe(false));
+        expect(authService.login).not.toHaveBeenCalled();
+        expect(store.errorCode()).toBe('auth/email-already-in-use');
+    });
 });

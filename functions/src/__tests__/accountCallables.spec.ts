@@ -226,6 +226,16 @@ describe('createAccountRecord (email sign-up)', () => {
         expect(mem.all('users')).toHaveLength(0);
     });
 
+    it('lets the setup wizard\'s first admin finish their own older try, only while the site has no admin', async () => {
+        owner.getUser.mockImplementation(async (uid: string) => ({ uid, customClaims: claims[uid], metadata: { creationTime: new Date(Date.now() - 48 * 3_600_000).toUTCString() } }));
+        await expect(call(createAccountRecord, { name: 'Asha', finish: true, firstAdmin: true }, 'u1', password)).resolves.toMatchObject({ created: true });
+        mem.store.get('users')!.clear();
+        mem.seed('_system', 'first_admin', { uid: 'someone' });
+        await expect(call(createAccountRecord, { name: 'Asha', finish: true, firstAdmin: true }, 'u1', password))
+            .rejects.toMatchObject({ code: 'permission-denied', details: { reason: 'no-access' } });
+        expect(mem.all('users')).toHaveLength(0);
+    });
+
     it('refuses when sign-ups are closed, and for non-password sign-ins', async () => {
         await expect(call(createAccountRecord, { name: 'Asha' }, 'u1', { ...password, firebase: { sign_in_provider: 'custom' } }))
             .rejects.toMatchObject({ code: 'failed-precondition' });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Deploy | Arc CMS docs</title>
   <meta name="description" content="Deploy Arc CMS to a Firebase project with npm run deploy: the guided questions, the flags for scripts and CI, deleted functions, the callable check and the static pages.">
-  <meta name="docs:sources" content="scripts/arc-deploy.mjs, scripts/arc-hosting-release.mjs, scripts/arc-redirects.mjs, scripts/arc-headers.mjs, functions/src/shared/site-files.ts, scripts/arc-region.mjs, scripts/arc-deploy-menu.mjs, scripts/arc-deploy-state.mjs, scripts/arc-sign-in-setup.mjs, scripts/arc-artifact-cleanup.mjs, scripts/arc-built-functions.mjs, scripts/arc-callables.mjs, scripts/arc-rules-build.mjs, functions/scripts/check-callable-access.sh, functions/scripts/call-seed.cjs, functions/src/pages/seedStaticPages.ts, functions/src/publishQueue/processPublishQueue.ts, functions/src/publishQueue/onSiteSettingsWritten.ts, firebase.json, package.json">
+  <meta name="docs:sources" content="scripts/arc-deploy.mjs, scripts/arc-callable-access.mjs, scripts/arc-hosting-release.mjs, scripts/arc-redirects.mjs, scripts/arc-headers.mjs, functions/src/shared/site-files.ts, scripts/arc-region.mjs, scripts/arc-deploy-menu.mjs, scripts/arc-deploy-state.mjs, scripts/arc-sign-in-setup.mjs, scripts/arc-artifact-cleanup.mjs, scripts/arc-built-functions.mjs, scripts/arc-callables.mjs, scripts/arc-rules-build.mjs, functions/scripts/check-callable-access.sh, functions/scripts/call-seed.cjs, functions/src/pages/seedStaticPages.ts, functions/src/publishQueue/processPublishQueue.ts, functions/src/publishQueue/onSiteSettingsWritten.ts, firebase.json, package.json">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="operations/deploy.html">
@@ -67,7 +67,8 @@ npm run deploy -- --only hosting --project default</code></pre>
         <tr><td><code>--yes</code></td><td>Lets a deploy of all the functions delete the ones the build no longer has without asking (needed off a terminal). Not passed on to Firebase itself; when there is something to delete, the deploy adds <code>--force</code> for it</td></tr>
         <tr><td><code>--force</code></td><td>The same as <code>--yes</code>, and passed on to Firebase</td></tr>
         <tr><td><code>--confirm-production=&lt;project id&gt;</code></td><td>Needed to deploy a project marked production (<code>arc:configure --production=yes</code>): the id of the project this deploys to. Without it, a terminal asks for the id and anywhere else nothing is deployed. An id that is not the target's stops any deploy. Not passed on to Firebase</td></tr>
-        <tr><td><code>--probe</code></td><td>After a deploy that included functions, checks that every callable can be reached from the browser (see <a href="#check-the-callables">Check the callables</a>)</td></tr>
+        <tr><td><code>--probe</code></td><td>After a deploy that included functions, checks every callable, not only the ones it created (see <a href="#check-the-callables">Check the callables</a>)</td></tr>
+        <tr><td><code>--no-probe</code></td><td>Skips that check</td></tr>
         <tr><td><code>--non-interactive</code></td><td>A Firebase CLI option, passed on: the CLI asks nothing</td></tr>
         <tr><td><code>--config &lt;file&gt;</code></td><td>A Firebase config of your own. Otherwise the project's generated <code>firebase.&lt;projectId&gt;.json</code> is used when <code>npm run arc:configure</code> wrote one, else <code>firebase.json</code>. Every deploy rebuilds that file from <code>firebase.json</code> and <code>arccms.config.json</code> first, and says so when it changed, so what you add to <code>firebase.json</code> reaches the deploy</td></tr>
       </tbody>
@@ -120,6 +121,8 @@ npm run deploy:prod</code></pre>
       <li><strong><code>onSignInDeleted</code></strong>, the one first generation function, can fail with "Build failed: Build error details not available". Its build looked for the project's image repository (<code>gcf-artifacts</code>) a few seconds before Cloud Functions created it for the other functions. The retry a minute later builds it.</li>
     </ul>
     <p>Neither needs a setting changed. When the functions fail, the website is not deployed in the same run; the deploy says so and prints how to deploy it alone.</p>
+    <p>A trigger whose create failed part way can be left behind as an HTTPS function, which stops every later deploy ("Changing from an HTTPS function to a background triggered function is not allowed"). The deploy deletes every such function and runs again. After the functions, it checks that every callable can be called from a browser, and grants the access to any that a rate-limited create left without it (see <a href="#check-the-callables">Check the callables</a>).</p>
+    <p>A new project may also run only 20 vCPU of Cloud Run in a region, which opening the app can go over: Cloud Run answers 503, and the browser reports a CORS error. Set <code>ARC_FUNCTIONS_CPU=light</code> for that project (see <a href="../app/functions.html#cpu">Less CPU on a new project</a>).</p>
     <p>The image repository does not exist before that first deploy either, so its cleanup policy cannot be set ahead of it. The deploy says "does not exist yet (a first deploy)", looks for the repository every 15 seconds while the functions are created, and sets the policy as soon as it appears, well before the Firebase CLI checks for one at the end (see <a href="#old-function-images">Old function images</a>). If no function was built, it says so and the next deploy sets it.</p>
 
     <h2 id="signing">Signing links and sign-in tokens</h2>
@@ -198,8 +201,15 @@ npm run arc:configure -- --project=default --artifact-cleanup-days=none</code></
 
     <h2>After the deploy</h2>
 
-    <h3>Check the callables</h3>
-    <p>Firebase lets the browser call a callable function when it creates it. If that step is missed, for example in a partly failed deploy, every browser call to it fails with HTTP 403, and later deploys do not repair it. The guided deploy checks every callable it just created. With flags, add <code>--probe</code>, or run the check yourself after a deploy that adds a callable and before a release:</p>
+    <h3 id="check-the-callables">Check the callables</h3>
+    <p>Firebase lets the browser call a callable function when it creates it. If that step is missed, for example in a deploy that hit Google's rate limit, every browser call to it fails with HTTP 403 ("The request was not authenticated"), and later deploys do not repair it. So every <code>npm run deploy</code> that includes functions checks the callables it created, and every callable on a project's first functions deploy or after a deploy that needed retries, even when the deploy failed (<code>scripts/arc-callable-access.mjs</code>). A deploy of some functions only checks just those.</p>
+    <ul>
+      <li>It reads each callable's access policy with <code>gcloud</code>, which starts no instance. Without <code>gcloud</code>, or signed out of it, it calls each one instead, and gives one that answers 403 a minute, the time Firebase's own grant takes to arrive.</li>
+      <li>One without the access gets what Firebase gives a callable it creates (<code>allUsers</code> as <code>roles/run.invoker</code>), and the deploy names it. That opens nothing a callable should not have: each one checks who is calling.</li>
+      <li>One the deploy could not grant (no <code>gcloud</code>, no permission, or an organization policy that forbids <code>allUsers</code>) fails the deploy, with the reason and the command to run. One it could not check is named, without failing the deploy.</li>
+      <li><code>--probe</code> checks every callable; <code>--no-probe</code> skips the check.</li>
+    </ul>
+    <p>To check by hand, after a deploy and before a release:</p>
     <pre><code>bash functions/scripts/check-callable-access.sh</code></pre>
     <p>It checks the project a deploy would go to (the <code>firebase use</code> project, else the <code>default</code> alias) in that project's functions region, and says which as it starts. Set <code>FIREBASE_PROJECT=&lt;alias or id&gt;</code> or <code>FIREBASE_REGION</code> to check another. It reads the callables from the functions build (plus the app's list in <code>functions/src/custom/public-callables.txt</code>), so build the functions first; <code>GCLOUD_PROJECT</code> is not needed. Give function names after the script to check only those, without the <code>arccms-</code> prefix (<code>custom-&lt;name&gt;</code> for an app's own).</p>
     <table>
@@ -247,6 +257,7 @@ npm run seed -- staging</code></pre>
         <tr><td>"Not deleting without a yes"</td><td>A deploy of all the functions would delete some. Add <code>--yes</code>, or deploy only the functions you changed</td></tr>
         <tr><td>"The functions build failed, so nothing was deployed"</td><td>Run <code>npm run build --prefix functions</code> to see the TypeScript errors</td></tr>
         <tr><td>"These functions were started but never reported success"</td><td>The old version may still be live. Run the redeploy command it prints</td></tr>
+        <tr><td>"trigger function(s) exist only as HTTPS functions"</td><td>A trigger whose create failed part way was left as an HTTPS function, which the Firebase CLI will not turn into a trigger. The CLI names only the first; the deploy finds them all, deletes them together and runs again. Ones that were deployed before the deploy started are deleted only after a yes (or <code>--yes</code>). Without one it prints the <code>firebase functions:delete</code> command: run it, then deploy again</td></tr>
         <tr><td>"Google is still setting up Eventarc for this project's first triggers"</td><td>A project's first deploy (see <a href="#first-deploy-to-a-new-project">A first deploy to a new project</a>). Wait a few minutes, then run the same deploy again</td></tr>
         <tr><td>"The website was not deployed: the deploy failed before it"</td><td>Fix what failed above it, then run the two commands it prints: the website alone, then its pages</td></tr>
       </tbody>

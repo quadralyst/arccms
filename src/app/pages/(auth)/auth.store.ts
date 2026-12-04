@@ -291,12 +291,58 @@ export const AuthState = signalStore(
                                     });
                             }),
                             catchError((err) => {
+                                // The setup wizard's first admin, whose earlier try made the sign-in but not
+                                // the record (the server never answered): finish it with the password typed.
+                                if (err?.code === 'auth/email-already-in-use' && form.firstAdmin === true) {
+                                    return from(this.finishFirstAdmin(form)).pipe(map(() => null));
+                                }
                                 console.error('Signup error:', err.code);
                                 patchState(store, { isLoading: false, ...failed(() => firebaseErrorMessage(say, err.code)), errorCode: err.code || '', isSuccess: false });
                                 return of(null);
                             }),
                         )
                         .subscribe();
+                },
+
+                /**
+                 * The setup wizard's first admin trying again after a try that made the sign-in
+                 * but not the record: signs in with the password just typed and makes the record
+                 * (createAccountRecord with `finish`, which the server allows while the site has no
+                 * admin). Another password is told the email started setting up before.
+                 */
+                async finishFirstAdmin(form: { email: string; password: string; name: string }): Promise<void> {
+                    try {
+                        await firstValueFrom(authService.login(form.email, form.password));
+                    } catch (err) {
+                        const code = (err as { code?: string })?.code ?? '';
+                        const wrong = code === 'auth/invalid-credential' || code === 'auth/wrong-password';
+                        patchState(store, {
+                            isLoading: false, isSuccess: false, errorCode: code,
+                            ...failed(() => (wrong ? say('member.auth.setup_started') : firebaseErrorMessage(say, code))),
+                        });
+                        return;
+                    }
+                    const result = await createRecordWithRetry(() => signIn().createAccountRecord(form.name, { firstAdmin: true, finish: true }));
+                    if (result.outcome === 'ok') {
+                        try {
+                            await this.refreshCurrentUser();
+                            patchState(store, { isLoading: false, error: '', isSuccess: true });
+                        } catch (err) {
+                            console.error('Failed to load the new account:', err);
+                            patchState(store, { isLoading: false, ...failed(() => say(UNFINISHED_SIGNUP_KEY)), isSuccess: false });
+                        }
+                        return;
+                    }
+                    console.error('Failed to create the account record:', result.error);
+                    const error = readSignInError(result.error, () => say(FALLBACK_KEY));
+                    if (result.outcome === 'refused') {
+                        // Refused: signed out again, the sign-in kept for the next try.
+                        await firstValueFrom(authService.logout()).catch(() => undefined);
+                        patchState(store, { isLoading: false, ...failed(error.say), errorCode: error.code, isSuccess: false });
+                    } else {
+                        // No answer, as at sign-up: it may have been made, so stay signed in.
+                        patchState(store, { isLoading: false, ...failed(() => say(UNFINISHED_SIGNUP_KEY)), errorCode: error.code, isSuccess: false });
+                    }
                 },
 
                 logout(): Observable<void> {

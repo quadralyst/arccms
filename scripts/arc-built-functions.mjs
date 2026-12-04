@@ -45,3 +45,21 @@ export function callableNames(group, prefix = '') {
         return [];
     });
 }
+
+/** The trigger kinds a second generation endpoint can have besides HTTPS and callable. */
+const TRIGGER_KEYS = ['eventTrigger', 'scheduleTrigger', 'taskQueueTrigger', 'blockingTrigger'];
+
+/**
+ * The deployed ids (`arccms-<name>`) of the build's second generation triggers: the
+ * functions a failed create can leave behind as HTTPS stubs.
+ */
+export function triggerIds(group, prefix = 'arccms-') {
+    return Object.entries(group ?? {}).flatMap(([key, value]) => {
+        if (isCloudFunction(value)) {
+            const endpoint = v2Endpoint(value);
+            return endpoint && TRIGGER_KEYS.some((k) => endpoint[k]) ? [prefix + key] : [];
+        }
+        if (value && typeof value === 'object' && !Array.isArray(value)) return triggerIds(value, `${prefix}${key}-`);
+        return [];
+    });
+}

@@ -4265,6 +4265,7 @@ export type TranslationKey =
     | 'member.auth.server_error.wrong'
     | 'member.auth.server_error.wrong_password'
     | 'member.auth.settings_failed'
+    | 'member.auth.setup_started'
     | 'member.auth.show_password'
     | 'member.auth.show_pin'
     | 'member.auth.sign_out'
@@ -8953,6 +8954,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.server_error.wrong',
     'member.auth.server_error.wrong_password',
     'member.auth.settings_failed',
+    'member.auth.setup_started',
     'member.auth.show_password',
     'member.auth.show_pin',
     'member.auth.sign_out',

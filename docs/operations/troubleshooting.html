@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Troubleshooting | Arc CMS docs</title>
   <meta name="description" content="Known problems with Arc CMS in development, deploys, sign-in, email, search and features, with the cause and the fix for each.">
-  <meta name="docs:sources" content="vite.config.ts, scripts/arc-redirects.mjs, src/app/app.config.ts, src/app/app.routes.ts, src/app/core/features/feature-routes.ts, scripts/arc-deploy.mjs, scripts/arc-artifact-cleanup.mjs, scripts/arc-configure.mjs, functions/src/scheduled/tasks.ts, functions/scripts/check-callable-access.sh, functions/src/auth/emailAccount.ts, functions/src/auth/accounts.ts, functions/src/email-core/queueEmail.ts, functions/src/custom/search-sources.ts, src/shared/components/row-actions/row-actions.component.ts, firebase.json">
+  <meta name="docs:sources" content="vite.config.ts, scripts/arc-redirects.mjs, src/app/app.config.ts, src/app/app.routes.ts, src/app/core/features/feature-routes.ts, scripts/arc-deploy.mjs, scripts/arc-artifact-cleanup.mjs, scripts/arc-configure.mjs, functions/src/scheduled/tasks.ts, functions/scripts/check-callable-access.sh, scripts/arc-callable-access.mjs, functions/src/functions-cpu.ts, functions/src/auth/emailAccount.ts, functions/src/auth/accounts.ts, functions/src/email-core/queueEmail.ts, functions/src/custom/search-sources.ts, src/shared/components/row-actions/row-actions.component.ts, firebase.json">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="operations/troubleshooting.html">
@@ -117,7 +117,17 @@
         <tr>
           <td>Every browser call to one function fails with HTTP 403, and the answer is an HTML "403 Forbidden" page</td>
           <td>The callable was created without public access, for example in a partly failed deploy. Later deploys do not repair it</td>
-          <td>Run the callable check and its fix (see <a href="deploy.html#check-the-callables">Check the callables</a>). A JSON <code>PERMISSION_DENIED</code> answer is different: the function ran and refused the caller</td>
+          <td>Run the <code>gcloud</code> command the deploy printed for it, or find the blocked ones with <code>functions/scripts/check-callable-access.sh</code>, which prints the commands. A deploy grants the access itself to the callables it checks (see <a href="deploy.html#check-the-callables">Check the callables</a>). A JSON <code>PERMISSION_DENIED</code> answer is different: the function ran and refused the caller</td>
+        </tr>
+        <tr>
+          <td>On a new project, opening the app gives CORS errors ("No 'Access-Control-Allow-Origin' header") and HTTP 503 from several functions at once</td>
+          <td>Cloud Run refused to start more instances: a new project may run only 20 vCPU in a region ("exceeded its quota limit for run.googleapis.com/cpu_allocation"), and every function takes 1 vCPU</td>
+          <td>Set <code>ARC_FUNCTIONS_CPU=light</code> for that project and deploy all the functions (see <a href="../app/functions.html#cpu">Less CPU on a new project</a>)</td>
+        </tr>
+        <tr>
+          <td>Every functions deploy stops with "Changing from an HTTPS function to a background triggered function is not allowed"</td>
+          <td>A trigger whose create failed part way was left behind as an HTTPS function</td>
+          <td><code>npm run deploy</code> deletes every such function and runs again; for ones that were deployed before, it asks first (see <a href="deploy.html#when-the-deploy-stops">When the deploy stops</a>)</td>
         </tr>
         <tr>
           <td>A named Firestore database appeared in the project's default location</td>
@@ -155,6 +165,11 @@
           <td>"New accounts can't be created on this site right now."</td>
           <td>Sign-ups are closed in the site's user settings</td>
           <td>Open them in Admin, Settings, Sign-up and roles (see <a href="../features/sign-in.html">Sign-in methods</a>)</td>
+        </tr>
+        <tr>
+          <td>"This email started setting up the site before. Use the same password, or another email."</td>
+          <td>Setting up a new site created the login, but the account record was not saved, for example when the functions could not start</td>
+          <td>Enter the same email and password again: setup signs in and finishes the account, while the site has no admin yet. Or use another email</td>
         </tr>
         <tr>
           <td>"This account doesn't have access to this site."</td>

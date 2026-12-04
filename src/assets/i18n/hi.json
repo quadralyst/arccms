@@ -4616,6 +4616,7 @@
   },
   "member": {
     "auth": {
+      "setup_started": "इस ईमेल से साइट का सेटअप पहले शुरू हुआ था। वही पासवर्ड डालें, या कोई दूसरा ईमेल।",
       "identifier_label_phone": "फ़ोन नंबर या ईमेल",
       "identifier_label_email": "ईमेल",
       "identifier_placeholder_phone": "98765 43210 या name@example.com",
