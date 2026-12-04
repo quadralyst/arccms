@@ -212,7 +212,13 @@ export class FeedbackComponent {
     readonly voiceSupported = canRecordVoice();
     readonly clock = clock;
 
-    private readonly hiddenHere = signal(false);
+    /**
+     * Hidden until the first page is known: before the first navigation ends no
+     * route has been read, so a full-screen or admin page would show the button for
+     * a moment. This component loads when the page is idle, which can be after that
+     * navigation, so it then reads the page it opened on at once.
+     */
+    private readonly hiddenHere = signal(this.router.navigated ? this.hiddenOnThisPage() : true);
     readonly showButton = computed(() => this.feedback.available() && !this.hiddenHere() && !this.fullScreen.active());
 
     readonly stage = signal<Stage>('compose');
@@ -239,9 +245,7 @@ export class FeedbackComponent {
     constructor() {
         this.feedback.start();
         this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
-            this.hiddenHere.set(
-                this.router.url.startsWith('/admin') || routeHidesFeedback(this.router.routerState.snapshot.root),
-            );
+            this.hiddenHere.set(this.hiddenOnThisPage());
         });
         // A preview of the screenshot, freed when it changes.
         effect((onCleanup) => {
@@ -326,6 +330,11 @@ export class FeedbackComponent {
         if (this.stage() === 'sending') return;
         this.reset();
         this.feedback.closePanel();
+    }
+
+    /** Admin pages and pages whose route says `feedbackButton: false`. */
+    private hiddenOnThisPage(): boolean {
+        return this.router.url.startsWith('/admin') || routeHidesFeedback(this.router.routerState.snapshot.root);
     }
 
     private recorded(note: VoiceNote | null): void {

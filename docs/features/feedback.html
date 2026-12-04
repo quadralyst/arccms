@@ -55,7 +55,7 @@
       <li>
         <p><strong>Hide the button on a page</strong>, for example during a game, with route data. Any route on the way to the page can say it:</p>
         <pre><code>{ path: 'play', loadComponent: ..., data: { feedbackButton: false } }</code></pre>
-        <p>A full-screen page (<code>data: { fullScreen: true }</code>, see <a href="../app/pages-and-routes.html#full-screen-pages">Add pages and routes</a>) hides it too.</p>
+        <p>A full-screen page (<code>data: { fullScreen: true }</code>, see <a href="../app/pages-and-routes.html#full-screen-pages">Add pages and routes</a>) hides it too. The button waits for the first page to finish opening, so a page that hides it never shows it for a moment while it loads.</p>
       </li>
       <li>
         <p><strong>Open the panel from your own button</strong>, which works on pages that hide the floating button too:</p>

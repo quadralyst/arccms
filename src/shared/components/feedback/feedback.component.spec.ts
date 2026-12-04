@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { ChangeDetectorRef, computed, signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { ChangeDetectorRef, Component, computed, signal } from '@angular/core';
+import { provideRouter, Router, type Routes } from '@angular/router';
 import { translocoTestingModule } from '../../../test/transloco-test-providers';
 import { FeedbackService } from '../../../app/core/feedback/feedback.service';
 import { clock, FeedbackComponent, routeHidesFeedback } from './feedback.component';
@@ -51,11 +51,20 @@ describe('FeedbackComponent', () => {
         send: vi.fn(async () => undefined),
     };
 
-    async function render() {
+    @Component({ standalone: true, template: '' })
+    class BlankPage {}
+
+    /**
+     * The button as the app root makes it: it loads when the page is idle, by default
+     * after the first navigation ended (`navigateTo`), or before it (null).
+     */
+    async function render(options: { routes?: Routes; navigateTo?: string | null } = {}) {
         TestBed.configureTestingModule({
             imports: [FeedbackComponent, translocoTestingModule()],
-            providers: [provideRouter([]), { provide: FeedbackService, useValue: service }],
+            providers: [provideRouter(options.routes ?? [{ path: '**', component: BlankPage }]), { provide: FeedbackService, useValue: service }],
         });
+        const navigateTo = options.navigateTo === undefined ? '/' : options.navigateTo;
+        if (navigateTo !== null) await TestBed.inject(Router).navigateByUrl(navigateTo);
         const fixture = TestBed.createComponent(FeedbackComponent);
         fixture.detectChanges();
         await fixture.whenStable();
@@ -90,6 +99,49 @@ describe('FeedbackComponent', () => {
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.fb-panel')).not.toBeNull();
         fullScreen.active.set(false);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.fb-button')).not.toBeNull();
+    });
+
+    it('keeps the button hidden until the first page is known, so a full-screen page never shows it', async () => {
+        let letIn!: (ok: boolean) => void;
+        const routes: Routes = [
+            { path: 'play', component: BlankPage, data: { fullScreen: true }, canActivate: [() => new Promise<boolean>((r) => { letIn = r; })] },
+            { path: '**', component: BlankPage },
+        ];
+        const fixture = await render({ routes, navigateTo: null });
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelector('.fb-button')).toBeNull(); // no navigation yet
+
+        const router = TestBed.inject(Router);
+        const opening = router.navigateByUrl('/play');
+        await vi.waitFor(() => expect(letIn).toBeTypeOf('function'));
+        fixture.detectChanges();
+        expect(el.querySelector('.fb-button')).toBeNull(); // the route's guard is still running
+
+        letIn(true);
+        await opening;
+        fixture.detectChanges();
+        expect(el.querySelector('.fb-button')).toBeNull(); // a full-screen page
+
+        await router.navigateByUrl('/home');
+        fixture.detectChanges();
+        expect(el.querySelector('.fb-button')).not.toBeNull(); // an ordinary page
+    });
+
+    it('shows the button once the first ordinary page opens', async () => {
+        const fixture = await render({ navigateTo: null });
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelector('.fb-button')).toBeNull();
+        await TestBed.inject(Router).navigateByUrl('/home');
+        fixture.detectChanges();
+        expect(el.querySelector('.fb-button')).not.toBeNull();
+    });
+
+    it('reads the page at once when it loads after the first navigation ended', async () => {
+        const fixture = await render({ navigateTo: '/admin/dashboard' });
+        expect(fixture.nativeElement.querySelector('.fb-button')).toBeNull(); // an admin page
+        await TestBed.inject(Router).navigateByUrl('/home');
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.fb-button')).not.toBeNull();
     });
