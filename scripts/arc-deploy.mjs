@@ -27,7 +27,12 @@
  *   retries (found 2026-09-28). The wrapper waits for the limit to reset and
  *   deploys just those, up to RETRY_ROUNDS times. On a project's first deploy the
  *   second-generation triggers fail until Google has set up Eventarc, which takes
- *   minutes, so then it waits FIRST_DEPLOY_WAIT_MS instead (found 2026-10-07);
+ *   minutes, so then it waits FIRST_DEPLOY_WAIT_MS instead (found 2026-10-07). When
+ *   Cloud Run's CPU quota refused them (a project held to 20 vCPU per region), the
+ *   retries go QUOTA_BATCH_SIZE at a time, and the functions with more memory last,
+ *   one at a time (retryUnconfirmed, found 2026-12-04);
+ * - deploys the website after functions that did not all deploy only when every one
+ *   left is an update of a function that already exists (websiteDespiteFunctions);
  * - fails a functions deploy in which a function still never reported success
  *   after that. The CLI can exit 0 after a rate limit quietly skipped an
  *   update, leaving the old code live (found 2026-09-24);
@@ -81,7 +86,7 @@ import {
     DEFAULT_DATABASE_ID, ROOT, configForProject, isMarkedProduction, readArcInstallConfig, readFirebaseAliases, resolveProjectId,
 } from './arc-install-config.mjs';
 import { deployedParts, gitHead, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
-import { builtArccms, callableNames, isCloudFunction, triggerIds } from './arc-built-functions.mjs';
+import { builtArccms, callableNames, isCloudFunction, largerFunctionIds, triggerIds } from './arc-built-functions.mjs';
 import { accessProblem, callablesToCheck, checkAndGrant, targetNames } from './arc-callable-access.mjs';
 import { main as configure, normalizeConfig, refreshFirebaseConfig, updateFunctionsEnv } from './arc-configure.mjs';
 import { checkSignInSetup, smsBuilt } from './arc-sign-in-setup.mjs';
@@ -103,6 +108,13 @@ export const STUB_ROUNDS = 3;
 export const RETRY_WAIT_MS = 65_000;
 /** The wait before a retry while Google sets up Eventarc for a project's first triggers. */
 export const FIRST_DEPLOY_WAIT_MS = 300_000;
+/**
+ * After Cloud Run's CPU quota refused functions (cpuQuotaExceeded): how many a retry
+ * deploys at once, and the pause between those batches. Ten light functions start about
+ * 1.7 vCPU of test instances, well inside a project held to 20 vCPU per region.
+ */
+export const QUOTA_BATCH_SIZE = 10;
+export const QUOTA_BATCH_WAIT_MS = 30_000;
 
 /** The generated Firebase CLI config for a project. */
 export function generatedConfigPath(projectId) {
@@ -454,8 +466,9 @@ export function unconfirmedFunctions(output) {
 }
 
 /**
- * The same, with each function's codebase and whether it was a delete. Colour
- * codes are stripped first, so the patterns hold when the CLI writes colour.
+ * The same, with each function's codebase, what the CLI was doing to it (`create`,
+ * `update` or `delete`) and whether it was a delete. Colour codes are stripped first,
+ * so the patterns hold when the CLI writes colour.
  */
 export function unconfirmed(output) {
     const started = new Map();
@@ -464,7 +477,8 @@ export function unconfirmed(output) {
         const start = /\b(creating|updating|deleting) .*? function (?:([\w-]+):)?([\w-]+)\(([\w-]+)\)\.\.\./.exec(line);
         if (start) {
             started.set(`${start[3]}(${start[4]})`, {
-                codebase: start[2] || '', name: start[3], region: start[4], deleting: start[1] === 'deleting',
+                codebase: start[2] || '', name: start[3], region: start[4],
+                operation: { creating: 'create', updating: 'update', deleting: 'delete' }[start[1]], deleting: start[1] === 'deleting',
             });
         }
         const done = /functions\[(?:[\w-]+:)?([\w-]+)\(([\w-]+)\)\] Successful (?:create|update|delete) operation/.exec(line);
@@ -517,6 +531,137 @@ export function eventarcSettingUp(output) {
 export function retryWaitMs(output) {
     return eventarcSettingUp(output) ? FIRST_DEPLOY_WAIT_MS : RETRY_WAIT_MS;
 }
+
+/**
+ * Whether Cloud Run refused a new version for want of CPU: "Container Healthcheck failed.
+ * Quota exceeded for total allowable CPU per project per region". Each new version starts a
+ * test instance while the old version's instances still hold their CPU, so a project held to
+ * 20 vCPU per region runs out when many functions deploy at once (found 2026-12-04, 82 of 86
+ * on the first deploy after ARC_FUNCTIONS_CPU=light).
+ */
+export function cpuQuotaExceeded(output) {
+    return /Quota exceeded for total allowable CPU/i.test(output.replace(/\x1b\[[0-9;]*m/g, ''));
+}
+
+/**
+ * The functions to retry after the CPU quota refused them, in the batches a retry deploys:
+ * QUOTA_BATCH_SIZE at a time, and the `larger` ones (more memory, so 1 vCPU each even with
+ * ARC_FUNCTIONS_CPU=light; largerFunctionIds) last, one at a time.
+ */
+export function quotaBatches(functions, larger = new Set()) {
+    const small = functions.filter((fn) => !larger.has(fn.name));
+    const batches = [];
+    for (let i = 0; i < small.length; i += QUOTA_BATCH_SIZE) batches.push(small.slice(i, i + QUOTA_BATCH_SIZE));
+    return [...batches, ...functions.filter((fn) => larger.has(fn.name)).map((fn) => [fn])];
+}
+
+/** A wait as the deploy says it: seconds, or minutes from two minutes up. */
+function waitText(ms) {
+    return ms >= 120_000 ? `${Math.round(ms / 60_000)} minutes` : `${Math.round(ms / 1000)} seconds`;
+}
+
+/** Why a retry round runs, as the deploy says it. */
+export function retryMessage({ count, round, wait, eventarc = false, quota = false, batches = [], larger = 0 }) {
+    const retry = `(retry ${round} of ${RETRY_ROUNDS})`;
+    if (quota) {
+        const small = count - larger;
+        const order = [
+            ...(small ? [`${small} at most ${QUOTA_BATCH_SIZE} at a time`] : []),
+            ...(larger ? [`${small ? 'then ' : ''}the ${larger} with more memory (1 vCPU each) one at a time`] : []),
+        ].join(', ');
+        return `\n${count} function(s) did not deploy: Cloud Run's CPU quota for this region was full `
+            + '("Quota exceeded for total allowable CPU"). Each new version starts a test instance while the old one still holds '
+            + 'its CPU, so a project held to 20 vCPU per region runs out when many deploy at once. '
+            + `Deploying them in ${batches.length} batch(es) instead: ${order}, ${waitText(QUOTA_BATCH_WAIT_MS)} apart. `
+            + `Waiting ${waitText(wait)} first ${retry}.`;
+    }
+    const why = eventarc
+        ? 'Google is still setting up Eventarc for this project\'s first triggers, which takes a few minutes.'
+        : 'Likely Google\'s per-minute limit on changes, or on a project\'s first deploy, a build that started before Google finished setting up.';
+    return `\n${count} function(s) never reported success. ${why} Waiting ${waitText(wait)}, then deploying just those ${retry}.`;
+}
+
+/**
+ * Retries the functions a deploy started but never confirmed (unconfirmed), RETRY_ROUNDS
+ * rounds at most, each after a wait (retryWaitMs). Once the CPU quota refused any
+ * (cpuQuotaExceeded), every later round deploys them in quotaBatches, so the test instances
+ * of one batch fit beside the old versions. Deletes are carried over, never retried.
+ * `run(args)` runs one `firebase` command; `readBuild` reads the functions build, for which
+ * functions have more memory; `sleep(ms)` waits.
+ *
+ * Returns the functions still unconfirmed (`missing`, each with the operation the first run
+ * started on it), the ones created, whether it retried,
+ * whether the last round was `clean` (every run exited 0 and confirmed everything), whether
+ * every failed run was `explained` by the functions it named (a run that failed for another
+ * reason, such as a trigger stub it could not delete, is not), and the last round's output.
+ */
+export async function retryUnconfirmed({
+    missing, firebaseArgs, lastOutput, run, readBuild, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), log = console.log,
+}) {
+    const created = [];
+    let retried = false;
+    let clean = false;
+    let explained = true;
+    let quota = false;
+    let larger = null;
+    // What the first run did to each function: a create that failed part way leaves a function
+    // the retry then updates, but it was never live, so it stays a create.
+    const key = (fn) => `${fn.name}(${fn.region})`;
+    const firstOperation = new Map(missing.map((fn) => [key(fn), fn.operation]));
+    for (let round = 1; round <= RETRY_ROUNDS && retryTargets(missing).length; round++) {
+        retried = true;
+        const deletes = missing.filter((fn) => fn.deleting);
+        const retryable = missing.filter((fn) => !fn.deleting);
+        quota = quota || cpuQuotaExceeded(lastOutput);
+        if (quota && !larger) {
+            try { larger = new Set(largerFunctionIds(await readBuild())); } catch { larger = new Set(); }
+        }
+        const batches = quota ? quotaBatches(retryable, larger) : [retryable];
+        const wait = retryWaitMs(lastOutput);
+        log(retryMessage({
+            count: retryable.length, round, wait, eventarc: eventarcSettingUp(lastOutput), quota, batches,
+            larger: quota ? retryable.filter((fn) => larger.has(fn.name)).length : 0,
+        }));
+        const outputs = [];
+        const left = [];
+        clean = true;
+        for (let i = 0; i < batches.length; i++) {
+            await sleep(i === 0 ? wait : QUOTA_BATCH_WAIT_MS);
+            const again = retryArgs(firebaseArgs, retryTargets(batches[i]));
+            log(`> ${batches.length > 1 ? `batch ${i + 1} of ${batches.length}: ` : ''}firebase ${again.join(' ')}`);
+            const result = await run(again);
+            outputs.push(result.output);
+            created.push(...createdFunctions(result.output));
+            const unfinished = unconfirmed(result.output);
+            left.push(...unfinished.map((fn) => ({ ...fn, operation: firstOperation.get(key(fn)) ?? fn.operation })));
+            if (result.status !== 0) {
+                clean = false;
+                if (!unfinished.length || !onlyFunctionErrors(result.output)) explained = false;
+            }
+        }
+        lastOutput = outputs.join('\n');
+        missing = [...deletes, ...left];
+        if (missing.length) clean = false;
+    }
+    return { missing, created, retried, clean, explained, lastOutput };
+}
+
+/**
+ * Whether the website still deploys after functions that did not all deploy. Only when every
+ * function left is an update of one that already exists, whose old version still answers the
+ * website's calls; every failed run failed on functions alone and named them (`explained`);
+ * the first run's errors were all functions errors; and no delete failed. A function left
+ * uncreated, or a rules failure, still skips the website: it could call a function that is
+ * not there. The deploy still fails, naming the functions to redeploy.
+ */
+export function websiteDespiteFunctions({ missing, mainStatus, mainOutput, explained = true, deleteFailed = false }) {
+    return missing.length > 0 && missing.every((fn) => fn.operation === 'update') && explained && !deleteFailed
+        && (mainStatus === 0 || onlyFunctionErrors(mainOutput));
+}
+
+/** What the deploy says before it deploys the website after functions that did not all deploy. */
+export const WEBSITE_DESPITE_FUNCTIONS = '\nThe functions left are updates of functions that already exist, and their old versions '
+    + 'still answer, so the website is deployed now. The deploy still ends with an error until those functions are redeployed.';
 
 /** What a deploy that included the website says when an earlier step failed, so the website was skipped. */
 export function websiteSkippedMessage(projectId) {
@@ -847,32 +992,19 @@ export async function runDeploy(allArgs, options = {}) {
     let status = deploy.status;
     const created = new Set(createdFunctions(deploy.output));
 
-    let missing = unconfirmed(deploy.output);
-    let lastOutput = deploy.output;
-    let retried = false;
-    for (let round = 1; round <= RETRY_ROUNDS && retryTargets(missing).length; round++) {
-        retried = true;
-        const targets = retryTargets(missing);
-        const deletes = missing.filter((fn) => fn.deleting);
-        const wait = retryWaitMs(lastOutput);
-        const why = eventarcSettingUp(lastOutput)
-            ? 'Google is still setting up Eventarc for this project\'s first triggers, which takes a few minutes.'
-            : 'Likely Google\'s per-minute limit on changes, or on a project\'s first deploy, a build that started before Google finished setting up.';
-        console.log(`\n${targets.length} function(s) never reported success. ${why} `
-            + `Waiting ${wait >= 120_000 ? `${Math.round(wait / 60_000)} minutes` : `${Math.round(wait / 1000)} seconds`}, `
-            + `then deploying just those (retry ${round} of ${RETRY_ROUNDS}).`);
-        await new Promise((done) => setTimeout(done, wait));
-        const again = retryArgs(firebaseArgs, targets);
-        console.log(`> firebase ${again.join(' ')}`);
-        const retry = await runFixingStubs(again);
-        lastOutput = retry.output;
-        for (const name of createdFunctions(retry.output)) created.add(name);
-        missing = [...deletes, ...unconfirmed(retry.output)];
-        // A clean retry clears the first run's failure when that failure was only functions.
-        if (retry.status === 0 && !missing.length && (status === 0 || deploysOnlyFunctions(args) || onlyFunctionErrors(deploy.output))) status = 0;
-    }
+    // The functions the CLI started but never confirmed, retried (in batches after the CPU quota refused them).
+    const retry = await retryUnconfirmed({
+        missing: unconfirmed(deploy.output), firebaseArgs, lastOutput: deploy.output, run: runFixingStubs,
+        readBuild: options.builtArccms ?? builtArccms, sleep: options.sleep,
+    });
+    const { retried, lastOutput } = retry;
+    const missing = retry.missing;
+    for (const name of retry.created) created.add(name);
+    // A clean retry clears the first run's failure when that failure was only functions.
+    if (retry.retried && retry.clean && (status === 0 || deploysOnlyFunctions(args) || onlyFunctionErrors(deploy.output))) status = 0;
     // When any function fails to create or update, the CLI skips every delete, and a
     // targeted retry never deletes. Finish the deletes the user agreed to.
+    let deleteFailed = false;
     if (toDelete.length) {
         const stillThere = (listDeployed(projectId) ?? []).filter((fn) => toDelete.some((d) => d.id === fn.id));
         if (stillThere.length) {
@@ -884,6 +1016,7 @@ export async function runDeploy(allArgs, options = {}) {
                 if (result.status !== 0) {
                     console.error(`\nCould not delete ${ids.join(', ')}. Delete them with: firebase ${del.join(' ')}`);
                     status = status || 1;
+                    deleteFailed = true;
                 }
             }
         }
@@ -893,12 +1026,21 @@ export async function runDeploy(allArgs, options = {}) {
         console.error(`\nThese functions were started but never reported success, so the old version may still be live:\n  ${names.join('\n  ')}\nRedeploy them: npm run deploy -- --only ${retryTargets(missing).join(',') || 'functions:<codebase>:<group>.<name>'}`);
         if (eventarcSettingUp(lastOutput)) {
             console.error('Google is still setting up Eventarc for this project\'s first triggers. Wait a few minutes, then run the same deploy again.');
+        } else if (cpuQuotaExceeded(lastOutput)) {
+            console.error('Cloud Run\'s CPU quota for this region was still full. Wait a few minutes for idle instances to stop, then redeploy them.');
         }
         status = status || 1;
     }
 
-    if (website && status === 0) status = await deployWebsite(projectId, generated ? generatedConfigPath(projectId) : null, firebaseConfig, redirects, headers);
-    else if (website) console.error(websiteSkippedMessage(projectId));
+    const websiteConfigPath = generated ? generatedConfigPath(projectId) : null;
+    if (website && status === 0) status = await deployWebsite(projectId, websiteConfigPath, firebaseConfig, redirects, headers);
+    else if (website && websiteDespiteFunctions({
+        missing, mainStatus: deploy.status, mainOutput: deploy.output, explained: retry.explained, deleteFailed,
+    })) {
+        console.log(WEBSITE_DESPITE_FUNCTIONS);
+        // The status stays the functions' failure; a website failure says its own.
+        await deployWebsite(projectId, websiteConfigPath, firebaseConfig, redirects, headers);
+    } else if (website) console.error(websiteSkippedMessage(projectId));
 
     // Every callable the deploy created can be called from a browser (arc-callable-access.mjs).
     if (projectId && deploysFunctions(args) && !args.includes('--dry-run')) {

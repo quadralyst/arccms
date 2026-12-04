@@ -125,6 +125,11 @@
           <td>Set <code>ARC_FUNCTIONS_CPU=light</code> for that project and deploy all the functions (see <a href="../app/functions.html#cpu">Less CPU on a new project</a>)</td>
         </tr>
         <tr>
+          <td>A deploy of all the functions fails many with "Container Healthcheck failed. Quota exceeded for total allowable CPU per project per region"</td>
+          <td>A project held to 20 vCPU per region: each new version starts a test instance while the old versions still hold their CPU, as on the first deploy after setting <code>ARC_FUNCTIONS_CPU=light</code></td>
+          <td><code>npm run deploy</code> retries them in batches of 10, and the functions with more memory last, one at a time, in the same run. If some are still left, wait a few minutes and run the redeploy command it prints (see <a href="deploy.html#cpu-quota">A project held to 20 vCPU</a>)</td>
+        </tr>
+        <tr>
           <td>Every functions deploy stops with "Changing from an HTTPS function to a background triggered function is not allowed"</td>
           <td>A trigger whose create failed part way was left behind as an HTTPS function</td>
           <td><code>npm run deploy</code> deletes every such function and runs again; for ones that were deployed before, it asks first (see <a href="deploy.html#when-the-deploy-stops">When the deploy stops</a>)</td>

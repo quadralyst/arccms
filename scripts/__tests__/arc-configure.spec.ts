@@ -646,12 +646,12 @@ describe('arc-deploy', () => {
             '⚠  functions:  failed to update function projects/p/locations/us-central1/functions/arccms-reindexSearch',
         ].join('\n');
 
-        it('keeps the codebase, knows deletes, and reads coloured output', () => {
+        it('keeps the codebase, knows creates, updates and deletes, and reads coloured output', () => {
             expect(unconfirmed(output)).toEqual([
-                { codebase: 'arccms', name: 'arccms-custom-hello', region: 'us-central1', deleting: false },
-                { codebase: 'arccms', name: 'arccms-oldThing', region: 'us-central1', deleting: true },
-                { codebase: 'arccms', name: 'arccms-reindexSearch', region: 'us-central1', deleting: false },
-                { codebase: '', name: 'onUserCreated', region: 'us-central1', deleting: false },
+                { codebase: 'arccms', name: 'arccms-custom-hello', region: 'us-central1', operation: 'update', deleting: false },
+                { codebase: 'arccms', name: 'arccms-oldThing', region: 'us-central1', operation: 'delete', deleting: true },
+                { codebase: 'arccms', name: 'arccms-reindexSearch', region: 'us-central1', operation: 'update', deleting: false },
+                { codebase: '', name: 'onUserCreated', region: 'us-central1', operation: 'create', deleting: false },
             ]);
         });
 

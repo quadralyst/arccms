@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { builtArccms, callableNames } from '../arc-built-functions.mjs';
+import { builtArccms, callableNames, largerFunctionIds } from '../arc-built-functions.mjs';
 import { builtCallables, checkTarget } from '../arc-callables.mjs';
 import { functionIds } from '../arc-deploy.mjs';
 import { deployableNames } from '../arc-deploy-menu.mjs';
@@ -61,6 +61,13 @@ describe('the real functions build, read without GCLOUD_PROJECT', () => {
         expect(names).toContain('claimFirstAdmin');
         expect(names).not.toContain('onSignInDeleted');
         expect(names).not.toContain('onUserDeleted');
+    });
+
+    it('after the CPU quota, the deploy knows which functions keep more memory, to retry them last and one at a time', () => {
+        const larger: string[] = largerFunctionIds(arccms);
+        expect(larger).toEqual(expect.arrayContaining(['arccms-readAiFile', 'arccms-reindexSearch']));
+        expect(larger).not.toContain('arccms-claimFirstAdmin');
+        expect(larger).not.toContain('arccms-onSignInDeleted');
     });
 
     it('the callable check script reads the build and checks the project and region it is given', () => {

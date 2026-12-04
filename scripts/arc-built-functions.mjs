@@ -63,3 +63,26 @@ export function triggerIds(group, prefix = 'arccms-') {
         return [];
     });
 }
+
+/** The memory a function gets when it names none, in MB (functions/src/functions-cpu.ts, DEFAULT_MEMORY_MB). */
+const DEFAULT_MEMORY_MB = 256;
+
+/**
+ * The deployed ids (`arccms-<name>`) of the build's second generation functions that run
+ * on more than the default memory, or name more than 1 vCPU. ARC_FUNCTIONS_CPU=light leaves
+ * these on 1 vCPU or more, so after Cloud Run's CPU quota refused a deploy they go last,
+ * one at a time (arc-deploy.mjs, quotaBatches).
+ */
+export function largerFunctionIds(group, prefix = 'arccms-') {
+    return Object.entries(group ?? {}).flatMap(([key, value]) => {
+        if (isCloudFunction(value)) {
+            const endpoint = v2Endpoint(value);
+            const memory = endpoint?.availableMemoryMb;
+            const cpu = endpoint?.cpu;
+            const larger = (typeof memory === 'number' && memory > DEFAULT_MEMORY_MB) || (typeof cpu === 'number' && cpu > 1);
+            return larger ? [prefix + key] : [];
+        }
+        if (value && typeof value === 'object' && !Array.isArray(value)) return largerFunctionIds(value, `${prefix}${key}-`);
+        return [];
+    });
+}

@@ -241,6 +241,96 @@ globalThis.setTimeout = (fn, ms, ...rest) => {
         }, 60_000);
     });
 
+    describe('a project held to 20 vCPU per region (found 2026-12-04)', () => {
+        /**
+         * The Firebase CLI on a project whose region has 2 vCPU left beside the old versions:
+         * a deploy whose new versions need more fails every update on "Quota exceeded for total
+         * allowable CPU". Twelve light functions (a sixth of a vCPU each) and readAiFile, which
+         * asks for more memory and keeps 1 vCPU, are deployed already. A function named in
+         * `stuck` never deploys.
+         */
+        function quotaProject({ stuck = [] as string[] } = {}) {
+            const log = join(root, 'calls.log');
+            const light = Array.from({ length: 12 }, (_, i) => `light${String(i).padStart(2, '0')}`);
+            write('functions/lib/index.js', `const fn = (e) => Object.assign(() => undefined, { __endpoint: { platform: 'gcfv2', httpsTrigger: {}, ...e } });
+export const arccms = { ${light.map((n) => `${n}: fn({})`).join(', ')}, readAiFile: fn({ availableMemoryMb: 512 }) };
+`);
+            const deployed = [...light, 'readAiFile'].map((n) => ({ id: `arccms-${n}`, region: 'asia-south1', codebase: 'arccms', httpsTrigger: {} }));
+            write('bin/firebase', `#!/usr/bin/env node
+const { appendFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(log)}, JSON.stringify({ cmd: 'firebase', args }) + '\\n');
+const answer = (result) => process.stdout.write(JSON.stringify({ status: 'success', result }));
+const out = (line) => process.stdout.write(line + '\\n');
+const deployed = ${JSON.stringify(deployed)};
+const stuck = ${JSON.stringify(stuck.map((n) => `arccms-${n}`))};
+const quota = (failed) => {
+    for (const id of failed) out('Could not create or update Cloud Run service ' + id + ', Container Healthcheck failed. Quota exceeded for total allowable CPU per project per region.');
+    process.stderr.write('Error: There was an error deploying functions:\\n');
+    process.exit(1);
+};
+if (args[0] === 'firestore:databases:get') answer({ locationId: 'asia-south1' });
+else if (args[0] === 'functions:list') answer(deployed);
+else if (args[0] === 'functions:artifacts:setpolicy') out('\u2714  Successfully set up cleanup policy');
+else if (args[0] === 'deploy' && !args.includes('--only')) {
+    for (const fn of deployed) out('i  functions: updating Node.js 22 (2nd Gen) function arccms:' + fn.id + '(asia-south1)...');
+    quota(deployed.map((fn) => fn.id));
+} else if (args[0] === 'deploy') {
+    const ids = args[args.indexOf('--only') + 1].split(',').map((t) => 'arccms-' + t.split(':').pop().split('.').slice(1).join('-'));
+    for (const id of ids) out('i  functions: updating Node.js 22 (2nd Gen) function arccms:' + id + '(asia-south1)...');
+    const need = ids.reduce((sum, id) => sum + (id === 'arccms-readAiFile' ? 1 : 1 / 6), 0);
+    if (need > 2) quota(ids);
+    const done = ids.filter((id) => !stuck.includes(id));
+    for (const id of done) out('\u2714  functions[arccms:' + id + '(asia-south1)] Successful update operation.');
+    if (done.length < ids.length) quota(ids.filter((id) => stuck.includes(id)));
+    out('Deploy complete!');
+} else out('Deploy complete!');
+`, 0o755);
+            write('timer-stub.mjs', `import { appendFileSync } from 'node:fs';
+const real = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...rest) => {
+    if (ms >= 1000) appendFileSync(${JSON.stringify(log)}, JSON.stringify({ cmd: 'wait', ms }) + '\\n');
+    return real(fn, 0, ...rest);
+};
+`);
+        }
+        const deploys = () => calls().filter((c) => c.cmd === 'firebase' && c.args[0] === 'deploy').map((c) => c.args.join(' '));
+        const waits = () => calls().filter((c) => c.cmd === 'wait').map((c) => c.ms);
+        const only = (...names: string[]) => `deploy --config firebase.${PROJECT}.json --project staging --non-interactive --force --only ${names.map((n) => `functions:arccms:arccms.${n}`).join(',')}`;
+        const light = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => `light${String(from + i).padStart(2, '0')}`);
+
+        it('retries the functions the CPU quota refused in batches, the one with more memory last and alone, then deploys the website', () => {
+            expect(recreate('--functions-region=asia-south1').status).toBe(0);
+            quotaProject();
+            const deploy = ci('arc-deploy.mjs', '--project', 'staging', '--non-interactive', '--force');
+            expect(deploy.status, deploy.output).toBe(0);
+            expect(deploys()).toEqual([
+                `deploy --config firebase.${PROJECT}.json --project staging --non-interactive --force --except hosting`,
+                only(...light(0, 10)),
+                only(...light(10, 12)),
+                only('readAiFile'),
+            ]);
+            expect(waits()).toEqual([65_000, 30_000, 30_000]);
+            expect(deploy.output).toContain('Cloud Run\'s CPU quota for this region was full');
+            expect(deploy.output).toContain('the 1 with more memory (1 vCPU each) one at a time');
+            expect(calls().some((c) => c.cmd === 'firebase' && c.args[0] === 'hosting:channel:deploy')).toBe(true);
+        }, 60_000);
+
+        it('when an update still fails, deploys the website anyway, since the old version still answers, and fails naming it', () => {
+            expect(recreate('--functions-region=asia-south1').status).toBe(0);
+            quotaProject({ stuck: ['light05'] });
+            const deploy = ci('arc-deploy.mjs', '--project', 'staging', '--non-interactive', '--force');
+            expect(deploy.status).toBe(1);
+            expect(deploys().slice(-1)).toEqual([only('light05')]);
+            expect(deploy.output).toContain('arccms-light05(asia-south1)');
+            expect(deploy.output).toContain('npm run deploy -- --only functions:arccms:arccms.light05');
+            expect(deploy.output).toContain('Cloud Run\'s CPU quota for this region was still full');
+            expect(deploy.output).toContain('so the website is deployed now');
+            expect(deploy.output).not.toContain('The website was not deployed');
+            expect(calls().some((c) => c.cmd === 'firebase' && c.args[0] === 'hosting:channel:deploy')).toBe(true);
+        }, 60_000);
+    });
+
     describe('the cleanup policy of the functions\' container images (found 2026-10-30)', () => {
         /**
          * The Firebase CLI as it handles the image repository: `gcf-artifacts` exists only
