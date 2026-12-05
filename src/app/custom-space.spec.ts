@@ -274,7 +274,7 @@ describe('custom space', () => {
         it('is wired into the side menu', () => {
             const navbar = read('src/shared/components/side-navbar/side-navbar.component.ts');
             expect(navbar).toContain('insertCustomNav(items, withoutFeaturesOff(CUSTOM_NAV))');
-            expect(navbar).toContain('applyNavChanges(items, appNavChanges().admin, this.authStore.currentUser()?.role, ADMIN_LOCKS)');
+            expect(navbar).toContain('applyNavChanges(items, appNavChanges().admin, this.authStore.currentUser()?.role, ADMIN_LOCKS, navCheckRunner(this.injector))');
         });
     });
 

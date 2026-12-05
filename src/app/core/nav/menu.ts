@@ -28,6 +28,11 @@ export type MenuItem = {
     separator?: boolean;
     /** The feature this item belongs to; it is left out when that feature is off. */
     feature?: FeatureId;
+    /**
+     * The app's own check (a nav change's `visible`): the item shows only while it returns
+     * true. Applied and removed by applyNavChanges, so a finished menu never carries it.
+     */
+    visible?: () => boolean;
 };
 
 /** A copy of the items, their sub-item lists copied too, so changing it leaves `items` alone. */

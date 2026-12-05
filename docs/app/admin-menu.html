@@ -136,13 +136,32 @@ export const CUSTOM_NAV_CHANGES: NavChanges = {
 ],</code></pre>
     <p>The menu shows an item to the roles in its <code>allowRoles</code>; <code>roles</code> on a change decides who the change is for. Each page an editor can now see in the menu still needs a route guard that lets editors in: the menu never gives anyone access.</p>
 
+    <h3 id="hide-an-item-with-your-own-check">Hide an item with your own check</h3>
+    <p>Arc CMS knows only its own roles. When your app has rules of its own, such as a workspace role, give a change a <code>visible</code> function: the item shows only while it returns <code>true</code>, as well as for the roles the change names. It works on an item you add and on an edit of one of Arc CMS's items.</p>
+    <pre><code>import { inject } from '@angular/core';
+import { Workspace } from './workspace';
+
+admin: [
+  { add: { id: 'runs', label: 'Runs', route: '/admin/runs', icon: 'fa-solid fa-play',
+           allowRoles: ['admin'] },
+    after: 'dashboard',
+    visible: () =&gt; inject(Workspace).role() !== 'reviewer' },
+],</code></pre>
+    <ul>
+      <li>The function is synchronous and runs where <code>inject()</code> works. The menu is built from signals, so any signal the function reads (a workspace role, a plan) builds the menu again when it changes: switch workspace and the item appears or goes. To use an observable, turn it into a signal once with <code>toSignal</code>, in your own service.</li>
+      <li>Keep it quick and free of side effects: it runs each time the menu is built. A function that throws hides the item and logs a warning once.</li>
+      <li>A group whose sub-items are all hidden goes too, and so does a dividing line left with nothing around it.</li>
+      <li>Profile and Sign out cannot be given a check, and the test suite reports it. A <code>visible</code> that is not a function is reported too.</li>
+    </ul>
+    <div class="trap"><p>A check only hides a link. It does not keep anyone out of the page: the route guard and your server checks are the real gate, so write them for the same rule. The same <code>visible</code> works in the member menu.</p></div>
+
     <h3>What the test suite checks</h3>
     <p><code>npm run test</code> (in <code>src/app/custom-space.spec.ts</code>) reads your <code>src/custom/nav.ts</code> and <code>src/custom/nav-changes.ts</code> and fails, with the list of valid ids, on:</p>
     <ul>
       <li>a change, <code>before</code> or <code>after</code> that names an id the menu does not have (core's, your <code>CUSTOM_NAV</code> items', or one an add in the same list brings);</li>
       <li>a <code>route</code> that is not a path on this site starting with <code>/</code>, or an <code>externalUrl</code> that is not an <code>https://</code> address;</li>
       <li>an add without an <code>id</code> or <code>label</code>, or with an id the menu already has; both <code>before</code> and <code>after</code> on one change; an empty <code>roles</code>;</li>
-      <li>hiding Profile or Sign out, or changing where Sign out leads;</li>
+      <li>hiding Profile or Sign out, or changing where Sign out leads, and a <code>visible</code> that is not a function or is on Profile or Sign out;</li>
       <li>a <code>labelKey</code> that no English file has, and an admin label key missing from <code>src/custom/i18n/hi.json</code>.</li>
     </ul>
 

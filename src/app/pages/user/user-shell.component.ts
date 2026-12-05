@@ -1,7 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { CommonModule } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, Injector, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -12,6 +12,7 @@ import { isOn } from '../../core/features/features';
 import { homeFor, USER_DASHBOARD } from '../../core/home/home';
 import { memberMenu } from '../../core/nav/member-menu';
 import { appNavChanges } from '../../core/nav/app-nav-changes';
+import { navCheckRunner } from '../../core/nav/nav-changes';
 import { memberPagesOpen } from '../../core/app-accounts/app-account-lock';
 import { SiteBrandService } from '../../core/brand/site-brand';
 
@@ -153,6 +154,7 @@ export class UserShellComponent implements OnInit {
     authState = inject(AuthState);
     entitlements = inject(EntitlementService);
     private router = inject(Router);
+    private readonly injector = inject(Injector);
     private transloco = inject(TranslocoService);
     private destroyRef = inject(DestroyRef);
 
@@ -194,6 +196,8 @@ export class UserShellComponent implements OnInit {
     readonly menu = computed(() => memberMenu(
         { home: this.appHome(), memberPages: this.memberPages(), role: this.authState.currentUser()?.role },
         appNavChanges().member,
+        undefined,
+        navCheckRunner(this.injector),
     ));
 
     displayName(): string {

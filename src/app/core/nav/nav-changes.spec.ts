@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { applyNavChanges, navChangeLabels, navChangeProblems, type NavChange } from './nav-changes';
+import { describe, expect, it, vi } from 'vitest';
+import { computed, Injector, signal } from '@angular/core';
+import { applyNavChanges, navCheckRunner, navChangeLabels, navChangeProblems, type NavChange } from './nav-changes';
 import { ADMIN_LOCKS, ADMIN_MENU_IDS, coreAdminItems } from './admin-menu';
 import { MEMBER_MENU_IDS, memberMenu } from './member-menu';
 import { menuIds, withoutFeaturesOff, type MenuItem } from './menu';
@@ -127,6 +128,67 @@ describe('applyNavChanges', () => {
         expect(result.find((i) => i.id === 'logout')).toEqual({ id: 'logout', label: 'Sign out', route: '', allowRoles: ['admin', 'user'] });
         // Moving them is fine: they stay in the menu.
         expect(ids(apply([{ id: 'logout', after: 'dashboard' }]))[1]).toBe('logout');
+    });
+});
+
+describe('a change with its own visible check', () => {
+    it('shows an added item only while its check passes, and a check of an edit gates an Arc item', () => {
+        const add = { add: { id: 'runs', label: 'Runs', route: '/runs' }, after: 'media', visible: () => true } as NavChange;
+        expect(ids(apply([add]))).toContain('runs');
+        expect(ids(apply([{ ...add, visible: () => false } as NavChange]))).not.toContain('runs');
+        expect(ids(apply([{ id: 'media', visible: () => false }]))).not.toContain('media');
+        expect(ids(apply([{ id: 'media', visible: () => true }]))).toContain('media');
+    });
+
+    it('needs the role to match as well as the check', () => {
+        const change: NavChange = { add: { id: 'runs', label: 'Runs', route: '/runs' }, roles: ['editor'], visible: () => true };
+        expect(ids(apply([change], 'admin'))).not.toContain('runs');
+        expect(ids(apply([change], 'editor'))).toContain('runs');
+    });
+
+    it('takes a group out when its checks leave it no sub-items, and strips the check from the menu', () => {
+        const result = apply([{ id: 'contacts', visible: () => false }, { id: 'lists', visible: () => false }]);
+        expect(ids(result)).not.toContain('audience');
+        const kept = apply([{ id: 'lists', visible: () => false }]);
+        expect(ids(kept)).toContain('audience(contacts)');
+        expect(JSON.stringify(apply([{ id: 'media', visible: () => true }]))).not.toContain('visible');
+    });
+
+    it('hides an item whose check throws, and says so once', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const visible = () => { throw new Error('no workspace'); };
+        const change: NavChange = { id: 'media', visible };
+        expect(ids(apply([change]))).not.toContain('media');
+        apply([change]);
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
+    });
+
+    it('ignores a check on an item that cannot be hidden', () => {
+        expect(ids(apply([{ id: 'profile', visible: () => false }]))).toContain('profile');
+    });
+
+    it('runs where inject works, and a menu built in a computed follows the signals the check reads', () => {
+        const role = signal('owner');
+        const injector = Injector.create({ providers: [] });
+        const change: NavChange = { add: { id: 'runs', label: 'Runs', route: '/runs' }, visible: () => role() !== 'reviewer' };
+        const built = computed(() => ids(applyNavChanges(menu(), [change], 'admin', ADMIN_LOCKS, navCheckRunner(injector))));
+        expect(built()).toContain('runs');
+        role.set('reviewer');
+        expect(built()).not.toContain('runs');
+        role.set('operator');
+        expect(built()).toContain('runs');
+    });
+
+    it('is checked: a visible that is not a function, or on an item that cannot be hidden, is reported', () => {
+        const found = navChangeProblems('admin', [
+            { id: 'media', visible: 'yes' as never },
+            { id: 'profile', visible: () => true },
+        ], { ids: ADMIN_MENU_IDS, locks: ADMIN_LOCKS });
+        expect(found).toEqual([
+            "admin 'media': visible must be a function that returns true or false",
+            "admin 'profile': this item cannot be hidden, so it cannot have a visible check",
+        ]);
     });
 });
 

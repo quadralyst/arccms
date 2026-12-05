@@ -4,8 +4,10 @@
  * named by their `id`, for every role or only some.
  *
  * The menus only show links. Who may open a page is decided by its route guard alone,
- * so no change here lets anyone reach a page their role is refused.
+ * so no change here lets anyone reach a page their role is refused. The same goes for
+ * `visible`, the app's own check: it only decides whether a link shows.
  */
+import { Injector, runInInjectionContext } from '@angular/core';
 import { copyMenu, type MenuItem } from './menu';
 
 /** Just before or just after the item with this id: in its list, top level or a group's sub-items. */
@@ -14,12 +16,22 @@ export type NavPlace = { before?: string; after?: string };
 /** The fields of an item a change may set; a change names only the ones it changes. */
 export type NavFields = Partial<Pick<MenuItem, 'route' | 'queryParams' | 'externalUrl' | 'icon' | 'label' | 'labelKey' | 'allowRoles'>>;
 
+/**
+ * The app's own check of whether an item shows (docs/app/admin-menu.html#hide-an-item-with-your-own-check).
+ * It runs where `inject()` works and may read signals: the menu is built in a computed, so
+ * it is built again when an answer changes. It must be quick and synchronous. A check that
+ * throws hides the item. Only a link is hidden: the route guard still decides who gets in.
+ */
+export type NavVisible = () => boolean;
+
 /** A change to an item the menu has: new fields, hidden, or moved with `before` or `after`. */
 export type NavEdit = NavFields & NavPlace & {
     id: string;
     hide?: boolean;
     /** The roles this change is for; without it, every role. */
     roles?: string[];
+    /** The app's own check: the item shows only while it passes, as well as for `roles`. */
+    visible?: NavVisible;
 };
 
 /** A new item, put before or after an item, or at the end of the menu. */
@@ -27,6 +39,8 @@ export type NavAdd = NavPlace & {
     add: MenuItem & { id: string };
     /** The roles this change is for; without it, every role. */
     roles?: string[];
+    /** The app's own check: the new item shows only while it passes, as well as for `roles`. */
+    visible?: NavVisible;
 };
 
 export type NavChange = NavEdit | NavAdd;
@@ -66,6 +80,46 @@ function place(menu: MenuItem[], item: MenuItem, where: NavPlace): boolean {
     return true;
 }
 
+/** Runs an app's check; true when the item shows. */
+export type NavCheckRunner = (check: NavVisible) => boolean;
+
+const warned = new WeakSet<NavVisible>();
+
+/** Runs a check as it is: for tests, and a menu built where `inject()` is not needed. A check that throws fails. */
+export const runNavCheck: NavCheckRunner = (check) => {
+    try {
+        return !!check();
+    } catch (error) {
+        if (!warned.has(check)) {
+            warned.add(check);
+            console.warn('A menu item is hidden: its `visible` check threw.', error);
+        }
+        return false;
+    }
+};
+
+/** Runs checks in the injection context of `injector`, so they may call `inject()`. */
+export function navCheckRunner(injector: Injector): NavCheckRunner {
+    return (check) => runNavCheck(() => runInInjectionContext(injector, check));
+}
+
+/** Takes out the items whose check fails, a group's sub-items too, and strips the checks. */
+function withoutFailed(menu: MenuItem[], check: NavCheckRunner): MenuItem[] {
+    const kept: MenuItem[] = [];
+    for (const item of menu) {
+        const { visible, ...rest } = item;
+        if (visible && !check(visible)) continue;
+        if (rest.subItems) {
+            const subItems = withoutFailed(rest.subItems, check);
+            // A group whose sub-items all go has nothing to open: it goes too, unless it is a link itself.
+            if (!subItems.length && rest.subItems.length && !rest.route && !rest.externalUrl) continue;
+            rest.subItems = subItems;
+        }
+        kept.push(rest);
+    }
+    return kept;
+}
+
 /** Whether the change is for this role. */
 function forRole(change: NavChange, role: string | null | undefined): boolean {
     return !change.roles || change.roles.includes(role ?? '');
@@ -79,15 +133,22 @@ function forRole(change: NavChange, role: string | null | undefined): boolean {
  * whose anchor is missing goes at the end; a move whose anchor is missing stays put.
  *
  * `locks` keeps fields of some items out of reach: a locked `hide` is ignored, and a
- * locked `allowRoles` can only add roles, so whoever saw the item still does.
+ * locked `allowRoles` can only add roles, so whoever saw the item still does. A locked
+ * item's `visible` is ignored too.
+ *
+ * A change's `visible` check runs through `check` once all the changes are made, so it
+ * sees the finished menu; an item that fails goes, and a group left with no sub-items goes
+ * with them. The check runs in the caller's computed, so what it reads as signals makes
+ * the menu build again.
  */
-export function applyNavChanges(items: readonly MenuItem[], changes: readonly NavChange[] = [], role?: string | null, locks: NavLocks = {}): MenuItem[] {
+export function applyNavChanges(items: readonly MenuItem[], changes: readonly NavChange[] = [], role?: string | null, locks: NavLocks = {}, check: NavCheckRunner = runNavCheck): MenuItem[] {
     const menu = copyMenu(items);
     for (const change of changes) {
         if (!forRole(change, role)) continue;
         if ('add' in change) {
             if (!change.add?.id || find(menu, change.add.id)) continue;
             const item = copyMenu([change.add])[0];
+            if (change.visible) item.visible = change.visible;
             if (!place(menu, item, change)) menu.push(item);
             continue;
         }
@@ -95,6 +156,7 @@ export function applyNavChanges(items: readonly MenuItem[], changes: readonly Na
         if (!spot) continue;
         const locked = locks[change.id] ?? [];
         const item = spot.list[spot.index];
+        if (change.visible && !locked.includes('hide')) item.visible = change.visible;
         if (change.hide) {
             if (!locked.includes('hide')) spot.list.splice(spot.index, 1);
             continue;
@@ -118,7 +180,7 @@ export function applyNavChanges(items: readonly MenuItem[], changes: readonly Na
             if (!place(menu, item, change)) spot.list.splice(spot.index, 0, item);
         }
     }
-    return menu;
+    return withoutFailed(menu, check);
 }
 
 /** What a menu allows changes to name and do: its ids, and what is locked. */
@@ -152,6 +214,7 @@ export function navChangeProblems(menuName: string, changes: readonly NavChange[
             if (anchor !== undefined && !known.has(anchor)) say(change, `before/after '${anchor}' is not an item of the ${menuName} menu (${valid})`);
         }
         if (change.roles !== undefined && (!Array.isArray(change.roles) || !change.roles.length)) say(change, 'roles must list at least one role, or be left out for every role');
+        if (change.visible !== undefined && typeof change.visible !== 'function') say(change, 'visible must be a function that returns true or false');
         if ('add' in change) {
             const item = change.add;
             if (!item?.id) {
@@ -165,6 +228,7 @@ export function navChangeProblems(menuName: string, changes: readonly NavChange[
         }
         if (!known.has(change.id)) say(change, `not an item of the ${menuName} menu (${valid})`);
         const locked = rules.locks?.[change.id] ?? [];
+        if (change.visible !== undefined && locked.includes('hide')) say(change, 'this item cannot be hidden, so it cannot have a visible check');
         for (const field of locked) {
             if (field === 'allowRoles' || change[field] === undefined) continue;
             say(change, field === 'hide'

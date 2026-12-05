@@ -6,7 +6,7 @@
 import { isOn } from '../features/features';
 import type { FeatureId } from '../features/feature-registry';
 import { menuIds, shownTo, withoutFeaturesOff, type MenuItem } from './menu';
-import { applyNavChanges, type NavChange } from './nav-changes';
+import { applyNavChanges, type NavChange, type NavCheckRunner } from './nav-changes';
 
 /** What decides which core items a person gets. */
 export type MemberMenuState = {
@@ -43,11 +43,11 @@ export const MEMBER_MENU_IDS: readonly string[] = menuIds(coreMemberItems('/'));
  * only with payments on), then the app's changes for their role, then the items of
  * features that are off and of other roles left out.
  */
-export function memberMenu(state: MemberMenuState, changes: readonly NavChange[] = [], on: (id: FeatureId) => boolean = isOn): MenuItem[] {
+export function memberMenu(state: MemberMenuState, changes: readonly NavChange[] = [], on: (id: FeatureId) => boolean = isOn, check?: NavCheckRunner): MenuItem[] {
     const core = coreMemberItems(state.home ?? '').filter((item) =>
         item.id === 'home' ? !!state.home : !MEMBER_PAGES.has(item.id!) || state.memberPages,
     );
-    const changed = applyNavChanges(withoutFeaturesOff(core, on), changes, state.role);
+    const changed = applyNavChanges(withoutFeaturesOff(core, on), changes, state.role, {}, check);
     return withoutFeaturesOff(changed, on)
         .filter((item) => shownTo(item, state.role))
         .map((item) => (item.subItems ? { ...item, subItems: item.subItems.filter((sub) => shownTo(sub, state.role)) } : item));

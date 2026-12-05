@@ -87,6 +87,7 @@ export const CUSTOM_NAV_CHANGES: NavChanges = {
       <li>Sign out is a button below the menu, not an item, so no change can remove it.</li>
       <li>A change to an item the person does not get (Home when their home is the dashboard, the member pages for a locked app account, the payment pages with payments off) is ignored for them. Items you add are shown whatever the member pages rule says: they are your pages.</li>
       <li>An item with <code>subItems</code> shows its sub-items indented below it, always open.</li>
+      <li>A change can carry <code>visible</code>, your own check, to show an item by a rule of your app, such as a workspace role: <a href="admin-menu.html#hide-an-item-with-your-own-check">Hide an item with your own check</a>. It only hides the link; the route guard stays the real gate.</li>
       <li>Words only members see need a Hindi or other translation only when you offer that language to members (<a href="member-languages.html">Member languages</a>). Every <code>labelKey</code> must be in <code>src/custom/i18n/en.json</code> or core's English file: the test suite fails otherwise.</li>
     </ul>
     <div class="trap"><p>The menu only shows links. A page you add needs its own route guard: hiding Premium does not stop anyone opening <code>/user/premium</code>, and adding a link does not let anyone in.</p></div>

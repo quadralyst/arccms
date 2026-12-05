@@ -36,7 +36,10 @@ async function memberMenu(person: Person, url = '/user/dashboard') {
     await fixture.whenStable();
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
+    const read = () => [...root.querySelectorAll('nav.menu a')].map((a) => a.textContent!.trim());
     return {
+        fixture,
+        read,
         links: [...root.querySelectorAll('nav.menu a')].map((a) => ({
             text: a.textContent!.trim(),
             href: a.getAttribute('href'),
@@ -141,6 +144,21 @@ describe("UserShellComponent: the app's member menu changes (src/custom/nav-chan
         ];
         const { links } = await memberMenu({ role: 'user' });
         expect(links.map((l) => l.text)).toEqual(['Dashboard', 'Profile']);
+    });
+
+    it("shows an added item only while the app's own check passes, and follows a signal the check reads", async () => {
+        const role = signal('owner');
+        CUSTOM_NAV_CHANGES.member = [{ add: { id: 'runs', label: 'Runs', route: '/runs' }, before: 'profile', visible: () => role() !== 'reviewer' }];
+        const { fixture, read } = await memberMenu({ role: 'user' });
+        expect(read()).toContain('Runs');
+        role.set('reviewer');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(read()).not.toContain('Runs');
+        role.set('operator');
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(read()).toContain('Runs');
     });
 
     // An app that wrote its changes in src/custom/nav.ts, where they first lived, keeps them.

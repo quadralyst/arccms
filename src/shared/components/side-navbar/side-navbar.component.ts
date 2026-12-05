@@ -1,7 +1,7 @@
 import { animate, style, transition, trigger } from '@angular/animations';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, EventEmitter, inject, Input, Output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, EventEmitter, inject, Injector, Input, Output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -26,7 +26,7 @@ import { CUSTOM_NAV } from '../../../custom/nav';
 import { appNavChanges } from '../../../app/core/nav/app-nav-changes';
 import { isOn } from '../../../app/core/features/features';
 import { insertCustomNav, pagePathOf, withoutFeaturesOff, type MenuItem } from '../../../app/core/nav/menu';
-import { applyNavChanges } from '../../../app/core/nav/nav-changes';
+import { applyNavChanges, navCheckRunner } from '../../../app/core/nav/nav-changes';
 import { ADMIN_LOCKS, adminContentGroup, coreAdminItems } from '../../../app/core/nav/admin-menu';
 import { SiteBrandService } from '../../../app/core/brand/site-brand';
 import { CUSTOM_BRAND } from '../../../custom/brand';
@@ -158,6 +158,7 @@ export default class NavbarComponent extends BaseComponent {
     private readonly manualToggles = signal<Record<string, boolean>>({});
 
     private destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
     readonly contentTypesStore = inject(ContentTypesStore);
 
     /**
@@ -241,7 +242,7 @@ export default class NavbarComponent extends BaseComponent {
         insertCustomNav(items, withoutFeaturesOff(CUSTOM_NAV));
         // Then the app's changes for this person's role (src/custom/nav-changes.ts), which can
         // neither bring back an item of a feature that is off nor take away Profile or Sign out.
-        const changed = applyNavChanges(items, appNavChanges().admin, this.authStore.currentUser()?.role, ADMIN_LOCKS);
+        const changed = applyNavChanges(items, appNavChanges().admin, this.authStore.currentUser()?.role, ADMIN_LOCKS, navCheckRunner(this.injector));
         // A separator before Profile, wherever it is; then none leading, trailing or doubled.
         const profileIndex = changed.findIndex(i => i.id === 'profile');
         if (profileIndex > -1) changed.splice(profileIndex, 0, separator());

@@ -90,18 +90,29 @@ describe('a default install (specs/scheduled-tasks-spec.md, T-D11)', () => {
             const arccms = await (await import('../load-functions.js')).loadFunctions(undefined);
             expect(applyKeepWarm(arccms as Record<string, unknown>, parseKeepWarm(keepWarmSetting({}, () => null)))).toEqual([]);
             const kept: string[] = [];
+            const names: string[] = [];
             let seen = 0;
             const visit = (node: Record<string, unknown>, prefix: string) => {
                 for (const [key, value] of Object.entries(node)) {
                     const endpoint = typeof value === 'function' ? (value as { __endpoint?: { minInstances?: unknown } }).__endpoint : undefined;
                     if (endpoint) {
                         seen++;
+                        names.push(prefix + key);
                         if (Number(endpoint.minInstances ?? 0) > 0) kept.push(prefix + key);
                     } else if (value && typeof value === 'object' && !Array.isArray(value)) visit(value as Record<string, unknown>, `${prefix}${key}-`);
                 }
             };
             visit(arccms as Record<string, unknown>, '');
-            expect(seen).toBeGreaterThan(100);
+            // The setup file mocks the feature list with every feature on, but the build has the app's
+            // real choice (the generated feature-exports file), so read the real list.
+            const { ENABLED_FEATURES } = await vi.importActual<{ ENABLED_FEATURES: readonly string[] }>('../enabled-features.gen.js');
+            const isFeatureOn = (id: string) => ENABLED_FEATURES.includes(id);
+            // The walk found functions, and the ones of each feature exactly when the app has it on
+            // (src/custom/features.ts): a count would only hold with every feature on.
+            expect(seen).toBeGreaterThan(30);
+            expect(names).toContain('claimFirstAdmin');
+            expect(names.includes('readAiFile')).toBe(isFeatureOn('ai'));
+            expect(names.includes('reindexSearch')).toBe(isFeatureOn('search'));
             expect(kept).toEqual([]);
         } finally {
             vi.unstubAllEnvs();

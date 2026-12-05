@@ -737,6 +737,21 @@ describe("NavbarComponent: the app's menu changes (src/custom/nav-changes.ts)", 
         expect(renderedMenu()[0]).toBe('Dashboard /admin/extension-dashboard fa-solid fa-gauge-high');
     });
 
+    it("shows an item only while the app's own check passes, and follows a signal the check reads", () => {
+        const workspaceRole = signal('owner');
+        CUSTOM_NAV_CHANGES.admin = [
+            { add: { id: 'runs', label: 'Runs', route: '/admin/runs', allowRoles: ['admin'] }, after: 'dashboard', visible: () => workspaceRole() !== 'reviewer' },
+            { id: 'media', visible: () => workspaceRole() === 'owner' },
+        ];
+        const labels = () => renderedMenu().map((row) => row.split(' ')[0]);
+        expect(labels()).toEqual(expect.arrayContaining(['Runs', 'Media']));
+        workspaceRole.set('operator');
+        expect(labels()).toContain('Runs');
+        expect(labels()).not.toContain('Media');
+        workspaceRole.set('reviewer');
+        expect(labels()).not.toContain('Runs');
+    });
+
     // An app that wrote its changes in src/custom/nav.ts, where they first lived, keeps them.
     it('reads changes from src/custom/nav.ts too, before those in nav-changes.ts', () => {
         NAV_FILE_CHANGES.admin = [{ id: 'media', hide: true }, { id: 'dashboard', label: 'Home' }];

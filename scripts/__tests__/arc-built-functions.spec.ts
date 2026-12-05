@@ -16,6 +16,7 @@ import { builtArccms, callableNames, largerFunctionIds } from '../arc-built-func
 import { builtCallables, checkTarget } from '../arc-callables.mjs';
 import { functionIds } from '../arc-deploy.mjs';
 import { deployableNames } from '../arc-deploy-menu.mjs';
+import { enabledFeatures } from '../arc-features.mjs';
 import { exportedFunctionNames } from '../arc-upgrade.mjs';
 
 const ROOT = resolve(__dirname, '../..');
@@ -63,9 +64,16 @@ describe('the real functions build, read without GCLOUD_PROJECT', () => {
         expect(names).not.toContain('onUserDeleted');
     });
 
-    it('after the CPU quota, the deploy knows which functions keep more memory, to retry them last and one at a time', () => {
+    it('after the CPU quota, the deploy knows which functions keep more memory, to retry them last and one at a time', async () => {
         const larger: string[] = largerFunctionIds(arccms);
-        expect(larger).toEqual(expect.arrayContaining(['arccms-readAiFile', 'arccms-reindexSearch']));
+        // These two exist only with their feature (functions/src/features): an app that turned it off
+        // (src/custom/features.ts) has neither, so expect each exactly when its feature is on.
+        const on = await enabledFeatures();
+        const byFeature: Record<string, string> = { 'arccms-readAiFile': 'ai', 'arccms-reindexSearch': 'search' };
+        for (const [id, feature] of Object.entries(byFeature)) {
+            if (on.has(feature)) expect(larger).toContain(id);
+            else expect(larger).not.toContain(id);
+        }
         expect(larger).not.toContain('arccms-claimFirstAdmin');
         expect(larger).not.toContain('arccms-onSignInDeleted');
     });
