@@ -176,6 +176,13 @@ arc-content-partials {
   opacity: 1;
 }
 
+/* A Material field with a label keeps its placeholder hidden while the label rests
+   inside the box, as Material means it to; it shows once the label floats up. The
+   rule above would otherwise draw the label on top of the placeholder. */
+.mat-form-field-hide-placeholder .mdc-text-field__input::placeholder {
+  opacity: 0;
+}
+
 .arc-admin .top-bar {
   background-color: light-dark(white, #1e2124);
   border-bottom: 1px solid light-dark(#e9ecef, #2c3034);

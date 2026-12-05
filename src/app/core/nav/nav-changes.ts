@@ -85,10 +85,10 @@ export type NavCheckRunner = (check: NavVisible) => boolean;
 
 const warned = new WeakSet<NavVisible>();
 
-/** Runs a check as it is: for tests, and a menu built where `inject()` is not needed. A check that throws fails. */
-export const runNavCheck: NavCheckRunner = (check) => {
+/** Runs `check` through `run`; a check that throws fails, and warns once for the app's own check, not on every menu rebuild. */
+function runOnce(check: NavVisible, run: () => unknown): boolean {
     try {
-        return !!check();
+        return !!run();
     } catch (error) {
         if (!warned.has(check)) {
             warned.add(check);
@@ -96,11 +96,14 @@ export const runNavCheck: NavCheckRunner = (check) => {
         }
         return false;
     }
-};
+}
+
+/** Runs a check as it is: for tests, and a menu built where `inject()` is not needed. A check that throws fails. */
+export const runNavCheck: NavCheckRunner = (check) => runOnce(check, check);
 
 /** Runs checks in the injection context of `injector`, so they may call `inject()`. */
 export function navCheckRunner(injector: Injector): NavCheckRunner {
-    return (check) => runNavCheck(() => runInInjectionContext(injector, check));
+    return (check) => runOnce(check, () => runInInjectionContext(injector, check));
 }
 
 /** Takes out the items whose check fails, a group's sub-items too, and strips the checks. */

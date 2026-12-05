@@ -164,6 +164,17 @@ describe('a change with its own visible check', () => {
         warn.mockRestore();
     });
 
+    it('says so once through the injection runner too, however often the menu is rebuilt', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const injector = Injector.create({ providers: [] });
+        const change: NavChange = { id: 'media', visible: () => { throw new Error('no workspace'); } };
+        for (let i = 0; i < 3; i++) {
+            expect(ids(applyNavChanges(menu(), [change], 'admin', ADMIN_LOCKS, navCheckRunner(injector)))).not.toContain('media');
+        }
+        expect(warn).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
+    });
+
     it('ignores a check on an item that cannot be hidden', () => {
         expect(ids(apply([{ id: 'profile', visible: () => false }]))).toContain('profile');
     });

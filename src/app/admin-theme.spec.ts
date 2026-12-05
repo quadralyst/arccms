@@ -141,6 +141,14 @@ describe('the admin\'s colours', () => {
         expect(styles).toMatch(/\.arc-onboarding \.btn-primary:hover \{[^}]*background: var\(--arc-admin-button-hover-background\) !important;/);
     });
 
+    it('keeps a Material field\'s placeholder hidden under its resting label', () => {
+        const styles = read('src/styles.css');
+        // The admin's placeholder rule shows every placeholder (one class, two elements);
+        // this one has two classes, so it wins inside a labelled Material field.
+        expect(styles).toMatch(/\.arc-admin input::placeholder,[^{]*\{[^}]*opacity: 1;/);
+        expect(styles).toMatch(/\n\.mat-form-field-hide-placeholder \.mdc-text-field__input::placeholder \{\s*opacity: 0;\s*\}/);
+    });
+
     it('turns each Material token the theme colours indigo or pink to the accent, on the same elements only', () => {
         const COLOURED = /#3f51b5|#ff4081|#7986cb|#f06292|rgba\((63, 81, 181|255, 64, 129)/i;
         const SCOPE = ':is(.arc-admin, .arc-onboarding, .arc-admin-overlay)';
