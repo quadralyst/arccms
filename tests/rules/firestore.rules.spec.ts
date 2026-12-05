@@ -281,6 +281,47 @@ describe('site settings and email_lookup are admin write only (review S5)', () =
     });
 });
 
+describe('App keys: AppKeys, Settings/integrations and appKeyActivity (docs/app/app-keys.html)', () => {
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'AppKeys', 'catalog'), { 'api-key': 'secret' });
+            await setDoc(doc(ctx.firestore(), 'Settings', 'integrations'), { unsplash: { accessKey: 'u' }, app: { catalog: { 'api-key': { preview: '••••cret', secret: true } } } });
+            await setDoc(doc(ctx.firestore(), 'appKeyActivity', 'e1'), { integration: 'catalog', field: 'api-key', action: 'added' });
+        });
+    });
+
+    it('keeps the keys from every browser, admins included: only the functions read and write AppKeys', async () => {
+        for (const db of [admin(), anon(), alice(), editor(), hostAdmin()]) {
+            await assertFails(getDoc(doc(db, 'AppKeys', 'catalog')));
+            await assertFails(getDocs(query(collection(db, 'AppKeys'), limit(10))));
+            await assertFails(setDoc(doc(db, 'AppKeys', 'catalog'), { 'api-key': 'mine' }));
+            await assertFails(setDoc(doc(db, 'AppKeys', 'new'), { token: 'mine' }));
+            await assertFails(deleteDoc(doc(db, 'AppKeys', 'catalog')));
+        }
+    });
+
+    it('keeps Settings/integrations, with its previews, admin only', async () => {
+        await assertSucceeds(getDoc(doc(admin(), 'Settings', 'integrations')));
+        for (const db of [anon(), alice(), editor(), hostAdmin()]) {
+            await assertFails(getDoc(doc(db, 'Settings', 'integrations')));
+            await assertFails(setDoc(doc(db, 'Settings', 'integrations'), { app: { catalog: { 'api-key': { preview: 'x' } } } }, { merge: true }));
+        }
+    });
+
+    it('lets admins read the record of changes, and nobody write it', async () => {
+        await assertSucceeds(getDoc(doc(admin(), 'appKeyActivity', 'e1')));
+        await assertSucceeds(getDocs(query(collection(admin(), 'appKeyActivity'), limit(10))));
+        for (const db of [anon(), alice(), editor(), hostAdmin()]) {
+            await assertFails(getDoc(doc(db, 'appKeyActivity', 'e1')));
+        }
+        for (const db of [admin(), editor(), alice()]) {
+            await assertFails(setDoc(doc(db, 'appKeyActivity', 'e2'), { integration: 'catalog', field: 'api-key', action: 'cleared' }));
+            await assertFails(updateDoc(doc(db, 'appKeyActivity', 'e1'), { action: 'cleared' }));
+            await assertFails(deleteDoc(doc(db, 'appKeyActivity', 'e1')));
+        }
+    });
+});
+
 describe('content writes are staff only', () => {
     const writes = (db: ReturnType<typeof alice>) => [
         () => setDoc(doc(db, 'ContentTypes', 'articles'), { slug: 'articles', name: 'x' }),

@@ -429,6 +429,7 @@
       <thead><tr><th>Function</th><th>Kind</th><th>Who or what starts it</th><th>What it does</th></tr></thead>
       <tbody>
         <tr><td><code>aiSetupInfo</code></td><td>Callable</td><td>Admin, Settings, AI</td><td>Returns the app's purposes, without their instructions, and the providers Arc CMS offers with the models it knows.</td></tr>
+        <tr><td><code>saveAppKeys</code></td><td>Callable</td><td>Admin, from Settings &gt; Integrations, App keys</td><td>Saves the changed fields of one of the app's services (<code>src/custom/integrations.ts</code>): the values to <code>AppKeys</code>, which no browser reads, only their previews to <code>Settings/integrations</code>, and one <code>appKeyActivity</code> entry per change, in one transaction. See <a href="../app/app-keys.html">Use your own API keys</a>.</td></tr>
         <tr><td><code>setAiKey</code></td><td>Callable</td><td>Admin</td><td>Stores a provider's key in <code>AiKeys</code>, tied to its present address, and writes only its preview to <code>Settings/ai</code>.</td></tr>
         <tr><td><code>removeAiKey</code></td><td>Callable</td><td>Admin</td><td>Deletes a provider's key and its preview.</td></tr>
         <tr><td><code>testAiConnection</code></td><td>Callable</td><td>Admin</td><td>Makes one tiny live call to a provider and model, even in test mode, and records it as <code>arc-connection-test</code>.</td></tr>

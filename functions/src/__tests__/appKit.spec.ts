@@ -284,6 +284,7 @@ describe('the app kit\'s exports', () => {
         'askAi', 'captureAiAsks', 'aiUsage', 'aiTestFailure', 'AI_FAILURE_REASONS', 'AI_TIERS',
         'AI_KINDS', 'AI_UNITS', 'aiJob', 'estimateAiCost', 'moveAiFile',
         'privateFileLink', 'privateFile', 'deletePrivateFolder',
+        'appKey', 'APP_KEY_CACHE_MS', 'forgetAppKeys',
     ];
 
     it('are exactly the documented ones', () => {

@@ -943,7 +943,19 @@
         "show_access_key": "Show access key",
         "hide_access_key": "Hide access key",
         "show_secret_key": "Show secret key",
-        "hide_secret_key": "Hide secret key"
+        "hide_secret_key": "Hide secret key",
+        "app_keys": "App keys",
+        "app_keys_subtitle": "Keys for the services this app uses. The app reads them each time it needs them, so a change works at once.",
+        "app_get_key": "Get a key",
+        "app_saved_secret": "Saved",
+        "app_replace": "Replace",
+        "app_keep": "Keep the saved key",
+        "app_cleared_on_save": "Removed when you save",
+        "app_replace_hint": "The saved key stays until you save a new one.",
+        "app_show_value": "Show {{label}}",
+        "save_app": "Save {{name}}",
+        "app_saved": "{{name}} saved.",
+        "app_save_failed": "Could not save {{name}}. Try again."
       },
       "analytics": {
         "not_connected": "Analytics is not connected",

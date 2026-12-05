@@ -121,8 +121,9 @@ export const onLessonDone = onDocumentCreated(
     <h2>Follow the app's features</h2>
     <p>If your function calls into a feature, check it first with <code>isFeatureOn('payments')</code> from <code>functions/src/feature-flags.ts</code> (<a href="choose-features.html">Choose your app's features</a>).</p>
 
-    <h2>Settings for your functions</h2>
+    <h2 id="settings">Settings for your functions</h2>
     <p>Read a setting with Firebase's <code>defineString</code> from <code>firebase-functions/params</code>, as core does in <code>functions/src/arc-config.ts</code>. Put the value in the per-project file <code class="new">functions/.env.YOUR_PROJECT</code>: <code>npm run arc:configure</code> writes its own keys there and keeps every other line. For a secret, use Firebase's <code>defineSecret</code> so the value stays out of the repository.</p>
+    <p>For a third-party service's key that the site's owner signs up for and may change, such as a catalog or search API, declare it in <code>src/custom/integrations.ts</code> instead: admins enter it on Settings &gt; Integrations, no browser can read it back, and <code>appKey()</code> from the app kit reads it at call time, so a change needs no deploy. See <a href="app-keys.html">Use your own API keys</a>.</p>
     <div class="trap"><p>Do not add your keys to <code>functions/.env</code>. It is a core file, so <code>npm run check:core</code> reports your change, and an Arc CMS update can conflict with it.</p></div>
 
     <h2 id="cold-starts">Keep cold starts short</h2>

@@ -32,6 +32,7 @@ vi.mock('../custom/brand', (actual) => starter('src/custom/brand.ts', actual));
 vi.mock('../custom/clock', (actual) => starter('src/custom/clock.ts', actual));
 vi.mock('../custom/features', (actual) => starter('src/custom/features.ts', actual));
 vi.mock('../custom/home', (actual) => starter('src/custom/home.ts', actual));
+vi.mock('../custom/integrations', (actual) => starter('src/custom/integrations.ts', actual));
 vi.mock('../custom/languages', (actual) => starter('src/custom/languages.ts', actual));
 vi.mock('../custom/nav', (actual) => starter('src/custom/nav.ts', actual));
 vi.mock('../custom/nav-changes', (actual) => starter('src/custom/nav-changes.ts', actual));

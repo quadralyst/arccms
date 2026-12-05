@@ -76,6 +76,7 @@ window.ARC_DOCS_NAV = [
       { path: "app/app-kit.html", title: "The app kit" },
       { path: "app/pin.html", title: "PINs for your app" },
       { path: "app/fresh-code.html", title: "Ask for a fresh code" },
+      { path: "app/app-keys.html", title: "Use your own API keys" },
       { path: "app/member-languages.html", title: "Member languages" },
       { path: "app/admin-languages.html", title: "Admin languages" },
       { path: "app/clock-and-zones.html", title: "Clock and time zones" },

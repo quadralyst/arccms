@@ -935,7 +935,19 @@
         "show_access_key": "एक्सेस कुंजी दिखाएँ",
         "hide_access_key": "एक्सेस कुंजी छिपाएँ",
         "show_secret_key": "सीक्रेट कुंजी दिखाएँ",
-        "hide_secret_key": "सीक्रेट कुंजी छिपाएँ"
+        "hide_secret_key": "सीक्रेट कुंजी छिपाएँ",
+        "app_keys": "ऐप कुंजियाँ",
+        "app_keys_subtitle": "इस ऐप की सेवाओं की कुंजियाँ। ऐप इन्हें हर बार ज़रूरत पड़ने पर पढ़ता है, इसलिए बदलाव तुरंत लागू होता है।",
+        "app_get_key": "कुंजी पाएँ",
+        "app_saved_secret": "सहेजी गई",
+        "app_replace": "बदलें",
+        "app_keep": "सहेजी गई कुंजी रखें",
+        "app_cleared_on_save": "सहेजने पर हटा दी जाएगी",
+        "app_replace_hint": "नई कुंजी सहेजने तक पुरानी कुंजी बनी रहती है।",
+        "app_show_value": "{{label}} दिखाएँ",
+        "save_app": "{{name}} सहेजें",
+        "app_saved": "{{name}} सहेजा गया।",
+        "app_save_failed": "{{name}} सहेजा नहीं जा सका। फिर से कोशिश करें।"
       },
       "analytics": {
         "not_connected": "एनालिटिक्स जुड़ा नहीं है",

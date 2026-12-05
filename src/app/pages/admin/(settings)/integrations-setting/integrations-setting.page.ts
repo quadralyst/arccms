@@ -18,6 +18,10 @@ import { IntegrationsSettingService } from './integrations-setting.service';
 import { DEFAULT_INTEGRATIONS_SETTINGS } from './integrations-setting.model';
 import { isOn } from '../../../../core/features/features';
 import { LoaderComponent } from '../../../../../shared/components/loader/loader.component';
+import { APP_INTEGRATIONS, type AppIntegration, type AppKeyChanges, type AppKeyStub, type AppKeyStubs } from '../../../../core/settings/app-integrations';
+
+/** A saved secret's state on the page: shown masked, being replaced, or cleared when saved. */
+export type SecretState = 'saved' | 'edit' | 'clear';
 
 export const routeMeta: RouteMeta = {
     title: 'Integrations',
@@ -399,6 +403,121 @@ export const routeMeta: RouteMeta = {
                 </mat-card>
                 }
 
+                <!-- ═══════════════════ App keys (src/custom/integrations.ts) ═══════════════════ -->
+                <!-- Only when the app declares a service: docs/app/app-keys.html. -->
+                @if (appIntegrations.length) {
+                <section class="app-keys" aria-labelledby="app-keys-title">
+                    <h4 id="app-keys-title" class="section-title">{{ 'admin.settings.integrations.app_keys' | transloco }}</h4>
+                    <p class="text-muted mb-3">{{ 'admin.settings.integrations.app_keys_subtitle' | transloco }}</p>
+
+                    @for (integration of appIntegrations; track integration.id) {
+                    <mat-card class="mb-4 integration-card" [attr.data-app-integration]="integration.id">
+                        <mat-card-header>
+                            <mat-card-title>
+                                <i class="fa-solid fa-key me-2"></i>
+                                {{ integration.name }}
+                            </mat-card-title>
+                            @if (integration.help || integration.link) {
+                            <mat-card-subtitle>
+                                {{ integration.help }}
+                                @if (integration.link) {
+                                <a class="get-key" [href]="integration.link" target="_blank" rel="noopener noreferrer">{{ 'admin.settings.integrations.app_get_key' | transloco }}</a>
+                                }
+                            </mat-card-subtitle>
+                            }
+                        </mat-card-header>
+
+                        <mat-card-content class="pt-3">
+                            <form [formGroup]="appForms[integration.id]" (ngSubmit)="saveApp(integration)">
+                                <div class="row">
+                                    @for (field of integration.fields; track field.key) {
+                                    <div class="col-md-6" [attr.data-app-field]="field.key">
+                                        @if (field.secret && secretState(integration.id, field.key) !== 'edit') {
+                                        <div class="saved-secret">
+                                            <span class="saved-secret-label">{{ field.label }}</span>
+                                            @if (secretState(integration.id, field.key) === 'saved') {
+                                            <span class="saved-secret-value">
+                                                {{ 'admin.settings.integrations.app_saved_secret' | transloco }}
+                                                <span class="masked">{{ secretPreview(integration.id, field.key) }}</span>
+                                            </span>
+                                            <span class="saved-secret-actions">
+                                                <button mat-button type="button" class="replace-secret" (click)="replaceSecret(integration.id, field.key)">{{ 'admin.settings.integrations.app_replace' | transloco }}</button>
+                                                <button mat-button type="button" class="clear-secret" (click)="clearSecret(integration.id, field.key)">{{ 'common.actions.clear' | transloco }}</button>
+                                            </span>
+                                            } @else {
+                                            <span class="saved-secret-value cleared">{{ 'admin.settings.integrations.app_cleared_on_save' | transloco }}</span>
+                                            <span class="saved-secret-actions">
+                                                <button mat-button type="button" class="keep-secret" (click)="keepSecret(integration.id, field.key)">{{ 'admin.settings.integrations.app_keep' | transloco }}</button>
+                                            </span>
+                                            }
+                                        </div>
+                                        } @else {
+                                        <mat-form-field appearance="outline" class="w-100">
+                                            <mat-label>{{ field.label }}</mat-label>
+                                            <input
+                                                matInput
+                                                [formControlName]="field.key"
+                                                [type]="field.secret && !isShown(integration.id, field.key) ? 'password' : 'text'"
+                                                [placeholder]="field.placeholder ?? ''"
+                                                autocomplete="off"
+                                            />
+                                            @if (field.secret) {
+                                            <button
+                                                mat-icon-button
+                                                matSuffix
+                                                type="button"
+                                                (click)="toggleShown(integration.id, field.key)"
+                                                [matTooltip]="(isShown(integration.id, field.key) ? 'common.actions.hide' : 'common.actions.show') | transloco"
+                                                [attr.aria-label]="'admin.settings.integrations.app_show_value' | transloco: { label: field.label }"
+                                                [attr.aria-pressed]="isShown(integration.id, field.key)"
+                                            >
+                                                <mat-icon aria-hidden="true">{{ isShown(integration.id, field.key) ? 'visibility_off' : 'visibility' }}</mat-icon>
+                                            </button>
+                                            }
+                                            @if (field.secret && hasSaved(integration.id, field.key)) {
+                                            <mat-hint>{{ 'admin.settings.integrations.app_replace_hint' | transloco }}</mat-hint>
+                                            }
+                                        </mat-form-field>
+                                        @if (field.secret && hasSaved(integration.id, field.key)) {
+                                        <button mat-button type="button" class="keep-secret mb-2" (click)="keepSecret(integration.id, field.key)">{{ 'admin.settings.integrations.app_keep' | transloco }}</button>
+                                        }
+                                        }
+                                    </div>
+                                    }
+                                </div>
+
+                                <div class="action-row mt-3">
+                                    <button
+                                        mat-stroked-button
+                                        type="button"
+                                        (click)="resetApp(integration)"
+                                        [disabled]="savingApp() === integration.id || !appChanged(integration)"
+                                    >
+                                        {{ 'common.actions.cancel' | transloco }}
+                                    </button>
+                                    <button
+                                        mat-raised-button
+                                        color="primary"
+                                        type="submit"
+                                        class="save-app"
+                                        [disabled]="savingApp() === integration.id || !appChanged(integration)"
+                                    >
+                                        @if (savingApp() === integration.id) {
+                                            <mat-spinner diameter="20" class="me-2"></mat-spinner>
+                                            {{ 'common.actions.saving' | transloco }}
+                                        } @else {
+                                            <i class="fa-solid fa-floppy-disk me-2"></i>
+                                            {{ 'admin.settings.integrations.save_app' | transloco: { name: integration.name } }}
+                                        }
+                                    </button>
+                                </div>
+                            </form>
+                        </mat-card-content>
+                    </mat-card>
+                    }
+                </section>
+                }
+
             }
         </div>
     `,
@@ -576,6 +695,55 @@ export const routeMeta: RouteMeta = {
             font-size: 0.8rem;
         }
 
+        /* App keys */
+        .section-title {
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: light-dark(#212529, #c5c9cd);
+            margin: 8px 0 4px;
+        }
+
+        .get-key {
+            color: var(--arc-admin-accent);
+            white-space: nowrap;
+        }
+
+        .saved-secret {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 12px;
+            min-height: 56px;
+            padding: 6px 12px;
+            margin-bottom: 22px;
+            border: 1px solid light-dark(#dee2e6, #33383c);
+            border-radius: 4px;
+        }
+
+        .saved-secret-label {
+            flex-basis: 100%;
+            font-size: 0.75rem;
+            color: light-dark(#6c757d, #838c95);
+        }
+
+        .saved-secret-value {
+            font-size: 0.9rem;
+            color: light-dark(#212529, #c5c9cd);
+        }
+
+        .saved-secret-value .masked {
+            letter-spacing: 2px;
+            margin-right: 6px;
+        }
+
+        .saved-secret-value.cleared {
+            color: light-dark(#b02a37, #ea868f);
+        }
+
+        .saved-secret-actions {
+            margin-left: auto;
+        }
+
         .step-note {
             margin-top: 12px;
             padding: 10px 14px;
@@ -606,6 +774,19 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
     private originalUnsplash: any = null;
     private originalGeo: any = null;
 
+    /** The app's own services (src/custom/integrations.ts); the section shows only when there is one. */
+    appIntegrations: readonly AppIntegration[] = APP_INTEGRATIONS;
+    /** One form per integration, by id, a control per field key. A secret's control holds only a new value. */
+    appForms: Record<string, FormGroup> = {};
+    /** The integration being saved, if any. */
+    savingApp = signal<string | null>(null);
+    /** Each secret field's state, by "id/key". */
+    private secretStates = signal<Record<string, SecretState>>({});
+    /** Secret fields whose typed value is shown, by "id/key". */
+    private shown = signal<Record<string, boolean>>({});
+    /** What the page knows of the saved fields: previews only, never a secret (docs/app/app-keys.html). */
+    private appStubs: AppKeyStubs = {};
+
     ngOnInit(): void {
         this.initForms();
         this.loadSettings();
@@ -623,6 +804,156 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
             geoApiKey: [''],
             geoApiEndpoint: [''],
         });
+
+        for (const integration of this.appIntegrations) {
+            const controls: Record<string, string[]> = {};
+            for (const field of integration.fields) controls[field.key] = [''];
+            this.appForms[integration.id] = this.fb.group(controls);
+        }
+    }
+
+    /** Puts the saved app keys on the page: plain values in their fields, secrets only as a preview. */
+    private loadAppKeys(saved: unknown): void {
+        const stubs: AppKeyStubs = {};
+        const source = saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : {};
+        for (const integration of this.appIntegrations) {
+            const stored = source[integration.id];
+            const kept: Record<string, AppKeyStub> = {};
+            for (const field of integration.fields) {
+                const stub = stored && typeof stored === 'object' ? (stored as Record<string, unknown>)[field.key] : undefined;
+                if (isStub(stub)) kept[field.key] = stub;
+            }
+            stubs[integration.id] = kept;
+        }
+        this.appStubs = stubs;
+        for (const integration of this.appIntegrations) this.resetApp(integration);
+    }
+
+    private slot(id: string, key: string): string {
+        return `${id}/${key}`;
+    }
+
+    /** What is saved for this field, if anything: its preview, who set it and when. */
+    stubOf(id: string, key: string): AppKeyStub | undefined {
+        return this.appStubs[id]?.[key];
+    }
+
+    /** Whether a value is saved for this field. */
+    hasSaved(id: string, key: string): boolean {
+        return !!this.stubOf(id, key);
+    }
+
+    /**
+     * What the page shows of a saved secret: its preview, or dots only when it was saved
+     * as a plain field before the app made it secret (saving it again fixes the preview).
+     */
+    secretPreview(id: string, key: string): string {
+        const stub = this.stubOf(id, key);
+        return stub?.secret ? stub.preview : '••••';
+    }
+
+    /** A plain field's saved value, as the page shows it; empty for a secret. */
+    private plainValue(id: string, key: string): string {
+        const stub = this.stubOf(id, key);
+        return stub && !stub.secret ? stub.preview : '';
+    }
+
+    /** A secret field's state: masked when saved, a field to type in otherwise. */
+    secretState(id: string, key: string): SecretState {
+        return this.secretStates()[this.slot(id, key)] ?? (this.hasSaved(id, key) ? 'saved' : 'edit');
+    }
+
+    private setSecretState(id: string, key: string, state: SecretState): void {
+        this.secretStates.update((states) => ({ ...states, [this.slot(id, key)]: state }));
+    }
+
+    isShown(id: string, key: string): boolean {
+        return !!this.shown()[this.slot(id, key)];
+    }
+
+    toggleShown(id: string, key: string): void {
+        this.shown.update((shown) => ({ ...shown, [this.slot(id, key)]: !shown[this.slot(id, key)] }));
+    }
+
+    /** Type a new value for a saved secret; the saved one stays until the new one is saved. */
+    replaceSecret(id: string, key: string): void {
+        this.appForms[id].get(key)!.setValue('');
+        this.setSecretState(id, key, 'edit');
+    }
+
+    /** Remove a saved secret when the integration is saved. */
+    clearSecret(id: string, key: string): void {
+        this.appForms[id].get(key)!.setValue('');
+        this.setSecretState(id, key, 'clear');
+    }
+
+    /** Back to the saved secret, dropping a new value or a clear. */
+    keepSecret(id: string, key: string): void {
+        this.appForms[id].get(key)!.setValue('');
+        this.setSecretState(id, key, 'saved');
+    }
+
+    /**
+     * What saving would change, by field key: a new value, or null to clear it. A plain
+     * field changes when its value differs from the saved one; a secret only when a new
+     * value is typed or it is cleared.
+     */
+    appChanges(integration: AppIntegration): AppKeyChanges {
+        const changes: AppKeyChanges = {};
+        const form = this.appForms[integration.id];
+        for (const field of integration.fields) {
+            const typed = String(form.get(field.key)?.value ?? '').trim();
+            if (field.secret) {
+                const state = this.secretState(integration.id, field.key);
+                if (state === 'clear' && this.hasSaved(integration.id, field.key)) changes[field.key] = null;
+                else if (state === 'edit' && typed) changes[field.key] = { value: typed, secret: true };
+            } else if (typed !== this.plainValue(integration.id, field.key)) {
+                if (typed) changes[field.key] = { value: typed, secret: false };
+                else if (this.hasSaved(integration.id, field.key)) changes[field.key] = null;
+            }
+        }
+        return changes;
+    }
+
+    appChanged(integration: AppIntegration): boolean {
+        return Object.keys(this.appChanges(integration)).length > 0;
+    }
+
+    /** Back to the saved values: plain fields filled in, secrets masked when saved. */
+    resetApp(integration: AppIntegration): void {
+        const form = this.appForms[integration.id];
+        const states: Record<string, SecretState> = {};
+        for (const field of integration.fields) {
+            form.get(field.key)!.setValue(field.secret ? '' : this.plainValue(integration.id, field.key));
+            if (field.secret) states[this.slot(integration.id, field.key)] = this.hasSaved(integration.id, field.key) ? 'saved' : 'edit';
+        }
+        this.secretStates.update((current) => ({ ...current, ...states }));
+        form.markAsPristine();
+    }
+
+    async saveApp(integration: AppIntegration): Promise<void> {
+        if (this.savingApp()) return;
+        const changes = this.appChanges(integration);
+        if (!Object.keys(changes).length) return;
+
+        this.savingApp.set(integration.id);
+        try {
+            const stubs = await this.integrationsSettingService.saveAppKeys(integration.id, changes);
+            const saved = { ...this.appStubs[integration.id] };
+            for (const key of Object.keys(changes)) {
+                const stub = stubs?.[key];
+                if (isStub(stub)) saved[key] = stub;
+                else delete saved[key];
+            }
+            this.appStubs = { ...this.appStubs, [integration.id]: saved };
+            this.resetApp(integration);
+            this.notify.success('admin.settings.integrations.app_saved', { name: integration.name });
+        } catch (error) {
+            console.error(`Error saving the keys of app integration ${integration.id}:`, error);
+            this.notify.error('admin.settings.integrations.app_save_failed', { name: integration.name });
+        } finally {
+            this.savingApp.set(null);
+        }
     }
 
     private loadSettings(): void {
@@ -645,6 +976,7 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
                 if (settings.geo?.geoEnabled) {
                     this.showGeoGuide.set(false);
                 }
+                this.loadAppKeys(settings.app);
                 this.isLoading.set(false);
             },
             error: () => {
@@ -654,6 +986,7 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
                 this.geoForm.markAsPristine();
                 this.originalUnsplash = this.unsplashForm.getRawValue();
                 this.originalGeo = this.geoForm.getRawValue();
+                this.loadAppKeys(undefined);
                 this.isLoading.set(false);
             },
         });
@@ -714,4 +1047,9 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
             this.isSavingGeo.set(false);
         }
     }
+}
+
+/** A field's saved preview, as saveAppKeys writes it. */
+function isStub(value: unknown): value is AppKeyStub {
+    return !!value && typeof value === 'object' && typeof (value as AppKeyStub).preview === 'string' && (value as AppKeyStub).preview !== '';
 }

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Use your own API keys | Arc CMS docs</title>
+  <meta name="description" content="Declare the third-party keys your app needs, let admins enter them on Settings, Integrations, and read them in your Cloud Functions at call time, with no deploy to change one.">
+  <meta name="docs:sources" content="src/custom/integrations.ts, src/app/core/settings/app-integrations.ts, src/app/pages/admin/(settings)/integrations-setting, functions/src/app-kit/appKeys.ts, functions/src/integrations/saveAppKeys.ts">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="app/app-keys.html">
+  <main>
+    <h1>Use your own API keys</h1>
+    <p class="lead">When your app calls a third-party service, such as a catalog or a search API, it needs that service's key. Declare the service in <code>src/custom/integrations.ts</code>: an admin enters its key on <strong>Settings &gt; Integrations</strong>, under <strong>App keys</strong>, and your Cloud Functions read it with <code>appKey()</code> each time they need it. A new or changed key works within 30 seconds, with no deploy. Once saved, a key never reaches a browser again, an admin's included: the page shows only its last 4 characters.</p>
+
+    <h2 id="when">App keys or defineSecret</h2>
+    <table>
+      <thead><tr><th></th><th>App keys</th><th>Firebase <code>defineSecret</code></th></tr></thead>
+      <tbody>
+        <tr><td>Who changes it</td><td>An admin, on Settings &gt; Integrations</td><td>A developer, with the Firebase CLI</td></tr>
+        <tr><td>After a change</td><td>Works within 30 seconds, no deploy</td><td>Needs a deploy of every function that reads it</td></tr>
+        <tr><td>Where it lives</td><td><code>AppKeys</code> in Firestore, which no browser can read or write, admins included</td><td>Google Secret Manager, which no browser reaches</td></tr>
+        <tr><td>Record of changes</td><td><code>appKeyActivity</code>: which key, by whom, when</td><td>Secret Manager's versions and audit logs</td></tr>
+      </tbody>
+    </table>
+    <p>Use app keys for the keys of services the site's owner signs up for and may change: their own account with a data provider, a search API, a map service. Use <code>defineSecret</code> for keys only developers should hold or change, such as a key that signs things or one with control of the whole project (see <a href="functions.html#settings">Settings for your functions</a>). Both keep the value out of the repository and out of every browser.</p>
+
+    <h2 id="declare">Declare the services</h2>
+    <p><code>src/custom/integrations.ts</code> ships empty. List each service with the fields an admin fills in:</p>
+    <pre><code>import type { AppIntegration } from '../app/core/settings/app-integrations';
+
+export const CUSTOM_INTEGRATIONS: readonly AppIntegration[] = [
+    {
+        id: 'catalog',
+        name: 'Catalog service',
+        help: 'Looks up items by number. Free accounts allow 100 lookups a day.',
+        link: 'https://example.com/account/api',
+        fields: [
+            { key: 'api-key', label: 'API key', secret: true },
+            { key: 'user', label: 'User name', placeholder: 'The name you signed up with' },
+        ],
+    },
+];</code></pre>
+    <table>
+      <thead><tr><th>Field</th><th>What it is</th></tr></thead>
+      <tbody>
+        <tr><td><code>id</code></td><td>The service, as your functions name it. Lowercase letters, digits and hyphens, up to 40 characters, such as <code>catalog</code> or <code>web-search</code>. Never change it once keys are saved: they are stored under it.</td></tr>
+        <tr><td><code>name</code></td><td>The title of its card on the page.</td></tr>
+        <tr><td><code>help</code></td><td>Optional. One line under the name: what the app uses it for, or how to get a key.</td></tr>
+        <tr><td><code>link</code></td><td>Optional. An <code>https</code> address where an admin gets the key, shown as <strong>Get a key</strong>.</td></tr>
+        <tr><td><code>fields</code></td><td>At least one. Each has a <code>key</code> (the same rule as <code>id</code>), a <code>label</code>, <code>secret: true</code> for a key or password, and an optional <code>placeholder</code>. A plain field's value is shown whole to admins; if you make a saved field secret later, the page shows only dots for it until an admin saves it again.</td></tr>
+      </tbody>
+    </table>
+    <p>The page writes these texts as you give them, in every admin language: write them in the language your admins read. An entry with a bad id or key, a repeated id or key, no name, no label or no fields is left out, with a console error in the browser that names it; a <code>link</code> that is not <code>https</code> is dropped. Keep the Integrations panel visible: hiding it in <code>settings-changes.ts</code> (<a href="admin-menu.html#hide-a-settings-panel">Hide a Settings panel</a>) hides the app keys too.</p>
+
+    <h2 id="page">What admins see</h2>
+    <p>Settings &gt; Integrations shows an <strong>App keys</strong> section, only when the app declares a service, with a card per service and its own <strong>Save</strong> button. A plain field shows its saved value. A secret field is a password field until a value is saved; after that it shows <strong>Saved</strong> and a preview, dots and the key's last 4 characters (only dots for a key under 12 characters), with <strong>Replace</strong> to type a new one (the saved key stays until the new one is saved) and <strong>Clear</strong> to remove it on the next save.</p>
+
+    <p>To remind admins of a missing key on the dashboard, add a row to the Finish setting up panel in <code>src/custom/setup-items.ts</code> whose <code>pending</code> reads <code>Settings/integrations</code> and looks for the field's preview under <code>app</code> (see <a href="../features/setup-panel.html#add-the-app-s-own-items">Setup panel</a>).</p>
+
+    <h2 id="storage">Where the keys are kept</h2>
+    <table>
+      <thead><tr><th>Where</th><th>What</th><th>Who reads it</th><th>Who writes it</th></tr></thead>
+      <tbody>
+        <tr><td><code>AppKeys/{id}</code></td><td>The values: field key to value</td><td>Your functions, through <code>appKey()</code>. No browser, admins included.</td><td>The callable <code>saveAppKeys</code> only</td></tr>
+        <tr><td><code>Settings/integrations</code>, <code>app.&lt;id&gt;.&lt;key&gt;</code></td><td>What the page shows: <code>preview</code> (a plain value whole, a secret as dots and its last 4 characters), <code>secret</code>, <code>setAt</code>, <code>setBy</code></td><td>Admins</td><td><code>saveAppKeys</code>; the rules let admins write Settings, but nothing reads a preview as a key</td></tr>
+        <tr><td><code>appKeyActivity</code></td><td>One entry per change: see <a href="#record">The record of changes</a></td><td>Admins</td><td><code>saveAppKeys</code> only</td></tr>
+      </tbody>
+    </table>
+    <p>The page's <strong>Save</strong> calls <code>saveAppKeys</code> with only the fields that changed. It checks the caller is an admin, then writes the values, the previews and the record in one transaction. The Unsplash and geolocation keys, the other services and the other fields stay as they are, and saving Unsplash or geolocation never writes the app keys. <code>saveAppKeys</code> is a core function: deploy functions once after taking this update, or Save answers with an error.</p>
+
+    <h2 id="read">Read a key in your function</h2>
+    <p><code>appKey(id, key)</code> from the app kit returns the saved value:</p>
+    <pre><code>import { onCall } from 'firebase-functions/v2/https';
+import { appKey } from '../app-kit/index.js';
+
+export const lookUpItem = onCall(async (request) => {
+    const key = await appKey('catalog', 'api-key');
+    const user = await appKey('catalog', 'user', { optional: true }); // null when not saved
+    const response = await fetch(`https://example.com/api/items/${encodeURIComponent(request.data.number)}`, {
+        headers: { Authorization: `Bearer ${key}` },
+    });
+    // ...
+});</code></pre>
+    <ul>
+      <li>It returns the value as the admin saved it, trimmed. When no value is saved, it throws an <code>HttpsError</code> with code <code>failed-precondition</code>, a message naming the service and the field to fill in on Settings &gt; Integrations, and <code>details</code> of <code>{ reason: 'app-key-missing', integration, field }</code>. From a callable it reaches the page as it is, so your page can tell an admin what to do. With <code>{ optional: true }</code> it returns <code>null</code> instead.</li>
+      <li>It reads <code>AppKeys/{id}</code> at most once every 30 seconds (<code>APP_KEY_CACHE_MS</code>) in each running instance, so a change reaches every function within that time.</li>
+      <li>An id or key that breaks the naming rule throws a plain error: a mistake in your code, not a missing key.</li>
+      <li>Never log a key, and never return one to the browser. Call the service from your function and return what it answered.</li>
+    </ul>
+
+    <h2 id="record">The record of changes</h2>
+    <p>Every save that changes a key adds an entry to <code>appKeyActivity</code> per field: <code>integration</code>, <code>field</code>, <code>action</code> (<code>added</code>, <code>replaced</code> or <code>cleared</code>), the admin's <code>uid</code> and <code>email</code>, and <code>at</code>. Never the value, old or new. Saving the same value again records nothing. Admins can read it, in the Firebase console or in a page of your own; nobody can write or change it from a browser.</p>
+
+    <h2 id="test">Test your functions</h2>
+    <p>Seed <code>AppKeys/{id}</code> in your function's spec with the values it needs, such as <code>AppKeys/catalog</code> with <code>{ 'api-key': 'test-key' }</code>. Call <code>forgetAppKeys()</code> from the app kit between tests so each reads the document again.</p>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

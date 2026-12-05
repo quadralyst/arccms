@@ -3237,6 +3237,17 @@ export type TranslationKey =
     | 'admin.settings.hub.user.label'
     | 'admin.settings.integrations.access_key'
     | 'admin.settings.integrations.access_key_placeholder'
+    | 'admin.settings.integrations.app_cleared_on_save'
+    | 'admin.settings.integrations.app_get_key'
+    | 'admin.settings.integrations.app_keep'
+    | 'admin.settings.integrations.app_keys'
+    | 'admin.settings.integrations.app_keys_subtitle'
+    | 'admin.settings.integrations.app_replace'
+    | 'admin.settings.integrations.app_replace_hint'
+    | 'admin.settings.integrations.app_save_failed'
+    | 'admin.settings.integrations.app_saved'
+    | 'admin.settings.integrations.app_saved_secret'
+    | 'admin.settings.integrations.app_show_value'
     | 'admin.settings.integrations.geo'
     | 'admin.settings.integrations.geo_custom_option'
     | 'admin.settings.integrations.geo_disabled_hint'
@@ -3273,6 +3284,7 @@ export type TranslationKey =
     | 'admin.settings.integrations.geo_token_placeholder'
     | 'admin.settings.integrations.hide_access_key'
     | 'admin.settings.integrations.hide_secret_key'
+    | 'admin.settings.integrations.save_app'
     | 'admin.settings.integrations.save_geo'
     | 'admin.settings.integrations.save_unsplash'
     | 'admin.settings.integrations.secret_key'
@@ -7926,6 +7938,17 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.hub.user.label',
     'admin.settings.integrations.access_key',
     'admin.settings.integrations.access_key_placeholder',
+    'admin.settings.integrations.app_cleared_on_save',
+    'admin.settings.integrations.app_get_key',
+    'admin.settings.integrations.app_keep',
+    'admin.settings.integrations.app_keys',
+    'admin.settings.integrations.app_keys_subtitle',
+    'admin.settings.integrations.app_replace',
+    'admin.settings.integrations.app_replace_hint',
+    'admin.settings.integrations.app_save_failed',
+    'admin.settings.integrations.app_saved',
+    'admin.settings.integrations.app_saved_secret',
+    'admin.settings.integrations.app_show_value',
     'admin.settings.integrations.geo',
     'admin.settings.integrations.geo_custom_option',
     'admin.settings.integrations.geo_disabled_hint',
@@ -7962,6 +7985,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.integrations.geo_token_placeholder',
     'admin.settings.integrations.hide_access_key',
     'admin.settings.integrations.hide_secret_key',
+    'admin.settings.integrations.save_app',
     'admin.settings.integrations.save_geo',
     'admin.settings.integrations.save_unsplash',
     'admin.settings.integrations.secret_key',

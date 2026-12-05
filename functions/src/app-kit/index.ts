@@ -82,6 +82,10 @@ export type { ConnectPaymentAccountInput, PaymentAlert, PaymentAlertType, Paymen
 export { privateFileLink, privateFile, deletePrivateFolder } from './privateFiles.js';
 export type { PrivateFileLinkOptions, PrivateReadLink, PrivateUploadLink, PrivateFileSetupError, PrivateStorageFile } from './privateFiles.js';
 
+// The app's own third-party keys, declared in src/custom/integrations.ts and entered by an admin
+// on Settings > Integrations, read at call time: no deploy to change one (docs/app/app-keys.html)
+export { appKey, APP_KEY_CACHE_MS, forgetAppKeys } from './appKeys.js';
+
 // Scheduled work of the app's own, run on a timetable inside Arc CMS's one scheduled function:
 // listed in functions/src/custom/tasks.ts (docs/app/custom-space.html#scheduled-tasks)
 export type { ArcTask, ArcTimetable, TaskZone, Weekday } from '../scheduled/tasks.js';

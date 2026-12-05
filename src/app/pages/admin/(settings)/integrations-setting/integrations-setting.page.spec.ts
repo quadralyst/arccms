@@ -232,4 +232,11 @@ describe('IntegrationsSettingPageComponent', () => {
             expect(component.showGeoGuide()).toBe(true);
         });
     });
+
+    describe('App keys', () => {
+        it('shows no App keys section when the app declares no integration', () => {
+            expect(component.appIntegrations).toEqual([]);
+            expect(fixture.nativeElement.querySelector('.app-keys')).toBeNull();
+        });
+    });
 });

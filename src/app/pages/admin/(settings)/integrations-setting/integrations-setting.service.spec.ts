@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Firestore } from '@angular/fire/firestore';
+import { Functions } from '@angular/fire/functions';
 import { IntegrationsSettingService } from './integrations-setting.service';
 import { DEFAULT_INTEGRATIONS_SETTINGS } from './integrations-setting.model';
 import { firstValueFrom } from 'rxjs';
@@ -19,6 +20,10 @@ vi.mock('@angular/fire/firestore', () => ({
     serverTimestamp: () => mockServerTimestamp(),
 }));
 
+const callable = vi.fn();
+const arcCallable = vi.fn((_functions: unknown, _name: string) => callable);
+vi.mock('../../../../core/config/arc-functions', () => ({ arcCallable: (functions: unknown, name: string) => arcCallable(functions, name) }));
+
 describe('IntegrationsSettingService', () => {
     let service: IntegrationsSettingService;
 
@@ -29,6 +34,7 @@ describe('IntegrationsSettingService', () => {
             providers: [
                 IntegrationsSettingService,
                 { provide: Firestore, useValue: {} },
+                { provide: Functions, useValue: {} },
             ],
         });
 
@@ -120,6 +126,32 @@ describe('IntegrationsSettingService', () => {
 
             const savedData = mockSetDoc.mock.calls[0][1];
             expect(savedData.id).toBeUndefined();
+        });
+    });
+
+    describe('app keys (docs/app/app-keys.html)', () => {
+        it('saveIntegrationsSettings never writes app keys, so an older copy cannot overwrite them', async () => {
+            mockGetDoc.mockResolvedValueOnce({ exists: () => true });
+            mockSetDoc.mockResolvedValueOnce(undefined);
+
+            await service.saveIntegrationsSettings({
+                ...DEFAULT_INTEGRATIONS_SETTINGS,
+                app: { catalog: { 'api-key': 'old value' } },
+            });
+
+            expect(mockSetDoc.mock.calls[0][1].app).toBeUndefined();
+        });
+
+        it('saveAppKeys sends the changes to the saveAppKeys callable, and never writes Firestore itself', async () => {
+            const stubs = { 'api-key': { preview: '••••alue', secret: true, setAt: '2026-12-05T00:00:00Z', setBy: 'a@x.com' }, region: null };
+            callable.mockResolvedValueOnce({ data: { stubs } });
+
+            const result = await service.saveAppKeys('catalog', { 'api-key': { value: 'new value', secret: true }, region: null });
+
+            expect(arcCallable).toHaveBeenCalledWith(expect.anything(), 'saveAppKeys');
+            expect(callable).toHaveBeenCalledWith({ integration: 'catalog', changes: { 'api-key': { value: 'new value', secret: true }, region: null } });
+            expect(result).toEqual(stubs);
+            expect(mockSetDoc).not.toHaveBeenCalled();
         });
     });
 });

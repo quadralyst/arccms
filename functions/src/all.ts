@@ -69,6 +69,8 @@ export * from './users/accountCallables.js';
 export * from './auth/freshCode.js';
 // Gives older records a `by`, so the users list can show only people.
 export * from './users/fillAccountSources.js';
+// App keys: admins save the app's own third-party keys, never readable in a browser (docs/app/app-keys.html).
+export * from './integrations/saveAppKeys.js';
 // Feedback button: sender details and the admins' alert (docs/features/feedback.html).
 export * from './feedback/onFeedbackCreated.js';
 

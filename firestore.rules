@@ -318,7 +318,8 @@ service cloud.firestore {
       // `email`, `integrations` and `analytics` are admin read as well: all three
       // carry live secrets. `email` holds smtp.password / gmail.password /
       // resend.apiKey, `integrations` holds the Unsplash secretKey and the geo
-      // API key, `analytics` holds the Google OAuth clientSecret. Rules are the
+      // API key (and, under `app`, only previews of the app's own keys: the keys
+      // themselves are in AppKeys below), `analytics` holds the Google OAuth clientSecret. Rules are the
       // only gate a direct SDK call meets, and "authenticated" means any
       // registered visitor, not an admin.
       // analytics_status — the Analytics connection, read by the admin dashboard and
@@ -732,6 +733,21 @@ service cloud.firestore {
 
     // Every SMS sent (or, with the log provider, only recorded). Admin read.
     match /SmsLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // App keys (docs/app/app-keys.html). The app's own third-party keys: nobody reads or
+    // writes them from a browser, not even an admin. The admin-only callable saveAppKeys
+    // writes them, Settings/integrations shows only their previews, and the app's
+    // functions read them with appKey(). Every admin can read Settings, so a key can
+    // never live there.
+    match /AppKeys/{integrationId} {
+      allow read, write: if false;
+    }
+    // One entry per change (integration, field, added, replaced or cleared, who, when),
+    // never the value. Written by saveAppKeys only.
+    match /appKeyActivity/{entryId} {
       allow read: if isAdmin();
       allow write: if false;
     }

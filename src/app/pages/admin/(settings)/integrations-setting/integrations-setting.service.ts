@@ -1,7 +1,10 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector, runInInjectionContext } from '@angular/core';
 import { Firestore, doc, getDoc, setDoc, serverTimestamp } from '@angular/fire/firestore';
+import { Functions } from '@angular/fire/functions';
+import { arcCallable } from '../../../../core/config/arc-functions';
 import { from, map, Observable, of, catchError } from 'rxjs';
 import { DEFAULT_INTEGRATIONS_SETTINGS, IIntegrationsSettings } from './integrations-setting.model';
+import type { AppKeyChanges, AppKeyStub } from '../../../../core/settings/app-integrations';
 
 const SETTINGS_COLLECTION = 'Settings';
 const INTEGRATIONS_DOC = 'integrations';
@@ -11,6 +14,8 @@ const INTEGRATIONS_DOC = 'integrations';
 })
 export class IntegrationsSettingService {
     private firestore = inject(Firestore);
+    private functions = inject(Functions);
+    private injector = inject(Injector);
 
     /**
      * Fetch integrations settings from Firestore (Settings/integrations)
@@ -44,6 +49,9 @@ export class IntegrationsSettingService {
 
         // Remove id field — it's the document ID, not a Firestore field
         delete dataToSave.id;
+        // App keys are saved only by the saveAppKeys callable: a page holding an older
+        // copy of their previews must never write it back.
+        delete dataToSave.app;
 
         // Set createdAt only when creating the document for the first time
         const snapshot = await getDoc(docRef);
@@ -52,5 +60,16 @@ export class IntegrationsSettingService {
         }
 
         await setDoc(docRef, dataToSave, { merge: true });
+    }
+
+    /**
+     * Saves the changed fields of one app integration through the admin-only callable
+     * saveAppKeys (docs/app/app-keys.html): the values go where no browser can read them,
+     * and the answer is what the page may show of each changed field, null once cleared.
+     */
+    async saveAppKeys(integration: string, changes: AppKeyChanges): Promise<Record<string, AppKeyStub | null>> {
+        const result = await runInInjectionContext(this.injector, () =>
+            arcCallable<{ integration: string; changes: AppKeyChanges }, { stubs: Record<string, AppKeyStub | null> }>(this.functions, 'saveAppKeys')({ integration, changes }));
+        return result.data.stubs;
     }
 }

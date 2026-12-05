@@ -29,6 +29,7 @@ export const CUSTOM_STARTERS = [
     { file: 'src/custom/clock.ts', exports: { CUSTOM_CLOCK: {} } },
     { file: 'src/custom/features.ts', exports: { CUSTOM_FEATURES: {} } },
     { file: 'src/custom/home.ts', exports: { CUSTOM_HOME: {} } },
+    { file: 'src/custom/integrations.ts', exports: { CUSTOM_INTEGRATIONS: [] } },
     { file: 'src/custom/languages.ts', exports: { MEMBER_LANGUAGES: [] } },
     // nav.ts shipped with CUSTOM_NAV_CHANGES before nav-changes.ts existed; core reads both.
     { file: 'src/custom/nav.ts', exports: { CUSTOM_NAV: [], CUSTOM_NAV_CHANGES: {} } },
@@ -82,6 +83,7 @@ export const SHIPPED_FILES = {
     'src/custom/home.ts': 'bc67fe8100ed3a16',
     'src/custom/i18n/en.json': 'ca3d163bab055381',
     'src/custom/i18n/hi.json': 'ca3d163bab055381',
+    'src/custom/integrations.ts': '826153bc31cb6ab9',
     'src/custom/languages.ts': 'be2ef3b018631e32',
     'src/custom/nav-changes.ts': 'ee4433ead8d6c0a9',
     'src/custom/nav.ts': 'ff6e1483758b4f0a',
