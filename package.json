@@ -131,5 +131,8 @@
     "vitest": "^4.1.9",
     "workbox-window": "^7.4.1",
     "zone.js": "^0.16.2"
+  },
+  "overrides": {
+    "websocket-driver": "^0.8.3"
   }
 }
