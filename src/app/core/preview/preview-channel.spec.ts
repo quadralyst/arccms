@@ -96,9 +96,10 @@ describe('PreviewChannel', () => {
         const other = new PreviewChannel('k2', otherGot);
         channels.push(preview, editor, other);
         preview.post({ kind: 'focus', key: 'title' });
-        await vi.waitFor(() => expect(editorGot).toHaveBeenCalledWith({ kind: 'focus', key: 'title' }));
+        // BroadcastChannel delivery can lag well past the 1 s default under full-suite load.
+        await vi.waitFor(() => expect(editorGot).toHaveBeenCalledWith({ kind: 'focus', key: 'title' }), { timeout: 5000 });
         expect(otherGot).not.toHaveBeenCalled();
-    });
+    }, 10_000);
 
     it('does nothing without a key, and a value that cannot be sent never throws', () => {
         const silent = new PreviewChannel('', () => undefined);
