@@ -39,6 +39,15 @@
     <p>From then on <code>claimFirstAdmin</code> refuses everyone with "This site already has an administrator", so revisiting the wizard cannot take over a finished site. Calling it again as the first admin changes nothing, which lets the wizard retry safely. If your role was taken back before setup finished, reopening the wizard calls it again and it restores your role, but only while setup is unfinished and nobody else is an admin. How roles and claims work in general is on <a href="../concepts/roles-and-claims.html">Roles and claims</a>.</p>
     <p>Setup counts as finished when <code>Settings/onboarding_status</code> has <code>completed: true</code>. After that, <code>/onboarding</code> sends everyone to the home page.</p>
 
+    <h2 id="setup-check">How a page knows setup is needed</h2>
+    <p>The home page, the sign-in page and the "Signing in" page ask <code>OnboardingSetupService.shouldShowOnboarding()</code> before sending anyone to the wizard. A finished setup never becomes unfinished, so the two answers are trusted differently:</p>
+    <ul>
+      <li><strong>Finished</strong> is trusted from the device: the answer it kept from an earlier visit (<code>arc:setup-complete:{project}:{database}</code> in local storage), or <code>Settings/onboarding_status</code> in the offline cache. The page goes on at once, with no wait on the network.</li>
+      <li><strong>First run</strong> and <strong>not finished</strong> come only from the server: the flag read from the server, and, when there is no flag, whether the rules still let a visitor list <code>email_lookup</code>. The device's cache is never asked, as an empty cached list says nothing about the site.</li>
+      <li>When the server cannot be reached after three tries, nobody is sent to the wizard: the site loads as usual and the next start asks again.</li>
+      <li><code>/onboarding</code> itself always asks the server, and forgets a kept answer the server contradicts. So after recreating a database under the same name for a fresh install, a browser that knew the old one opens the wizard at <code>/onboarding</code>, even though its home page does not send it there.</li>
+    </ul>
+
     <h2>If you stop halfway</h2>
     <p>Close the wizard after the account step and the install remembers who started it:</p>
     <ul>
@@ -62,7 +71,7 @@
     <table>
       <thead><tr><th>You see</th><th>Do this</th></tr></thead>
       <tbody>
-        <tr><td>No wizard on a fresh project</td><td>The Firestore rules are not deployed, so the check cannot read the database and assumes setup is done. Deploy them and reload.</td></tr>
+        <tr><td>No wizard on a fresh project</td><td>The Firestore rules are not deployed, or the server could not be reached, so the check cannot read the database and assumes setup is done. Deploy the rules, check the connection, and reload.</td></tr>
         <tr><td>"Email sign-in is turned off"</td><td>Turn on the Email/Password provider; the message links to the right console page.</td></tr>
         <tr><td>Creating the account fails or never finishes</td><td>The Cloud Functions are not deployed to this project, or could not start (on a new project, see <a href="../app/functions.html#cpu">Less CPU on a new project</a>). Deploy them, then try again with the same email and password: setup signs in to the login it already made and finishes the account.</td></tr>
         <tr><td>"This email started setting up the site before. Use the same password, or another email."</td><td>An earlier try made the login with another password. Enter that password, or use another email.</td></tr>

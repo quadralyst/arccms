@@ -1,8 +1,9 @@
 import { RouteMeta } from '@analogjs/router';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { canActivate, redirectUnauthorizedTo } from '@angular/fire/auth-guard';
 import { Router } from '@angular/router';
-import { take } from 'rxjs';
+import { combineLatest, take } from 'rxjs';
 import { ConstantVariables } from '../../shared/constants';
 import { LoadingComponent } from '../../shared/components/loading/loading.component';
 import { AuthState } from './(auth)/auth.store';
@@ -28,6 +29,7 @@ export default class AuthCheckerComponent implements OnInit {
     private setupService = inject(OnboardingSetupService);
     constantVariables = inject(ConstantVariables);
     router = inject(Router);
+    private destroyRef = inject(DestroyRef);
     isLoading = true;
 
     ngOnInit() {
@@ -40,23 +42,22 @@ export default class AuthCheckerComponent implements OnInit {
         }
 
         // Send first-run and abandoned-wizard installs to onboarding before
-        // role-based routing.
-        this.setupService.shouldShowOnboarding().pipe(take(1)).subscribe((showOnboarding) => {
+        // role-based routing. The person's record is read at the same time, not
+        // after: on a device that has seen setup finished the check answers at
+        // once, and otherwise its server read overlaps the record's.
+        combineLatest([
+            this.setupService.shouldShowOnboarding().pipe(take(1)),
+            this.authStore.initAuthStateListener(),
+        ]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([showOnboarding, res]: [boolean, any]) => {
             if (showOnboarding) {
                 this.router.navigate(['/onboarding']);
-                this.isLoading = false;
-                return;
+            } else if (res) {
+                // Their role's home page (src/custom/home.ts over Arc CMS's defaults).
+                this.router.navigateByUrl(homeFor(res.role));
+            } else {
+                this.router.navigate(['/signup']);
             }
-
-            this.authStore.initAuthStateListener().subscribe((res: any) => {
-                if (res) {
-                    // Their role's home page (src/custom/home.ts over Arc CMS's defaults).
-                    this.router.navigateByUrl(homeFor(res.role));
-                } else {
-                    this.router.navigate(['/signup']);
-                }
-                this.isLoading = false;
-            });
+            this.isLoading = false;
         });
     }
 }

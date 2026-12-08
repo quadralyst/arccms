@@ -5,11 +5,14 @@ import { Functions } from '@angular/fire/functions';
 import { Auth } from '@angular/fire/auth';
 import { Observable, of } from 'rxjs';
 import { AuthService } from '../(auth)/auth.service';
-import { OnboardingSetupService } from './onboarding-setup.service';
+import { OnboardingSetupService, SETUP_COMPLETE_KEY } from './onboarding-setup.service';
 
 // Mock firebase/firestore functions
 const mockSetDoc = vi.fn().mockResolvedValue(undefined);
 const mockGetDoc = vi.fn().mockResolvedValue({ exists: () => false, data: () => undefined });
+// The setup flag: the server's copy, and the device's cached copy (not cached by default).
+const mockGetDocFromServer = vi.fn().mockResolvedValue({ exists: () => false, data: () => undefined });
+const mockGetDocFromCache = vi.fn().mockRejectedValue(new Error('not in the cache'));
 // Empty by default: nothing has been seeded, so createDefaultContentTypes writes.
 const mockGetDocs = vi.fn().mockResolvedValue({ empty: true });
 // `doc()` is called both as doc(firestore, 'Settings', 'about') and as
@@ -30,6 +33,8 @@ vi.mock('@angular/fire/firestore', async () => {
         collection: (...args: any[]) => mockCollection(...args),
         setDoc: (...args: any[]) => mockSetDoc(...args),
         getDoc: (...args: any[]) => mockGetDoc(...args),
+        getDocFromServer: (...args: any[]) => mockGetDocFromServer(...args),
+        getDocFromCache: (...args: any[]) => mockGetDocFromCache(...args),
         // The slug check reads from the server only; a cache-capable read fails the test.
         getDocs: () => { throw new Error('getDocs can answer from the offline cache'); },
         getDocsFromServer: (...args: any[]) => mockGetDocs(...args),
@@ -67,6 +72,10 @@ describe('OnboardingSetupService', () => {
         mockGetDocs.mockResolvedValue({ empty: true });
         mockAuthService.isFirstRun.mockReturnValue(of(false));
         mockAuth.currentUser = null;
+        // Reset, not just cleared: a one-time answer a test left unused must not reach the next.
+        mockGetDocFromServer.mockReset().mockResolvedValue({ exists: () => false, data: () => undefined });
+        mockGetDocFromCache.mockReset().mockRejectedValue(new Error('not in the cache'));
+        localStorage.clear();
 
         TestBed.configureTestingModule({
             providers: [
@@ -80,6 +89,8 @@ describe('OnboardingSetupService', () => {
         });
 
         service = TestBed.inject(OnboardingSetupService);
+        // No pause between server tries in tests.
+        service.retryDelayMs = 0;
     });
 
     describe('claimFirstAdmin', () => {
@@ -501,22 +512,24 @@ describe('OnboardingSetupService', () => {
         const read = () => new Promise<string>((resolve) => {
             service.getOnboardingState().subscribe(resolve);
         });
+        const flag = (data: Record<string, unknown> | null) => ({ exists: () => !!data, data: () => data ?? undefined });
+        const offline = Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' });
 
-        it('should be complete when the flag says completed: true', async () => {
-            mockGetDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ completed: true }) });
+        it('should be complete when the server flag says completed: true', async () => {
+            mockGetDocFromServer.mockResolvedValueOnce(flag({ completed: true }));
             expect(await read()).toBe('complete');
         });
 
-        it('should be in-progress when the flag says completed: false', async () => {
-            mockGetDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ completed: false }) });
+        it('should be in-progress when the server flag says completed: false', async () => {
+            mockGetDocFromServer.mockResolvedValueOnce(flag({ completed: false }));
             expect(await read()).toBe('in-progress');
         });
 
         it('should trust the flag over isFirstRun', async () => {
-            // The whole point of the change: email_lookup is filled by a Cloud
-            // Function after the fact, so an undeployed trigger makes isFirstRun()
-            // claim "first run" forever. A written flag outranks it.
-            mockGetDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ completed: true }) });
+            // email_lookup is filled by a Cloud Function after the fact, so an
+            // undeployed trigger makes isFirstRun() claim "first run" forever. A
+            // written flag outranks it.
+            mockGetDocFromServer.mockResolvedValueOnce(flag({ completed: true }));
             mockAuthService.isFirstRun.mockReturnValue(of(true));
 
             expect(await read()).toBe('complete');
@@ -524,32 +537,126 @@ describe('OnboardingSetupService', () => {
         });
 
         it('should fall back to isFirstRun when no flag has been written', async () => {
-            mockGetDoc.mockResolvedValueOnce({ exists: () => false, data: () => undefined });
             mockAuthService.isFirstRun.mockReturnValue(of(true));
             expect(await read()).toBe('first-run');
         });
 
         it('should be complete for a legacy install with no flag but existing users', async () => {
-            mockGetDoc.mockResolvedValueOnce({ exists: () => false, data: () => undefined });
             mockAuthService.isFirstRun.mockReturnValue(of(false));
             expect(await read()).toBe('complete');
         });
 
-        it('should fall back to isFirstRun when the flag cannot be read', async () => {
-            // This is the frontend-shipped-before-rules-deployed window: reading
-            // the flag signed out is denied until the public-read rule lands, and
-            // answering "complete" there would leave a fresh install with no wizard.
-            mockGetDoc.mockRejectedValueOnce(new Error('permission denied'));
+        // The start this fixes: the server not reached yet, the flag not in the
+        // device's cache, and a cached empty email_lookup read as "no members".
+        it('is unknown, never first-run, when the server cannot be reached', async () => {
+            mockGetDocFromServer.mockRejectedValue(offline);
             mockAuthService.isFirstRun.mockReturnValue(of(true));
-            expect(await read()).toBe('first-run');
+            expect(await read()).toBe('unknown');
+            expect(mockAuthService.isFirstRun).not.toHaveBeenCalled();
         });
 
-        it('should fail open when neither signal is available', async () => {
-            mockGetDoc.mockRejectedValueOnce(new Error('permission denied'));
-            mockAuthService.isFirstRun.mockReturnValue(
-                new Observable((subscriber) => subscriber.error(new Error('permission denied'))),
-            );
+        it('is unknown when the member check cannot reach the server', async () => {
+            mockAuthService.isFirstRun.mockReturnValue(new Observable((subscriber) => subscriber.error(offline)));
+            expect(await read()).toBe('unknown');
+        });
+
+        it('asks the server again before giving up', async () => {
+            mockGetDocFromServer.mockRejectedValueOnce(offline).mockResolvedValueOnce(flag({ completed: true }));
             expect(await read()).toBe('complete');
+            expect(mockGetDocFromServer).toHaveBeenCalledTimes(2);
+        });
+
+        it('gives up after three tries', async () => {
+            mockGetDocFromServer.mockRejectedValue(offline);
+            await read();
+            expect(mockGetDocFromServer).toHaveBeenCalledTimes(3);
+        });
+
+        it('trusts a completed flag in the device cache without asking the server', async () => {
+            mockGetDocFromCache.mockResolvedValueOnce(flag({ completed: true }));
+            expect(await read()).toBe('complete');
+            expect(mockGetDocFromServer).not.toHaveBeenCalled();
+        });
+
+        it('never trusts an unfinished or missing flag from the cache', async () => {
+            mockGetDocFromCache.mockResolvedValueOnce(flag({ completed: false }));
+            mockGetDocFromServer.mockResolvedValueOnce(flag({ completed: true }));
+            expect(await read()).toBe('complete');
+            expect(mockGetDocFromServer).toHaveBeenCalled();
+        });
+
+        it('remembers a finished setup on the device and asks nothing next time', async () => {
+            mockGetDocFromServer.mockResolvedValueOnce(flag({ completed: true }));
+            await read();
+            expect(service.rememberedComplete()).toBe(true);
+
+            vi.clearAllMocks();
+            expect(await read()).toBe('complete');
+            expect(mockGetDocFromCache).not.toHaveBeenCalled();
+            expect(mockGetDocFromServer).not.toHaveBeenCalled();
+        });
+
+        it('remembers a legacy install found by the member check', async () => {
+            mockAuthService.isFirstRun.mockReturnValue(of(false));
+            await read();
+            expect(service.rememberedComplete()).toBe(true);
+        });
+
+        it('does not remember an unfinished, first-run or unknown setup', async () => {
+            mockGetDocFromServer.mockResolvedValueOnce(flag({ completed: false }));
+            await read();
+            mockAuthService.isFirstRun.mockReturnValue(of(true));
+            await read();
+            mockGetDocFromServer.mockRejectedValue(offline);
+            await read();
+            expect(service.rememberedComplete()).toBe(false);
+        });
+
+        it('asks the server, never the device, when the wizard page asks', async () => {
+            localStorage.setItem(`${SETUP_COMPLETE_KEY}:project:(default)`, '1');
+            mockGetDocFromCache.mockResolvedValueOnce(flag({ completed: true }));
+            mockAuthService.isFirstRun.mockReturnValue(of(true));
+            const state = await new Promise<string>((resolve) => service.getOnboardingState({ fromServer: true }).subscribe(resolve));
+            expect(state).toBe('first-run');
+            expect(mockGetDocFromCache).not.toHaveBeenCalled();
+        });
+
+        // A database recreated under the same name: what the device kept is about the old one.
+        it('forgets a remembered finish the server contradicts', async () => {
+            mockGetDocFromServer.mockResolvedValueOnce(flag({ completed: true }));
+            await read();
+            expect(service.rememberedComplete()).toBe(true);
+
+            mockAuthService.isFirstRun.mockReturnValue(of(true));
+            await new Promise((resolve) => service.getOnboardingState({ fromServer: true }).subscribe(resolve));
+            expect(service.rememberedComplete()).toBe(false);
+        });
+
+        it('keeps the remembered answer per project and database', () => {
+            localStorage.setItem(`${SETUP_COMPLETE_KEY}:another-project:(default)`, '1');
+            expect(service.rememberedComplete()).toBe(false);
+        });
+
+        it('still answers when the device refuses storage', async () => {
+            const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+            const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
+            mockGetDocFromServer.mockResolvedValueOnce(flag({ completed: true }));
+            expect(await read()).toBe('complete');
+            get.mockRestore();
+            set.mockRestore();
+        });
+    });
+
+    describe('markOnboardingComplete remembers', () => {
+        it('remembers the finished setup on this device', async () => {
+            await service.markOnboardingComplete();
+            expect(service.rememberedComplete()).toBe(true);
+        });
+
+        it('remembers nothing when the write fails', async () => {
+            mockSetDoc.mockRejectedValueOnce(new Error('fail'));
+            await expect(service.markOnboardingComplete()).rejects.toThrow('fail');
+            expect(service.rememberedComplete()).toBe(false);
         });
     });
 
@@ -559,12 +666,12 @@ describe('OnboardingSetupService', () => {
         });
 
         it('should be false when setup is complete', async () => {
-            mockGetDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ completed: true }) });
+            mockGetDocFromServer.mockResolvedValueOnce({ exists: () => true, data: () => ({ completed: true }) });
             expect(await read()).toBe(false);
         });
 
         const inProgress = (startedBy?: string) =>
-            mockGetDoc.mockResolvedValueOnce({
+            mockGetDocFromServer.mockResolvedValueOnce({
                 exists: () => true,
                 data: () => ({ completed: false, ...(startedBy ? { startedBy } : {}) }),
             });
@@ -595,9 +702,15 @@ describe('OnboardingSetupService', () => {
         });
 
         it('should be true on a genuine first run', async () => {
-            mockGetDoc.mockResolvedValueOnce({ exists: () => false, data: () => undefined });
             mockAuthService.isFirstRun.mockReturnValue(of(true));
             expect(await read()).toBe(true);
+        });
+
+        it('should be false, for a signed-in admin too, when the server cannot be reached', async () => {
+            mockGetDocFromServer.mockRejectedValue(Object.assign(new Error('offline'), { code: 'unavailable' }));
+            mockAuthService.isFirstRun.mockReturnValue(of(true));
+            mockAuth.currentUser = { uid: 'admin-uid' };
+            expect(await read()).toBe(false);
         });
     });
 
@@ -605,7 +718,7 @@ describe('OnboardingSetupService', () => {
         const read = () => new Promise<string>((resolve) => {
             service.resumeAccess().subscribe(resolve);
         });
-        const inProgress = () => mockGetDoc.mockResolvedValueOnce({
+        const inProgress = () => mockGetDocFromServer.mockResolvedValueOnce({
             exists: () => true,
             data: () => ({ completed: false, startedBy: 'admin-uid' }),
         });

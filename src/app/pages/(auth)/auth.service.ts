@@ -7,8 +7,8 @@
  */
 
 import { Injectable, runInInjectionContext } from '@angular/core';
-import { collection, doc, getDocs, getDoc, deleteDoc, limit, query } from '@angular/fire/firestore';
-import { catchError, from, switchMap, map, Observable } from 'rxjs';
+import { collection, doc, getDocsFromServer, getDoc, deleteDoc, limit, query } from '@angular/fire/firestore';
+import { catchError, defer, from, of, switchMap, map, Observable } from 'rxjs';
 import { GlobalAuthService } from '../../../shared/services/global-auth.service';
 import { IAuth } from './auth.model';
 import { hashEmail } from '../../../shared/utils/email-hash.util';
@@ -57,17 +57,21 @@ export class AuthService extends GlobalAuthService<IAuth> {
      * enough to answer. The rules allow this list only on a fresh install (or to an
      * admin), so once the install has members a visitor's list is refused, which
      * reads as "not a first run" below.
+     *
+     * Asked of the server only: the device's cache knows nothing of members it has
+     * not loaded, so an empty cached list would read as a first run on any site.
+     * Any other failure (the server not reached) is passed on, so the caller can
+     * tell "cannot say" from "not a first run".
      */
     public isFirstRun(): Observable<boolean> {
-        const docsPromise = runInInjectionContext(this.injector, () => {
+        return defer(() => runInInjectionContext(this.injector, () => {
             const colRef = collection(this.firestore, EMAIL_LOOKUP_COLLECTION);
-            return getDocs(query(colRef, limit(1)));
-        });
-        return from(docsPromise).pipe(
+            return getDocsFromServer(query(colRef, limit(1)));
+        })).pipe(
             map((snapshot) => snapshot.empty),
             catchError((error) => {
-                console.error('Error checking first run status:', error);
-                return from([false]);
+                if ((error as { code?: string })?.code === 'permission-denied') return of(false);
+                throw error;
             }),
         );
     }

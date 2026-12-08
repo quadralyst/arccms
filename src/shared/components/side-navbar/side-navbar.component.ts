@@ -15,7 +15,7 @@ import { SafeHtml } from '@angular/platform-browser';
 import { NavigationEnd, RouterModule } from '@angular/router';
 import { filter } from 'rxjs';
 import logoSmall from '../../../assets/images/logo-small.png';
-import adminAvatar from '../../../assets/images/admin.png';
+import adminAvatar from '../../../assets/images/admin.webp';
 import { AuthState } from '../../../app/pages/(auth)/auth.store';
 import { BaseComponent } from '../base/base.component';
 import { ConfirmationPopupComponent } from '../confirmation-popup/confirmation-popup.component';

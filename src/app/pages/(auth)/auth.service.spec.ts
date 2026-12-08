@@ -112,6 +112,19 @@ describe('AuthService', () => {
             const body = source.slice(source.indexOf('public isFirstRun'), source.indexOf('public async removeEmailLookup'));
             expect(body).toContain('query(colRef, limit(1))');
         });
+
+        // The device's cache knows nothing of members it never loaded: an empty
+        // cached list read as "first run" sent admins of finished sites into the wizard.
+        it('asks the server only, and passes on any failure but a refusal', () => {
+            const { readFileSync } = require('node:fs');
+            const { resolve } = require('node:path');
+            const source: string = readFileSync(resolve(__dirname, 'auth.service.ts'), 'utf8');
+            const body = source.slice(source.indexOf('public isFirstRun'), source.indexOf('public async removeEmailLookup'));
+            expect(body).toContain('getDocsFromServer(');
+            expect(body).not.toMatch(/getDocs\(/);
+            expect(body).toContain("'permission-denied'");
+            expect(body).toContain('throw error');
+        });
     });
 
     describe('removeEmailLookup Method', () => {

@@ -8,10 +8,10 @@
 
 import { inject, Injectable } from '@angular/core';
 import { DEFAULT_MISC_SETTINGS } from '../admin/(settings)/misc/misc-settings.model';
-import { Firestore, doc, collection, setDoc, getDoc, getDocsFromServer, query, where, serverTimestamp } from '@angular/fire/firestore';
+import { Firestore, doc, collection, setDoc, getDoc, getDocFromCache, getDocFromServer, getDocsFromServer, query, where, serverTimestamp } from '@angular/fire/firestore';
 import { Functions } from '@angular/fire/functions';
 import { Auth } from '@angular/fire/auth';
-import { Observable, defer, from, map, of, catchError, switchMap } from 'rxjs';
+import { Observable, defer, firstValueFrom, map, of, catchError, retry, switchMap, timer } from 'rxjs';
 import { DEFAULT_CONTENT_TYPES, DEFAULT_WAITLIST, DEFAULT_SITE_CSS_URLS } from './onboarding-defaults';
 import { deviceZone } from '../../core/time/zones';
 import { DEFAULT_EMAIL_SETTINGS, IEmailSettings, hasValidProviderConfig } from '../admin/(settings)/email-setting/email-setting.model';
@@ -31,6 +31,18 @@ import { StandardPagesService } from '../admin/contents/standard-pages/standard-
 export type OnboardingState = 'first-run' | 'in-progress' | 'complete';
 
 /**
+ * An `OnboardingState`, or `unknown` when the server could not be reached to
+ * confirm an unfinished setup. Nobody is sent into the wizard on `unknown`.
+ */
+export type OnboardingQuery = OnboardingState | 'unknown';
+
+/** Where the device remembers a finished setup (with the project and database after it). */
+export const SETUP_COMPLETE_KEY = 'arc:setup-complete';
+
+/** How many times the server is asked before the answer is `unknown`. */
+const SERVER_TRIES = 3;
+
+/**
  * Who may resume an unfinished wizard (`in-progress`).
  *
  * `owner`      — signed in as the person who started it (or, on a flag written
@@ -40,8 +52,8 @@ export type OnboardingState = 'first-run' | 'in-progress' | 'complete';
  */
 export type OnboardingResumeAccess = 'owner' | 'signed-out' | 'other';
 
-interface OnboardingStatus {
-    state: OnboardingState;
+interface OnboardingStatusAnswer {
+    state: OnboardingQuery;
     /** uid of the admin who started the wizard, when the flag records it. */
     startedBy?: string;
 }
@@ -301,56 +313,137 @@ export class OnboardingSetupService {
             completed: true,
             completedAt: serverTimestamp(),
         }, { merge: true });
+        this.rememberComplete();
     }
 
     /**
      * Where this install sits relative to the wizard. The single gate every
-     * caller should use — see `shouldShowOnboarding()` for the common case.
+     * caller should use; see `shouldShowOnboarding()` for the common case.
      *
-     * **`Settings/onboarding_status` is authoritative whenever it exists.**
-     * Callers used to ask `AuthService.isFirstRun()` first and only consult this
-     * document if that came back false. `isFirstRun()` reports whether the
-     * `email_lookup` collection is empty, and nothing on the client fills that
-     * collection any more — the `onUserCreated` Cloud Function does, after the
-     * fact. So on any install where that trigger is undeployed or failing,
-     * `isFirstRun()` answers "yes, first run" forever, no matter how many admins
-     * exist, and the wizard reappears on every visit. A flag this app writes
-     * itself, synchronously, at the moment setup finishes is the more truthful
-     * signal, and it is checked first.
+     * **A finished setup is trusted from anywhere; an unfinished one only from
+     * the server.** Setup only ever goes from unfinished to finished, so a device
+     * that has once seen it finished (`rememberedComplete`), or whose offline
+     * cache holds `Settings/onboarding_status` with `completed: true`, answers at
+     * once, with no wait on the network. That is nearly every start after the
+     * first one on a device.
      *
-     * `isFirstRun()` is still the fallback, for the two cases the flag cannot
-     * speak to: a *missing* document (a brand-new install, or one predating the
-     * flag), and a document we could not read.
+     * "First run" and "not finished" come only from the server. They used to come
+     * from whatever Firestore answered: on a start before the server was reached
+     * (a phone waking up, a slow network) the status read failed, the fallback
+     * listed `email_lookup` from the device's empty cache, read "no members", and
+     * sent a signed-in admin of a finished site into the wizard. A reload, with
+     * the server reached, put it right.
      *
-     * That second case is not hypothetical — it is what this app looks like
-     * between shipping the frontend and deploying `firestore.rules`. Reading
-     * this document without being signed in needs the public-read entry those
-     * rules now carry; until it lands, an anonymous visitor's read is denied.
-     * Answering "complete" there would leave a genuinely fresh install with no
-     * wizard at all, so a denied read falls through to the old signal rather
-     * than to an assumption. Only when *both* are unavailable do we give up and
-     * say complete: at that point we cannot tell, and locking someone out of
-     * their own site is worse than skipping a wizard they can still reach at
-     * `/onboarding` by hand.
+     * **`Settings/onboarding_status` is authoritative whenever it exists.** When
+     * it does not (a brand-new install, or one predating the flag), the server's
+     * answer to `AuthService.isFirstRun()` decides: the rules let a visitor list
+     * `email_lookup` only on a fresh install, so a refusal means members exist.
+     *
+     * When the server cannot be reached the answer is `unknown`, after a few
+     * tries. Nobody is sent to the wizard on `unknown`; the next start asks again.
+     *
+     * `fromServer` skips the device's answers: the wizard page itself asks the
+     * server, so a database recreated under the same name (a fresh install for
+     * testing) can still be set up from a browser that knew the old one.
      */
-    getOnboardingState(): Observable<OnboardingState> {
-        return this.readOnboardingStatus().pipe(map((status) => status.state));
+    getOnboardingState(options: { fromServer?: boolean } = {}): Observable<OnboardingQuery> {
+        return this.readOnboardingStatus(options.fromServer).pipe(map((status) => status.state));
     }
 
-    private readOnboardingStatus(): Observable<OnboardingStatus> {
-        const docRef = doc(this.firestore, 'Settings', 'onboarding_status');
-        return from(getDoc(docRef)).pipe(
-            switchMap((snapshot): Observable<OnboardingStatus> => {
-                if (snapshot.exists()) {
-                    const data = snapshot.data();
-                    if (data?.['completed'] === true) return of({ state: 'complete' });
-                    const startedBy = typeof data?.['startedBy'] === 'string' ? data['startedBy'] : undefined;
-                    return of({ state: 'in-progress', startedBy });
-                }
-                return this.detectFirstRun().pipe(map((state) => ({ state })));
-            }),
-            catchError(() => this.detectFirstRun().pipe(map((state) => ({ state })))),
+    private readOnboardingStatus(fromServer = false): Observable<OnboardingStatusAnswer> {
+        if (fromServer) return this.serverStatus();
+        return defer(() => this.quickComplete()).pipe(
+            switchMap((complete) => complete ? of<OnboardingStatusAnswer>({ state: 'complete' }) : this.serverStatus()),
         );
+    }
+
+    /** The key the device keeps a finished setup under: one per project and database. */
+    private completeKey(): string {
+        const projectId = (this.firestore as { app?: { options?: { projectId?: string } } }).app?.options?.projectId ?? 'project';
+        return `${SETUP_COMPLETE_KEY}:${projectId}:${arcConfig.databaseId}`;
+    }
+
+    /** Whether this device has already seen this install's setup finished. */
+    rememberedComplete(): boolean {
+        try {
+            return typeof localStorage !== 'undefined' && localStorage.getItem(this.completeKey()) === '1';
+        } catch {
+            return false;
+        }
+    }
+
+    /** Remember on this device that setup is finished. Setup never becomes unfinished again. */
+    private rememberComplete(): void {
+        try {
+            if (typeof localStorage !== 'undefined') localStorage.setItem(this.completeKey(), '1');
+        } catch {
+            // Storage refused (a private window): the next start asks Firestore again.
+        }
+    }
+
+    /**
+     * Forget a remembered finish the server contradicts. Only a database recreated
+     * under the same name does that, and then the remembered answer is about the old one.
+     */
+    private forgetComplete(): void {
+        try {
+            if (typeof localStorage !== 'undefined') localStorage.removeItem(this.completeKey());
+        } catch {
+            // Nothing kept, or storage refused.
+        }
+    }
+
+    /**
+     * Finished, from what the device already holds: the remembered answer, or the
+     * offline cache's copy of the flag. Never a network wait. False means only
+     * "cannot say from here", never "unfinished".
+     */
+    private async quickComplete(): Promise<boolean> {
+        if (this.rememberedComplete()) return true;
+        try {
+            const cached = await getDocFromCache(doc(this.firestore, 'Settings', 'onboarding_status'));
+            if (cached.exists() && cached.data()?.['completed'] === true) {
+                this.rememberComplete();
+                return true;
+            }
+        } catch {
+            // Not in the cache, or no cache on this device.
+        }
+        return false;
+    }
+
+    /** The server's answer, tried a few times; `unknown` when it cannot be reached. */
+    private serverStatus(): Observable<OnboardingStatusAnswer> {
+        return defer(() => this.serverStatusOnce()).pipe(
+            retry({ count: SERVER_TRIES - 1, delay: () => timer(this.retryDelayMs) }),
+            catchError(() => of<OnboardingStatusAnswer>({ state: 'unknown' })),
+        );
+    }
+
+    /** Pause between server tries; a field so tests can make it 0. */
+    retryDelayMs = 2000;
+
+    private async serverStatusOnce(): Promise<OnboardingStatusAnswer> {
+        const snapshot = await getDocFromServer(doc(this.firestore, 'Settings', 'onboarding_status'));
+        if (snapshot.exists()) {
+            const data = snapshot.data();
+            if (data?.['completed'] === true) {
+                this.rememberComplete();
+                return { state: 'complete' };
+            }
+            const startedBy = typeof data?.['startedBy'] === 'string' ? data['startedBy'] : undefined;
+            this.forgetComplete();
+            return { state: 'in-progress', startedBy };
+        }
+        // No flag: a fresh install, or one from before the flag. `isFirstRun()` asks
+        // the server and fails when it cannot be reached, which the retry above sees.
+        const firstRun = await firstValueFrom(defer(() => this.authService.isFirstRun()));
+        if (firstRun) {
+            this.forgetComplete();
+            return { state: 'first-run' };
+        }
+        this.rememberComplete();
+        return { state: 'complete' };
     }
 
     /**
@@ -377,26 +470,6 @@ export class OnboardingSetupService {
     }
 
     /**
-     * Fallback signal: is there an admin account yet?
-     *
-     * `defer` is load-bearing, not styling. This runs from inside a `catchError`,
-     * i.e. after an async Firestore read has already rejected — and under SSR
-     * that can be after the request's injector is gone. `isFirstRun()` opens with
-     * `runInInjectionContext`, which throws NG0205 synchronously on a destroyed
-     * injector, and a synchronous throw inside a `catchError` selector is not
-     * catchable by the operators after it: RxJS reports it as an unhandled error,
-     * which takes the SSR process down with it. Deferring moves the call inside
-     * the subscription, where the throw becomes an ordinary error notification
-     * that the `catchError` below turns into 'complete'.
-     */
-    private detectFirstRun(): Observable<OnboardingState> {
-        return defer(() => this.authService.isFirstRun()).pipe(
-            map((firstRun): OnboardingState => (firstRun ? 'first-run' : 'complete')),
-            catchError(() => of<OnboardingState>('complete')),
-        );
-    }
-
-    /**
      * Should this visitor be redirected into the wizard?
      *
      * Always on a `first-run`: nobody can use a site with no admin, and the
@@ -405,12 +478,14 @@ export class OnboardingSetupService {
      * wizard into a lock on the whole site: visitors got the wizard instead of
      * the site, and so did `/signup`, where the admin signs in, while the wizard
      * itself has no sign-in form (found testing a fresh install, 2026-09-23).
+     *
+     * Never on `unknown`: when the server cannot say, the site loads as usual.
      */
     shouldShowOnboarding(): Observable<boolean> {
         return this.readOnboardingStatus().pipe(
             switchMap((status) => {
                 if (status.state === 'first-run') return of(true);
-                if (status.state === 'complete') return of(false);
+                if (status.state !== 'in-progress') return of(false);
                 return this.currentUid().pipe(
                     map((uid) => !!uid && (!status.startedBy || status.startedBy === uid)),
                 );

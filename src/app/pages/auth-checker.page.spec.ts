@@ -5,7 +5,7 @@ import { OnboardingSetupService } from './(onboarding)/onboarding-setup.service'
 import { ConstantVariables } from '../../shared/constants';
 import { Router } from '@angular/router';
 import { homeFor } from '../core/home/home';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { vi, describe, beforeEach, it, expect } from 'vitest';
 
 describe('AuthCheckerComponent', () => {
@@ -70,6 +70,18 @@ describe('AuthCheckerComponent', () => {
         component.ngOnInit();
         // The role's home page: /user/dashboard in Arc CMS, whatever src/custom/home.ts says in an app.
         expect(mockRouter.navigateByUrl).toHaveBeenCalledWith(homeFor('user'));
+    });
+
+    // The record is read alongside the setup check, not after its answer.
+    it('starts reading the record before the setup check answers', () => {
+        mockSetupService.shouldShowOnboarding.mockReturnValue(NEVER);
+        mockAuthStore.initAuthStateListener.mockClear();
+        mockRouter.navigateByUrl.mockClear();
+        mockRouter.navigate.mockClear();
+        component.ngOnInit();
+        expect(mockAuthStore.initAuthStateListener).toHaveBeenCalled();
+        expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
     });
 
     it('should navigate to /signup when nobody is signed in', () => {

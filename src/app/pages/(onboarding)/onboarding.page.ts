@@ -167,8 +167,12 @@ export default class OnboardingComponent implements OnInit {
     }
 
     ngOnInit() {
-        this.setupService.getOnboardingState().pipe(take(1)).subscribe((state) => {
-            if (state === 'complete') {
+        // Asked of the server, never the device's answer: see getOnboardingState().
+        this.setupService.getOnboardingState({ fromServer: true }).pipe(take(1)).subscribe((state) => {
+            // Finished, or the server could not be reached to confirm it is not:
+            // the site, never the wizard on a guess. A fresh install opened offline
+            // gets the wizard on its next start, when the server answers.
+            if (state === 'complete' || state === 'unknown') {
                 this.router.navigate(['/']);
             } else if (state === 'in-progress') {
                 // Re-entry: admin account exists but wizard wasn't finished

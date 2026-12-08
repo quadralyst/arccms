@@ -449,6 +449,12 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
     this.watchSignedIn();
 
+    // Someone already signed in goes on to their page once their record is in
+    // (AuthState's one shared read, from the device's copy when it has one). The
+    // read starts now, alongside the setup check below rather than after it.
+    const record = this.authStore.recordReady();
+    record.catch(() => undefined);
+
     // Redirect to the onboarding wizard on first run, or when it was started
     // but never finished.
     this.setupService.shouldShowOnboarding().pipe(take(1)).subscribe((showOnboarding) => {
@@ -457,9 +463,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
         return;
       }
 
-      // Someone already signed in goes on to their page once their record is in
-      // (AuthState's one shared read, from the device's copy when it has one).
-      this.authStore.recordReady().then(
+      record.then(
         (user) => {
           if (user) this.handleLoginSuccess();
           // Nobody signed in, or no record for them (a deleted account): the form.
