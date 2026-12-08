@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import {
     PreviewChannel, isPreviewUrl, parsePreviewMessage, previewChannelName, previewSessionKey, previewUrl,
     previewWindowName, resolvePreviewField, sessionKeyFromFragment, wrapPreviewMessage, PreviewMessage,
@@ -84,22 +84,59 @@ describe('preview window and session (VE-D5)', () => {
     });
 });
 
+/**
+ * An in-memory BroadcastChannel. Node's real one sometimes never delivers in a
+ * large suite run (vmThreads pool), so the test would fail for no fault of ours.
+ * Like the browser's: the sender clones the message at once (a value that
+ * cannot be cloned throws DataCloneError), every other open channel of the same
+ * name gets its own copy a moment later, and a closed channel hears nothing.
+ */
+class FakeBroadcastChannel {
+    static open = new Set<FakeBroadcastChannel>();
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+
+    constructor(readonly name: string) {
+        FakeBroadcastChannel.open.add(this);
+    }
+
+    postMessage(payload: unknown): void {
+        const data = structuredClone(payload);
+        for (const channel of FakeBroadcastChannel.open) {
+            if (channel === this || channel.name !== this.name) continue;
+            queueMicrotask(() => {
+                if (FakeBroadcastChannel.open.has(channel)) channel.onmessage?.({ data: structuredClone(data) });
+            });
+        }
+    }
+
+    close(): void {
+        FakeBroadcastChannel.open.delete(this);
+    }
+}
+
 describe('PreviewChannel', () => {
     const channels: PreviewChannel[] = [];
-    afterEach(() => channels.splice(0).forEach((c) => c.close()));
+    beforeEach(() => vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel));
+    afterEach(() => {
+        channels.splice(0).forEach((c) => c.close());
+        FakeBroadcastChannel.open.clear();
+        vi.unstubAllGlobals();
+    });
 
     it('delivers checked messages to the other window on the same key only', async () => {
+        const previewGot = vi.fn();
         const editorGot = vi.fn();
         const otherGot = vi.fn();
-        const preview = new PreviewChannel('k1', () => undefined);
+        const preview = new PreviewChannel('k1', previewGot);
         const editor = new PreviewChannel('k1', editorGot);
         const other = new PreviewChannel('k2', otherGot);
         channels.push(preview, editor, other);
         preview.post({ kind: 'focus', key: 'title' });
-        // BroadcastChannel delivery can lag well past the 1 s default under full-suite load.
-        await vi.waitFor(() => expect(editorGot).toHaveBeenCalledWith({ kind: 'focus', key: 'title' }), { timeout: 5000 });
+        await vi.waitFor(() => expect(editorGot).toHaveBeenCalledWith({ kind: 'focus', key: 'title' }));
+        expect(editorGot).toHaveBeenCalledTimes(1);
         expect(otherGot).not.toHaveBeenCalled();
-    }, 10_000);
+        expect(previewGot).not.toHaveBeenCalled();
+    });
 
     it('does nothing without a key, and a value that cannot be sent never throws', () => {
         const silent = new PreviewChannel('', () => undefined);
@@ -108,6 +145,7 @@ describe('PreviewChannel', () => {
         channels.push(channel);
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         expect(() => channel.post({ kind: 'state', draft: { fn: () => 1 }, lang: '', translation: null })).not.toThrow();
+        expect(warn).toHaveBeenCalledWith('[preview] could not send', 'state', expect.objectContaining({ name: 'DataCloneError' }));
         warn.mockRestore();
     });
 });
