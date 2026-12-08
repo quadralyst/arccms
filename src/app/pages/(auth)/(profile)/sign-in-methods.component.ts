@@ -454,15 +454,18 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
         if (phone && !hasCountryCode(f.typed)) rememberCountry(this.phoneCountry());
         await this.run(async () => {
             let check = f.check;
+            const checkedNow = !check;
             if (!check) {
                 check = await this.signIn.checkForLink(phone ?? f.typed);
                 this.flow.set({ ...f, check });
-                if (check.status === 'yours') throw refusal('local', () => this.t(f.kind === 'email' ? 'member.methods.already_yours_email' : 'member.methods.already_yours_number'));
-                if (check.status === 'blocked') throw refusal('local', () => this.t('member.methods.blocked_email'));
-                // The app keeps an address or number on the account that has it (src/custom/own-account.ts).
-                if (check.status === 'taken') throw refusal('local', () => this.t(f.kind === 'email' ? 'member.methods.taken_email' : 'member.methods.taken_number'));
-                if (check.status === 'other') return; // shown; the next press sends the code
             }
+            // A refusal stands on every press until the value changes (setTyped clears
+            // the check): pressing again must not send a code to a value turned down.
+            if (check.status === 'yours') throw refusal('local', () => this.t(f.kind === 'email' ? 'member.methods.already_yours_email' : 'member.methods.already_yours_number'));
+            if (check.status === 'blocked') throw refusal('local', () => this.t('member.methods.blocked_email'));
+            // The app keeps an address or number on the account that has it (src/custom/own-account.ts).
+            if (check.status === 'taken') throw refusal('local', () => this.t(f.kind === 'email' ? 'member.methods.taken_email' : 'member.methods.taken_number'));
+            if (checkedNow && check.status === 'other') return; // shown; the next press sends the code
             // An account with a way in already confirms it is them first, on their own
             // email or number, before anything goes to the new one (docs/app/fresh-code.html).
             let proof = f.proof;

@@ -88,6 +88,19 @@ describe('ViewEmailLogComponent', () => {
         expect(fixture.nativeElement.textContent).toContain('The content of this email was not stored');
     });
 
+    it('says why it shows the template: a stopped email was never filled in, not an older log', () => {
+        item.set({ status: 'skipped', subject: '##TITLE##', template: '<p>##TITLE##</p>' });
+        const fixture = open();
+        const note = (fixture.nativeElement.querySelector('.alert-info') as HTMLElement).textContent?.trim();
+        expect(note).toBe(en.admin.email_logs.raw_template_not_sent);
+        expect(fixture.nativeElement.textContent).not.toContain('older logs');
+
+        item.set({ status: 'skipped', subject: '##TITLE##', processedSubject: 'Lesson 4', template: '<p>##TITLE##</p>', processedTemplate: '<p>Lesson 4</p>' });
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.alert-info')).toBeNull();
+        expect((fixture.nativeElement.querySelector('.subject-line') as HTMLElement).textContent).toContain('Lesson 4');
+    });
+
     it('ends a file whose link never comes, with a message, not Loading', async () => {
         vi.useFakeTimers();
         storageGet.mockReturnValue(new Promise(() => undefined));

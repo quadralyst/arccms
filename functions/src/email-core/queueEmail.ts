@@ -11,8 +11,7 @@ import { getContactGateState } from './contacts.js';
 import { usedAppFields } from '../app-audience/mergeFields.js';
 import { appUserSubscribed } from './appUserConsent.js';
 import { isFeatureOn } from '../feature-flags.js';
-import { sendMail } from '../mail-config/mailConfig.js';
-import { codeHidden } from './codeHidden.js';
+import { sendMail, skippedLogFields } from '../mail-config/mailConfig.js';
 import type { EmailLogData } from '../types.js';
 import { deleteStoredAttachments, listedAttachments, storeAttachments, type PreparedAttachment, type StoredAttachment } from './emailAttachments.js';
 import { emitEmailOutcome } from './appEmailOutcome.js';
@@ -178,10 +177,11 @@ export async function queueEmail(params: QueueEmailParams): Promise<QueueEmailRe
     status: 'skipped' | 'suppressed',
     skipReason: EmailSkipReason,
   ): Promise<QueueEmailResult> => {
-    // A blocked email is never sent or retried, so a one-time code on it is never needed.
+    // A blocked email is never sent or retried, so a one-time code on it is never needed;
+    // its tags are filled in, so Email Logs shows it as it would have read.
     const log = {
       ...base, status, skipReason,
-      ...codeHidden((base as Record<string, unknown>)['otp'], undefined),
+      ...(await skippedLogFields(base as unknown as EmailLogData, settings)),
       ...(files.length ? { attachments: listedAttachments(files) } : {}),
     };
     const id = await writeLog(log);

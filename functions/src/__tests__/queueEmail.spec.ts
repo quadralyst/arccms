@@ -33,7 +33,7 @@ const { mockSendMail, mockClaim } = vi.hoisted(() => ({
   mockSendMail: vi.fn().mockResolvedValue(undefined),
   mockClaim: vi.fn().mockResolvedValue(true),
 }));
-vi.mock('../mail-config/mailConfig', () => ({ sendMail: mockSendMail }));
+vi.mock('../mail-config/mailConfig', async (actual) => ({ ...(await actual<typeof import('../mail-config/mailConfig.js')>()), sendMail: mockSendMail }));
 vi.mock('../email-core/claimEmailSend', () => ({ claimEmailSend: mockClaim }));
 
 // Every feature on unless a test turns some off (specs/feature-flags-spec.md).
@@ -299,6 +299,20 @@ describe('queueEmail', () => {
     mockSettingsGet.mockResolvedValue({ data: () => enabledSettings() });
     await queueEmail({ ...baseParams, data: { otp: '482913' } });
     expect(lastAddArg()).toMatchObject({ status: 'pending', otp: '482913' });
+  });
+
+  it('a blocked email is logged with its tags filled in, as it would have read, the code hidden', async () => {
+    mockSettingsGet.mockResolvedValue({ data: () => enabledSettings({ isEnabled: false }) });
+    await queueEmail({ ...baseParams, subject: 'Your code for ##NAME##', template: '<p>Hello ##NAME##, your code is ##OTP##</p>', data: { otp: '482913' } });
+    expect(lastAddArg()).toMatchObject({
+      status: 'skipped',
+      subject: 'Your code for ##NAME##',
+      processedSubject: 'Your code for User',
+      processedTemplate: '<p>Hello User, your code is ••••••</p>',
+      otp: '••••••',
+    });
+    expect(JSON.stringify(lastAddArg())).not.toContain('482913');
+    expect(lastAddArg().usedTags).toEqual(expect.arrayContaining(['NAME', 'OTP']));
   });
 
   it('gate 1: missing provider ⇒ skipped/email_disabled', async () => {

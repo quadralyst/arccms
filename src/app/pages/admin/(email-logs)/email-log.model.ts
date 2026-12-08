@@ -60,10 +60,35 @@ export const EMAIL_LOGS_COLLECTION = 'EmailLogs';
  * The subject as the person received it. Once sent, `processedSubject` is the
  * truth even when it came out blank (a tag with nothing to fill it); showing the
  * template's subject then, as the log used to, displays raw `##TAGS##` that were
- * never sent. Not yet sent, the template's subject is all there is. `none` is shown
- * for a blank one: pass it in the admin's language.
+ * never sent. Not yet sent, the template's subject is all there is. Given `notSent`,
+ * a log a gate stopped before its tags were filled in (written before skipped logs
+ * kept them) says that instead of a raw `##TITLE##`, as the list does; the drawer
+ * shows the template's subject beside its note. `none` and `notSent` are shown as
+ * given: pass them in the admin's language.
  */
-export function sentSubject(log: Pick<IEmailLog, 'subject' | 'processedSubject'>, none = '(no subject)'): string {
-    const subject = log.processedSubject !== undefined && log.processedSubject !== null ? log.processedSubject : log.subject;
-    return subject || none;
+export function sentSubject(
+    log: Pick<IEmailLog, 'subject' | 'processedSubject' | 'status'>,
+    none = '(no subject)',
+    notSent: string | null = null,
+): string {
+    if (log.processedSubject !== undefined && log.processedSubject !== null) return log.processedSubject || none;
+    if (notSent !== null && neverSent(log) && /##[^#\s]+##/.test(log.subject || '')) return notSent;
+    return log.subject || none;
+}
+
+/** A log a gate or the kill switch stopped: it is never sent or retried. */
+export function neverSent(log: Pick<IEmailLog, 'status'>): boolean {
+    return log.status === 'skipped' || log.status === 'suppressed';
+}
+
+/**
+ * Why the drawer shows the template, not the email: a log with no composed body.
+ * Null when it has one (or no template either).
+ */
+export function rawTemplateNote(log: Pick<IEmailLog, 'status' | 'processedTemplate' | 'template'>):
+    'admin.email_logs.raw_template_not_sent' | 'admin.email_logs.raw_template_waiting' | 'admin.email_logs.raw_template' | null {
+    if (log.processedTemplate || !log.template) return null;
+    if (neverSent(log)) return 'admin.email_logs.raw_template_not_sent';
+    if (log.status === 'pending' || log.status === 'retrying' || log.status === 'deferred') return 'admin.email_logs.raw_template_waiting';
+    return 'admin.email_logs.raw_template';
 }

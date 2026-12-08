@@ -95,6 +95,30 @@ function buildTrackingPixel(emailId: string, trackingUrl?: string): string {
 export { CODE_PLACEHOLDER, codeHidden } from '../email-core/codeHidden.js';
 
 /**
+ * A log that is never sent (a gate in queueEmail or the kill switch below stopped
+ * it), with its tags filled in as the email would have read: Email Logs then shows
+ * the subject and body, not a raw `##TITLE##`. A one-time code in it is hidden, as
+ * on a sent email. Filling in fails only on a broken template, and a skipped email
+ * is never worth an error: the log then keeps the template, the code still hidden.
+ */
+export async function skippedLogFields(log: EmailLogData, settings: EmailSettings | undefined): Promise<Record<string, unknown>> {
+    if (!log.template && !log.subject) return codeHidden(log.otp, undefined);
+    try {
+        const composed = await processEmailTemplate(log, settings);
+        return {
+            processedSubject: composed.subject,
+            processedTemplate: composed.template,
+            usedTags: composed.usedTags,
+            unmappedTags: composed.unmappedTags,
+            ...codeHidden(log.otp, composed),
+        };
+    } catch (err) {
+        console.warn('skippedLogFields: could not fill in the tags', err);
+        return codeHidden(log.otp, undefined);
+    }
+}
+
+/**
  * `readSettings`: Settings/email as the caller read it a moment ago (a sign-in
  * code sent by the call that queued it, specs/sign-in-speed-spec.md SP-D13).
  * Without it, as from the trigger and the retries, they are read here.
@@ -120,7 +144,7 @@ export async function sendMail(emailLogsData: EmailLogData, emailLogsId: string,
             status: 'skipped',
             skipReason: 'email_disabled',
             sendingTime: Timestamp.now(),
-            ...codeHidden(emailLogsData.otp, undefined),
+            ...(await skippedLogFields(emailLogsData, settings)),
         });
         await emitEmailOutcome(emailLogsId, { ...emailLogsData, status: 'skipped', skipReason: 'email_disabled' });
         return;

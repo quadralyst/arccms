@@ -183,6 +183,39 @@ describe('SignInMethodsComponent', () => {
         expect(c['signIn'].requestPhoneCode).not.toHaveBeenCalled();
     });
 
+    it('keeps refusing on every press while the value is the same, and checks again once it changes', async () => {
+        const refusals: [Record<string, unknown>, 'phone' | 'email', string, string][] = [
+            [{ status: 'yours' }, 'phone', '98765 43210', 'This number is already on your account.'],
+            [{ status: 'taken' }, 'phone', '98765 43210', 'This number is on another account. Use a different number.'],
+            [{ kind: 'email', value: 'a@b.co', status: 'yours' }, 'email', 'a@b.co', 'This email is already on your account.'],
+            [{ kind: 'email', value: 'a@b.co', status: 'taken' }, 'email', 'a@b.co', 'This email is on another account. Use a different email.'],
+            [{ kind: 'email', value: 'a@b.co', status: 'blocked' }, 'email', 'a@b.co', 'This email is used by an account that cannot be moved here.'],
+        ];
+        for (const [check, kind, typed, says] of refusals) {
+            const c = ctx(check);
+            c['flow'].set({ kind, step: 'enter', typed, check: null });
+            await proto['sendCode'].call(c);
+            expect(c['error']()).toBe(says);
+            c['error'].set('');
+            await proto['sendCode'].call(c);
+            expect(c['error']()).toBe(says);
+            expect(c['signIn'].checkForLink).toHaveBeenCalledTimes(1);
+            expect(c['signIn'].requestPhoneCode).not.toHaveBeenCalled();
+            expect(c['signIn'].requestEmailLinkCode).not.toHaveBeenCalled();
+            expect(c['flow']().step).toBe('enter');
+        }
+
+        // A different value is checked afresh, and a free one gets its code.
+        const c = ctx({ status: 'yours' });
+        c['flow'].set({ kind: 'phone', step: 'enter', typed: '98765 43210', check: null });
+        await proto['sendCode'].call(c);
+        c['signIn'].checkForLink.mockResolvedValue({ kind: 'phone', value: '+919876543211', needsPin: false, status: 'available' });
+        proto['setTyped'].call(c, '98765 43211');
+        await proto['sendCode'].call(c);
+        expect(c['signIn'].checkForLink).toHaveBeenCalledTimes(2);
+        expect(c['signIn'].requestPhoneCode).toHaveBeenCalledWith('+919876543211', 'link');
+    });
+
     it('asks for a PIN after the code when the account has none, then links with it', async () => {
         const c = ctx({ needsPin: true });
         c['flow'].set({ kind: 'phone', step: 'code', typed: '98765 43210', check: { kind: 'phone', value: '+919876543210', status: 'available', needsPin: true } });

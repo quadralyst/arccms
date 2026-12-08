@@ -347,7 +347,7 @@ export default class EmailLogsComponent implements OnInit, OnDestroy {
                 key: 'processedSubject',
                 header: 'admin.email_logs.col_subject',
                 type: 'text',
-                transformFn: (row: IEmailLog) => sentSubject(row, this.t('admin.email_logs.no_subject')),
+                transformFn: (row: IEmailLog) => sentSubject(row, this.t('admin.email_logs.no_subject'), this.t('admin.email_logs.not_sent_subject')),
             },
             {
                 key: 'type',

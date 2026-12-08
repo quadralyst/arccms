@@ -99,9 +99,9 @@
             <strong>{{ 'admin.email_logs.subject_label' | transloco }}</strong>
             {{ sentSubject(emailLog, noSubject()) }}
         </div>
-        @if(!emailLog.processedTemplate && emailLog.template) {
+        @if (rawTemplateNote(emailLog); as note) {
         <div class="alert alert-info small mb-2">
-            {{ 'admin.email_logs.raw_template' | transloco }}
+            {{ note | transloco }}
         </div>
         }
         <!-- A sandboxed frame (review F): the email as sent, including anything a

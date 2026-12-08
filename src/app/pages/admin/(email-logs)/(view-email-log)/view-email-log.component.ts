@@ -12,7 +12,7 @@ import { isTranslationKey } from '../../../../core/i18n/translatable.pipe';
 import { statusBadgeLabel } from '../../../../../shared/utils/status-badge';
 
 import { EmailLogStore } from '../email-log.store';
-import { fileSize, IEmailLog, sentSubject } from '../email-log.model';
+import { fileSize, IEmailLog, rawTemplateNote, sentSubject } from '../email-log.model';
 import { LoaderComponent } from '../../../../../shared/components/loader/loader.component';
 import { emailHasRecipientLinks, emailPreviewDocument } from '../../../../../shared/utils/email-preview';
 
@@ -62,6 +62,7 @@ export default class ViewEmailLogComponent implements OnChanges {
     readonly hasRecipientLinks = computed(() => emailHasRecipientLinks(this.storedHtml()));
     processedHtml = computed<SafeHtml>(() => this.sanitizer.bypassSecurityTrustHtml(emailPreviewDocument(this.storedHtml())));
     readonly sentSubject = sentSubject;
+    readonly rawTemplateNote = rawTemplateNote;
     readonly fileSize = fileSize;
     /** Each stored file's link by its path, 'missing' when it is gone, 'unavailable' when Storage did not answer; absent while loading. */
     fileUrls = signal<Record<string, string>>({});

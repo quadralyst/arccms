@@ -1419,6 +1419,7 @@ export type TranslationKey =
     | 'admin.email_logs.no_subject'
     | 'admin.email_logs.no_tags'
     | 'admin.email_logs.none_selected'
+    | 'admin.email_logs.not_sent_subject'
     | 'admin.email_logs.not_stored'
     | 'admin.email_logs.progress_failed'
     | 'admin.email_logs.progress_sent'
@@ -1429,6 +1430,8 @@ export type TranslationKey =
     | 'admin.email_logs.purged'
     | 'admin.email_logs.purging'
     | 'admin.email_logs.raw_template'
+    | 'admin.email_logs.raw_template_not_sent'
+    | 'admin.email_logs.raw_template_waiting'
     | 'admin.email_logs.recipient_links'
     | 'admin.email_logs.reply_to'
     | 'admin.email_logs.sender'
@@ -6120,6 +6123,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.email_logs.no_subject',
     'admin.email_logs.no_tags',
     'admin.email_logs.none_selected',
+    'admin.email_logs.not_sent_subject',
     'admin.email_logs.not_stored',
     'admin.email_logs.progress_failed',
     'admin.email_logs.progress_sent',
@@ -6130,6 +6134,8 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.email_logs.purged',
     'admin.email_logs.purging',
     'admin.email_logs.raw_template',
+    'admin.email_logs.raw_template_not_sent',
+    'admin.email_logs.raw_template_waiting',
     'admin.email_logs.recipient_links',
     'admin.email_logs.reply_to',
     'admin.email_logs.sender',

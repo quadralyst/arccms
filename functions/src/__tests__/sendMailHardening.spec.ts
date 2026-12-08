@@ -121,6 +121,15 @@ describe('sendMail hardening', () => {
     expect(lastUpdate()).toMatchObject({ status: 'skipped', otp: '••••••' });
   });
 
+  it('kill-switch off ⇒ the skipped log keeps the email with its tags filled in, the code hidden', async () => {
+    mockSettingsGet.mockResolvedValue({ data: () => smtpSettings({ isEnabled: false }) });
+
+    await sendMail(baseLog({ otp: '482913', subject: 'Code for ##NAME##', template: '<p>##OTP##</p>', toName: 'Asha' }) as any, 'log-1');
+
+    expect(lastUpdate()).toMatchObject({ status: 'skipped', processedSubject: 'Code for Asha', processedTemplate: '<p>••••••</p>', otp: '••••••' });
+    expect(JSON.stringify(lastUpdate())).not.toContain('482913');
+  });
+
   it('quota exhausted ⇒ deferred/quota with nextAttemptAt, no send', async () => {
     mockSettingsGet.mockResolvedValue({ data: () => smtpSettings() });
     mockCheckQuota.mockResolvedValue({ ok: false, dailyCount: 999, hourlyCount: 0 });
