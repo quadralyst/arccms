@@ -346,9 +346,9 @@ describe('signing in with the PIN', () => {
     });
 
     it('a first PIN needs no current one, and the status says whether there is one', async () => {
-        await expect(call(phone.setPin, { status: true }, 'uid-asha')).resolves.toEqual({ hasPin: true });
+        await expect(call(phone.setPin, { status: true }, 'uid-asha')).resolves.toEqual({ hasPin: true, locked: false });
         mem.store.get('auth_pins')!.clear();
-        await expect(call(phone.setPin, { status: true }, 'uid-asha')).resolves.toEqual({ hasPin: false });
+        await expect(call(phone.setPin, { status: true }, 'uid-asha')).resolves.toEqual({ hasPin: false, locked: false });
         await expect(call(phone.setPin, { pin: '192837' }, 'uid-asha')).resolves.toEqual({ saved: true });
         await expect(call(phone.signInWithPin, { phone: NUMBER, pin: '192837' })).resolves.toEqual({ token: 'token-uid-asha' });
     });

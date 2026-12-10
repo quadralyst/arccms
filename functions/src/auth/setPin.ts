@@ -8,27 +8,37 @@
  * else's device cannot quietly take over the PIN. A first PIN needs none, and Forgot
  * PIN is resetPin / resetEmailPin, with a code. A new PIN the same as the current one
  * is refused (`same-pin`). `{ status: true }` only answers whether
- * the account has a PIN (`hasPin`), so the profile knows to ask for it.
+ * the account has a PIN (`hasPin`), so the profile knows to ask for it, and whether
+ * wrong tries locked it (`locked`).
+ *
+ * Forgot or locked, on the profile: a fresh code for `reset-pin` (freshCode.ts) stands
+ * in for the current PIN. The proof is used up, and the new PIN clears the lock, as
+ * Forgot PIN on the sign-in page does.
  *
  * Deployed whatever the app's features: an email account has a PIN without the `sms`
  * feature, which only phone sign-in needs.
  */
 import { onCall } from 'firebase-functions/v2/https';
-import { checkPin, hasPin, isValidPin, pinRefusal, requireOwnRecord, setPin as storePin } from './accounts.js';
+import { checkPin, isValidPin, pinRefusal, pinStatus, requireOwnRecord, setPin as storePin } from './accounts.js';
 import { readNewPin } from './phoneAuth.js';
 import { readDeviceKey, rememberDevice } from './devices.js';
 import { dropPasswordForPin } from './emailPinRules.js';
 import { refuse } from './refusal.js';
+import { RESET_PIN_PURPOSE, useFreshCodeProof } from './freshCode.js';
 import { isWarmUp, WARM } from './warmUp.js';
 
 export const setPin = onCall(async (request) => {
     if (isWarmUp(request)) return WARM;
     const record = await requireOwnRecord(request);
     const uid = String(record.data['uid']);
-    if (request.data?.status === true) return { hasPin: await hasPin(uid) };
+    const status = await pinStatus(uid);
+    if (request.data?.status === true) return status;
     if (!record.data['phone'] && !record.data['email']) throw refuse('failed-precondition', 'add-phone-first', 'Add a phone number or an email first.');
     const pin = readNewPin(request.data?.pin);
-    if (await hasPin(uid)) {
+    if (status.hasPin && request.data?.proof !== undefined) {
+        // Forgot or locked: a code to the person's own address or number, in place of the PIN.
+        await useFreshCodeProof(request, request.data.proof, RESET_PIN_PURPOSE);
+    } else if (status.hasPin) {
         const current = request.data?.currentPin;
         if (!isValidPin(current)) throw refuse('failed-precondition', 'current-pin-required', 'Enter your current PIN.');
         const result = await checkPin(uid, current);

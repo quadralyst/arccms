@@ -355,6 +355,13 @@ export async function hasPin(uid: string, at: PinLocation = phonePin(uid)): Prom
     return (await pinRef(at).get()).exists;
 }
 
+/** Whether there is a PIN, and whether wrong tries locked it (checkPin's fifth wrong one). */
+export async function pinStatus(uid: string, at: PinLocation = phonePin(uid)): Promise<{ hasPin: boolean; locked: boolean }> {
+    const snap = await pinRef(at).get();
+    if (!snap.exists) return { hasPin: false, locked: false };
+    return { hasPin: true, locked: Number(snap.data()?.['failedAttempts'] ?? 0) >= at.maxAttempts };
+}
+
 /** Set or replace a PIN, which also clears any lock. */
 export async function setPin(uid: string, pin: string, at: PinLocation = phonePin(uid)): Promise<void> {
     await pinRef(at).set(await pinRecord(pin, at.extra));

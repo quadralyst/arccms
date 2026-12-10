@@ -24,7 +24,7 @@ async setUpTill(): Promise&lt;void&gt; {
   if (!proof) return; // cancelled
   await arcCallable(this.functions, 'custom-setUpTill')({ proof, name: 'Till 2' });
 }</code></pre>
-    <p>The <code>purpose</code> names the action: lower case letters, digits, <code>-</code> and <code>_</code>, starting with a letter. The proof is for that purpose only. Arc CMS itself uses <code>link-email</code> and <code>link-phone</code>, when someone adds or changes the email or number on their profile (see <a href="../features/sign-in.html">Sign-in methods</a>), and <code>delete-account</code>, when someone deletes their own account more than 10 minutes after signing in (see <a href="../features/users-and-roles.html">Users and roles</a>); pick other names for your app's actions.</p>
+    <p>The <code>purpose</code> names the action: lower case letters, digits, <code>-</code> and <code>_</code>, starting with a letter. The proof is for that purpose only. Arc CMS itself uses <code>link-email</code> and <code>link-phone</code>, when someone adds or changes the email or number on their profile (see <a href="../features/sign-in.html">Sign-in methods</a>), <code>delete-account</code>, when someone deletes their own account more than 10 minutes after signing in (see <a href="../features/users-and-roles.html">Users and roles</a>), and <code>reset-pin</code>, when someone who forgot their PIN, or locked it, chooses a new one on their profile (see <a href="../features/sign-in.html">Sign-in methods</a>); pick other names for your app's actions.</p>
     <p>To ask inside a sheet of your own instead, call the two steps yourself and use the same code boxes as the sign-in page, <code>arc-code-input</code> (<code>src/shared/components/code-input/</code>). Give it a <code>label</code> such as "Code", which a screen reader says with each box; left out, it says "Code" in the member's language:</p>
     <pre><code>const sent = await this.freshCode.request('pos-setup');       // { via, to, wait, testCode? }
 // ... show "We've sent a 6-digit code to " + sent.to, and &lt;arc-code-input (completed)="..."&gt; ...
@@ -51,6 +51,7 @@ export const setUpTill = onCall(async (request) =&gt; {
         <tr><td><code>delete-account</code></td><td>delete your account</td></tr>
         <tr><td><code>link-email</code></td><td>add or change the email on your account</td></tr>
         <tr><td><code>link-phone</code></td><td>add or change the phone number on your account</td></tr>
+        <tr><td><code>reset-pin</code></td><td>reset your PIN</td></tr>
         <tr><td>A PIN account's code on a new device (not a fresh code, the same email)</td><td>sign in on a new device</td></tr>
         <tr><td>Any other</td><td>confirm it's you</td></tr>
       </tbody>

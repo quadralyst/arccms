@@ -42,6 +42,9 @@ function ctx(check: Record<string, unknown> = { status: 'available' }, countryCo
         startCountdown: vi.fn(),
         changingPin: signal(false),
         hasCurrentPin: signal(false),
+        pinLoading: signal(false),
+        pinLocked: signal(false),
+        resetProof: signal<string | null>(null),
         currentPin: signal(''),
         currentPinBoxes: () => currentBoxes,
         codeBoxes: () => ({ reset: vi.fn(), value: () => '' }),
@@ -58,7 +61,7 @@ function ctx(check: Record<string, unknown> = { status: 'available' }, countryCo
             verifyEmailLinkCode: vi.fn().mockResolvedValue({ verified: true }),
             linkPhone: vi.fn().mockResolvedValue({ moved: false }),
             linkEmail: vi.fn().mockResolvedValue({ moved: false }),
-            hasPin: vi.fn().mockResolvedValue(false),
+            pinStatus: vi.fn().mockResolvedValue({ hasPin: false, locked: false }),
         },
     };
     for (const name of ['run', 'requestCode', 'finish', 'reset', 'typedPhone', 'phoneError', 'readNewPin', 'pinRefused', 'needsFreshCode', 'askFreshCode']) c[name] = (proto as any)[name].bind(c);
@@ -415,14 +418,32 @@ describe('SignInMethodsComponent', () => {
         it('asks for the current PIN when the account has one, and none for a first PIN', async () => {
             const c = ctx();
             c['pinRow'] = signal('phone');
-            c['signIn'].hasPin.mockResolvedValue(true);
+            c['signIn'].pinStatus.mockResolvedValue({ hasPin: true, locked: false });
             await proto['startPinChange'].call(c, 'phone');
             expect(c['hasCurrentPin']()).toBe(true);
             expect(c['busy']()).toBe(false);
 
-            c['signIn'].hasPin.mockResolvedValue(false);
+            c['signIn'].pinStatus.mockResolvedValue({ hasPin: false, locked: false });
             await proto['startPinChange'].call(c, 'phone');
             expect(c['hasCurrentPin']()).toBe(false);
+        });
+
+        it('waits for the answer without looking busy: Save neither spins nor saves meanwhile (QA, 9 Dec)', async () => {
+            const c = ctx();
+            c['pinRow'] = signal('phone');
+            let answer!: (status: { hasPin: boolean; locked: boolean }) => void;
+            c['signIn'].pinStatus.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+            c['signIn'].setPin = vi.fn().mockResolvedValue({ saved: true });
+            rowsHold('604175');
+            const started = proto['startPinChange'].call(c, 'phone');
+            expect(c['pinLoading']()).toBe(true);
+            expect(c['busy']()).toBe(false);
+            await proto['savePin'].call(c);
+            expect(c['signIn'].setPin).not.toHaveBeenCalled();
+            answer({ hasPin: true, locked: false });
+            await started;
+            expect(c['pinLoading']()).toBe(false);
+            expect(c['hasCurrentPin']()).toBe(true);
         });
 
         it('sends the current PIN with the new one, and saves nothing until it is typed', async () => {
@@ -458,6 +479,148 @@ describe('SignInMethodsComponent', () => {
             await proto['savePin'].call(c);
             expect(c['hasCurrentPin']()).toBe(true);
         });
+    });
+
+    describe('a forgotten or locked PIN (QA, 9 Dec)', () => {
+        const locked = { code: 'functions/resource-exhausted', message: 'Too many tries. Reset your PIN with a code.', details: { reason: 'locked' } };
+
+        it('locked by a wrong try: the note offers a code, and Save does nothing until one is confirmed', async () => {
+            const c = ctx();
+            c['hasCurrentPin'].set(true);
+            c['currentPin'].set('000000');
+            c['signIn'].setPin = vi.fn().mockRejectedValue(locked);
+            rowsHold('604175');
+            await proto['savePin'].call(c);
+            expect(c['pinLocked']()).toBe(true);
+            // Not the sign-in page's words, which point at a Forgot PIN this page has no flow for
+            expect(c['error']()).toBe('');
+            expect(c['currentPin']()).toBe('');
+            c['signIn'].setPin.mockClear();
+            await proto['savePin'].call(c);
+            expect(c['signIn'].setPin).not.toHaveBeenCalled();
+        });
+
+        it('knows it is locked as Change PIN opens', async () => {
+            const c = ctx();
+            c['pinRow'] = signal('phone');
+            c['signIn'].pinStatus.mockResolvedValue({ hasPin: true, locked: true });
+            await proto['startPinChange'].call(c, 'phone');
+            expect(c['pinLocked']()).toBe(true);
+        });
+
+        it('a reset-pin code stands in for the current PIN, and the new PIN saves with its proof', async () => {
+            const c = ctx();
+            c['changingPin'].set(true);
+            c['hasCurrentPin'].set(true);
+            c['pinLocked'].set(true);
+            c['freshCode'].confirm.mockResolvedValue('proof-1');
+            await proto['resetPinWithCode'].call(c);
+            expect(c['freshCode'].confirm).toHaveBeenCalledWith({ purpose: 'reset-pin' });
+            expect(c['resetProof']()).toBe('proof-1');
+
+            c['signIn'].setPin = vi.fn().mockResolvedValue({ saved: true });
+            rowsHold('604175');
+            await proto['savePin'].call(c);
+            expect(c['signIn'].setPin).toHaveBeenCalledWith('604175', undefined, 'proof-1');
+            expect(c['message']()).toBe(english('member.methods.pin_changed'));
+            expect(c['pinLocked']()).toBe(false);
+            expect(c['resetProof']()).toBeNull();
+        });
+
+        it('Forgot PIN works the same before any lock; a cancelled code changes nothing', async () => {
+            const c = ctx();
+            c['changingPin'].set(true);
+            c['hasCurrentPin'].set(true);
+            c['freshCode'].confirm.mockResolvedValue(null);
+            await proto['resetPinWithCode'].call(c);
+            expect(c['resetProof']()).toBeNull();
+            expect(c['hasCurrentPin']()).toBe(true);
+
+            c['freshCode'].confirm.mockResolvedValue('proof-2');
+            await proto['resetPinWithCode'].call(c);
+            c['signIn'].setPin = vi.fn().mockResolvedValue({ saved: true });
+            rowsHold('604175');
+            await proto['savePin'].call(c);
+            // No current PIN asked for: the code stood in for it
+            expect(c['signIn'].setPin).toHaveBeenCalledWith('604175', undefined, 'proof-2');
+        });
+
+        it('a proof that ran out goes back to asking for a code', async () => {
+            const c = ctx();
+            c['changingPin'].set(true);
+            c['pinLocked'].set(true);
+            c['resetProof'].set('proof-1');
+            c['signIn'].setPin = vi.fn().mockRejectedValue({ code: 'functions/permission-denied', message: 'Please confirm with a fresh code first.', details: { reason: 'fresh-code-required' } });
+            rowsHold('604175');
+            await proto['savePin'].call(c);
+            expect(c['resetProof']()).toBeNull();
+            expect(c['pinLocked']()).toBe(true);
+            expect(c['error']()).toBe(english('member.methods.fresh_code_needed'));
+        });
+    });
+});
+
+describe('SignInMethodsComponent: Change PIN on screen (QA, 9 Dec)', () => {
+    const signIn = { hasGoogle: () => false, pinStatus: vi.fn() };
+    const say = (lang: 'en' | 'hi', key: string) => TestBed.inject(TranslocoService).translate<string>(key, {}, lang);
+
+    async function render() {
+        TestBed.configureTestingModule({
+            imports: [SignInMethodsComponent],
+            providers: [
+                provideRouter([]),
+                { provide: SignInService, useValue: signIn },
+                { provide: AuthState, useValue: { currentUser: signal({ email: '', phone: '+919876543210' }) } },
+                { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+                { provide: UserSettingService, useValue: { getSettings: () => of({ phoneSignIn: true, phoneCountries: ['IN'], phoneCountry: 'IN' }) } },
+                { provide: FreshCodeService, useValue: { confirm: vi.fn() } },
+            ],
+        });
+        const fixture = TestBed.createComponent(SignInMethodsComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const el = fixture.nativeElement as HTMLElement;
+        const save = () => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(say('en', 'member.methods.save_pin')));
+        return { fixture, card: fixture.componentInstance, el, save };
+    }
+
+    beforeEach(() => vi.clearAllMocks());
+
+    it('holds the PIN rows while it asks, with Save idle and off, then shows them once', async () => {
+        let answer!: (status: { hasPin: boolean; locked: boolean }) => void;
+        signIn.pinStatus.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+        const { fixture, card, el, save } = await render();
+        const started = card.startPinChange('phone');
+        fixture.detectChanges();
+        expect(el.querySelector('.pin-loading')).not.toBeNull();
+        expect(el.querySelector('arc-new-pin')).toBeNull();
+        expect(save()?.disabled).toBe(true);
+        expect(save()?.querySelector('.spinner-border')).toBeNull();
+
+        answer({ hasPin: true, locked: false });
+        await started;
+        fixture.detectChanges();
+        expect(el.querySelector('.pin-loading')).toBeNull();
+        expect(el.querySelector('.current-pin-label')?.textContent?.trim()).toBe(say('en', 'member.methods.current_pin'));
+        expect(el.querySelector('arc-new-pin')).not.toBeNull();
+        expect(el.querySelector('.forgot-pin')?.textContent?.trim()).toBe(say('en', 'member.auth.forgot_pin'));
+        expect(save()?.disabled).toBe(false);
+    });
+
+    it('a locked PIN says so in the page\'s language and offers a code, with no rows to type into', async () => {
+        signIn.pinStatus.mockResolvedValue({ hasPin: true, locked: true });
+        const { fixture, card, el, save } = await render();
+        await card.startPinChange('phone');
+        fixture.detectChanges();
+        const note = () => el.querySelector('.pin-locked')?.textContent?.replace(/\s+/g, ' ').trim();
+        expect(note()).toBe(`${say('en', 'member.methods.pin_locked')} ${say('en', 'member.methods.reset_pin_with_code')}`);
+        TestBed.inject(TranslocoService).setActiveLang('hi');
+        fixture.detectChanges();
+        expect(note()).toBe(`${say('hi', 'member.methods.pin_locked')} ${say('hi', 'member.methods.reset_pin_with_code')}`);
+        TestBed.inject(TranslocoService).setActiveLang('en');
+        expect(el.querySelector('arc-new-pin')).toBeNull();
+        expect(el.querySelector('arc-code-input')).toBeNull();
+        expect(save()).toBeUndefined();
     });
 });
 
@@ -597,6 +760,7 @@ describe('Sign-in methods for screen readers and the keyboard (RF6, M2)', () => 
 
     it('reads errors out as they appear', () => {
         expect(source.match(/<div class="text-danger small mt-2" role="alert">/g)).toHaveLength(2);
+        expect(source).toContain('<div class="small move-note pin-locked" role="alert">');
     });
 
     it('runs the Resend countdown by the clock', () => {

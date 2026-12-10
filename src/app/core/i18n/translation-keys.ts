@@ -4419,7 +4419,11 @@ export type TranslationKey =
     | 'member.methods.phone_placeholder_any'
     | 'member.methods.phone_saved'
     | 'member.methods.pin_changed'
+    | 'member.methods.pin_checking'
+    | 'member.methods.pin_locked'
+    | 'member.methods.pin_reset_ready'
     | 'member.methods.pin_saved_password_removed'
+    | 'member.methods.reset_pin_with_code'
     | 'member.methods.save_pin'
     | 'member.methods.send_code'
     | 'member.methods.sign_in_elsewhere'
@@ -9123,7 +9127,11 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.methods.phone_placeholder_any',
     'member.methods.phone_saved',
     'member.methods.pin_changed',
+    'member.methods.pin_checking',
+    'member.methods.pin_locked',
+    'member.methods.pin_reset_ready',
     'member.methods.pin_saved_password_removed',
+    'member.methods.reset_pin_with_code',
     'member.methods.save_pin',
     'member.methods.send_code',
     'member.methods.sign_in_elsewhere',

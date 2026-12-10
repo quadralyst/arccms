@@ -271,12 +271,18 @@ describe('SignInService PIN while signed in', () => {
         expect(c.call).toHaveBeenLastCalledWith('setPin', { pin: '604175', deviceKey: deviceKey() });
         await proto['setPin'].call(c, '604175', '246810');
         expect(c.call).toHaveBeenLastCalledWith('setPin', { pin: '604175', currentPin: '246810', deviceKey: deviceKey() });
+        // Forgotten or locked: a fresh code's proof in place of the current PIN
+        await proto['setPin'].call(c, '604175', undefined, 'proof-1');
+        expect(c.call).toHaveBeenLastCalledWith('setPin', { pin: '604175', proof: 'proof-1', deviceKey: deviceKey() });
     });
 
-    it('asks the server whether the account has a PIN', async () => {
-        const c = ctx({ hasPin: true });
-        await expect(proto['hasPin'].call(c)).resolves.toBe(true);
+    it('asks the server whether the account has a PIN, and whether it is locked', async () => {
+        const c = ctx({ hasPin: true, locked: true });
+        await expect(proto['pinStatus'].call(c)).resolves.toEqual({ hasPin: true, locked: true });
         expect(c.call).toHaveBeenLastCalledWith('setPin', { status: true });
+        // A server from before the lock was reported: not locked
+        await expect(proto['pinStatus'].call(ctx({ hasPin: true }))).resolves.toEqual({ hasPin: true, locked: false });
+        await expect(proto['pinStatus'].call(ctx({ hasPin: false }))).resolves.toEqual({ hasPin: false, locked: false });
     });
 });
 

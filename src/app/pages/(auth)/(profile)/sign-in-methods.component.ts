@@ -50,6 +50,8 @@ interface Flow {
 
 /** The fresh code purposes linkEmail and linkPhone take (functions/src/auth/linkIdentifiers.ts). */
 const LINK_FRESH_PURPOSE = { email: 'link-email', phone: 'link-phone' } as const;
+/** The fresh code that stands in for a forgotten or locked PIN (functions/src/auth/setPin.ts). */
+const RESET_PIN_PURPOSE = 'reset-pin';
 
 @Component({
     selector: 'arc-sign-in-methods',
@@ -128,19 +130,39 @@ const LINK_FRESH_PURPOSE = { email: 'link-email', phone: 'link-phone' } as const
 
         <ng-template #pinTpl>
             <div class="edit-form">
-                <!-- Changing a PIN the account has: that PIN first, then the new one typed twice -->
-                @if (hasCurrentPin()) {
+                @if (pinLoading()) {
+                    <!-- Whether there is a PIN to ask for first: the rows wait for the answer, so nothing moves under the person. -->
+                    <div class="small text-muted pin-loading" role="status">
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ 'member.methods.pin_checking' | transloco }}
+                    </div>
+                } @else if (resetProof()) {
+                    <div class="small text-muted mb-2 pin-reset-ready" role="status">{{ 'member.methods.pin_reset_ready' | transloco }}</div>
+                } @else if (pinLocked()) {
+                    <!-- Too many wrong tries: the current PIN cannot be used, a code to their own email or number can. -->
+                    <div class="small move-note pin-locked" role="alert">
+                        {{ 'member.methods.pin_locked' | transloco }}
+                        <button type="button" class="link-button ms-1" (click)="resetPinWithCode()" [disabled]="busy()">{{ 'member.methods.reset_pin_with_code' | transloco }}</button>
+                    </div>
+                } @else if (hasCurrentPin()) {
+                    <!-- Changing a PIN the account has: that PIN first, then the new one typed twice -->
                     <div class="current-pin-label">{{ 'member.methods.current_pin' | transloco }}</div>
                     <arc-code-input #currentPinBoxes [label]="'member.methods.current_pin' | transloco" [masked]="true" [oneTimeCode]="false"
                         [disabled]="busy()" (changed)="currentPin.set($event)" (completed)="error.set('')" />
+                    <div class="text-center mt-1 forgot-pin-row">
+                        <button type="button" class="link-button small forgot-pin" (click)="resetPinWithCode()" [disabled]="busy()">{{ 'member.auth.forgot_pin' | transloco }}</button>
+                    </div>
                 }
-                <arc-new-pin #newPinField [disabled]="busy()" [autofocus]="!hasCurrentPin()" (firstDone)="error.set('')" (completed)="savePin()" />
+                @if (!pinLoading() && (!pinLocked() || resetProof())) {
+                    <arc-new-pin #newPinField [disabled]="busy()" [autofocus]="!hasCurrentPin() || !!resetProof()" (firstDone)="error.set('')" (completed)="savePin()" />
+                }
                 @if (error()) { <div class="text-danger small mt-2" role="alert">{{ error() }}</div> }
                 <div class="edit-actions">
                     <button class="btn btn-sm btn-light" (click)="cancel()">{{ 'common.actions.cancel' | transloco }}</button>
-                    <button class="btn btn-sm btn-primary" (click)="savePin()" [disabled]="busy()">
-                        {{ 'member.methods.save_pin' | transloco }} @if (busy()) { <span class="spinner-border spinner-border-sm ms-1"></span> }
-                    </button>
+                    @if (!pinLocked() || resetProof()) {
+                        <button class="btn btn-sm btn-primary" (click)="savePin()" [disabled]="busy() || pinLoading()">
+                            {{ 'member.methods.save_pin' | transloco }} @if (busy()) { <span class="spinner-border spinner-border-sm ms-1"></span> }
+                        </button>
+                    }
                 </div>
             </div>
         </ng-template>
@@ -237,7 +259,8 @@ const LINK_FRESH_PURPOSE = { email: 'link-email', phone: 'link-phone' } as const
         .edit-form { margin-top: 0.5rem; }
         .edit-actions { display: flex; gap: 0.5rem; margin-top: 1rem; align-items: center; }
         .current-pin-label { font-size: 0.9rem; font-weight: 500; text-align: center; margin-bottom: 8px; }
-        arc-code-input + arc-new-pin { margin-top: 16px; }
+        arc-code-input + arc-new-pin, .forgot-pin-row + arc-new-pin { margin-top: 16px; }
+        .pin-loading { display: flex; align-items: center; padding: 0.5rem 0; }
         /* A link to look at, a button to the keyboard and screen readers (RF6). */
         .link-button { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--bs-link-color); text-decoration: underline; cursor: pointer; }
         .link-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
@@ -277,6 +300,12 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
     readonly hasCurrentPin = signal(false);
     /** The current PIN as typed. */
     readonly currentPin = signal('');
+    /** Asking the server whether there is a PIN: the rows wait, and Save waits with them. */
+    readonly pinLoading = signal(false);
+    /** Too many wrong tries locked the PIN: a code, not the current PIN, lets the person choose a new one. */
+    readonly pinLocked = signal(false);
+    /** A fresh code for `reset-pin` was confirmed: it stands in for the current PIN on Save. */
+    readonly resetProof = signal<string | null>(null);
     /** Which row the PIN is changed from: the number's, or the email's when the site signs email in with a PIN. */
     readonly pinRow = signal<'email' | 'phone'>('phone');
     /** Email accounts sign in with a PIN on this site (Settings, User Settings, or the app). */
@@ -347,16 +376,35 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
         this.reset();
         this.pinRow.set(row);
         this.changingPin.set(true);
-        // Whether to ask for the current PIN. Unknown (no answer): the save says so, and the row shows then.
-        this.busy.set(true);
+        // Whether to ask for the current PIN, or offer a code when it is locked. Not busy: Save
+        // shows its spinner only while a save runs. Unknown (no answer): the save says so, and
+        // the row shows then.
+        this.pinLoading.set(true);
         try {
-            const has = await this.signIn.hasPin();
-            if (this.changingPin()) this.hasCurrentPin.set(has);
+            const status = await this.signIn.pinStatus();
+            if (this.changingPin()) {
+                this.hasCurrentPin.set(status.hasPin);
+                this.pinLocked.set(status.locked);
+            }
         } catch {
             // The save asks for it when there is one (current-pin-required).
         } finally {
-            this.busy.set(false);
+            this.pinLoading.set(false);
         }
+    }
+
+    /**
+     * Forgot PIN, or locked after too many wrong tries: a code to the person's own email or
+     * number (the fresh code dialog) stands in for the current PIN, as Forgot PIN does on the
+     * sign-in page. Cancelled: nothing changes.
+     */
+    async resetPinWithCode(): Promise<void> {
+        if (this.busy()) return;
+        this.error.set('');
+        const proof = await this.freshCode.confirm({ purpose: RESET_PIN_PURPOSE });
+        if (!proof || !this.changingPin()) return;
+        this.currentPin.set('');
+        this.resetProof.set(proof);
     }
 
     cancel(): void {
@@ -368,6 +416,9 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
         this.changingPin.set(false);
         this.hasCurrentPin.set(false);
         this.currentPin.set('');
+        this.pinLoading.set(false);
+        this.pinLocked.set(false);
+        this.resetProof.set(null);
         this.error.set('');
         this.message.set('');
         this.secret.set('');
@@ -632,9 +683,11 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
 
     /** Change PIN: the current PIN when the account has one, then the new PIN, typed twice. */
     async savePin(): Promise<void> {
-        if (this.busy()) return;
+        if (this.busy() || this.pinLoading()) return;
         const current = this.currentPin();
-        if (this.hasCurrentPin() && current.length !== 6) {
+        const proof = this.resetProof();
+        if (this.pinLocked() && !proof) return;
+        if (this.hasCurrentPin() && !proof && current.length !== 6) {
             this.error.set(() => this.t('member.auth.server_error.current_pin_required'));
             this.currentPinBoxes()?.focus(0);
             return;
@@ -642,7 +695,9 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
         const pin = this.readNewPin();
         if (!pin) return;
         await this.run(async () => {
-            const { passwordRemoved } = await this.signIn.setPin(pin, this.hasCurrentPin() ? current : undefined);
+            const { passwordRemoved } = proof
+                ? await this.signIn.setPin(pin, undefined, proof)
+                : await this.signIn.setPin(pin, this.hasCurrentPin() ? current : undefined);
             this.reset();
             // An email account's password goes when it chooses a PIN (specs/sign-in-pin-spec.md).
             this.message.set(() => this.t(passwordRemoved ? 'member.methods.pin_saved_password_removed' : 'member.methods.pin_changed'));
@@ -668,7 +723,7 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
      * A refused PIN's message; one too easy to guess empties both rows, for another typed
      * twice. A wrong current PIN empties its row; one the page did not know about shows it.
      */
-    private pinRefused(err: unknown): () => string {
+    private pinRefused(err: unknown): Say {
         const failed = readSignInError(err);
         if (failed.reason === 'weak-pin' || failed.reason === 'pin-format') this.newPinField()?.restart();
         if (failed.reason === 'wrong') {
@@ -676,6 +731,18 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
             this.currentPinBoxes()?.reset();
         }
         if (failed.reason === 'current-pin-required') this.hasCurrentPin.set(true);
+        // Locked: the note in place of the current PIN says so and offers a code (not the
+        // sign-in page's words, which point at a Forgot PIN this page does not have).
+        if (failed.reason === 'locked') {
+            this.currentPin.set('');
+            this.pinLocked.set(true);
+            return '';
+        }
+        // The code's proof ran out (5 minutes) or was used: back to where they were, to ask again.
+        if (failed.reason === 'fresh-code-required') {
+            this.resetProof.set(null);
+            return () => this.t('member.methods.fresh_code_needed');
+        }
         return failed.say;
     }
 

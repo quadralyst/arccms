@@ -58,6 +58,7 @@ import { checkEmailAccount } from '../auth/emailAccount.js';
 import { verifySignupOtp } from '../auth/signupOtp.js';
 import { requestPasswordReset } from '../auth/passwordReset.js';
 import { setPin as changePin } from '../auth/setPin.js';
+import { confirmFreshCode, FRESH_PROOFS, requestFreshCode } from '../auth/freshCode.js';
 import { AUTH_PINS, checkPin, setPin } from '../auth/accounts.js';
 import { AUTH_DEVICES } from '../auth/devices.js';
 import type { MemoryFirestore } from './helpers/memoryFirestore.js';
@@ -382,5 +383,49 @@ describe('a password account moving to a PIN', () => {
         person('a1', { password: true, role: 'admin', email: 'boss@example.com' });
         await expect(call(changePin, { pin: '604175' }, 'a1')).resolves.toEqual({ saved: true });
         expect(owner.updateUser).not.toHaveBeenCalled();
+    });
+});
+
+describe('changing a PIN on the profile, forgotten or locked', () => {
+    const wrongTry = () => call(changePin, { pin: '592837', currentPin: '111111' }, 'u1');
+
+    it('says the PIN is locked, and a reset-pin code stands in for the current PIN once', async () => {
+        person('u1');
+        await setPin('u1', '604175');
+        await expect(call(changePin, { status: true }, 'u1')).resolves.toEqual({ hasPin: true, locked: false });
+        for (let i = 0; i < 4; i++) await expect(wrongTry()).rejects.toMatchObject({ details: { reason: 'wrong' } });
+        await expect(wrongTry()).rejects.toMatchObject({ details: { reason: 'locked' } });
+        await expect(call(changePin, { status: true }, 'u1')).resolves.toEqual({ hasPin: true, locked: true });
+        // Even the right PIN is refused now
+        await expect(call(changePin, { pin: '592837', currentPin: '604175' }, 'u1')).rejects.toMatchObject({ details: { reason: 'locked' } });
+
+        // No proof, or one that is not it: refused, and nothing changes
+        await expect(call(changePin, { pin: '592837', proof: 'not-the-proof' }, 'u1')).rejects.toMatchObject({ details: { reason: 'fresh-code-required' } });
+
+        await call(requestFreshCode, { purpose: 'reset-pin' }, 'u1');
+        expect(sent.emails.at(-1)).toMatchObject({ type: 'fresh_code_email', data: { codeFor: 'reset your PIN' } });
+        const { proof } = await call(confirmFreshCode, { purpose: 'reset-pin', code: lastCode() }, 'u1');
+        await expect(call(changePin, { pin: '592837', proof }, 'u1')).resolves.toEqual({ saved: true });
+
+        // The new PIN works and the lock is gone; the proof was used up
+        await expect(call(changePin, { status: true }, 'u1')).resolves.toEqual({ hasPin: true, locked: false });
+        await expect(checkPin('u1', '592837')).resolves.toEqual({ ok: true });
+        expect(mem.all(FRESH_PROOFS)).toEqual([]);
+        await expect(call(changePin, { pin: '730416', proof }, 'u1')).rejects.toMatchObject({ details: { reason: 'fresh-code-required' } });
+    });
+
+    it('a proof for another purpose does not stand in for the PIN', async () => {
+        person('u1');
+        await setPin('u1', '604175');
+        await call(requestFreshCode, { purpose: 'link-phone' }, 'u1');
+        const { proof } = await call(confirmFreshCode, { purpose: 'link-phone', code: lastCode() }, 'u1');
+        await expect(call(changePin, { pin: '592837', proof }, 'u1')).rejects.toMatchObject({ details: { reason: 'fresh-code-required' } });
+        await expect(checkPin('u1', '604175')).resolves.toEqual({ ok: true });
+    });
+
+    it('a first PIN needs no proof and ignores one', async () => {
+        person('u1');
+        await expect(call(changePin, { status: true }, 'u1')).resolves.toEqual({ hasPin: false, locked: false });
+        await expect(call(changePin, { pin: '592837', proof: 'anything' }, 'u1')).resolves.toEqual({ saved: true });
     });
 });

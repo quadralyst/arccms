@@ -155,7 +155,7 @@ export const serveAs = onCall(async (request) =&gt; {
       <tbody>
         <tr><td><code>wrong</code>, with <code>remaining</code></td><td>The PIN is wrong. <code>remaining</code> is the tries left on this rate key before the person is locked here.</td></tr>
         <tr><td><code>locked-here</code>, with <code>retryAfter</code></td><td>Five wrong PINs in a row for this person on this rate key: they are locked here for 5 minutes, then 15, then an hour each time after. They can still sign in everywhere else. Even a right PIN is refused here until the wait is over.</td></tr>
-        <tr><td><code>locked</code></td><td>The account lock: five wrong PINs in a row on the sign-in page, or 20 wrong tries in a day at app screens, on every rate key together. The person sets a new PIN with Forgot PIN on the sign-in page.</td></tr>
+        <tr><td><code>locked</code></td><td>The account lock: five wrong PINs in a row on the sign-in page, or 20 wrong tries in a day at app screens, on every rate key together. The person sets a new PIN with Forgot PIN on the sign-in page, or, still signed in, with Reset it with a code under Change PIN on their profile.</td></tr>
         <tr><td><code>no-pin</code></td><td>The person has no sign-in PIN (they sign in with a password, Google, or are an app account).</td></tr>
         <tr><td><code>pin-format</code></td><td>Not 6 digits. Costs no try.</td></tr>
         <tr><td><code>no-account</code>, <code>account-blocked</code></td><td>No person has that uid, or an admin blocked the account.</td></tr>

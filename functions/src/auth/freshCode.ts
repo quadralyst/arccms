@@ -36,8 +36,10 @@ export const FRESH_PROOF_MS = 5 * 60 * 1000;
  * The purposes Arc CMS uses itself; an app names its own actions otherwise.
  *   link-email, link-phone  adding or changing the email or number on the profile (linkIdentifiers.ts)
  *   delete-account          deleting your own account more than 10 minutes after signing in (accountCallables.ts)
+ *   reset-pin               a new PIN on the profile without the current one, forgotten or locked (setPin.ts)
  */
 export const DELETE_ACCOUNT_PURPOSE = 'delete-account';
+export const RESET_PIN_PURPOSE = 'reset-pin';
 
 const HOUR = 60 * 60 * 1000;
 const PURPOSE = /^[a-z][a-z0-9_-]{1,40}$/;

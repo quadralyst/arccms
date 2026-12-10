@@ -514,22 +514,26 @@ export class SignInService {
 
     /**
      * Signed in: choose or change the PIN. Changing one the account has needs it as
-     * `currentPin` (a first PIN needs none). `passwordRemoved`: an email account's
-     * password went with it (email PIN sign-in).
+     * `currentPin` (a first PIN needs none), or, forgotten or locked, a fresh code's
+     * `proof` for `reset-pin`. `passwordRemoved`: an email account's password went
+     * with it (email PIN sign-in).
      */
-    async setPin(pin: string, currentPin?: string): Promise<{ saved: boolean; passwordRemoved?: boolean }> {
+    async setPin(pin: string, currentPin?: string, proof?: string): Promise<{ saved: boolean; passwordRemoved?: boolean }> {
         const result = await this.call<{ saved: boolean; passwordRemoved?: boolean }>('setPin', {
-            pin, ...(currentPin ? { currentPin } : {}), deviceKey: deviceKey(),
+            pin, ...(currentPin ? { currentPin } : {}), ...(proof ? { proof } : {}), deviceKey: deviceKey(),
         });
         // The session still lists the password until it reloads.
         if (result.passwordRemoved) await this.auth.currentUser?.reload().catch(() => undefined);
         return result;
     }
 
-    /** Signed in: whether the account has a PIN, so changing it asks for the current one. */
-    async hasPin(): Promise<boolean> {
-        const { hasPin } = await this.call<{ hasPin: boolean }>('setPin', { status: true });
-        return hasPin === true;
+    /**
+     * Signed in: whether the account has a PIN, so changing it asks for the current one,
+     * and whether wrong tries locked it, so the profile offers a code straight away.
+     */
+    async pinStatus(): Promise<{ hasPin: boolean; locked: boolean }> {
+        const { hasPin, locked } = await this.call<{ hasPin: boolean; locked?: boolean }>('setPin', { status: true });
+        return { hasPin: hasPin === true, locked: hasPin === true && locked === true };
     }
 
     /** Signed in: remember this device for PIN sign-in, so "Ask for a code on a new device" asks nothing here. */

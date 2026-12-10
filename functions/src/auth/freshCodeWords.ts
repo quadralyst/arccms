@@ -18,11 +18,12 @@ export const DEFAULT_CODE_FOR = "confirm it's you";
 /** The purpose of a code that lets a PIN account in on a new device (signupOtp.ts, `device`). */
 export const NEW_DEVICE_PURPOSE = 'new-device';
 
-/** Arc CMS's own purposes (freshCode.ts, linkIdentifiers.ts, accountCallables.ts). */
+/** Arc CMS's own purposes (freshCode.ts, linkIdentifiers.ts, accountCallables.ts, setPin.ts). */
 export const ARC_CODE_FOR: FreshCodePurposes = {
     'delete-account': 'delete your account',
     'link-email': 'add or change the email on your account',
     'link-phone': 'add or change the phone number on your account',
+    'reset-pin': 'reset your PIN',
     [NEW_DEVICE_PURPOSE]: 'sign in on a new device',
 };
 
