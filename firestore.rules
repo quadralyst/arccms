@@ -780,6 +780,12 @@ service cloud.firestore {
         allow write: if false;
       }
     }
+    // One entry per change to the monthly budget made through the app kit's setAiBudget
+    // (before, after, who, when). Admins read; only the functions write.
+    match /aiBudgetActivity/{entryId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     // The providers' keys. Nobody reads or writes them from a browser, not even
     // an admin: the admin-only callables set and remove them, and Settings, AI
     // shows only a preview (Settings is readable by every admin, so a key can

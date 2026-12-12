@@ -66,7 +66,7 @@
     <h3>Calls</h3>
     <p>The last 100 calls with the time, purpose, kind, outcome, model, tokens or amount, cost and how long it took; a call answered from the cache is marked <strong>From cache</strong>. A call that made files shows them under <strong>Files made</strong>: pictures inline, sound and video with a player, or <strong>Moved or deleted</strong> when the file is gone. Click one for each model tried and how it went, the size of what was sent, the key and reference, and, when the purpose keeps it, the instruction, the text, the files and the answer, loaded only then. A kept file opens in a new tab, from a link that works only on this page.</p>
     <h3>The budget</h3>
-    <p>At 80% and at 100% of the month's budget, admins get a notification and an email (type <strong>AI budget (admin)</strong>). At 100% live calls answer <code>limit</code> until the month turns or the budget is raised. A month and a day are the site's, in the time zone of Settings, Languages.</p>
+    <p>At 80% and at 100% of the month's budget, admins get a notification and an email (type <strong>AI budget (admin)</strong>). At 100% live calls answer <code>limit</code> until the month turns or the budget is raised. A month and a day are the site's, in the time zone of Settings, Languages. An app can also show the budget on its own admin page and let admins change it there (<a href="../app/ai.html#budget">The budget and allowances in your functions</a>); each change made there is recorded in <code>aiBudgetActivity</code>.</p>
 
     <h2>Extend it</h2>
     <p>Purposes are the app's: declare them in <code>functions/src/custom/ai.ts</code> and call <code>askAi</code> from your functions (<a href="../app/ai.html">Use AI in your app</a>). Any provider that speaks the OpenAI Chat Completions format works as an other address. A provider with its own format, streaming answers, conversations, tools the model may call and embeddings are changes to core, not to an app: raise them as feature requests.</p>
@@ -82,6 +82,7 @@
         <tr><td><code>AiJobs</code></td><td>Long jobs such as videos, while they run and 60 days after they end</td></tr>
         <tr><td><code>AiCalls</code></td><td>One record per call, kept 60 days. When the purpose keeps content, it is in <code>AiCalls/{record}/content/main</code>, read only when a call is opened</td></tr>
         <tr><td><code>AiUsage/{yyyy-mm}</code></td><td>The month's totals by day, purpose and model, with <code>keys</code> (per key) and <code>days</code> (the allowance counters) under it. Kept 24 months.</td></tr>
+        <tr><td><code>aiBudgetActivity</code></td><td>One entry per budget change an app's admin page made: the amount before and after, who and when</td></tr>
         <tr><td>Storage <code>ai-calls/{record}/</code></td><td>The files of a call whose purpose keeps content, under the upload folder</td></tr>
         <tr><td>Storage <code>ai-files/{purpose}/{month}/</code></td><td>Files AI made for a purpose without its own folder, until the app moves them; test stand-ins under <code>ai-files/_test/</code>, deleted after a day; the cache's own copies under <code>ai-files/_cache/</code>, deleted with their entry</td></tr>
       </tbody>

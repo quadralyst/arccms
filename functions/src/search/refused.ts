@@ -24,6 +24,7 @@ export const REFUSED_COLLECTIONS: Readonly<Record<string, string>> = {
     AiKeys: 'providers\' keys',
     AppKeys: 'the app\'s own keys',
     appKeyActivity: 'one document per key change',
+    aiBudgetActivity: 'one document per AI budget change',
     MerchantAccountKeys: 'providers\' keys',
     MerchantWebhooks: 'webhook addresses, no text to search',
     MerchantAccounts: 'merchants\' provider accounts',

@@ -56,6 +56,12 @@ export type { AppTagValue } from '../email-core/queueEmail.js';
 export { askAi, captureAiAsks } from '../ai/askAi.js';
 export type { CapturedAiAsk } from '../ai/askAi.js';
 export { aiUsage } from '../ai/usage.js';
+// How much of a key's daily allowance for a purpose is used today, for a "left today" line
+export { allowanceUsed } from '../ai/limits.js';
+// The monthly budget: what is spent and left, as askAi checks it, and an admin's change to it,
+// recorded in aiBudgetActivity (docs/app/ai.html#budget)
+export { aiBudget, setAiBudget } from '../ai/budget.js';
+export type { AiBudget, SetAiBudgetResult } from '../ai/budget.js';
 // Files a purpose made: moved to where the app keeps them (specs/ai-media-spec.md, AM-D10)
 export { moveAiFile } from '../ai/files.js';
 // A long job, such as a video: its state, read from an app's function (AM-D12, AM-D13)

@@ -436,6 +436,22 @@ describe('phone and email sign-in fields (item 1: Google and phone sign-in)', ()
         }
     });
 
+    it('lets admins read the AI budget\'s record of changes, and nobody write it (docs/app/ai.html#budget)', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'aiBudgetActivity', 'e1'), { beforeUsd: 20, afterUsd: 50, uid: 'admin-uid' });
+        });
+        await assertSucceeds(getDoc(doc(admin(), 'aiBudgetActivity', 'e1')));
+        await assertSucceeds(getDocs(query(collection(admin(), 'aiBudgetActivity'), limit(10))));
+        for (const db of [anon(), alice(), editor(), hostAdmin()]) {
+            await assertFails(getDoc(doc(db, 'aiBudgetActivity', 'e1')));
+        }
+        for (const db of [admin(), editor(), alice()]) {
+            await assertFails(setDoc(doc(db, 'aiBudgetActivity', 'e2'), { beforeUsd: 50, afterUsd: 500 }));
+            await assertFails(updateDoc(doc(db, 'aiBudgetActivity', 'e1'), { afterUsd: 5 }));
+            await assertFails(deleteDoc(doc(db, 'aiBudgetActivity', 'e1')));
+        }
+    });
+
     it('keeps AI keys from every browser, admins included', async () => {
         await assertFails(getDoc(doc(admin(), 'AiKeys', 'qwen')));
         await assertFails(setDoc(doc(admin(), 'AiKeys', 'qwen'), { key: 'sk-12345678' }));

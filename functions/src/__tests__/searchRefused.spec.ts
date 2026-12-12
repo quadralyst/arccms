@@ -35,6 +35,7 @@ describe('collections the browser cannot read are never searchable', () => {
 
     it('refuses the app keys record too, though admins read it on the page', () => {
         expect(refusedReason('appKeyActivity')).toBeTruthy();
+        expect(refusedReason('aiBudgetActivity')).toBeTruthy();
     });
 
     it('reads the closed form with comments and with read alone', () => {

@@ -45,6 +45,8 @@ vi.mock('../users/claimLock.js', () => ({ withClaimLock: (_uid: string, work: ()
 import * as kit from '../app-kit/index.js';
 import { createAppAccount, deleteAppAccount, issueSignInToken, mergeAppClaims, restoreAppSignIn, revokeSessions, sessionClaims, signedInByApp } from '../app-kit/index.js';
 import { mergeClaims, mergeUserClaims } from '../users/claims.js';
+import { allowanceUsed } from '../ai/limits.js';
+import { aiBudget, setAiBudget } from '../ai/budget.js';
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -281,11 +283,17 @@ describe('the app kit\'s exports', () => {
         'APP_EMAIL_EVENTS',
         'connectPaymentAccount', 'switchPaymentMode', 'disconnectPaymentAccount', 'readPaymentAccount', 'paymentConnectors',
         'startPayment', 'readPayment', 'endPayment', 'refundPayment', 'settleRefund', 'resolveHeldPayment', 'capturePaymentHooks', 'pretendPayment',
-        'askAi', 'captureAiAsks', 'aiUsage', 'aiTestFailure', 'AI_FAILURE_REASONS', 'AI_TIERS',
+        'askAi', 'captureAiAsks', 'aiUsage', 'allowanceUsed', 'aiBudget', 'setAiBudget', 'aiTestFailure', 'AI_FAILURE_REASONS', 'AI_TIERS',
         'AI_KINDS', 'AI_UNITS', 'aiJob', 'estimateAiCost', 'moveAiFile',
         'privateFileLink', 'privateFile', 'deletePrivateFolder',
         'appKey', 'APP_KEY_CACHE_MS', 'forgetAppKeys',
     ];
+
+    it('hand apps the core\'s own AI allowance and budget functions, unchanged', () => {
+        expect(kit.allowanceUsed).toBe(allowanceUsed);
+        expect(kit.aiBudget).toBe(aiBudget);
+        expect(kit.setAiBudget).toBe(setAiBudget);
+    });
 
     it('are exactly the documented ones', () => {
         expect(Object.keys(kit).sort()).toEqual([...DOCUMENTED].sort());

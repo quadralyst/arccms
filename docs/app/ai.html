@@ -352,6 +352,36 @@ try {
       <li><strong>What Arc CMS adds to your Google Cloud bill</strong> is small next to the model's: about three Firestore reads and three to four writes for each live call, one daily cleanup job, and Storage for files kept with a purpose's content.</li>
     </ul>
 
+    <h2 id="budget">The budget and allowances in your functions</h2>
+    <p>Three app kit functions let your own code work with the same budget and allowances <code>askAi</code> enforces, without reading Arc CMS's documents.</p>
+    <p><strong>Before your function pays for something of its own</strong>, such as a paid web search that feeds a purpose, check the budget with <code>aiBudget()</code>:</p>
+    <pre><code>import { aiBudget } from '../app-kit/index.js';
+
+const budget = await aiBudget();
+// { month: '2026-12', monthlyUsd: 50, spentUsd: 12.4, leftUsd: 37.6, canSpend: true, secondsToNextMonth: 1630000 }
+if (!budget.canSpend) return { ok: false, reason: 'limit', wait: budget.secondsToNextMonth };</code></pre>
+    <ul>
+      <li><code>canSpend</code> is the very check a live call makes: what this month's AI calls cost is below the budget. A budget of 0 makes it false.</li>
+      <li><code>spentUsd</code> is what AI calls cost this month: the same figure as Settings, AI and the 80% and 100% emails. What your function spends elsewhere is not in it; keep your own total if you need one.</li>
+      <li>The month is the site's, in the time zone of Settings, Languages. The budget is read at most every 15 seconds in each instance, as <code>askAi</code> reads it; the spend is read each time.</li>
+    </ul>
+    <p><strong>To let admins change the budget from your own admin page</strong>, call <code>setAiBudget()</code> in your callable, passing its request:</p>
+    <pre><code>import { onCall } from 'firebase-functions/v2/https';
+import { setAiBudget } from '../app-kit/index.js';
+
+export const saveSpendingLimits = onCall(async (request) => {
+    const result = await setAiBudget(request, { monthlyUsd: request.data.monthlyUsd });
+    // { changed: true, beforeUsd: 20, afterUsd: 50 }
+    return result;
+});</code></pre>
+    <ul>
+      <li>It checks the caller is an admin, by the role on the token or on the account, and throws <code>unauthenticated</code> or <code>permission-denied</code> when not. An amount that is not a number of 0 or more throws <code>invalid-argument</code>. Both reach the page as they are.</li>
+      <li>Each change adds an entry to <code>aiBudgetActivity</code> in the same write as the budget: <code>beforeUsd</code>, <code>afterUsd</code>, the admin's <code>uid</code> and <code>email</code>, and <code>at</code>. Admins can read it; no browser can write it. Saving the amount the budget already has records nothing and answers <code>changed: false</code>. If your app keeps its own record of admin changes, add <code>beforeUsd</code> and <code>afterUsd</code> to it too.</li>
+      <li>Changes made on Settings, AI are saved by that page and are not in <code>aiBudgetActivity</code>.</li>
+      <li>The new budget counts at once in the instance that set it, and within 15 seconds in every other.</li>
+    </ul>
+    <p><strong>For a "left today" line</strong>, <code>allowanceUsed(purpose, limitKey)</code> gives the units a key has used of a purpose's daily allowance today, 0 when none. The allowance itself is the purpose's <code>perKeyPerDay</code>, or the admin's number in its place.</p>
+
     <h2>Deploy</h2>
     <ol class="steps">
       <li><p>Check that <code>src/custom/features.ts</code> does not turn the feature off (<code>off: ['ai']</code>). It is on by default.</p></li>
