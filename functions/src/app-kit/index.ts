@@ -62,6 +62,10 @@ export { allowanceUsed } from '../ai/limits.js';
 // recorded in aiBudgetActivity (docs/app/ai.html#budget)
 export { aiBudget, setAiBudget } from '../ai/budget.js';
 export type { AiBudget, SetAiBudgetResult } from '../ai/budget.js';
+// Read-only views for the app's own admin pages: a month's use by day and purpose, the keys at a
+// purpose's daily allowance today (admins only), and the mode with each allowance (docs/app/ai.html#reports)
+export { aiMonthReport, aiAllowanceReached, aiAllowances } from '../ai/reports.js';
+export type { AiMonthReport, AiDayTotals, AiPurposeTotals, AiAllowances, AiPurposeAllowance, AiAllowanceReached } from '../ai/reports.js';
 // Files a purpose made: moved to where the app keeps them (specs/ai-media-spec.md, AM-D10)
 export { moveAiFile } from '../ai/files.js';
 // A long job, such as a video: its state, read from an app's function (AM-D12, AM-D13)

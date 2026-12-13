@@ -380,7 +380,51 @@ export const saveSpendingLimits = onCall(async (request) => {
       <li>Changes made on Settings, AI are saved by that page and are not in <code>aiBudgetActivity</code>.</li>
       <li>The new budget counts at once in the instance that set it, and within 15 seconds in every other.</li>
     </ul>
-    <p><strong>For a "left today" line</strong>, <code>allowanceUsed(purpose, limitKey)</code> gives the units a key has used of a purpose's daily allowance today, 0 when none. The allowance itself is the purpose's <code>perKeyPerDay</code>, or the admin's number in its place.</p>
+    <p><strong>For a "left today" line</strong>, <code>allowanceUsed(purpose, limitKey)</code> gives the units a key has used of a purpose's daily allowance today, 0 when none. The allowance itself is the purpose's <code>perKeyPerDay</code>, or the admin's number in its place: <code>aiAllowances()</code> gives it.</p>
+
+    <h2 id="reports">AI use on your own admin pages</h2>
+    <p>Three app kit functions read what Settings, AI shows, for a dashboard of your own. They only read, and they run in your functions, never in a browser.</p>
+    <pre><code>import { onCall } from 'firebase-functions/v2/https';
+import { aiAllowanceReached, aiAllowances, aiMonthReport } from '../app-kit/index.js';
+
+export const adminDashboard = onCall(async (request) => {
+    // Your own admin check first: the month's figures are for admins, as on Settings, AI.
+    const [month, allowances, atLimit] = await Promise.all([
+        aiMonthReport(),
+        aiAllowances(),
+        aiAllowanceReached(request, { purpose: 'receipt-read' }),
+    ]);
+    return { month, testMode: allowances.mode === 'test', membersAtLimit: atLimit.keys.length };
+});</code></pre>
+    <p><strong><code>aiMonthReport({ month? })</code></strong> gives a month's use, the site's month now when you leave it out (<code>month</code> is <code>yyyy-mm</code>). It answers <code>{ month, calls, failed, costUsd, tokensIn, tokensOut, testCalls, cacheHits, byDay, byPurpose }</code>.</p>
+    <ul>
+      <li>The figures are the ones Settings, AI counts. <code>calls</code> are live calls. A call in test mode is only counted in <code>testCalls</code>. An answer from Arc's cache is counted in <code>cacheHits</code>, never as a call. <code>failed</code> is the calls that did not answer <code>ok</code>. A long job, such as a video, is added when it ends, so one still running is neither a call nor a failure yet.</li>
+      <li><code>byDay</code> lists <code>{ day, calls, failed, costUsd }</code> for each day of the month so far, from <code>01</code>, with 0 on a day with no call: every day of a past month, none of a future one.</li>
+      <li><code>byPurpose</code> lists <code>{ purpose, calls, failed, costUsd, cacheHits }</code> for each purpose used this month, the most calls first. Arc CMS's own purposes, such as Media image for the Media page's pictures, are listed too.</li>
+      <li>It does not check who is asking, as <code>aiBudget()</code> does not: show it only to admins, as Settings, AI does.</li>
+    </ul>
+    <p><strong><code>aiAllowances()</code></strong> gives the mode and each of your purposes' daily allowance, as <code>askAi</code> reads them: <code>{ mode, purposes }</code>.</p>
+    <ul>
+      <li><code>mode</code> is <code>'test'</code> or <code>'live'</code>. In test mode no provider is called, but calls still count against the allowances.</li>
+      <li><code>purposes</code> holds, by purpose id, <code>{ enabled, perKeyPerDay, ownPerKeyPerDay, setByAdmin }</code>. <code>perKeyPerDay</code> is the allowance a key has a day: the admin's number in Settings, AI, else the purpose's own, or <code>null</code> for a purpose with no allowance. <code>ownPerKeyPerDay</code> is the one in <code>functions/src/custom/ai.ts</code>. A purpose that is off answers <code>off</code>, whatever its allowance.</li>
+      <li>A <code>perDay</code> your code passes to <code>askAi</code> replaces the allowance for that call only, so it is not here.</li>
+      <li>Settings are read at most every 15 seconds in each instance, as <code>askAi</code> reads them.</li>
+    </ul>
+    <p><strong><code>aiAllowanceReached(request, { purpose, perDay? })</code></strong> lists the keys, such as members, that have used all of a purpose's allowance today: <code>{ purpose, day, perDay, keys, capped }</code>, with <code>keys</code> as <code>[{ limitKey, units }]</code>, the most units first.</p>
+    <ul>
+      <li>It names other people's keys, so it is for admins only: pass your callable's request. It throws <code>unauthenticated</code> or <code>permission-denied</code> unless the caller is an admin, by the role on the token or on the account, before it reads anything.</li>
+      <li>The allowance is the purpose's, as <code>aiAllowances()</code> gives it. If your calls pass their own <code>perDay</code> to <code>askAi</code>, such as one from a plan, pass the same number here. A purpose with no allowance answers <code>perDay: null</code> and no keys.</li>
+      <li>The day is the site's. A key whose units were given back after a failed call is not listed.</li>
+      <li>It reads at most 10,000 keys that used the purpose today; past that it answers <code>capped: true</code> with those it read.</li>
+      <li>A purpose that is not in <code>functions/src/custom/ai.ts</code>, or a <code>perDay</code> that is not a whole number of 0 or more, throws an error: a fault in your code, not the caller's.</li>
+    </ul>
+    <p><strong>In your unit tests</strong>, mock these functions and <code>aiUsage()</code> and <code>allowanceUsed()</code> rather than writing Arc CMS's usage documents: how those documents are laid out is Arc CMS's to change.</p>
+    <pre><code>vi.mock('../../../app-kit/index.js', async (actual) =&gt; ({
+    ...(await actual&lt;Record&lt;string, unknown&gt;&gt;()),
+    aiUsage: async ({ limitKey }: { limitKey: string }) =&gt; (limitKey === 'u1'
+        ? { calls: 5, failed: 1, units: 5, tokensIn: 0, tokensOut: 0, costUsd: 0.04 }
+        : { calls: 0, failed: 0, units: 0, tokensIn: 0, tokensOut: 0, costUsd: 0 }),
+}));</code></pre>
 
     <h2>Deploy</h2>
     <ol class="steps">

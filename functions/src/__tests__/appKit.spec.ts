@@ -47,6 +47,7 @@ import { createAppAccount, deleteAppAccount, issueSignInToken, mergeAppClaims, r
 import { mergeClaims, mergeUserClaims } from '../users/claims.js';
 import { allowanceUsed } from '../ai/limits.js';
 import { aiBudget, setAiBudget } from '../ai/budget.js';
+import { aiAllowanceReached, aiAllowances, aiMonthReport } from '../ai/reports.js';
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -283,7 +284,7 @@ describe('the app kit\'s exports', () => {
         'APP_EMAIL_EVENTS',
         'connectPaymentAccount', 'switchPaymentMode', 'disconnectPaymentAccount', 'readPaymentAccount', 'paymentConnectors',
         'startPayment', 'readPayment', 'endPayment', 'refundPayment', 'settleRefund', 'resolveHeldPayment', 'capturePaymentHooks', 'pretendPayment',
-        'askAi', 'captureAiAsks', 'aiUsage', 'allowanceUsed', 'aiBudget', 'setAiBudget', 'aiTestFailure', 'AI_FAILURE_REASONS', 'AI_TIERS',
+        'askAi', 'captureAiAsks', 'aiUsage', 'allowanceUsed', 'aiBudget', 'setAiBudget', 'aiMonthReport', 'aiAllowanceReached', 'aiAllowances', 'aiTestFailure', 'AI_FAILURE_REASONS', 'AI_TIERS',
         'AI_KINDS', 'AI_UNITS', 'aiJob', 'estimateAiCost', 'moveAiFile',
         'privateFileLink', 'privateFile', 'deletePrivateFolder',
         'appKey', 'APP_KEY_CACHE_MS', 'forgetAppKeys',
@@ -293,6 +294,9 @@ describe('the app kit\'s exports', () => {
         expect(kit.allowanceUsed).toBe(allowanceUsed);
         expect(kit.aiBudget).toBe(aiBudget);
         expect(kit.setAiBudget).toBe(setAiBudget);
+        expect(kit.aiMonthReport).toBe(aiMonthReport);
+        expect(kit.aiAllowanceReached).toBe(aiAllowanceReached);
+        expect(kit.aiAllowances).toBe(aiAllowances);
     });
 
     it('are exactly the documented ones', () => {
