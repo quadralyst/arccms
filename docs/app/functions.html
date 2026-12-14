@@ -83,15 +83,15 @@ complete(lessonId: string) {
 if (!isArcAdmin(request.auth?.token)) throw new HttpsError('permission-denied', 'Admin access required.');</code></pre>
     <p>See <a href="../concepts/roles-and-claims.html">Roles and claims</a> and <a href="account-contract.html">Follow the account contract</a>.</p>
 
-    <h2>Use the right database</h2>
+    <h2 id="database">Use the right database</h2>
     <p>An install can use a named Firestore database instead of <code>(default)</code>. Two rules keep your code on the right one:</p>
     <ul>
       <li><strong>Reads and writes</strong> go through <code>db</code> from <code>functions/src/init.ts</code>. Never call <code>getFirestore()</code> yourself.</li>
-      <li><strong>Firestore triggers</strong> pass their path through <code>arcDocument()</code> from <code>functions/src/arc-config.ts</code>, which binds the trigger to the install's database at deploy time.</li>
+      <li><strong>Firestore triggers</strong> pass their path through <code>arcDocument()</code> from the <a href="app-kit.html">app kit</a>, which binds the trigger to the install's database at deploy time. It is the same function as in <code>functions/src/arc-config.ts</code>, so a trigger that imports it from there keeps working.</li>
     </ul>
     <pre><code>import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { db } from '../init.js';
-import { arcDocument } from '../arc-config.js';
+import { arcDocument } from '../app-kit/index.js';
 
 export const onLessonDone = onDocumentCreated(
   arcDocument('users/{userDocId}/progress/{lessonId}'),

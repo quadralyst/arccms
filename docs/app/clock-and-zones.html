@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Clock and time zones | Arc CMS docs</title>
   <meta name="description" content="One true now for the browser, a warning when a device clock is wrong, and every time shown in the right zone: the site's, each person's own, or a place's.">
-  <meta name="docs:sources" content="src/app/core/time/arc-clock.ts, src/app/core/time/clock-sync.ts, src/app/core/time/clock-config.ts, src/custom/clock.ts, src/app/core/time/zones.ts, src/app/core/time/arc-time.ts, src/app/core/time/arc-time.service.ts, src/app/core/time/arc-time.pipe.ts, src/app/core/time/arc-zones.service.ts, src/shared/components/zone-picker, src/shared/components/arc-clock, public/_arc/clock.json, functions/src/shared/time-zone.ts">
+  <meta name="docs:sources" content="functions/src/app-kit/siteTimeZone.ts, src/app/core/time/arc-clock.ts, src/app/core/time/clock-sync.ts, src/app/core/time/clock-config.ts, src/custom/clock.ts, src/app/core/time/zones.ts, src/app/core/time/arc-time.ts, src/app/core/time/arc-time.service.ts, src/app/core/time/arc-time.pipe.ts, src/app/core/time/arc-zones.service.ts, src/shared/components/zone-picker, src/shared/components/arc-clock, public/_arc/clock.json, functions/src/shared/time-zone.ts">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="app/clock-and-zones.html">
@@ -105,6 +105,13 @@ export const CUSTOM_CLOCK: CustomClock = {
 
     <h2 id="site-zone">The site zone and published pages</h2>
     <p>The publish functions write dates into your pages, the cards of a list and a page's published and updated dates, in the site zone (<code>functions/src/shared/time-zone.ts</code>), and the browser shows the same when it renders a page itself. An article published at 00:30 in Zurich shows that day. A site set up before the time zone existed uses UTC until an admin sets one: Settings, Languages says so and offers the admin's own zone in one click. Pages published before the change keep their dates until they are published again.</p>
+
+    <p>Your own functions read the same zone with <code>siteTimeZone()</code> from the <a href="app-kit.html">app kit</a>, for a day that starts at the site's midnight, such as today's totals on an admin dashboard:</p>
+    <pre><code>import { siteTimeZone } from '../app-kit/index.js';
+
+const zone = await siteTimeZone(); // 'Europe/Zurich', or 'UTC' when none is set
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date()); // '2026-12-14'</code></pre>
+    <p>It answers <code>'UTC'</code> when no zone is set or the settings cannot be read, and never throws. A change on Settings, Languages reaches a running function within 5 minutes.</p>
 
     <h2 id="scheduled-tasks">Scheduled tasks on the site's clock</h2>
     <p>A daily or weekly task of your app runs by the site zone when it says <code>zone: 'site'</code>, such as <code>{ daily: '00:05', zone: 'site' }</code> for just after the site's midnight, summer time included (see <a href="custom-space.html#scheduled-tasks">Scheduled tasks</a>). Without it, tasks run in UTC.</p>

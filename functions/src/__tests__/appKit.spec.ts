@@ -288,6 +288,7 @@ describe('the app kit\'s exports', () => {
         'AI_KINDS', 'AI_UNITS', 'aiJob', 'estimateAiCost', 'moveAiFile',
         'privateFileLink', 'privateFile', 'deletePrivateFolder',
         'appKey', 'APP_KEY_CACHE_MS', 'forgetAppKeys',
+        'arcDocument', 'siteTimeZone', 'isActiveAdmin', 'requireAnotherActiveAdmin',
     ];
 
     it('hand apps the core\'s own AI allowance and budget functions, unchanged', () => {

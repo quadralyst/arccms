@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>App accounts | Arc CMS docs</title>
   <meta name="description" content="Create accounts for people with no email and no phone, such as staff, sign them in from your own function, give them your own claims, keep them from changing themselves, and clean up when they are deleted.">
-  <meta name="docs:sources" content="functions/src/app-kit, functions/src/users/claims.ts, functions/src/users/claimLock.ts, functions/src/users/onUserCreate.ts, functions/src/users/onUserDelete.ts, functions/src/shared/blank.ts, functions/src/users/lockedAppAccount.ts, functions/src/auth/appAccountLock.ts, src/app/core/app-accounts, src/custom/app-accounts.ts, src/app/pages/admin/users">
+  <meta name="docs:sources" content="functions/src/app-kit, functions/src/users/claims.ts, functions/src/users/claimLock.ts, functions/src/users/onUserCreate.ts, functions/src/users/onUserDelete.ts, functions/src/shared/blank.ts, functions/src/users/lockedAppAccount.ts, functions/src/users/activeAdmins.ts, functions/src/auth/appAccountLock.ts, src/app/core/app-accounts, src/custom/app-accounts.ts, src/app/pages/admin/users">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="app/app-accounts.html">
@@ -122,8 +122,7 @@ export const approveBooking = onCall(async (request) =&gt; {
       <li><strong>Delete the account</strong> with <code>deleteAppAccount(uid)</code>, which then runs Arc CMS's normal account deletion and emits <code>user.deleted</code>.</li>
     </ul>
     <pre><code>import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import { arcDocument } from '../arc-config.js';
-import { restoreAppSignIn } from '../app-kit/index.js';
+import { arcDocument, restoreAppSignIn } from '../app-kit/index.js';
 
 export const onStaffSignInDeleted = onDocumentCreated(arcDocument('AppEvents/{id}'), async (event) =&gt; {
   const e = event.data?.data();
@@ -177,6 +176,33 @@ await setAppSignIn(staff.uid, { on: true });</code></pre>
   if (e?.['type'] !== 'user.deleted') return;
   await removeShifts(e['userId']); // your own data, keyed by the Auth uid
 });</code></pre>
+
+    <h2 id="active-admins">Your own admin screens: keep an admin</h2>
+    <p>The site always keeps an active admin: an admin record that can still sign in, not blocked and not detached. Users, <code>setAppSignIn()</code> and <code>deleteAppAccount()</code> refuse to remove the last one. When your own admin screen blocks or demotes people, check the same way with the kit's <code>isActiveAdmin()</code> and <code>requireAnotherActiveAdmin()</code>, the functions Users itself uses:</p>
+    <pre><code>import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { db } from '../init.js';
+import { isActiveAdmin, requireAnotherActiveAdmin } from '../app-kit/index.js';
+
+export const blockPerson = onCall(async (request) =&gt; {
+  const callerId = request.auth?.token.arccms_uid;
+  const id = String(request.data?.id ?? '');
+  if (!callerId || !id) throw new HttpsError('invalid-argument', 'Who?');
+  await db.runTransaction(async (tx) =&gt; {
+    // The caller's record, read now: a claim can outlive a Block by up to an hour.
+    const caller = await tx.get(db.doc(`users/${callerId}`));
+    if (caller.data()?.['uid'] !== request.auth?.uid || !isActiveAdmin(caller.data())) {
+      throw new HttpsError('permission-denied', 'Admins only.');
+    }
+    const target = (await tx.get(db.doc(`users/${id}`))).data();
+    if (!target) throw new HttpsError('not-found', 'No such person.');
+    if (isActiveAdmin(target)) await requireAnotherActiveAdmin(tx, id, target['uid']);
+    tx.update(db.doc(`users/${id}`), { isActive: false });
+  });
+});</code></pre>
+    <ul>
+      <li><code>isActiveAdmin(record)</code> is true for role <code>admin</code> unless <code>isActive</code> is <code>false</code> or <code>status</code> is <code>Detached</code>. It reads the record, so it sees a Block at once, where <code>isArcAdmin(request.auth?.token)</code> reads the token, which keeps its claims until the next refresh.</li>
+      <li><code>requireAnotherActiveAdmin(tx, userDocId, uid, message?)</code> passes when another active admin stays: on another record, with a sign-in of their own that is not <code>uid</code>. Otherwise it throws <code>failed-precondition</code> with the reason <code>last-admin</code> and your <code>message</code>, or <em>This is the only active admin. Make someone else an admin first.</em> Inside a transaction, pass <code>tx</code> and read everything before you write; outside one, pass <code>null</code>.</li>
+    </ul>
 
     <h2>Empty email and phone never match</h2>
     <p>Many records with an empty email or phone could match a lookup by an empty value. Every Arc CMS lookup by exact email or phone checks for an empty value first and finds nothing, and a test fails on a new one that does not. Do the same in your own functions: never query <code>where('email', '==', x)</code> without checking that <code>x</code> is not blank.</p>

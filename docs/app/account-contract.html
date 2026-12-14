@@ -85,7 +85,7 @@ match /users/{userDocId}/progress/{lessonId} {
     <p>Anything outside the record (another collection, another service) is yours to delete. The simplest way is a trigger of your own on the same delete, in <code>functions/src/custom/index.ts</code>:</p>
     <pre><code>import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { db } from '../init.js';
-import { arcDocument } from '../arc-config.js';
+import { arcDocument } from '../app-kit/index.js';
 
 export const onUserRecordDeleted = onDocumentDeleted(arcDocument('users/{docId}'), async (event) =&gt; {
     const snap = await db.collection('Orders').where('userDocId', '==', event.params.docId).get();

@@ -96,6 +96,18 @@ export type { PrivateFileLinkOptions, PrivateReadLink, PrivateUploadLink, Privat
 // on Settings > Integrations, read at call time: no deploy to change one (docs/app/app-keys.html)
 export { appKey, APP_KEY_CACHE_MS, forgetAppKeys } from './appKeys.js';
 
+// The install's database for a Firestore trigger: every onDocument* trigger passes its path
+// through it (docs/app/functions.html#database). The same function as in arc-config.ts.
+export { arcDocument } from '../arc-config.js';
+
+// The site's time zone, as Settings, Languages has it, else UTC (docs/app/clock-and-zones.html#site-zone)
+export { siteTimeZone } from './siteTimeZone.js';
+
+// Whether a users record is an admin who can still sign in, and the check that the site keeps
+// one more before an admin is blocked or demoted (docs/app/app-accounts.html#active-admins).
+// The same functions Users and deleteAppAccount use.
+export { isActiveAdmin, requireAnotherActiveAdmin } from '../users/activeAdmins.js';
+
 // Scheduled work of the app's own, run on a timetable inside Arc CMS's one scheduled function:
 // listed in functions/src/custom/tasks.ts (docs/app/custom-space.html#scheduled-tasks)
 export type { ArcTask, ArcTimetable, TaskZone, Weekday } from '../scheduled/tasks.js';

@@ -39,8 +39,7 @@ export const APP_EMAIL_TEMPLATES: AppEmailTemplate[] = [
 export const ACCOUNT_EMAIL_LANGUAGES: AccountEmailLanguages = {};</code></pre>
     <p>Then the function that sends it, in a file of your own such as <code class="new">functions/src/custom/closing.ts</code>, exported from <code>functions/src/custom/index.ts</code>:</p>
     <pre><code>import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
-import { arcDocument } from '../arc-config.js';
-import { escapeEmailHtml, sendAppEmail } from '../app-kit/index.js';
+import { arcDocument, escapeEmailHtml, sendAppEmail } from '../app-kit/index.js';
 
 export const onClosingDone = onDocumentUpdated(arcDocument('businesses/{bid}/closings/{cid}'), async (event) =&gt; {
   const closing = event.data?.after.data();
