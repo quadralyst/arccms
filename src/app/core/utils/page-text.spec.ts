@@ -4,11 +4,13 @@
  * both, and both must give the same page.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import * as app from './page-text';
 import * as published from '../../../../functions/src/shared/page-text';
 import type { PageTextOptions, PageTextValues } from './page-text';
+import { hasPageTextMarks } from './page-text-model';
 import { TemplateHydrationService as AppHydration } from '../services/template-hydration.service';
 import { TemplateHydrationService as PublishHydration } from '../../../../functions/src/shared/template-hydration';
 
@@ -37,11 +39,29 @@ describe('page text', () => {
     describe('a file with no marks', () => {
         const site = join(__dirname, '../../../../public/_site');
         const custom = join(__dirname, '../../../custom/site');
-        const files = [
+        // Only files without marks: an app is told to mark areas in its own home.html
+        // (docs/website/home-page.html), and a marked file is rebuilt, so it cannot come back as it was.
+        const unmarked = (paths: string[]) =>
+            paths.filter((path) => path.endsWith('.html') && !hasPageTextMarks(readFileSync(path, 'utf8')));
+        const files = unmarked([
             join(site, 'home.html'),
             ...readdirSync(join(site, 'pages')).map((name) => join(site, 'pages', name)),
             ...[join(custom, 'home.html')].filter((path) => existsSync(path)),
-        ].filter((path) => path.endsWith('.html'));
+        ]);
+
+        it('keeps every file without marks and leaves out one with marks', () => {
+            expect(files).toContain(join(site, 'home.html'));
+            const dir = mkdtempSync(join(tmpdir(), 'page-text-'));
+            try {
+                const bare = join(dir, 'bare.html');
+                const marked = join(dir, 'marked.html');
+                writeFileSync(bare, page('<h1>Hello</h1>'));
+                writeFileSync(marked, page('<h1 data-arc-edit="hero">Hello</h1>'));
+                expect(unmarked([bare, marked])).toEqual([bare]);
+            } finally {
+                rmSync(dir, { recursive: true, force: true });
+            }
+        });
 
         it.each(files)('comes back byte for byte: %s', (path) => {
             const html = readFileSync(path, 'utf8');
@@ -287,8 +307,7 @@ describe('page text', () => {
         }
     });
 
-    it('a file is marked by the attribute, not by the words', async () => {
-        const { hasPageTextMarks } = await import('./page-text-model');
+    it('a file is marked by the attribute, not by the words', () => {
         for (const has of [hasPageTextMarks, published.hasPageTextMarks]) {
             expect(has('<h1 data-arc-edit="hero">Hi</h1>')).toBe(true);
             expect(has('<h1\n  data-arc-edit = "hero">Hi</h1>')).toBe(true);
