@@ -435,6 +435,8 @@ export class VisitTracker implements OnDestroy {
     private begin(url: string): void {
         if (this.tracking) return;
         this.tracking = true;
+        // A later switch to the support scope deletes what this tracking keeps.
+        this.historyForgotten = false;
         const now = Date.now();
         const data = this.load();
         const entry = this.loadEntry();

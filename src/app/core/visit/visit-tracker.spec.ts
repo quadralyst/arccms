@@ -339,6 +339,11 @@ describe('VisitTracker', () => {
             TestBed.tick();
             expect(localStorage.getItem(SESSION_DATA_KEY)).toBeNull();
             window.dispatchEvent(new Event('scroll'));
+            expect(localStorage.getItem(SESSION_DATA_KEY)).toBeNull();            usage.visitScope.set(DEFAULT_VISIT_SCOPE);
+            TestBed.tick();
+            expect(stored()).not.toBeNull();
+            usage.visitScope.set({ ...DEFAULT_VISIT_SCOPE, scope: 'support' });
+            TestBed.tick();
             expect(localStorage.getItem(SESSION_DATA_KEY)).toBeNull();
         });
     });
