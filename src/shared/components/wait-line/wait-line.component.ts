@@ -7,7 +7,9 @@
  *
  * `words` says something else for the whole wait, such as "Opening…" once a sign-in
  * went through. Said politely to a screen reader. Under a button that shows its own
- * spinner while it waits, pass `[spinner]="false"`: one waiting sign per wait.
+ * spinner while it waits, pass `[spinner]="false"`: one waiting sign per wait. Under a
+ * button whose label says the wait itself (`<arc-busy-label>`), pass `[stalledOnly]="true"`:
+ * the line then says only, after 12 seconds, that no answer has come.
  */
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -21,7 +23,7 @@ import { WAIT_WORDS, waitStage } from '../../utils/wait-stage';
     template: `
         <p class="wait-line" role="status" [class.stalled]="stage() === 'stalled'">
             @if (key(); as words) {
-            @if (spinner()) {
+            @if (spinner() && !stalledOnly()) {
             <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
             }
             <span>{{ words | transloco }}</span>
@@ -48,11 +50,14 @@ export class WaitLineComponent {
     readonly words = input('');
     /** A small spinner beside the words; off where the busy button has its own. */
     readonly spinner = input(true);
+    /** Only "No answer yet", once the wait stalls: the busy button's label says the rest. */
+    readonly stalledOnly = input(false);
 
     readonly stage = waitStage(() => this.waiting());
     readonly key = computed(() => {
         const stage = this.stage();
         if (stage === 'idle') return '';
+        if (this.stalledOnly()) return stage === 'stalled' && !this.words() ? WAIT_WORDS.stalled : '';
         return this.words() || WAIT_WORDS[stage];
     });
 }

@@ -100,11 +100,9 @@
                                 <div class="mb-3">
                                     <!-- Busy while a tap waits for the sign-in settings, then it goes on by itself; greyed out while a wait counts down -->
                                     <button type="submit" class="btn btn-primary w-100" [disabled]="busy() || requestWait() > 0" [attr.aria-busy]="busy()">
-                                        {{ 'member.auth.continue' | transloco }}
-                                        <span [hidden]="!busy()" class="spinner-border spinner-border-sm ms-2"
-                                            role="status"></span>
+                                        <arc-busy-label [label]="'member.auth.continue'" [busy]="busy()" [waiting]="checking()" [words]="waitWords()" />
                                     </button>
-                                    <arc-wait-line [waiting]="checking()" [words]="waitWords()" [spinner]="false" />
+                                    <arc-wait-line [waiting]="checking()" [words]="waitWords()" [stalledOnly]="true" />
                                 </div>
 
                                 @if (googleEnabled()) {
@@ -197,11 +195,9 @@
 
                                 <button type="submit" class="btn btn-primary login-button w-100 mt-3"
                                     [disabled]="working()">
-                                    {{ 'member.auth.login' | transloco }}
-                                    <span [hidden]="!working()" class="spinner-border spinner-border-sm ms-2"
-                                        role="status"></span>
+                                    <arc-busy-label [label]="'member.auth.login'" [busy]="working()" [waiting]="checking()" [words]="waitWords()" />
                                 </button>
-                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [spinner]="false" />
+                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [stalledOnly]="true" />
 
                                 <div class="mt-3 text-center">
                                     <button type="button" (click)="forgotPassword()" class="link-button forgot-password">{{ 'member.auth.forgot_password' | transloco }}</button>
@@ -484,11 +480,9 @@
 
                                 <button type="submit" class="btn btn-primary signup-button w-100 mt-4"
                                     [disabled]="working()">
-                                    {{ 'member.auth.create_account' | transloco }}
-                                    <span [hidden]="!working()" class="spinner-border spinner-border-sm ms-2"
-                                        role="status"></span>
+                                    <arc-busy-label [label]="'member.auth.create_account'" [busy]="working()" [waiting]="checking()" [words]="waitWords()" />
                                 </button>
-                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [spinner]="false" />
+                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [stalledOnly]="true" />
                                 <arc-legal-notice></arc-legal-notice>
                             </div>
                         </div>
@@ -530,11 +524,9 @@
                                 </div>
 
                                 <button type="submit" class="btn btn-primary w-100 mt-4" [disabled]="working()">
-                                    {{ 'member.auth.save_pin' | transloco }}
-                                    <span [hidden]="!working()" class="spinner-border spinner-border-sm ms-2"
-                                        role="status"></span>
+                                    <arc-busy-label [label]="'member.auth.save_pin'" [busy]="working()" [waiting]="checking()" [words]="waitWords()" />
                                 </button>
-                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [spinner]="false" />
+                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [stalledOnly]="true" />
                             </div>
                         </div>
                     </div>
@@ -578,11 +570,9 @@
                                 }
 
                                 <button type="submit" class="btn btn-primary w-100 mt-4" [disabled]="working()">
-                                    {{ 'member.auth.continue' | transloco }}
-                                    <span [hidden]="!working()" class="spinner-border spinner-border-sm ms-2"
-                                        role="status"></span>
+                                    <arc-busy-label [label]="'member.auth.continue'" [busy]="working()" [waiting]="checking()" [words]="waitWords()" />
                                 </button>
-                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [spinner]="false" />
+                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [stalledOnly]="true" />
                                 @if (continueNeedsTerms()) {
                                 <arc-legal-notice></arc-legal-notice>
                                 }
@@ -628,11 +618,9 @@
                                 </div>
 
                                 <button type="submit" class="btn btn-primary w-100 mt-4" [disabled]="working()">
-                                    {{ 'member.auth.save_pin_continue' | transloco }}
-                                    <span [hidden]="!working()" class="spinner-border spinner-border-sm ms-2"
-                                        role="status"></span>
+                                    <arc-busy-label [label]="'member.auth.save_pin_continue'" [busy]="working()" [waiting]="checking()" [words]="waitWords()" />
                                 </button>
-                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [spinner]="false" />
+                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [stalledOnly]="true" />
                                 @if (pinSkipAllowed()) {
                                 <div class="mt-3 text-center">
                                     <button type="button" (click)="skipChoosingPin()" class="link-button forgot-password">{{ 'member.auth.not_now' | transloco }}</button>
@@ -718,11 +706,9 @@
                                 }
 
                                 <button type="submit" class="btn btn-primary w-100 mt-4" [disabled]="working()">
-                                    {{ 'member.auth.save_password' | transloco }}
-                                    <span [hidden]="!working()" class="spinner-border spinner-border-sm ms-2"
-                                        role="status"></span>
+                                    <arc-busy-label [label]="'member.auth.save_password'" [busy]="working()" [waiting]="checking()" [words]="waitWords()" />
                                 </button>
-                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [spinner]="false" />
+                                <arc-wait-line [waiting]="checking()" [words]="waitWords()" [stalledOnly]="true" />
                             </div>
                         </div>
                     </div>

@@ -65,6 +65,7 @@ import { codesOf, countryByIso, DEFAULT_COUNTRY, startingCountry } from '../../.
 import { chipPhone, countryListText, rememberCountry, rememberedCountry, tidyChipNumber } from '../../../../shared/utils/phone-country';
 import { PhoneCountryComponent } from '../../../../shared/components/phone-country/phone-country.component';
 import { WaitLineComponent } from '../../../../shared/components/wait-line/wait-line.component';
+import { BusyLabelComponent } from '../../../../shared/components/wait-line/busy-label.component';
 import { readSignInError, refusal, SignInService, type CheckedCode, type CodeReply, type EmailAccount } from '../sign-in.service';
 import { RESEND_SECONDS, SentCodes, sentCodeKey } from '../sent-codes';
 import { StepHistory } from './step-history';
@@ -146,7 +147,7 @@ export function instanceLabelFor(devServer: boolean, production: boolean, projec
 @Component({
   selector: 'arc-signup',
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, LegalNoticeComponent, CodeInputComponent, NewPinInputComponent, SignInPanelComponent, MemberLanguagePickerComponent, PhoneCountryComponent, WaitLineComponent, UsernameInputComponent],
+  imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, LegalNoticeComponent, CodeInputComponent, NewPinInputComponent, SignInPanelComponent, MemberLanguagePickerComponent, PhoneCountryComponent, WaitLineComponent, BusyLabelComponent, UsernameInputComponent],
   templateUrl: './signup.page.html',
   styleUrls: ['./signup.page.scss'],
 })

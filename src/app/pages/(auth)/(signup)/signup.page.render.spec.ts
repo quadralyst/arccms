@@ -46,6 +46,7 @@ import { CodeInputComponent } from '../../../../shared/components/code-input/cod
 import { NewPinInputComponent } from '../../../../shared/components/new-pin-input/new-pin-input.component';
 import { By } from '@angular/platform-browser';
 import { WaitLineComponent } from '../../../../shared/components/wait-line/wait-line.component';
+import { BusyLabelComponent } from '../../../../shared/components/wait-line/busy-label.component';
 import { SLOW_AFTER_MS, STALLED_AFTER_MS } from '../../../../shared/utils/wait-stage';
 import { CUSTOM_SIGN_IN_PAGE } from '../../../../custom/sign-in-page';
 
@@ -137,7 +138,7 @@ beforeEach(async () => {
     // The page's own children (language picker, brand panel, country chip) are not
     // under test here; the code boxes and the waiting line are real, since steps need their bindings.
     TestBed.overrideComponent(SignupComponent, {
-        set: { imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, CodeInputComponent, NewPinInputComponent, WaitLineComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+        set: { imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, CodeInputComponent, NewPinInputComponent, WaitLineComponent, BusyLabelComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
     await TestBed.compileComponents();
     navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true) as never;
@@ -799,18 +800,26 @@ describe('SignupComponent: saying it is working (F33)', () => {
         expect(visibleSpinners()).toBe(0);
     });
 
-    it('shows one spinner while Continue checks an email (F38)', async () => {
+    it('shows one sign while Continue checks an email: the button says "Checking…" with its spinner, no line under it (F38)', async () => {
         settingsRead.resolve(OPEN);
         signIn['checkEmail'].mockReturnValue(new Promise(() => undefined));
         render();
         await flush();
+        const button = (fixture.nativeElement.querySelector('arc-busy-label') as HTMLElement).closest('button') as HTMLButtonElement;
+        const words = () => (button.querySelector('.busy-words') as HTMLElement).textContent!.trim();
+        expect(words()).toBe(english('member.auth.continue'));
         typed('new@person.com');
         page.handleSubmit();
         await flush();
         fixture.detectChanges();
         expect(page.checking()).toBe(true);
         expect(visibleSpinners()).toBe(1);
-        expect((fixture.nativeElement.querySelector('arc-wait-line') as HTMLElement).textContent!.trim()).toBe(english('member.wait.checking'));
+        expect(button.querySelector('.spinner-border')).not.toBeNull();
+        expect(words()).toBe(english('member.wait.checking'));
+        // Said to a screen reader as it changes.
+        expect(button.querySelector('.busy-words')!.getAttribute('aria-live')).toBe('polite');
+        expect(button.getAttribute('aria-busy')).toBe('true');
+        expect((fixture.nativeElement.querySelector('arc-wait-line') as HTMLElement).textContent!.trim()).toBe('');
     });
 
     it('says "Opening…" once the PIN went through, while the next page loads', async () => {
