@@ -450,3 +450,90 @@ describe('the private folder (specs/private-files-spec.md, PF-D2, PF-D3)', () =>
         await assertSucceeds(list(ref(admin(), ''), { maxResults: 10 }));
     });
 });
+
+// specs/private-media-spec.md, PM-D8, PM-D9 (section 2, Storage).
+describe('media library owners (PM)', () => {
+    const editor = () => env.authenticatedContext('editor-uid', { arccms_role: 'editor' }).storage();
+    const other = () => env.authenticatedContext('other-uid', { arccms_role: 'editor' }).storage();
+    const pdf = { contentType: 'application/pdf' };
+    const owned = (uid: string, ownerOnly: boolean) => ({ arcOwnerUid: uid, ...(ownerOnly ? { arcOwnerOnly: 'true' } : {}) });
+    const places = [
+        { folder: 'mediaImages', name: 'photo-a1b2c3-m.webp', meta: { contentType: 'image/webp' } },
+        { folder: 'arccms/mediaImages', name: 'photo-a1b2c3-m.webp', meta: { contentType: 'image/webp' } },
+        { folder: 'mediaFiles', name: 'report-a1b2c3.pdf', meta: pdf },
+        { folder: 'arccms/mediaFiles', name: 'report-a1b2c3.pdf', meta: pdf },
+    ];
+
+    for (const place of places) {
+        describe(place.folder, () => {
+            const path = (who: string) => `${place.folder}/${who}-${place.name}`;
+            beforeEach(async () => {
+                await env.withSecurityRulesDisabled(async (ctx) => {
+                    const s = ctx.storage();
+                    await uploadBytes(ref(s, path('plain')), png, place.meta);
+                    await uploadBytes(ref(s, path('ownedoff')), png, { ...place.meta, customMetadata: owned('other-uid', false) });
+                    await uploadBytes(ref(s, path('mine')), png, { ...place.meta, customMetadata: owned('editor-uid', true) });
+                    await uploadBytes(ref(s, path('theirs')), png, { ...place.meta, customMetadata: owned('other-uid', true) });
+                    await uploadBytes(ref(s, path('nobody')), png, { ...place.meta, customMetadata: { arcOwnerOnly: 'true' } });
+                });
+            });
+
+            it('leaves files without the mark as before: any editor writes over, changes and deletes them', async () => {
+                await assertSucceeds(uploadBytes(ref(editor(), path('plain')), png, place.meta));
+                await assertSucceeds(updateMetadata(ref(editor(), path('ownedoff')), { contentDisposition: 'inline' }));
+                await assertSucceeds(deleteObject(ref(editor(), path('plain'))));
+                await assertSucceeds(deleteObject(ref(editor(), path('ownedoff'))));
+            });
+
+            it("keeps a marked file from every editor but its owner", async () => {
+                await assertFails(uploadBytes(ref(editor(), path('theirs')), png, place.meta));
+                await assertFails(uploadBytes(ref(editor(), path('theirs')), png, { ...place.meta, customMetadata: owned('editor-uid', true) }));
+                await assertFails(updateMetadata(ref(editor(), path('theirs')), { contentDisposition: 'inline' }));
+                await assertFails(deleteObject(ref(editor(), path('theirs'))));
+                await assertSucceeds(updateMetadata(ref(other(), path('theirs')), { contentDisposition: 'inline' }));
+                await assertSucceeds(deleteObject(ref(other(), path('theirs'))));
+            });
+
+            it('keeps a marked file with no owner for admins', async () => {
+                await assertFails(deleteObject(ref(editor(), path('nobody'))));
+                await assertFails(updateMetadata(ref(editor(), path('nobody')), { contentDisposition: 'inline' }));
+                await assertSucceeds(deleteObject(ref(admin(), path('nobody'))));
+            });
+
+            it('lets the owner change their marked file but never its owner or mark', async () => {
+                await assertSucceeds(updateMetadata(ref(editor(), path('mine')), { contentDisposition: 'inline' }));
+                await assertFails(updateMetadata(ref(editor(), path('mine')), { customMetadata: { arcOwnerOnly: null } }));
+                await assertFails(updateMetadata(ref(editor(), path('mine')), { customMetadata: { arcOwnerUid: 'other-uid' } }));
+                await assertFails(updateMetadata(ref(editor(), path('ownedoff')), { customMetadata: { arcOwnerOnly: 'true' } }));
+                await assertSucceeds(uploadBytes(ref(editor(), path('mine')), png, { ...place.meta, customMetadata: owned('editor-uid', true) }));
+                await assertSucceeds(deleteObject(ref(editor(), path('mine'))));
+            });
+
+            it('takes a new upload that names its uploader or nobody, never another person', async () => {
+                await assertSucceeds(uploadBytes(ref(editor(), path('new1')), png, place.meta));
+                await assertSucceeds(uploadBytes(ref(editor(), path('new2')), png, { ...place.meta, customMetadata: owned('editor-uid', true) }));
+                await assertFails(uploadBytes(ref(editor(), path('new3')), png, { ...place.meta, customMetadata: owned('other-uid', true) }));
+                await assertFails(uploadBytes(ref(editor(), path('new4')), png, { ...place.meta, customMetadata: owned('other-uid', false) }));
+            });
+
+            it('lets an admin do anything, marks included', async () => {
+                await assertSucceeds(uploadBytes(ref(admin(), path('theirs')), png, { ...place.meta, customMetadata: owned('other-uid', true) }));
+                await assertSucceeds(updateMetadata(ref(admin(), path('mine')), { customMetadata: { arcOwnerOnly: null } }));
+                await assertSucceeds(deleteObject(ref(admin(), path('theirs'))));
+            });
+
+            it('keeps reads public and lists for staff, whatever the mark', async () => {
+                await assertSucceeds(getBytes(ref(anon(), path('theirs'))));
+                await assertSucceeds(getBytes(ref(anon(), path('nobody'))));
+                await assertSucceeds(list(ref(editor(), place.folder), { maxResults: 10 }));
+            });
+
+            it('still refuses members, visitors and a host app admin', async () => {
+                await assertFails(deleteObject(ref(alice(), path('plain'))));
+                await assertFails(deleteObject(ref(hostAdmin(), path('plain'))));
+                await assertFails(uploadBytes(ref(alice(), path('new5')), png, { ...place.meta, customMetadata: owned('alice-uid', true) }));
+                await assertFails(deleteObject(ref(anon(), path('plain'))));
+            });
+        });
+    }
+});

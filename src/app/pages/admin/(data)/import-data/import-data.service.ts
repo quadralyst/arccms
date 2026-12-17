@@ -20,6 +20,8 @@ import {
 import { deserializeFirestoreValue } from '../data-serialization';
 import { ContentTypesService } from '../../contents/content-types/content-types.service';
 import { injectT } from '../../../../core/i18n/inject-t';
+import { MediaOwnerService } from '../../../../../shared/services/media-owner.service';
+import { keepMediaOwner, MEDIA_COLLECTIONS } from '../../../../../shared/utils/media-owner';
 
 /** A file the import cannot read, with a plain sentence for the admin as its message. */
 export class ImportFileError extends Error {}
@@ -40,6 +42,7 @@ export function leaveHoldBehind(data: unknown): void {
 export class ImportDataService {
     private db = inject(Firestore);
     private contentTypes = inject(ContentTypesService);
+    private mediaOwner = inject(MediaOwnerService);
     /** What the admin reads is in their language and plain; the technical detail goes to the console. */
     private t = injectT();
 
@@ -221,6 +224,16 @@ export class ImportDataService {
                             skipped++;
                             continue;
                         }
+                    }
+
+                    // A library item keeps the owner it has on this site; the rules refuse any other (PM-D17).
+                    if (MEDIA_COLLECTIONS.includes(collectionPath)) {
+                        const existingItem = await getDoc(docRef);
+                        keepMediaOwner(
+                            deserializedData as Record<string, unknown>,
+                            existingItem.exists() ? (existingItem.data() as Record<string, unknown>) : undefined,
+                            this.mediaOwner.uid(),
+                        );
                     }
 
                     if (collectionPath === USERS_COLLECTION) {

@@ -3,10 +3,13 @@ import { isPlatformBrowser } from '@angular/common';
 import { Functions } from '@angular/fire/functions';
 import { DbService } from '../../../../shared/services/db.service';
 import { IMediaManager } from './media-manager.model';
-import { collection, doc, Firestore, getCountFromServer, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter, updateDoc } from '@angular/fire/firestore';
+import { collection, doc, Firestore, getCountFromServer, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter, updateDoc, where } from '@angular/fire/firestore';
 import { DocumentSnapshot } from '@angular/fire/firestore';
-import { from, map, Observable, of, switchMap, take } from 'rxjs';
+import { catchError, from, map, Observable, of, switchMap, take, throwError } from 'rxjs';
 import { arcCallable } from '../../../core/config/arc-functions';
+import { OmitCommonFields } from '../../../../shared/models/base-model';
+import { MediaOwnerService } from '../../../../shared/services/media-owner.service';
+import { MEDIA_OWNER_FIELD, newestFirst, OwnListCache, withOwner } from '../../../../shared/utils/media-owner';
 
 /** How many content entries use a media file, and the first few of their titles (mediaUsage function). */
 export interface MediaUsage {
@@ -23,6 +26,9 @@ export class MediaManagerService extends DbService<IMediaManager> {
     private db = inject(Firestore);
     private functions = inject(Functions);
     private platform = inject(PLATFORM_ID);
+    private owner = inject(MediaOwnerService);
+    /** An editor's own images, kept from the first page for the pages after it (PM-D5). */
+    private ownList = new OwnListCache<DocumentSnapshot>();
 
     private searchUnsplashFn = arcCallable(this.functions, 'searchUnsplash');
     private readMediaImageFn = arcCallable<{ mediaId: string }, { data: string; contentType: string }>(this.functions, 'readMediaImage');
@@ -30,6 +36,28 @@ export class MediaManagerService extends DbService<IMediaManager> {
 
     constructor() {
         super('media');
+    }
+
+    /** Every new image names its uploader (specs/private-media-spec.md, PM-D2). */
+    override add(newData: OmitCommonFields<IMediaManager>, collectionSuffix?: string): Observable<string> {
+        return super.add(withOwner(newData, this.owner.uid()), collectionSuffix);
+    }
+
+    /** Every new image names its uploader (PM-D2): uploads, crops, PDF images, AI pictures, the editor's uploads. */
+    override addBatch(items: OmitCommonFields<IMediaManager>[], collectionSuffix?: string): Observable<string[]> {
+        const uid = this.owner.uid();
+        return super.addBatch((items ?? []).map((item) => withOwner(item, uid)), collectionSuffix);
+    }
+
+    /**
+     * An editor's own images, newest first, while Private media per user is on (PM-D5):
+     * one equality filter and no order, so Firestore needs no composite index; the browser
+     * sorts.
+     */
+    private async ownImages(ownerUid: string): Promise<DocumentSnapshot[]> {
+        const snapshot = await runInInjectionContext(this.injector, () =>
+            getDocs(query(collection(this.db, 'media'), where(MEDIA_OWNER_FIELD, '==', ownerUid))));
+        return newestFirst(snapshot.docs as DocumentSnapshot[], (d) => d.data()?.['uploadTime']);
     }
 
     /**
@@ -112,9 +140,15 @@ export class MediaManagerService extends DbService<IMediaManager> {
      */
     async getAllMediaForSearch(): Promise<LibraryImage[]> {
         if (!isPlatformBrowser(this.platform)) return [];
+        const scope = await this.owner.scope();
+        if (!scope.all) return (await this.ownImages(scope.ownerUid)).map((d) => toLibraryImage(d.id, d.data() ?? {}));
         return runInInjectionContext(this.injector, async () => {
             const snapshot = await getDocs(query(collection(this.db, 'media'), orderBy('uploadTime', 'desc')));
             return snapshot.docs.map((d) => toLibraryImage(d.id, d.data()));
+        }).catch((error) => {
+            // Refused: the setting may have changed since it was read (PM-D12).
+            this.owner.forget();
+            throw error;
         });
     }
 
@@ -138,7 +172,29 @@ export class MediaManagerService extends DbService<IMediaManager> {
         if (!isPlatformBrowser(this.platform)) {
             return of({ items: [], pagination: { pageSize, totalItems: 0, lastVisible: undefined } });
         }
+        return from(this.owner.scope()).pipe(
+            switchMap((scope) => scope.all
+                ? this.everyonesMediaPage(pageSize, startAfterDoc)
+                : from(this.ownMediaPage(scope.ownerUid, pageSize, startAfterDoc))),
+            // Refused: the setting may have changed since it was read. The next load reads it again (PM-D12).
+            catchError((error) => {
+                this.owner.forget();
+                return throwError(() => error);
+            }),
+        );
+    }
 
+    /** One page of an editor's own images (PM-D5), in the shape the page expects. */
+    private async ownMediaPage(ownerUid: string, pageSize: number, startAfterDoc?: DocumentSnapshot) {
+        const { page, total } = await this.ownList.page(ownerUid, pageSize, startAfterDoc?.id, () => this.ownImages(ownerUid));
+        return {
+            items: page.map((d) => toLibraryImage(d.id, d.data() ?? {})),
+            pagination: { pageSize, totalItems: total, lastVisible: page[page.length - 1] },
+        };
+    }
+
+    /** One page of every image, newest first, paged by the server (admins, and everyone while the setting is off). */
+    private everyonesMediaPage(pageSize: number, startAfterDoc?: DocumentSnapshot): Observable<any> {
         const db = this.db;
         const mediaCollection = runInInjectionContext(this.injector, () => collection(db, 'media'));
 

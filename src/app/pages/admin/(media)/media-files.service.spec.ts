@@ -8,19 +8,23 @@ import { ArcStorage } from '../../../core/config/arc-storage';
 const getDoc = vi.fn();
 const updateDoc = vi.fn();
 const deleteDoc = vi.fn();
+const getDocs = vi.fn();
+const where = vi.fn((...a: unknown[]) => ({ where: a }));
+const getCountFromServer = vi.fn();
 vi.mock('@angular/fire/firestore', () => ({
     Firestore: class {},
     collection: vi.fn(),
     doc: vi.fn((_db: unknown, ...path: string[]) => ({ path: path.join('/') })),
     getDoc: (...a: unknown[]) => getDoc(...a),
-    getDocs: vi.fn(),
+    getDocs: (...a: unknown[]) => getDocs(...a),
+    where: (...a: unknown[]) => where(...a),
     updateDoc: (...a: unknown[]) => updateDoc(...a),
     deleteDoc: (...a: unknown[]) => deleteDoc(...a),
     query: vi.fn(),
     orderBy: vi.fn(),
     limit: vi.fn(),
     startAfter: vi.fn(),
-    getCountFromServer: vi.fn(),
+    getCountFromServer: (...a: unknown[]) => getCountFromServer(...a),
     writeBatch: vi.fn(),
     runTransaction: vi.fn(),
 }));
@@ -43,6 +47,8 @@ import { of, throwError } from 'rxjs';
 import { MediaFilesService } from './media-files.service';
 import { FileUploadService } from '../../../../shared/services/file-upload.service';
 import { IMediaFile } from './media-files.model';
+import { MediaOwnerService } from '../../../../shared/services/media-owner.service';
+import { DbService } from '../../../../shared/services/db.service';
 
 const file: IMediaFile = {
     id: 'f1', title: 'Report', name: 'report-abc123.pdf', downloadURL: 'u', path: 'mediaFiles/report-abc123.pdf',
@@ -206,5 +212,73 @@ describe('MediaFilesService', () => {
             await expect(service.keepPdf(pdf)).rejects.toThrow('denied');
             expect(fileUpload.removeStored).toHaveBeenCalled();
         });
+    });
+});
+
+// specs/private-media-spec.md, PM-D2, PM-D5.
+describe('MediaFilesService: private media per user (PM)', () => {
+    let service: MediaFilesService;
+    const owner = { uid: vi.fn(() => 'u1'), scope: vi.fn(), forget: vi.fn() };
+    const snap = (id: string, uploadTime: Date) => ({ id, data: () => ({ name: `${id}.pdf`, title: id, uploadTime, ownerUid: 'u1' }) });
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [
+                MediaFilesService,
+                { provide: Firestore, useValue: {} },
+                { provide: ArcStorage, useValue: { get: async () => ({}) } },
+                { provide: Functions, useValue: {} },
+                { provide: PLATFORM_ID, useValue: 'browser' },
+                { provide: FileUploadService, useValue: { uploadDocument: vi.fn(), removeStored: vi.fn() } },
+                { provide: MediaOwnerService, useValue: owner },
+            ],
+        });
+        service = TestBed.inject(MediaFilesService);
+    });
+
+    afterEach(() => vi.clearAllMocks());
+
+    it('writes the uploader as the owner of every new file, through add and addBatch', async () => {
+        const batch = vi.spyOn(DbService.prototype, 'addBatch').mockReturnValue(of(['a', 'b']));
+        const add = vi.spyOn(DbService.prototype, 'add').mockReturnValue(of('c'));
+        service.addBatch([{ title: 'A' } as any, { title: 'B', ownerUid: 'someone-else' } as any]).subscribe();
+        service.add({ title: 'C' } as any).subscribe();
+        expect(batch.mock.calls[0][0]).toEqual([{ title: 'A', ownerUid: 'u1' }, { title: 'B', ownerUid: 'u1' }]);
+        expect(add.mock.calls[0][0]).toEqual({ title: 'C', ownerUid: 'u1' });
+        batch.mockRestore();
+        add.mockRestore();
+    });
+
+    it('lists only the editor\'s own files, newest first, paged in the browser with no count query', async () => {
+        owner.scope.mockResolvedValue({ all: false, ownerUid: 'u1' });
+        getDocs.mockResolvedValue({ docs: [snap('old', new Date(2020, 0, 1)), snap('new', new Date(2024, 0, 1)), snap('mid', new Date(2022, 0, 1))] });
+        const first = await service.listPage(2);
+        expect(where).toHaveBeenCalledWith('ownerUid', '==', 'u1');
+        expect(getCountFromServer).not.toHaveBeenCalled();
+        expect(first.items.map((f) => f.id)).toEqual(['new', 'mid']);
+        expect(first.totalItems).toBe(3);
+        const second = await service.listPage(2, first.lastVisible);
+        expect(second.items.map((f) => f.id)).toEqual(['old']);
+        // The next page reuses the first page's read: each file is read once.
+        expect(getDocs).toHaveBeenCalledTimes(1);
+        expect((await service.listAll()).map((f) => f.id)).toEqual(['new', 'mid', 'old']);
+    });
+
+    it('lists every file for an admin, or anyone while the setting is off, as before', async () => {
+        owner.scope.mockResolvedValue({ all: true });
+        getDocs.mockResolvedValue({ docs: [snap('a', new Date())] });
+        getCountFromServer.mockResolvedValue({ data: () => ({ count: 7 }) });
+        const page = await service.listPage(20);
+        expect(where).not.toHaveBeenCalled();
+        expect(page.totalItems).toBe(7);
+    });
+
+    it('reads the setting again after a refused list (PM-D12)', async () => {
+        owner.scope.mockResolvedValue({ all: true });
+        getDocs.mockRejectedValue({ code: 'permission-denied' });
+        getCountFromServer.mockResolvedValue({ data: () => ({ count: 0 }) });
+        await expect(service.listPage(20)).rejects.toBeTruthy();
+        await expect(service.listAll()).rejects.toBeTruthy();
+        expect(owner.forget).toHaveBeenCalledTimes(2);
     });
 });

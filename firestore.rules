@@ -68,6 +68,36 @@ service cloud.firestore {
       return isAdmin() || (isAuthenticated() && arcRole() == 'editor');
     }
 
+    // Private media per user (specs/private-media-spec.md, PM-D3, PM-D7): the
+    // switch in Settings, Misc. A site with no `misc` document has it off.
+    function mediaPrivatePerUser() {
+      let misc = /databases/$(database)/documents/Settings/misc;
+      return exists(misc) && get(misc).data.get('mediaPrivatePerUser', false) == true;
+    }
+
+    // An existing media library item: admins always; editors while the setting
+    // is off, or when it names them as its owner. An item with no owner fails
+    // the last check, so it is for admins only while the setting is on (PM-D6).
+    // An item that is not there is staff's to ask for or delete, as before.
+    function mayReachMedia() {
+      return isAdmin()
+        || (isEditor() && (resource == null || !mediaPrivatePerUser()
+          || resource.data.ownerUid == request.auth.uid));
+    }
+
+    // A new item names its writer as its owner. One with no owner is taken from
+    // an admin, or while the setting is off (a tab still on the previous build).
+    function namesOwnMediaOwner() {
+      return isEditor() && ('ownerUid' in request.resource.data
+        ? request.resource.data.ownerUid == request.auth.uid
+        : (isAdmin() || !mediaPrivatePerUser()));
+    }
+
+    // Nobody adds, changes or removes an item's owner, admins included.
+    function keepsMediaOwner() {
+      return request.resource.data.get('ownerUid', null) == resource.data.get('ownerUid', null);
+    }
+
     // A page's id for its text (VE-D39): `home`, `p-{name}` for a static page, or
     // `list-{slug}` for a type's list page (VE-D59).
     function isPageTextId(id) {
@@ -247,11 +277,21 @@ service cloud.firestore {
     // files' own URLs, which Storage serves to anyone (storage.rules).
     // Members set a profile photo through their own storage folder
     // (storage.rules, avatars/{uid}) and never create media documents.
+    //
+    // Private media per user (specs/private-media-spec.md, PM-D7): every new item
+    // names its uploader in `ownerUid`, and nobody changes it afterwards. While
+    // Settings/misc `mediaPrivatePerUser` is on, an editor reaches only their own
+    // items (a list must filter on `ownerUid`); items with no owner are for admins
+    // only. With it off (the default) editors reach everything, as before.
     match /media/{docId} {
-      allow read, write: if isEditor();
+      allow get, list, delete: if mayReachMedia();
+      allow create: if namesOwnMediaOwner();
+      allow update: if mayReachMedia() && keepsMediaOwner();
     }
     match /mediaFiles/{docId} {
-      allow read, write: if isEditor();
+      allow get, list, delete: if mayReachMedia();
+      allow create: if namesOwnMediaOwner();
+      allow update: if mayReachMedia() && keepsMediaOwner();
     }
 
     // Email lookup - SHA-256 hashed emails for signup flow

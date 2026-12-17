@@ -19,7 +19,7 @@
       <tbody>
         <tr><td>(signed out)</td><td>Visitors</td><td>The public site: published content, tags, media, the public settings, signup forms.</td></tr>
         <tr><td><code>user</code></td><td>Everyone who signs up, unless the site sets another default</td><td>The member area; their own <code>users</code> record, except the fields listed below; reading their own storage folder and uploading their profile photo; whatever your app's rules grant on their own data.</td></tr>
-        <tr><td><code>editor</code></td><td>Content staff</td><td>Writing content types, content and drafts, tags, media and the publish queue, and uploading files. Nothing in the admin area grants this role, and every admin page is for admins only, so in practice content staff are admins.</td></tr>
+        <tr><td><code>editor</code></td><td>Content staff</td><td>Writing content types, content and drafts, tags, media and the publish queue, and uploading files. Nothing in the admin area grants this role, and every admin page is for admins only, so in practice content staff are admins. An app that gives people this role can keep each one to their own uploads with <a href="../features/media.html#private-media">Private media per user</a>.</td></tr>
         <tr><td><code>admin</code></td><td>The people who run the site</td><td>Everything: the admin area, every <code>users</code> record, the settings, the admin callables and the whole storage bucket.</td></tr>
       </tbody>
     </table>

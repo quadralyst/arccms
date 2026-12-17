@@ -408,6 +408,7 @@
         <tr><td><code>mediaUsage</code></td><td>Callable</td><td>The media manager's <strong>Delete</strong>, admins only</td><td>Counts the content entries, drafts and published, that use a library image or file, with the first three titles. Reads in pages and stops at 20.</td></tr>
         <tr><td><code>readMediaImage</code></td><td>Callable</td><td>The media manager's <strong>Save cropped copy</strong>, admins only</td><td>Returns an upload's XL file as bytes, so the browser can crop it whatever the bucket's CORS setup.</td></tr>
         <tr><td><code>readMediaFile</code></td><td>Callable</td><td>The media manager's <strong>Take an image</strong> on a library PDF, admins only</td><td>Returns the PDF in 6 MB parts (base64, with the offset and total), so the browser can draw its pages whatever the bucket's CORS setup. PDFs up to 20 MB, from the <code>mediaFiles</code> document only.</td></tr>
+        <tr><td><code>syncMediaOwnerMarks</code></td><td>Firestore trigger, <code>Settings/misc</code> written</td><td>A change of <strong>Private media per user</strong> (<code>mediaPrivatePerUser</code>)</td><td>Marks every library file in Storage owner-only when the setting goes on, and takes the mark off when it goes off, so the Storage rules follow the setting without reading Firestore. Pages of 500, the setting read again before each and after each pass (a pass follows it when it moved), one more pass two minutes after the change for late uploads; retried on failure for six hours.</td></tr>
       </tbody>
     </table>
 

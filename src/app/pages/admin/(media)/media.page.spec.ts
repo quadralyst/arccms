@@ -153,6 +153,55 @@ describe('MediaManagerComponent', () => {
         expect(component).toBeTruthy();
     });
 
+    // specs/private-media-spec.md, PM-D14.
+    describe('the own uploads notice (PM)', () => {
+        const notice = () => fixture.nativeElement.querySelector('#mediaOwnOnlyNotice');
+        async function open(scope: { all: true } | { all: false; ownerUid: string }) {
+            (component as any).mediaOwner = { scope: vi.fn().mockResolvedValue(scope) };
+            fixture.detectChanges();
+            await fixture.whenStable();
+            // This spec stubs ref.detectChanges; the page asks for a redraw that way.
+            component.ref.markForCheck();
+            fixture.detectChanges();
+        }
+
+        it('tells an editor, with the setting on, that only their own uploads are listed', async () => {
+            await open({ all: false, ownerUid: 'e1' });
+            expect(component.ownUploadsOnly).toBe(true);
+            expect(notice()?.textContent).toContain('Only your own uploads are shown here.');
+        });
+
+        it('keeps the notice on the Files tab, and leaves it off Free images, which are nobody\'s uploads', async () => {
+            await open({ all: false, ownerUid: 'e1' });
+            const files = component.menuItems.find((item) => item.value === 'files')!;
+            const free = component.menuItems.find((item) => item.value === 'search')!;
+            expect(files).toBeTruthy();
+            expect(free).toBeTruthy();
+            component.selectedMenu(files);
+            component.ref.markForCheck();
+            fixture.detectChanges();
+            expect(notice()?.textContent).toContain('Only your own uploads are shown here.');
+            component.selectedMenu(free);
+            component.ref.markForCheck();
+            fixture.detectChanges();
+            expect(notice()).toBeNull();
+        });
+
+        it('shows nothing to an admin, or while the setting is off', async () => {
+            await open({ all: true });
+            expect(component.ownUploadsOnly).toBe(false);
+            expect(notice()).toBeNull();
+        });
+
+        it('shows nothing when the scope cannot be read: the list itself follows the rules', async () => {
+            (component as any).mediaOwner = { scope: vi.fn().mockRejectedValue(new Error('offline')) };
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(notice()).toBeNull();
+        });
+    });
+
     describe('ngOnInit', () => {
         it('should load media items on init', () => {
             fixture.detectChanges();

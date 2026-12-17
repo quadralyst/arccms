@@ -14,16 +14,20 @@ import {
     query,
     startAfter,
     updateDoc,
+    where,
 } from '@angular/fire/firestore';
 import { Functions } from '@angular/fire/functions';
 import { deleteObject, ref, updateMetadata } from '@angular/fire/storage';
 import { ArcStorage } from '../../../core/config/arc-storage';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 import { arcCallable } from '../../../core/config/arc-functions';
 import { DbService } from '../../../../shared/services/db.service';
 import { FileUploadService } from '../../../../shared/services/file-upload.service';
 import { allowedFileOf, contentDispositionFor, isSameUpload } from '../../../../shared/utils/media-files';
 import { IMediaFile } from './media-files.model';
+import { OmitCommonFields } from '../../../../shared/models/base-model';
+import { MediaOwnerService } from '../../../../shared/services/media-owner.service';
+import { MEDIA_OWNER_FIELD, newestFirst, OwnListCache, withOwner } from '../../../../shared/utils/media-owner';
 
 /** One page of the Files tab. */
 export interface MediaFilePage {
@@ -50,15 +54,48 @@ export class MediaFilesService extends DbService<IMediaFile> {
     private platform = inject(PLATFORM_ID);
     private functions = inject(Functions);
     private fileUpload = inject(FileUploadService);
+    private owner = inject(MediaOwnerService);
+    /** An editor's own files, kept from the first page for the pages after it (PM-D5). */
+    private ownList = new OwnListCache<DocumentSnapshot>();
     private readMediaFileFn = arcCallable<{ fileId: string; offset: number }, { data: string; offset: number; total: number }>(this.functions, 'readMediaFile');
 
     constructor() {
         super('mediaFiles');
     }
 
+    /** Every new file names its uploader (specs/private-media-spec.md, PM-D2). */
+    override add(newData: OmitCommonFields<IMediaFile>, collectionSuffix?: string): Observable<string> {
+        return super.add(withOwner(newData, this.owner.uid()), collectionSuffix);
+    }
+
+    /** Every new file names its uploader (PM-D2): the Files tab, kept PDFs, the editor's uploads. */
+    override addBatch(items: OmitCommonFields<IMediaFile>[], collectionSuffix?: string): Observable<string[]> {
+        const uid = this.owner.uid();
+        return super.addBatch((items ?? []).map((item) => withOwner(item, uid)), collectionSuffix);
+    }
+
+    /**
+     * An editor's own files, newest first, while Private media per user is on (PM-D5): one
+     * equality filter and no order, so no composite index; the browser sorts.
+     */
+    private async ownFiles(ownerUid: string): Promise<DocumentSnapshot[]> {
+        const snapshot = await runInInjectionContext(this.injector, () =>
+            getDocs(query(collection(this.db, 'mediaFiles'), where(MEDIA_OWNER_FIELD, '==', ownerUid))));
+        return newestFirst(snapshot.docs as DocumentSnapshot[], (d) => d.data()?.['uploadTime']);
+    }
+
     /** One page, newest first. Empty on the server: the library is a browser tool. */
     async listPage(pageSize: number, after?: DocumentSnapshot): Promise<MediaFilePage> {
         if (!isPlatformBrowser(this.platform)) return { items: [], totalItems: 0 };
+        const scope = await this.owner.scope();
+        if (!scope.all) {
+            const { page, total } = await this.ownList.page(scope.ownerUid, pageSize, after?.id, () => this.ownFiles(scope.ownerUid));
+            return {
+                items: page.map((d) => toMediaFile(d.id, d.data() ?? {})),
+                totalItems: total,
+                lastVisible: page[page.length - 1],
+            };
+        }
         return runInInjectionContext(this.injector, async () => {
             const files = collection(this.db, 'mediaFiles');
             const q = after
@@ -70,15 +107,24 @@ export class MediaFilesService extends DbService<IMediaFile> {
                 totalItems: count.data().count,
                 lastVisible: snapshot.docs[snapshot.docs.length - 1],
             };
+        }).catch((error) => {
+            // Refused: the setting may have changed since it was read. The next load reads it again (PM-D12).
+            this.owner.forget();
+            throw error;
         });
     }
 
-    /** Every file, newest first, for the search box (MF-D23). */
+    /** Every file this person's library shows, newest first, for the search box (MF-D23, PM-D5). */
     async listAll(): Promise<IMediaFile[]> {
         if (!isPlatformBrowser(this.platform)) return [];
+        const scope = await this.owner.scope();
+        if (!scope.all) return (await this.ownFiles(scope.ownerUid)).map((d) => toMediaFile(d.id, d.data() ?? {}));
         return runInInjectionContext(this.injector, async () => {
             const snapshot = await getDocs(query(collection(this.db, 'mediaFiles'), orderBy('uploadTime', 'desc')));
             return snapshot.docs.map((d) => toMediaFile(d.id, d.data()));
+        }).catch((error) => {
+            this.owner.forget();
+            throw error;
         });
     }
 

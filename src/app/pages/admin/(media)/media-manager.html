@@ -184,7 +184,12 @@
 
                             </div>
 
-
+                            <!-- Private media per user is on and this is an editor: say why others' uploads are missing (PM-D14). -->
+                            @if(ownUploadsOnly && (selectedItem?.value === 'upload' || isFilesTab)){
+                            <p class="media-own-only text-muted small mb-2" id="mediaOwnOnlyNotice">
+                                <i class="fas fa-user-lock me-1" aria-hidden="true"></i>{{ 'admin.media.own_only' | transloco }}
+                            </p>
+                            }
 
                             <!-- Icons: browses the generated Font Awesome index. Keeps its
                                  own pane because it neither paginates nor uses searchResults. -->

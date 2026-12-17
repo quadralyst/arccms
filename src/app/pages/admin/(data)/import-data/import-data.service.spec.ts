@@ -4,6 +4,7 @@ import { Firestore } from '@angular/fire/firestore';
 import { ImportDataService } from './import-data.service';
 import { ExportFormat, ImportOptions, ImportProgress } from '../data-constants';
 import { ContentTypesService } from '../../contents/content-types/content-types.service';
+import { MediaOwnerService } from '../../../../../shared/services/media-owner.service';
 
 // Track setDoc and writeBatch calls
 const mockBatchSet = vi.fn();
@@ -73,6 +74,7 @@ describe('ImportDataService', () => {
                 ImportDataService,
                 { provide: Firestore, useValue: {} },
                 { provide: ContentTypesService, useValue: { hasStoredItems: mockHasStoredItems } },
+                { provide: MediaOwnerService, useValue: { uid: () => 'admin-uid' } },
             ],
         }).compileComponents();
 
@@ -332,6 +334,36 @@ describe('ImportDataService', () => {
             expect(result.totalImported).toBe(1);
             expect(result.totalSkipped).toBe(1);
             expect(result.errors.join(' ')).toContain('Add people in Users');
+            (getDoc as any).mockReset().mockResolvedValue({ exists: () => false });
+        });
+
+        it('keeps each library item\'s owner on this site, so the rules take the import (PM-D17)', async () => {
+            const { getDoc } = await import('@angular/fire/firestore');
+            (getDoc as any).mockImplementation(async (ref: { id: string }) => ref.id === 'here'
+                ? { exists: () => true, data: () => ({ ownerUid: 'editor-uid' }) }
+                : { exists: () => false });
+            const data: ExportFormat = {
+                ...validExportData,
+                collections: {
+                    media: {
+                        here: { title: 'a', ownerUid: 'other-site-uid' },
+                        mine: { title: 'b', ownerUid: 'admin-uid' },
+                        theirs: { title: 'c', ownerUid: 'other-site-uid' },
+                    },
+                    mediaFiles: { old: { title: 'd' } },
+                },
+            };
+
+            const result = await service.importCollections(data, ['media', 'mediaFiles'], defaultOptions, vi.fn());
+
+            const written = Object.fromEntries(mockBatchSet.mock.calls.map(([ref, value]) => [ref.id, value]));
+            expect(written).toEqual({
+                here: { title: 'a', ownerUid: 'editor-uid' },
+                mine: { title: 'b', ownerUid: 'admin-uid' },
+                theirs: { title: 'c' },
+                old: { title: 'd' },
+            });
+            expect(result.totalImported).toBe(4);
             (getDoc as any).mockReset().mockResolvedValue({ exists: () => false });
         });
 

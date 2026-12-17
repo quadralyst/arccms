@@ -94,10 +94,22 @@ describe('firestore.rules: users', () => {
 describe('firestore.rules: content writes are staff only', () => {
     const rules = effective('firestore.rules');
 
-    it.each(['/ContentTypes/{docId}', '/media/{docId}', '/mediaFiles/{docId}'])('%s', (p) => {
+    it.each(['/ContentTypes/{docId}'])('%s', (p) => {
         const block = matchBlock(rules, p);
         expect(block).toMatch(/allow (read, )?write:\s*if isEditor\(\);/);
         expect(block).not.toMatch(/allow (read, )?write:\s*if isAuthenticated\(\);/);
+    });
+
+    // Media details: staff only, and with Private media per user on, an editor's own items
+    // (specs/private-media-spec.md, PM-D7; tests/rules/firestore.rules.spec.ts has the cases).
+    it.each(['/media/{docId}', '/mediaFiles/{docId}'])('%s is written by staff only, each item keeping its owner', (p) => {
+        const block = matchBlock(rules, p);
+        expect(block).toMatch(/allow get, list, delete: if mayReachMedia\(\);/);
+        expect(block).toMatch(/allow create: if namesOwnMediaOwner\(\);/);
+        expect(block).toMatch(/allow update: if mayReachMedia\(\) && keepsMediaOwner\(\);/);
+        expect(block).not.toMatch(/isAuthenticated\(\)/);
+        expect(rules).toMatch(/function mayReachMedia\(\) \{\s*return isAdmin\(\)\s*\|\| \(isEditor\(\) && /);
+        expect(rules).toMatch(/function namesOwnMediaOwner\(\) \{\s*return isEditor\(\) && /);
     });
 
     // Create only, never a coalesced item's fixed id (tests/rules/firestore.rules.spec.ts has the cases).
@@ -112,8 +124,8 @@ describe('firestore.rules: content writes are staff only', () => {
 
     // Staff notes live in media details (MF-D24): nobody else reads them.
     it.each(['/media/{docId}', '/mediaFiles/{docId}'])('%s is read by staff only', (p) => {
-        expect(matchBlock(rules, p)).toMatch(/allow read, write:\s*if isEditor\(\);/);
-        expect(matchBlock(rules, p)).not.toMatch(/allow read: if true/);
+        expect(matchBlock(rules, p)).toMatch(/allow get, list, delete: if mayReachMedia\(\);/);
+        expect(matchBlock(rules, p)).not.toMatch(/allow (read|get|list)[^;]*: if true/);
     });
 
     it('arc_* and Tags_* writes need isEditor()', () => {

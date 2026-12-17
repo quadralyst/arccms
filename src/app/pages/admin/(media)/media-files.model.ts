@@ -8,4 +8,6 @@ import { UploadedDocument } from '../../../../shared/services/file-upload.servic
 export interface IMediaFile extends IBaseModel, UploadedDocument {
     /** Staff only (MF-D21). */
     notes?: string;
+    /** The uploader's Auth uid; absent on uploads from before it (specs/private-media-spec.md, PM-D1). Never changed. */
+    ownerUid?: string;
 }

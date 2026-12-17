@@ -61,6 +61,7 @@ import { MEDIA_IMAGE_PURPOSE, MediaAiService, type MediaAiNote, type MediaAiPres
 import { LoaderComponent } from '../../../../shared/components/loader/loader.component';
 import { uploadProblem } from './media-upload-problem';
 import { TranslationKey } from '../../../core/i18n/translation-keys';
+import { MediaOwnerService } from '../../../../shared/services/media-owner.service';
 
 export const routeMeta: RouteMeta = {
     title: 'Media',
@@ -250,6 +251,7 @@ export default class MediaManagerComponent extends BaseComponent {
     private firestore = inject(Firestore);
     private injector = inject(Injector);
     private confirmDialog = inject(ConfirmService);
+    private mediaOwner = inject(MediaOwnerService);
     private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     selectedItem: MediaMenuItem | null = null;
@@ -409,6 +411,22 @@ export default class MediaManagerComponent extends BaseComponent {
         this.selectedMenu(initial);
         this.pdfResume = resume;
         void this.checkAi();
+        void this.checkOwnUploadsOnly();
+    }
+
+    /** True when this library lists only the person's own uploads (Private media per user, PM-D14). */
+    ownUploadsOnly = false;
+
+    private async checkOwnUploadsOnly(): Promise<void> {
+        if (!this.menuItems.some((item) => item.kind === 'image' || item.kind === 'file')) return;
+        try {
+            const scope = await this.mediaOwner.scope();
+            if (this.destroyed || scope.all) return;
+            this.ownUploadsOnly = true;
+            this.ref.detectChanges();
+        } catch {
+            // The notice only explains the list; the list itself follows the rules.
+        }
     }
 
     /** Offers Create with AI when a picture model is set; a picker asked to open on it goes there then. */

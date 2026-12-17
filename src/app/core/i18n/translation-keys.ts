@@ -1877,6 +1877,7 @@ export type TranslationKey =
     | 'admin.media.none_selected'
     | 'admin.media.open_full'
     | 'admin.media.open_full_hint'
+    | 'admin.media.own_only'
     | 'admin.media.page_title'
     | 'admin.media.pdf.all_pages'
     | 'admin.media.pdf.all_pdfs'
@@ -3308,6 +3309,8 @@ export type TranslationKey =
     | 'admin.settings.misc.media_upload'
     | 'admin.settings.misc.powered_by'
     | 'admin.settings.misc.powered_by_note'
+    | 'admin.settings.misc.private_media'
+    | 'admin.settings.misc.private_media_note'
     | 'admin.settings.misc.save_branding'
     | 'admin.settings.misc.save_media'
     | 'admin.settings.misc.webp_note'
@@ -6605,6 +6608,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.media.none_selected',
     'admin.media.open_full',
     'admin.media.open_full_hint',
+    'admin.media.own_only',
     'admin.media.page_title',
     'admin.media.pdf.all_pages',
     'admin.media.pdf.all_pdfs',
@@ -8036,6 +8040,8 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.misc.media_upload',
     'admin.settings.misc.powered_by',
     'admin.settings.misc.powered_by_note',
+    'admin.settings.misc.private_media',
+    'admin.settings.misc.private_media_note',
     'admin.settings.misc.save_branding',
     'admin.settings.misc.save_media',
     'admin.settings.misc.webp_note',

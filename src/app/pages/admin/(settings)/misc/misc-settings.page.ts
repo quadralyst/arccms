@@ -15,6 +15,7 @@ import { Firestore, doc, getDoc, setDoc } from '@angular/fire/firestore';
 import { IMiscSettings, DEFAULT_MISC_SETTINGS } from './misc-settings.model';
 import { imageSizeLimits } from '../../../../../shared/utils/image-sizes';
 import { rememberPoweredBy } from '../../../page.parts/powered-by-last-known';
+import { MediaOwnerService } from '../../../../../shared/services/media-owner.service';
 
 @Component({
   selector: 'arc-misc-settings',
@@ -72,6 +73,24 @@ import { rememberPoweredBy } from '../../../page.parts/powered-by-last-known';
         </div>
         <small class="text-muted d-block mt-1">
           {{ 'admin.settings.misc.webp_note' | transloco }}
+        </small>
+      </div>
+
+      <div class="form-group mb-4">
+        <div class="form-check form-switch">
+          <input
+            type="checkbox"
+            class="form-check-input"
+            id="mediaPrivatePerUser"
+            [checked]="settings().mediaPrivatePerUser"
+            (change)="updateField('mediaPrivatePerUser', $any($event.target).checked)"
+          />
+          <label class="form-check-label" for="mediaPrivatePerUser">
+            {{ 'admin.settings.misc.private_media' | transloco }}
+          </label>
+        </div>
+        <small class="text-muted d-block mt-1">
+          {{ 'admin.settings.misc.private_media_note' | transloco }}
         </small>
       </div>
 
@@ -163,6 +182,7 @@ export class MiscSettingsPage implements OnInit {
     private t = injectT();
   private firestore = inject(Firestore);
   private injector = inject(Injector);
+  private mediaOwner = inject(MediaOwnerService);
 
   settings = signal<IMiscSettings>(DEFAULT_MISC_SETTINGS);
 
@@ -173,6 +193,11 @@ export class MiscSettingsPage implements OnInit {
   brandingSaveMessage = signal('');
   isSavingMedia = signal(false);
   mediaSaveMessage = signal('');
+  /**
+   * Whether "Private media per user" may be saved: once the stored value was read, or the
+   * admin set the switch. A save after a failed read never turns it off unseen.
+   */
+  private privateMediaKnown = false;
 
   ngOnInit(): void {
     this.loadSettings();
@@ -184,6 +209,7 @@ export class MiscSettingsPage implements OnInit {
       if (docSnap.exists()) {
         this.settings.set({ ...DEFAULT_MISC_SETTINGS, ...docSnap.data() });
       }
+      this.privateMediaKnown = true;
     } catch (error) {
       console.error('Error loading misc settings:', error);
     }
@@ -191,6 +217,7 @@ export class MiscSettingsPage implements OnInit {
 
   updateField<K extends keyof IMiscSettings>(field: K, value: IMiscSettings[K]): void {
     this.settings.update(s => ({ ...s, [field]: value }));
+    if (field === 'mediaPrivatePerUser') this.privateMediaKnown = true;
     this.brandingSaveMessage.set('');
     this.mediaSaveMessage.set('');
   }
@@ -214,8 +241,13 @@ export class MiscSettingsPage implements OnInit {
     this.isSavingMedia.set(true);
     try {
       const docRef = doc(this.firestore, 'Settings', 'misc');
-      const { mediaMaxFileSize, mediaMaxSize, mediaConvertToWebp } = this.settings();
-      await setDoc(docRef, { mediaMaxFileSize, mediaMaxSize, mediaConvertToWebp }, { merge: true });
+      const { mediaMaxFileSize, mediaMaxSize, mediaConvertToWebp, mediaPrivatePerUser } = this.settings();
+      await setDoc(docRef, {
+        mediaMaxFileSize, mediaMaxSize, mediaConvertToWebp,
+        ...(this.privateMediaKnown ? { mediaPrivatePerUser: mediaPrivatePerUser === true } : {}),
+      }, { merge: true });
+      // This browser's library reads the new value at once (PM-D12).
+      this.mediaOwner.forget();
       this.mediaSaveMessage.set(this.t('admin.settings.misc.media_saved'));
       setTimeout(() => this.mediaSaveMessage.set(''), 3000);
     } catch (error) {

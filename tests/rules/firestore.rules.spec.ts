@@ -866,6 +866,158 @@ describe('media library details are staff only (MF-D24)', () => {
     });
 });
 
+// specs/private-media-spec.md, PM-D2, PM-D6, PM-D7 (section 2, Firestore).
+describe('media library owners (PM)', () => {
+    const EDITOR = 'editor-uid';
+    const OTHER = 'other-editor-uid';
+    const other = () => env.authenticatedContext(OTHER, { arccms_role: 'editor' }).firestore();
+    const setting = async (value: boolean | null) => env.withSecurityRulesDisabled(async (ctx) => {
+        if (value === null) await deleteDoc(doc(ctx.firestore(), 'Settings', 'misc'));
+        else await setDoc(doc(ctx.firestore(), 'Settings', 'misc'), { mediaMaxSize: 1200, mediaPrivatePerUser: value });
+    });
+
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const db = ctx.firestore();
+            for (const name of ['media', 'mediaFiles']) {
+                await setDoc(doc(db, name, 'mine'), { downloadURL: 'x', ownerUid: EDITOR, uploadTime: new Date() });
+                await setDoc(doc(db, name, 'theirs'), { downloadURL: 'x', ownerUid: OTHER, uploadTime: new Date() });
+                await setDoc(doc(db, name, 'admins'), { downloadURL: 'x', ownerUid: 'admin-uid', uploadTime: new Date() });
+                await setDoc(doc(db, name, 'old'), { downloadURL: 'x', uploadTime: new Date() });
+            }
+        });
+    });
+
+    for (const name of ['media', 'mediaFiles']) {
+        describe(name, () => {
+            for (const state of [null, false] as const) {
+                it(`with the setting ${state === null ? 'absent' : 'off'}, an editor reaches every item, as before`, async () => {
+                    await setting(state);
+                    for (const id of ['mine', 'theirs', 'admins', 'old']) {
+                        await assertSucceeds(getDoc(doc(editor(), name, id)));
+                        await assertSucceeds(updateDoc(doc(editor(), name, id), { title: 'x' }));
+                    }
+                    await assertSucceeds(getDocs(collection(editor(), name)));
+                    await assertSucceeds(deleteDoc(doc(editor(), name, 'theirs')));
+                    await assertSucceeds(deleteDoc(doc(editor(), name, 'old')));
+                });
+
+                it(`with the setting ${state === null ? 'absent' : 'off'}, an editor creates with no owner (an old tab) or as the owner, never for another`, async () => {
+                    await setting(state);
+                    await assertSucceeds(setDoc(doc(editor(), name, 'n1'), { downloadURL: 'x' }));
+                    await assertSucceeds(addDoc(collection(editor(), name), { downloadURL: 'x', ownerUid: EDITOR }));
+                    await assertFails(addDoc(collection(editor(), name), { downloadURL: 'x', ownerUid: OTHER }));
+                    await assertFails(addDoc(collection(editor(), name), { downloadURL: 'x', ownerUid: null }));
+                });
+            }
+
+            it('with the setting on, an editor reaches only their own items', async () => {
+                await setting(true);
+                await assertSucceeds(getDoc(doc(editor(), name, 'mine')));
+                await assertSucceeds(updateDoc(doc(editor(), name, 'mine'), { title: 'x', notes: 'y' }));
+                for (const id of ['theirs', 'admins', 'old']) {
+                    await assertFails(getDoc(doc(editor(), name, id)));
+                    await assertFails(updateDoc(doc(editor(), name, id), { title: 'x' }));
+                    await assertFails(deleteDoc(doc(editor(), name, id)));
+                }
+                await assertSucceeds(deleteDoc(doc(editor(), name, 'mine')));
+                // An item already gone: a plain not-found, and a delete that does nothing, as before.
+                const gone = await assertSucceeds(getDoc(doc(editor(), name, 'mine')));
+                expect(gone.exists()).toBe(false);
+                await assertSucceeds(deleteDoc(doc(editor(), name, 'mine')));
+            });
+
+            it('with the setting on, an editor lists only with the owner filter, and gets their own items', async () => {
+                await setting(true);
+                await assertFails(getDocs(collection(editor(), name)));
+                await assertFails(getDocs(query(collection(editor(), name), where('ownerUid', '==', OTHER))));
+                const own = await assertSucceeds(getDocs(query(collection(editor(), name), where('ownerUid', '==', EDITOR))));
+                expect(own.docs.map((d) => d.id)).toEqual(['mine']);
+                const theirs = await assertSucceeds(getDocs(query(collection(other(), name), where('ownerUid', '==', OTHER))));
+                expect(theirs.docs.map((d) => d.id)).toEqual(['theirs']);
+            });
+
+            it('with the setting on, an editor creates only as the owner', async () => {
+                await setting(true);
+                await assertSucceeds(addDoc(collection(editor(), name), { downloadURL: 'x', ownerUid: EDITOR }));
+                await assertFails(addDoc(collection(editor(), name), { downloadURL: 'x' }));
+                await assertFails(addDoc(collection(editor(), name), { downloadURL: 'x', ownerUid: OTHER }));
+                // Writing over another's item is an update of it, and refused.
+                await assertFails(setDoc(doc(editor(), name, 'theirs'), { downloadURL: 'x', ownerUid: EDITOR }));
+            });
+
+            for (const state of [false, true]) {
+                it(`with the setting ${state ? 'on' : 'off'}, an admin reaches everything and creates with or without an owner`, async () => {
+                    await setting(state);
+                    for (const id of ['mine', 'theirs', 'admins', 'old']) {
+                        await assertSucceeds(getDoc(doc(admin(), name, id)));
+                        await assertSucceeds(updateDoc(doc(admin(), name, id), { title: 'x' }));
+                    }
+                    await assertSucceeds(getDocs(collection(admin(), name)));
+                    await assertSucceeds(addDoc(collection(admin(), name), { downloadURL: 'x', ownerUid: 'admin-uid' }));
+                    await assertSucceeds(addDoc(collection(admin(), name), { downloadURL: 'x' }));
+                    await assertFails(addDoc(collection(admin(), name), { downloadURL: 'x', ownerUid: EDITOR }));
+                    await assertSucceeds(deleteDoc(doc(admin(), name, 'theirs')));
+                    await assertSucceeds(deleteDoc(doc(admin(), name, 'old')));
+                });
+
+                it(`with the setting ${state ? 'on' : 'off'}, nobody adds, changes or removes an owner, admins included`, async () => {
+                    await setting(state);
+                    for (const db of [editor(), admin()]) {
+                        await assertFails(updateDoc(doc(db, name, 'mine'), { ownerUid: OTHER }));
+                        await assertFails(updateDoc(doc(db, name, 'mine'), { ownerUid: deleteField() }));
+                        await assertFails(setDoc(doc(db, name, 'mine'), { downloadURL: 'x' }));
+                    }
+                    await assertFails(updateDoc(doc(admin(), name, 'old'), { ownerUid: 'admin-uid' }));
+                    if (!state) await assertFails(updateDoc(doc(editor(), name, 'old'), { ownerUid: EDITOR }));
+                });
+            }
+
+            it('stays closed to visitors, members and a host app admin, whatever the setting', async () => {
+                for (const state of [false, true]) {
+                    await setting(state);
+                    for (const db of [anon(), alice(), hostAdmin()]) {
+                        await assertFails(getDoc(doc(db, name, 'old')));
+                        await assertFails(getDocs(query(collection(db, name), where('ownerUid', '==', ALICE))));
+                        await assertFails(addDoc(collection(db, name), { downloadURL: 'x', ownerUid: ALICE }));
+                    }
+                }
+            });
+
+            it('counts a site with no misc document as off', async () => {
+                await setting(null);
+                await assertSucceeds(getDoc(doc(editor(), name, 'old')));
+            });
+        });
+    }
+
+    // A batch reads the setting once per write; Firestore caps a request's document reads
+    // (20 in a batch), and reads of the same document count once.
+    it('takes a batch of 40 writes by an editor, with the setting on or off, an old tab\'s included', async () => {
+        for (const state of [false, true]) {
+            await setting(state);
+            const db = editor();
+            const owned = writeBatch(db);
+            for (let i = 0; i < 40; i++) owned.set(doc(db, 'media', `b${state}${i}`), { downloadURL: 'x', ownerUid: EDITOR });
+            await assertSucceeds(owned.commit());
+            const updates = writeBatch(db);
+            for (let i = 0; i < 40; i++) updates.update(doc(db, 'media', `b${state}${i}`), { title: 't' });
+            await assertSucceeds(updates.commit());
+        }
+        await setting(false);
+        const db = editor();
+        const oldTab = writeBatch(db);
+        for (let i = 0; i < 40; i++) oldTab.set(doc(db, 'mediaFiles', `old${i}`), { downloadURL: 'x' });
+        await assertSucceeds(oldTab.commit());
+    });
+
+    it('keeps the switch for admins: an editor cannot turn it off', async () => {
+        await setting(true);
+        await assertFails(setDoc(doc(editor(), 'Settings', 'misc'), { mediaPrivatePerUser: false }, { merge: true }));
+        await assertSucceeds(setDoc(doc(admin(), 'Settings', 'misc'), { mediaPrivatePerUser: false }, { merge: true }));
+    });
+});
+
 // specs/form-gamification-spec.md: signup forms are plain, joined through Cloud Functions.
 describe('signup forms', () => {
     const member = 'Waitlists/launch/users/m1';

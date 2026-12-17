@@ -6,6 +6,7 @@ import { ImportFilesService, FileWithPath } from './import-files.service';
 import { FileUploadService } from '../../../../../shared/services/file-upload.service';
 // Paths go through the install's upload folder (arc-install.ts), whatever it is.
 import { withStoragePrefix } from '../../../../core/config/arc-config';
+import { MediaOwnerService } from '../../../../../shared/services/media-owner.service';
 
 const mockUploadOn = vi.fn();
 vi.mock('@angular/fire/storage', () => ({
@@ -269,3 +270,47 @@ describe('ImportFilesService', () => {
         });
     });
 });
+
+// specs/private-media-spec.md, PM-D10, PM-D15: the importer owns what they import.
+describe('ImportFilesService: owners (PM)', () => {
+    let service: ImportFilesService;
+    const uploadMetadata = vi.fn();
+    const uploadDocument = vi.fn();
+
+    beforeEach(async () => {
+        vi.clearAllMocks();
+        await TestBed.configureTestingModule({
+            providers: [
+                ImportFilesService,
+                { provide: Firestore, useValue: {} },
+                { provide: ArcStorage, useValue: { get: async () => ({}) } },
+                { provide: FileUploadService, useValue: { uploadDocument } },
+                { provide: MediaOwnerService, useValue: { uploadMetadata, uid: () => 'importer-uid' } },
+            ],
+        }).compileComponents();
+        service = TestBed.inject(ImportFilesService);
+        uploadMetadata.mockImplementation(async () => ({ arcOwnerUid: 'importer-uid', arcOwnerOnly: 'true' }));
+    });
+
+    it('marks a file put in the library\'s folder, and only names the owner of one put anywhere else', async () => {
+        const { uploadBytesResumable: upload } = await import('@angular/fire/storage');
+        await service.uploadFile(new File(['x'], 'a.jpg', { type: 'image/jpeg' }), 'mediaImages/a.jpg', vi.fn());
+        await service.uploadFile(new File(['x'], 'b.pdf', { type: 'application/pdf' }), 'site/b.pdf', vi.fn());
+        expect((upload as any).mock.calls[0][2].customMetadata).toEqual({ arcOwnerUid: 'importer-uid', arcOwnerOnly: 'true' });
+        expect((upload as any).mock.calls[1][2].customMetadata).toEqual({ arcOwnerUid: 'importer-uid' });
+    });
+
+    it('writes the importer as the owner of each new library record, never one from the manifest', async () => {
+        await service.updateMediaMetadata([{ fileName: 'a.jpg', storagePath: 'mediaImages/a.jpg', downloadURL: 'u', success: true, details: { title: 'A' } } as any]);
+        expect(mockSetDoc.mock.calls[0][1]).toMatchObject({ name: 'a.jpg', title: 'A', ownerUid: 'importer-uid' });
+
+        uploadDocument.mockResolvedValue({ title: 'Doc', name: 'doc.pdf', downloadURL: 'u', path: 'mediaFiles/doc.pdf', type: 'pdf', contentType: 'application/pdf', bytes: 1, uploadTime: new Date() });
+        await service.importFromManifest(
+            { d1: { name: 'doc.pdf', collection: 'mediaFiles', title: 'Doc', ownerUid: 'someone-from-another-project' } },
+            [new File(['%PDF'], 'doc.pdf', { type: 'application/pdf' })],
+            vi.fn(),
+        );
+        expect(mockSetDoc.mock.calls[1][1]).toMatchObject({ title: 'Doc', ownerUid: 'importer-uid' });
+    });
+});
+

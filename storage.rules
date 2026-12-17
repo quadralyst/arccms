@@ -127,15 +127,25 @@ service firebase.storage {
       // its type, since a request is allowed when any rule allows it. Email log and AI
       // record files are the functions' only; a member's folder is the member's and
       // the app's (storage.app.rules).
+      // A marked library file (the media library's images live here) is its owner's
+      // and the admins' (PM-D9).
       allow delete: if isEditor() && !isOwnFolder(first) && !isOwnFolder(second)
         && !isPrivateFolder(first) && !isPrivateFolder(second)
         && first != 'mediaFiles' && second != 'mediaFiles'
-        && first != 'avatars' && second != 'avatars';
-      allow create, update: if isEditor() && isStaffFileType()
+        && first != 'avatars' && second != 'avatars'
+        && mayChangeStoredFile();
+      allow create: if isEditor() && isStaffFileType()
         && !isOwnFolder(first) && !isOwnFolder(second)
         && !isPrivateFolder(first) && !isPrivateFolder(second)
         && first != 'mediaFiles' && second != 'mediaFiles'
-        && first != 'avatars' && second != 'avatars';
+        && first != 'avatars' && second != 'avatars'
+        && mayUploadOwned();
+      allow update: if isEditor() && isStaffFileType()
+        && !isOwnFolder(first) && !isOwnFolder(second)
+        && !isPrivateFolder(first) && !isPrivateFolder(second)
+        && first != 'mediaFiles' && second != 'mediaFiles'
+        && first != 'avatars' && second != 'avatars'
+        && mayChangeStoredFile() && keepsOwnerMark();
     }
 
     // The files an email carried (an app's attachments, specs/app-email-spec.md),
@@ -146,6 +156,38 @@ service firebase.storage {
     }
     match /{prefix}/email-logs/{logId}/{fileName} {
       allow read: if isAdmin() && !isPrivateFolder(prefix);
+    }
+
+    // Private media per user (specs/private-media-spec.md, PM-D8, PM-D9). A library
+    // file names its uploader in its custom metadata (`arcOwnerUid`), and while
+    // Settings, Misc, "Private media per user" is on it also carries
+    // `arcOwnerOnly: 'true'` (the browser adds it at upload, syncMediaOwnerMarks when
+    // the setting changes). A marked file is its owner's and the admins': nobody else
+    // writes over it, changes it or deletes it. A file without the mark is as before.
+    // Read from the file itself, so these rules never read Firestore.
+    function fileMeta(res, key) {
+      return res.metadata == null ? '' : res.metadata.get(key, '');
+    }
+
+    // The file already at this path may be changed by the caller.
+    function mayChangeStoredFile() {
+      return isAdmin()
+        || fileMeta(resource, 'arcOwnerOnly') != 'true'
+        || (fileMeta(resource, 'arcOwnerUid') != '' && fileMeta(resource, 'arcOwnerUid') == request.auth.uid);
+    }
+
+    // An upload names nobody but the caller as its owner, and writes over a marked
+    // file only when that file is the caller's.
+    function mayUploadOwned() {
+      return (resource == null || mayChangeStoredFile())
+        && (isAdmin() || fileMeta(request.resource, 'arcOwnerUid') in ['', request.auth.uid]);
+    }
+
+    // A metadata change by anyone but an admin keeps the owner and the mark.
+    function keepsOwnerMark() {
+      return isAdmin()
+        || (fileMeta(request.resource, 'arcOwnerUid') == fileMeta(resource, 'arcOwnerUid')
+          && fileMeta(request.resource, 'arcOwnerOnly') == fileMeta(resource, 'arcOwnerOnly'));
     }
 
     // The pictures and documents of an AI call, kept beside its record when the
@@ -191,14 +233,17 @@ service firebase.storage {
     match /mediaFiles/{fileName} {
       allow get: if true;
       allow list: if isEditor();
-      allow create, update: if isEditor() && isLibraryFile(fileName);
-      allow delete: if isEditor();
+      allow create: if isEditor() && isLibraryFile(fileName) && mayUploadOwned();
+      allow update: if isEditor() && isLibraryFile(fileName) && mayChangeStoredFile() && keepsOwnerMark();
+      allow delete: if isEditor() && mayChangeStoredFile();
     }
     match /{prefix}/mediaFiles/{fileName} {
       allow get: if !isOwnFolder(prefix) && !isPrivateFolder(prefix);
       allow list: if isEditor() && !isOwnFolder(prefix) && !isPrivateFolder(prefix);
-      allow create, update: if isEditor() && isLibraryFile(fileName) && !isPrivateFolder(prefix);
-      allow delete: if isEditor() && !isPrivateFolder(prefix);
+      allow create: if isEditor() && isLibraryFile(fileName) && !isPrivateFolder(prefix) && mayUploadOwned();
+      allow update: if isEditor() && isLibraryFile(fileName) && !isPrivateFolder(prefix)
+        && mayChangeStoredFile() && keepsOwnerMark();
+      allow delete: if isEditor() && !isPrivateFolder(prefix) && mayChangeStoredFile();
     }
 
     // Per-user folders (docs/app/account-contract.html): the owner and admins may

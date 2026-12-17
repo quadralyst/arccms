@@ -21,6 +21,8 @@ export interface IMediaManager extends IBaseModel {
     variants?: Record<ImageSize, ImageVariant>;
     /** Made in Create with AI: the prompt, model, settings and cost (AM-D25). */
     ai?: MediaAiNote;
+    /** The uploader's Auth uid; absent on uploads from before it (specs/private-media-spec.md, PM-D1). Never changed. */
+    ownerUid?: string;
 }
 
 export type MediaManagerFormData = OmitCommonFields<IMediaManager>;

@@ -17,6 +17,11 @@ export interface IMiscSettings {
   /** @deprecated Replaced by mediaMaxSize; still present on older Settings docs, ignored. */
   mediaMaxHeight?: number;
   mediaConvertToWebp?: boolean; // Convert all uploaded images to WebP format
+  /**
+   * Private media per user (specs/private-media-spec.md, PM-D3): editors see and manage only
+   * their own uploads in the media library. Off unless set.
+   */
+  mediaPrivatePerUser?: boolean;
 }
 
 /**
@@ -29,4 +34,5 @@ export const DEFAULT_MISC_SETTINGS: IMiscSettings = {
   mediaMaxFileSize: 5,
   mediaMaxSize: 1200,
   mediaConvertToWebp: true,
+  mediaPrivatePerUser: false,
 };

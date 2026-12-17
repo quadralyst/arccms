@@ -6,11 +6,13 @@ import {
     ref,
     uploadBytesResumable,
 } from '@angular/fire/storage';
-import { withStoragePrefix } from '../../../../core/config/arc-config';
+import { arcConfig, withStoragePrefix } from '../../../../core/config/arc-config';
 import { ArcStorage } from '../../../../core/config/arc-storage';
 import { FileUploadService } from '../../../../../shared/services/file-upload.service';
 import { isLibraryDocument } from '../../../../../shared/utils/media-files';
 import { staffFileType } from '../../../../../shared/utils/staff-files';
+import { MediaOwnerService } from '../../../../../shared/services/media-owner.service';
+import { isLibraryStoragePath, STORAGE_OWNER_ONLY_KEY, withOwner } from '../../../../../shared/utils/media-owner';
 import { FileImportProgress, UploadResult } from '../data-constants';
 
 export interface FileWithPath {
@@ -31,6 +33,7 @@ export class ImportFilesService {
     private arcStorage = inject(ArcStorage);
     private db = inject(Firestore);
     private fileUpload = inject(FileUploadService);
+    private owner = inject(MediaOwnerService);
     /** Progress words in the admin's language. */
     private t = injectT();
 
@@ -47,7 +50,14 @@ export class ImportFilesService {
         if (!contentType) throw Object.assign(new Error(`${file.name}: this type of file is not taken`), { refusedType: true });
         const fullPath = withStoragePrefix(storagePath);
         const storageRef = ref(await this.arcStorage.get(), fullPath);
-        const uploadTask = uploadBytesResumable(storageRef, file, { contentType });
+        // The importer owns the file (specs/private-media-spec.md, PM-D15). The owner-only mark
+        // goes only on the library's own folders, the ones syncMediaOwnerMarks keeps in step.
+        const customMetadata = await this.owner.uploadMetadata();
+        if (!isLibraryStoragePath(fullPath, arcConfig.storagePrefix)) delete customMetadata[STORAGE_OWNER_ONLY_KEY];
+        const uploadTask = uploadBytesResumable(storageRef, file, {
+            contentType,
+            ...(Object.keys(customMetadata).length ? { customMetadata } : {}),
+        });
 
         return new Promise((resolve, reject) => {
             uploadTask.on(
@@ -148,14 +158,14 @@ export class ImportFilesService {
                 if (saveRecords) {
                     const ref = doc(collection(this.db, 'mediaFiles'));
                     const now = new Date();
-                    await setDoc(ref, {
+                    await setDoc(ref, withOwner({
                         ...uploaded,
                         ...(details?.title ? { title: details.title } : {}),
                         ...(details?.notes ? { notes: details.notes } : {}),
                         id: ref.id,
                         createdAt: now,
                         modifiedAt: now,
-                    });
+                    }, this.owner.uid()));
                 }
                 results.push({ fileName: file.name, storagePath: uploaded.path, downloadURL: uploaded.downloadURL, success: true, collection: 'mediaFiles' });
                 bytesUploaded += file.size;
@@ -178,13 +188,13 @@ export class ImportFilesService {
 
         for (const result of successfulUploads) {
             const docRef = doc(this.db, 'media', this.generateMediaId());
-            await setDoc(docRef, {
+            await setDoc(docRef, withOwner({
                 downloadURL: result.downloadURL,
                 name: result.fileName,
                 storagePath: result.storagePath,
                 uploadTime: new Date(),
                 ...(result.details ?? {}),
-            });
+            }, this.owner.uid()));
         }
     }
 

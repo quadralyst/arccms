@@ -424,4 +424,51 @@ describe('FileUploadService', () => {
             expect(FileUploadService.storedPaths(doc)).toEqual(['mediaFiles/a.pdf', 'mediaFiles/a-thumb.jpg']);
         });
     });
+
+    // specs/private-media-spec.md, PM-D10.
+    describe('owner metadata on library uploads (PM)', () => {
+        const uploadMetadata = vi.fn();
+        let owned: FileUploadService;
+
+        beforeEach(async () => {
+            const { MediaOwnerService } = await import('./media-owner.service');
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                providers: [
+                    FileUploadService,
+                    { provide: Firestore, useValue: mockFirestore },
+                    { provide: ArcStorage, useValue: { get: async () => mockStorage } },
+                    { provide: MediaOwnerService, useValue: { uploadMetadata, uid: () => 'u1' } },
+                ],
+            });
+            owned = TestBed.inject(FileUploadService);
+            (ref as any).mockImplementation((_s: unknown, path: string) => ({ fullPath: path }));
+            (uploadBytesResumable as any).mockReturnValue({ on: vi.fn((_e: string, _p: Function, _err: Function, complete: Function) => complete()) });
+            (getDownloadURL as any).mockResolvedValue('https://storage/x');
+        });
+
+        it('names the uploader, with the owner-only mark while the setting is on', async () => {
+            uploadMetadata.mockResolvedValue({ arcOwnerUid: 'u1', arcOwnerOnly: 'true' });
+            await owned.uploadFile(new File(['GIF89a'], 'a.gif', { type: 'image/gif' }), undefined, vi.fn());
+            const [, , metadata] = (uploadBytesResumable as any).mock.calls[0];
+            expect(metadata).toMatchObject({ contentType: 'image/gif', customMetadata: { arcOwnerUid: 'u1', arcOwnerOnly: 'true' } });
+        });
+
+        it('sends no custom metadata at all with nobody signed in, as before', async () => {
+            uploadMetadata.mockResolvedValue({});
+            await owned.uploadDocument(new File(['a,b'], 'list.csv', { type: 'text/csv' }), vi.fn());
+            const [, , metadata] = (uploadBytesResumable as any).mock.calls[0];
+            expect(metadata.customMetadata).toBeUndefined();
+        });
+
+        it('leaves a member\'s profile photo out: it is no library file', async () => {
+            uploadMetadata.mockResolvedValue({ arcOwnerUid: 'u1', arcOwnerOnly: 'true' });
+            vi.spyOn(owned as any, 'loadImageFromFile').mockResolvedValue({ naturalWidth: 10, naturalHeight: 10 });
+            vi.spyOn(owned as any, 'encodeImage').mockResolvedValue(new Blob(['x'], { type: 'image/webp' }));
+            await owned.uploadAvatar('u1', new File(['x'], 'me.png', { type: 'image/png' }));
+            const [, , metadata] = (uploadBytesResumable as any).mock.calls[0];
+            expect(metadata.customMetadata).toBeUndefined();
+            expect(uploadMetadata).not.toHaveBeenCalled();
+        });
+    });
 });

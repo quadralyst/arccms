@@ -622,6 +622,8 @@
         "branding_saved": "Branding saved successfully",
         "media_intro": "Configure constraints for uploaded media images. Images exceeding the max dimensions will be automatically resized before upload.",
         "webp_note": "When enabled, all uploaded images (except GIFs) are automatically converted to WebP format for faster page loads and smaller file sizes.",
+        "private_media": "Private media per user",
+        "private_media_note": "When on, editors see, pick and delete only the images and files they uploaded. Admins still see everything. Uploads from before this setting existed are shown to admins only.",
         "powered_by_note": "When enabled, a small \"Built with Arc CMS\" line is shown at the bottom of all public pages, in each page's language, and of outgoing emails."
       },
       "enable_to_configure": "Enable it to configure your settings.",
@@ -2859,6 +2861,7 @@
       "search_failed": "Could not search the free images. Try again.",
       "metadata_failed": "The images were uploaded, but could not be added to My Uploads.",
       "load_failed": "Could not load your uploads. Try again.",
+      "own_only": "Only your own uploads are shown here.",
       "delete_failed": "Could not delete the image. Try again.",
       "logo_alt": "Preview of the selected image",
       "icons": {

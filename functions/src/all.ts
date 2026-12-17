@@ -97,6 +97,8 @@ export * from './integrations/readMediaImage.js';
 export * from './integrations/readMediaFile.js';
 // How many content entries use a media file, asked before it is deleted
 export * from './integrations/mediaUsage.js';
+// Private media per user: marks the library's files when the setting changes (specs/private-media-spec.md)
+export * from './integrations/syncMediaOwnerMarks.js';
 // Admin, Private files: browse, open and delete files in the private folder, each open and
 // delete recorded (docs/features/private-files.html).
 export { listPrivateFiles, openPrivateFile, deletePrivateFile, listPrivateFileActivity } from './private-files/callables.js';

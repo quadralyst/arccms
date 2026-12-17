@@ -6,11 +6,20 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MiscSettingsPage } from './misc-settings.page';
 import { Firestore, doc, getDoc, setDoc } from '@angular/fire/firestore';
 import { IMiscSettings, DEFAULT_MISC_SETTINGS } from './misc-settings.model';
+import { MediaOwnerService } from '../../../../../shared/services/media-owner.service';
+
+vi.mock('@angular/fire/firestore', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@angular/fire/firestore')>()),
+    doc: vi.fn((_db: unknown, ...path: string[]) => ({ path: path.join('/') })),
+    setDoc: vi.fn(async () => undefined),
+    getDoc: vi.fn(async () => ({ exists: () => false })),
+}));
 
 describe('MiscSettingsPage', () => {
     let component: MiscSettingsPage;
     let fixture: ComponentFixture<MiscSettingsPage>;
     let firestoreMock: any;
+    const mediaOwner = { forget: vi.fn() };
 
     const mockSettings: IMiscSettings = {
         showPoweredBy: true,
@@ -26,6 +35,7 @@ describe('MiscSettingsPage', () => {
             imports: [MiscSettingsPage],
             providers: [
                 { provide: Firestore, useValue: firestoreMock },
+                { provide: MediaOwnerService, useValue: mediaOwner },
             ]
         }).compileComponents();
 
@@ -87,6 +97,46 @@ describe('MiscSettingsPage', () => {
 
             expect(component.isSavingMedia()).toBe(false);
             consoleSpy.mockRestore();
+        });
+    });
+
+    // specs/private-media-spec.md, PM-D3.
+    describe('Private media per user', () => {
+        const toggle = () => fixture.nativeElement.querySelector('#mediaPrivatePerUser') as HTMLInputElement;
+
+        it('is off by default, as every existing site keeps its shared library', () => {
+            expect(DEFAULT_MISC_SETTINGS.mediaPrivatePerUser).toBe(false);
+            expect(toggle()).toBeTruthy();
+            expect(toggle().checked).toBe(false);
+            expect(fixture.nativeElement.textContent).toContain('Private media per user');
+            expect(fixture.nativeElement.textContent).toContain('Admins still see everything');
+        });
+
+        it('is saved with the media settings, and this browser reads it again at once', async () => {
+            toggle().click();
+            expect(component.settings().mediaPrivatePerUser).toBe(true);
+            await component.saveMediaSettings();
+            expect(setDoc).toHaveBeenCalledWith({ path: 'Settings/misc' }, expect.objectContaining({ mediaPrivatePerUser: true }), { merge: true });
+            expect(mediaOwner.forget).toHaveBeenCalled();
+        });
+
+        it('is left as stored when the page could not read it, so a save never turns it off unseen', async () => {
+            vi.mocked(component.loadSettings).mockRestore();
+            vi.spyOn(console, 'error').mockImplementation(() => {});
+            vi.mocked(getDoc).mockRejectedValueOnce(new Error('offline'));
+            await component.loadSettings();
+            await component.saveMediaSettings();
+            expect(vi.mocked(setDoc).mock.lastCall![1]).not.toHaveProperty('mediaPrivatePerUser');
+            vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => true, data: () => ({ mediaPrivatePerUser: true }) } as any);
+            await component.loadSettings();
+            await component.saveMediaSettings();
+            expect(vi.mocked(setDoc).mock.lastCall![1]).toMatchObject({ mediaPrivatePerUser: true });
+        });
+
+        it('saves off as false, never as a missing or odd value', async () => {
+            component.updateField('mediaPrivatePerUser', undefined);
+            await component.saveMediaSettings();
+            expect(setDoc).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ mediaPrivatePerUser: false }), { merge: true });
         });
     });
 });

@@ -15,6 +15,7 @@ import {
     storedFileName,
 } from '../utils/media-files';
 import { openPdf, PdfOpenError } from '../utils/pdf-pages';
+import { MediaOwnerService } from './media-owner.service';
 
 /** Allowed MIME types for media upload */
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -132,6 +133,7 @@ export const FILE_THUMBNAIL_SIZE = 400;
 export class FileUploadService {
     private firestore = inject(Firestore);
     private arcStorage = inject(ArcStorage);
+    private owner = inject(MediaOwnerService);
 
     constructor() { }
 
@@ -271,10 +273,20 @@ export class FileUploadService {
         });
     }
 
-    /** Uploads one blob and resolves to its download URL, reporting progress as 0–100. */
-    private async uploadBlob(path: string, blob: Blob, contentType: string, onProgress: (pct: number) => void, extra: { contentDisposition?: string } = {}): Promise<string> {
+    /**
+     * Uploads one blob and resolves to its download URL, reporting progress from 0 to 100. A
+     * library file (every caller but the profile photo) names its uploader in its custom
+     * metadata, and carries the owner-only mark while Private media per user is on
+     * (specs/private-media-spec.md, PM-D10).
+     */
+    private async uploadBlob(path: string, blob: Blob, contentType: string, onProgress: (pct: number) => void, extra: { contentDisposition?: string } = {}, library = true): Promise<string> {
         const storageRef = ref(await this.arcStorage.get(), path);
-        const uploadTask = uploadBytesResumable(storageRef, blob, { contentType, ...extra });
+        const customMetadata = library ? await this.owner.uploadMetadata() : {};
+        const uploadTask = uploadBytesResumable(storageRef, blob, {
+            contentType,
+            ...extra,
+            ...(Object.keys(customMetadata).length ? { customMetadata } : {}),
+        });
 
         return new Promise((resolve, reject) => {
             uploadTask.on(
@@ -303,7 +315,7 @@ export class FileUploadService {
         const img = await this.loadImageFromFile(file);
         const { width, height } = fitLongestSide(img.naturalWidth, img.naturalHeight, 512);
         const blob = await this.encodeImage(img, width, height, 'image/webp');
-        return this.uploadBlob(`avatars/${uid}/avatar-${Date.now()}.webp`, blob, 'image/webp', () => {});
+        return this.uploadBlob(`avatars/${uid}/avatar-${Date.now()}.webp`, blob, 'image/webp', () => {}, {}, false);
     }
 
     /**
@@ -566,7 +578,8 @@ export class FileUploadService {
             const byteArray = new Uint8Array(byteNumbers);
             const blob = new Blob([byteArray], { type: 'image/jpeg' });
 
-            const uploadTask = uploadBytesResumable(storageRef, blob);
+            const customMetadata = await this.owner.uploadMetadata();
+            const uploadTask = uploadBytesResumable(storageRef, blob, Object.keys(customMetadata).length ? { customMetadata } : undefined);
 
             return new Promise((resolve, reject) => {
                 uploadTask.on('state_changed',
