@@ -25,7 +25,7 @@ import { WaitlistAdminStore } from '../../../app/pages/admin/(waitlists)/waitlis
 import { CUSTOM_NAV } from '../../../custom/nav';
 import { appNavChanges } from '../../../app/core/nav/app-nav-changes';
 import { isOn } from '../../../app/core/features/features';
-import { insertCustomNav, pagePathOf, withoutFeaturesOff, type MenuItem } from '../../../app/core/nav/menu';
+import { exactMatch, insertCustomNav, pagePathOf, withoutFeaturesOff, type MenuItem } from '../../../app/core/nav/menu';
 import { applyNavChanges, navCheckRunner } from '../../../app/core/nav/nav-changes';
 import { ADMIN_LOCKS, adminContentGroup, coreAdminItems } from '../../../app/core/nav/admin-menu';
 import { SiteBrandService } from '../../../app/core/brand/site-brand';
@@ -261,6 +261,9 @@ export default class NavbarComponent extends BaseComponent {
         }
         return menu;
     });
+
+    /** Whether an item is marked on its own route only (MenuItem.activeOnChildPages). */
+    readonly exactMatch = exactMatch;
 
     /** A menu item's display label: translated when we authored it, data otherwise. */
     menuLabel(item: MenuItem): string {

@@ -14,7 +14,7 @@ import { copyMenu, type MenuItem } from './menu';
 export type NavPlace = { before?: string; after?: string };
 
 /** The fields of an item a change may set; a change names only the ones it changes. */
-export type NavFields = Partial<Pick<MenuItem, 'route' | 'queryParams' | 'externalUrl' | 'icon' | 'label' | 'labelKey' | 'allowRoles'>>;
+export type NavFields = Partial<Pick<MenuItem, 'route' | 'queryParams' | 'externalUrl' | 'icon' | 'label' | 'labelKey' | 'allowRoles' | 'activeOnChildPages'>>;
 
 /**
  * The app's own check of whether an item shows (docs/app/admin-menu.html#hide-an-item-with-your-own-check).
@@ -51,7 +51,7 @@ export type NavChanges = { admin?: NavChange[]; member?: NavChange[] };
 /** What a change may not do to an item, by the item's id. */
 export type NavLocks = Readonly<Record<string, readonly (keyof NavEdit)[]>>;
 
-const FIELDS: readonly (keyof NavFields)[] = ['route', 'queryParams', 'externalUrl', 'icon', 'label', 'labelKey', 'allowRoles'];
+const FIELDS: readonly (keyof NavFields)[] = ['route', 'queryParams', 'externalUrl', 'icon', 'label', 'labelKey', 'allowRoles', 'activeOnChildPages'];
 
 type Spot = { list: MenuItem[]; index: number; nested: boolean };
 

@@ -187,8 +187,10 @@ const CATEGORIES: SettingCategory[] = [
             min-height: 44px;
         }
 
+        /* The text keeps the page's colour on hover: the theme's link hover colour is a dark blue, hard to read on the dark menu. */
         .setting-item:hover {
             background-color: light-dark(#f1f3f5, #272b2e);
+            color: var(--bs-body-color);
         }
 
         .setting-item:focus-visible {

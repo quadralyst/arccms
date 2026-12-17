@@ -3,7 +3,7 @@ import { computed, Injector, signal } from '@angular/core';
 import { applyNavChanges, navCheckRunner, navChangeLabels, navChangeProblems, type NavChange } from './nav-changes';
 import { ADMIN_LOCKS, ADMIN_MENU_IDS, coreAdminItems } from './admin-menu';
 import { MEMBER_MENU_IDS, memberMenu } from './member-menu';
-import { menuIds, withoutFeaturesOff, type MenuItem } from './menu';
+import { exactMatch, menuIds, withoutFeaturesOff, type MenuItem } from './menu';
 
 const menu = (): MenuItem[] => [
     { id: 'dashboard', label: 'Dashboard', route: '/admin/dashboard', allowRoles: ['admin'] },
@@ -328,4 +328,27 @@ describe('the NavChange type', () => {
         const errors = ts.getPreEmitDiagnostics(program, program.getSourceFile(sample)).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
         expect(errors).toEqual([]);
     }, 30_000);
+});
+
+describe('marking the open page (MenuItem.activeOnChildPages)', () => {
+    it('marks an item on its own route only, as before, and a group on its pages below', () => {
+        expect(exactMatch({ route: '/admin/media' })).toBe(true);
+        expect(exactMatch({ route: '/admin/media', subItems: [] })).toBe(false);
+    });
+
+    it('marks an item with the flag on its pages below too, never an area home', () => {
+        expect(exactMatch({ route: '/admin/settings', activeOnChildPages: true })).toBe(false);
+        for (const route of ['/', '/admin', '/admin/', '/user', '', undefined]) {
+            expect(exactMatch({ route, activeOnChildPages: true }), String(route)).toBe(true);
+        }
+    });
+
+    it('sets it on core Settings, which opens on one of its sections', () => {
+        expect(coreAdminItems().find((item) => item.id === 'settings')?.activeOnChildPages).toBe(true);
+    });
+
+    it('lets an app set it on an item by id', () => {
+        const [, media] = apply([{ id: 'media', activeOnChildPages: true }]);
+        expect(media).toMatchObject({ id: 'media', activeOnChildPages: true });
+    });
 });

@@ -54,6 +54,7 @@ export const CUSTOM_NAV: MenuItem[] = [
         <tr><td><code>queryParams</code></td><td>Query parameters added to the item's link</td></tr>
         <tr><td><code>separator</code></td><td><code>true</code> for a dividing line instead of a link (give it <code>label: ''</code> and <code>allowRoles</code>)</td></tr>
         <tr><td><code>feature</code></td><td>A feature id: the item is left out when that feature is off</td></tr>
+        <tr><td><code>activeOnChildPages</code></td><td><code>true</code> to mark the item as the open page on the pages below its route too, such as <code>/learn</code> on <code>/learn/lesson-3</code>. Without it, an item is marked on its own route only, and a group on the pages of its sub-items. Never applies to an area's home (<code>/</code>, <code>/admin</code>, <code>/user</code>), which would be marked on every page. Arc CMS's Settings item has it, since Settings opens on one of its sections</td></tr>
       </tbody>
     </table>
     <div class="trap"><p>An item without <code>allowRoles</code> is never shown, for anyone. Set it on every top-level item. Sub-items are shown to whoever sees their group.</p></div>
@@ -107,7 +108,7 @@ export const CUSTOM_NAV_CHANGES: NavChanges = {
     <table>
       <thead><tr><th>To</th><th>Write</th></tr></thead>
       <tbody>
-        <tr><td>Change an item</td><td><code>{ id, ...fields }</code> with any of <code>route</code>, <code>queryParams</code>, <code>externalUrl</code>, <code>icon</code>, <code>label</code>, <code>labelKey</code> and <code>allowRoles</code></td></tr>
+        <tr><td>Change an item</td><td><code>{ id, ...fields }</code> with any of <code>route</code>, <code>queryParams</code>, <code>externalUrl</code>, <code>icon</code>, <code>label</code>, <code>labelKey</code>, <code>allowRoles</code> and <code>activeOnChildPages</code></td></tr>
         <tr><td>Hide an item</td><td><code>{ id, hide: true }</code></td></tr>
         <tr><td>Add an item</td><td><code>{ add: item, before: id }</code>, <code>{ add: item, after: id }</code>, or <code>{ add: item }</code> for the end of the menu. The item takes the <a href="#the-fields-of-an-item">fields above</a> and needs an <code>id</code> of its own</td></tr>
         <tr><td>Move an item</td><td><code>{ id, before: id }</code> or <code>{ id, after: id }</code></td></tr>

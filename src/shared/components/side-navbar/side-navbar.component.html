@@ -67,7 +67,7 @@
             </a>
             } @else {
             <a [routerLink]="item.id === 'logout' ? null : item.route" [queryParams]="item.queryParams || null"
-                class="nav-link" routerLinkActive="active-menu" [routerLinkActiveOptions]="{exact: !item.subItems}"
+                class="nav-link" routerLinkActive="active-menu" [routerLinkActiveOptions]="{exact: exactMatch(item)}"
                 (click)="item.id === 'logout' ? confirmLogout() : toggleDropdown(item)"
                 [attr.aria-label]="!isExpanded ? menuLabel(item) : null"
                 [attr.aria-expanded]="item.subItems ? !!item.isOpen : null">

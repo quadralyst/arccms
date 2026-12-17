@@ -297,3 +297,11 @@ html[data-arc-theme="dark"] body {
   background-color: var(--bs-body-bg);
   color: var(--bs-body-color);
 }
+
+/* Drawer scrims: Material's dark theme draws a white scrim, which washes out a dark page
+   behind a drawer, so a dark one instead. Kept out of the first block, which mirrors
+   Material's own dark colours. An app sets its own in src/custom/styles.css, under the
+   same selector (docs/features/dark-mode.html). */
+html[data-arc-theme="dark"] {
+  --mat-sidenav-scrim-color: rgba(0, 0, 0, 0.6);
+}

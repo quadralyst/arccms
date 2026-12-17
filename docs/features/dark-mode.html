@@ -48,6 +48,11 @@ html[data-arc-theme="dark"] {
     --arc-sign-in-page-background: #10141c;
     --arc-sign-in-text-color: #e6e9ef;
 }</code></pre>
+    <p>A drawer, such as the admin menu on a phone, darkens the page behind it with a scrim: a dark one in dark mode too (Angular Material's own dark theme draws a white one). To change it, set Material's variable in your styles:</p>
+    <pre><code>/* src/custom/styles.css */
+html[data-arc-theme="dark"] {
+    --mat-sidenav-scrim-color: rgba(0, 0, 0, 0.75);
+}</code></pre>
     <p>In your own code, <code>ThemeService</code> (<code>src/app/core/theme/theme.service.ts</code>) gives <code>theme()</code>, the look on screen as a signal, and <code>choose()</code> to change it.</p>
     <div class="note"><p>Arc CMS's own stylesheets must keep each colour dark-ready: a test fails on a bare white, black or grey in them outside <code>light-dark()</code>, and on Bootstrap's fixed colours (<code>var(--bs-dark)</code>, <code>--bs-light</code>, <code>--bs-black</code>, <code>--bs-white</code>), which stay the same on a dark page (<code>src/app/core/theme/dark-theme.spec.ts</code>). Use <code>light-dark()</code> or a Bootstrap variable that turns dark, such as <code>--bs-body-color</code> or <code>--bs-tertiary-bg</code>.</p></div>
 

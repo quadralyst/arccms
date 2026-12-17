@@ -22,6 +22,12 @@ export type MenuItem = {
     route?: string;
     externalUrl?: string;
     subItems?: MenuItem[];
+    /**
+     * Marked as the open page on the pages below its route too, such as Settings on
+     * /admin/settings/site. Off: marked only on its own route, as before. Never applies
+     * to an area's home ('/', '/admin', '/user'), which would be marked everywhere.
+     */
+    activeOnChildPages?: boolean;
     isOpen?: boolean;
     allowRoles?: string[];
     queryParams?: Record<string, string>;
@@ -90,4 +96,19 @@ export function menuIds(items: readonly MenuItem[]): string[] {
  */
 export function pagePathOf(url: string): string {
     return url.split(/[?#]/)[0].replace(/;[^/]*/g, '').replace(/\/+$/, '') || '/';
+}
+
+/** The area homes, never marked on the pages below them (MenuItem.activeOnChildPages). */
+const AREA_HOMES = new Set(['/', '/admin', '/user']);
+
+/**
+ * Whether the menu marks this item on its own route only (routerLinkActiveOptions.exact).
+ * A group matches its pages below; so does an item with `activeOnChildPages`, unless its
+ * route is an area's home.
+ */
+export function exactMatch(item: Pick<MenuItem, 'subItems' | 'activeOnChildPages' | 'route'>): boolean {
+    if (item.subItems) return false;
+    if (!item.activeOnChildPages) return true;
+    const route = (item.route ?? '').replace(/\/+$/, '') || '/';
+    return AREA_HOMES.has(route);
 }
