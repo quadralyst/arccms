@@ -4,6 +4,7 @@
  */
 
 import { GRADIENT_PRESETS, IGradientPreset } from '../message/global-message.model';
+import { PLACE_PRECISIONS, type PlacePrecision, type SupportGroup, type VisitScope } from '../../../../../shared/utils/visit-details';
 
 // Re-export gradient presets for use in site usage
 export { GRADIENT_PRESETS };
@@ -29,6 +30,8 @@ export interface ILocationLookup {
     provider: LocationProvider;
     /** Also for visitors who have not allowed visit details: each site decides (VD-D19). */
     withoutConsent: boolean;
+    /** How exact the place is kept; missing is the city (docs/features/visit-details.html#scope). */
+    precision?: PlacePrecision;
 }
 
 /** New installs look up the place, only with consent. */
@@ -42,6 +45,8 @@ export function readLocationLookup(value: unknown): ILocationLookup {
         on: v.on === true,
         provider: v.provider === 'ipinfo' ? 'ipinfo' : 'ipapi',
         withoutConsent: v.withoutConsent === true,
+        // Only once chosen, so a site that never chose saves the setting as before.
+        ...(PLACE_PRECISIONS.includes(v.precision as PlacePrecision) ? { precision: v.precision } : {}),
     };
 }
 
@@ -64,6 +69,10 @@ export interface ISiteUsageSettings {
     gradientId: string;
     /** Looking up the visitor's place; missing on installs from before visit details. */
     location?: ILocationLookup;
+    /** How much visit details record; missing is 'consent', today's (docs/features/visit-details.html#scope). */
+    visitScope?: VisitScope;
+    /** The support groups kept in the support scope; missing is every group. */
+    visitGroups?: SupportGroup[];
     /** Timestamp when settings were created */
     createdAt?: Date;
     /** Timestamp when settings were last updated */

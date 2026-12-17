@@ -99,7 +99,7 @@
         <tr><td>Checking a code</td><td>5 tries for each code; 20 wrong codes a day for one address across its forms (counted apart from its sign-in codes), and 60 checks an hour from one connection, as for <a href="sign-in.html#codes-waits-and-limits">sign-in codes</a></td></tr>
         <tr><td>Name and source</td><td>100 characters each. Longer is refused with "Please use a shorter name."</td></tr>
         <tr><td>Form answers</td><td>Text, numbers and yes/no only; at most 50 inputs, 5,000 characters each and 20,000 in all. More is refused, so the visitor can shorten it</td></tr>
-        <tr><td>Visit details (<code>signupMetadata</code>)</td><td>Gathered by the page, not typed, so it is trimmed instead of refused: 60 keys, 500 characters a value, 20 query parameters. Gathered only when analytics consent allows it, on published pages and on <code>/waitlist/{form}</code> alike; the server sets <code>signupMethod: 'form'</code> itself (see <a href="visit-details.html">Visit details</a>)</td></tr>
+        <tr><td>Visit details (<code>signupMetadata</code>)</td><td>Gathered by the page, not typed, so it is trimmed instead of refused: 60 keys, 500 characters a value, 20 query parameters. Gathered only when analytics consent allows it, on published pages and on <code>/waitlist/{form}</code> alike, and cut to the site's <a href="visit-details.html#scope">scope</a> by the server; the server sets <code>signupMethod: 'form'</code> itself (see <a href="visit-details.html">Visit details</a>)</td></tr>
         <tr><td>Bots</td><td>A published form carries a hidden input, <code>arc_website</code>, as the contact form does. A sign-up with it filled gets the usual answer, but nothing is stored or counted</td></tr>
       </tbody>
     </table>

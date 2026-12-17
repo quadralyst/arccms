@@ -1,5 +1,5 @@
 import { RouteMeta } from '@analogjs/router';
-import { Component, inject, linkedSignal, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, OnInit, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -20,6 +20,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { BaseComponent } from '../../../../../shared/components/base/base.component';
 import { SiteUsageService } from './site-usage.service';
 import { GRADIENT_PRESETS, getGradientById, ILocationLookup, ISiteUsageSettings, LocationProvider, readLocationLookup } from './site-usage.model';
+import {
+    PLACE_PRECISIONS, SUPPORT_GROUP_IDS, readPlacePrecision, readVisitScope,
+    type PlacePrecision, type SupportGroup, type VisitScope, type VisitScopeChoice,
+} from '../../../../../shared/utils/visit-details';
+import { withVisitLock } from '../../../../core/visit/visit-scope';
 
 @Component({
     standalone: true,
@@ -56,6 +61,20 @@ export default class SiteUsagePageComponent extends BaseComponent implements OnI
     place = linkedSignal<ILocationLookup>(() => this.siteUsageService.locationLookup());
     savingLocation = signal(false);
 
+    /**
+     * How much visit details record (docs/features/visit-details.html#scope): the live
+     * setting with the app's lock over it. What the app locked in src/custom/visit-details.ts
+     * shows as fixed.
+     */
+    visit = linkedSignal<VisitScopeChoice>(() => this.siteUsageService.visitScope());
+    readonly lock = this.siteUsageService.visitLock;
+    readonly supportGroups = SUPPORT_GROUP_IDS;
+    readonly precisions = PLACE_PRECISIONS;
+    readonly support = computed(() => this.visit().scope === 'support');
+    /** The precision shown: the app's lock, else the stored one. */
+    readonly precision = computed<PlacePrecision>(() => this.lock.placePrecision ?? this.place().precision ?? 'city');
+    savingScope = signal(false);
+
     ngOnInit(): void {
         this.initForm();
         this.loadSettings();
@@ -79,6 +98,7 @@ export default class SiteUsagePageComponent extends BaseComponent implements OnI
                 this.consentForm.patchValue(settings);
                 this.consentEnabled.set(settings.isEnabled);
                 this.place.set(readLocationLookup(settings.location));
+                this.visit.set(withVisitLock(readVisitScope(settings), this.lock));
                 this.consentForm.markAsPristine();
                 this.isLoading.set(false);
             },
@@ -154,7 +174,8 @@ export default class SiteUsagePageComponent extends BaseComponent implements OnI
     /** Saves a change to the place lookup at once; a failure puts the page back as it was. */
     async saveLocation(change: Partial<ILocationLookup>): Promise<void> {
         const before = this.place();
-        const next = { ...before, ...change };
+        // A precision the app locked is written as the lock, never as an older stored value.
+        const next = { ...before, ...change, ...(this.lock.placePrecision ? { precision: this.lock.placePrecision } : {}) };
         this.place.set(next);
         this.savingLocation.set(true);
         try {
@@ -167,6 +188,37 @@ export default class SiteUsagePageComponent extends BaseComponent implements OnI
         } finally {
             this.savingLocation.set(false);
         }
+    }
+
+    /** Saves the scope or the support groups at once; a failure puts the page back as it was. */
+    async saveVisit(change: { scope?: VisitScope; groups?: SupportGroup[] }): Promise<void> {
+        if ((change.scope && this.lock.scope) || (change.groups && this.lock.groups)) return;
+        const before = this.visit();
+        this.visit.set({ ...before, ...change });
+        this.savingScope.set(true);
+        try {
+            await this.siteUsageService.saveVisitScope({
+                ...(change.scope ? { visitScope: change.scope } : {}),
+                ...(change.groups ? { visitGroups: change.groups } : {}),
+            });
+            this.notify.success('common.messages.saved');
+        } catch (error) {
+            console.error('Failed to save the visit details scope:', error);
+            this.notify.error('common.messages.save_failed');
+            this.visit.set(before);
+        } finally {
+            this.savingScope.set(false);
+        }
+    }
+
+    /** A support group ticked or unticked, in the order of the list. */
+    toggleGroup(group: SupportGroup, on: boolean): void {
+        const now = this.visit().groups;
+        void this.saveVisit({ groups: SUPPORT_GROUP_IDS.filter((g) => (g === group ? on : now.includes(g))) });
+    }
+
+    precisionFrom(event: Event): PlacePrecision {
+        return readPlacePrecision((event.target as HTMLSelectElement).value);
     }
 
     providerFrom(event: Event): LocationProvider {

@@ -2,7 +2,9 @@
  * The visit that led to a signup, as the admin sees it (specs/visit-details-spec.md,
  * VD-D17): on a form member's panel and on a user's View panel. Groups with no rows are
  * left out; a visitor who did not allow visit details gets one line saying so above
- * whatever was still recorded (the link's campaign, the time zone, maybe the place).
+ * whatever was still recorded (the link's campaign, the time zone, maybe the place), and
+ * a record kept in the support scope one line saying only support details were kept
+ * (docs/features/visit-details.html#scope).
  */
 import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -19,6 +21,9 @@ import { visitDetailGroups } from './visit-detail-rows';
         @if (notAllowed()) {
             <p class="visit-note" data-visit-not-allowed>{{ 'admin.visit_details.not_allowed' | transloco }}</p>
         }
+        @if (supportOnly()) {
+            <p class="visit-note" data-visit-support>{{ 'admin.visit_details.support_only' | transloco }}</p>
+        }
         @for (group of groups(); track group.id) {
             <div class="visit-group" [attr.data-visit-group]="group.id">
                 <div class="visit-group-title">{{ group.title }}</div>
@@ -30,7 +35,7 @@ import { visitDetailGroups } from './visit-detail-rows';
                 }
             </div>
         } @empty {
-            @if (!notAllowed()) {
+            @if (!notAllowed() && !supportOnly()) {
                 <p class="visit-note" data-visit-none>{{ 'admin.visit_details.none' | transloco }}</p>
             }
         }
@@ -57,6 +62,7 @@ export class VisitDetailsComponent {
     private readonly lang = toSignal(this.transloco.langChanges$, { initialValue: this.transloco.getActiveLang() });
 
     readonly notAllowed = computed(() => this.details()?.detailsAllowed === false);
+    readonly supportOnly = computed(() => this.details()?.visitScope === 'support');
 
     readonly groups = computed(() => {
         const lang = this.lang();

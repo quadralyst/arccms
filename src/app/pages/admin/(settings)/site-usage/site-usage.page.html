@@ -133,6 +133,53 @@
         </div>
     </form>
     }
+    <!-- Visit details scope (docs/features/visit-details.html#scope): what the app locked shows as fixed. -->
+    <section class="location-section mt-4" aria-labelledby="visit-scope-title" data-visit-scope>
+        <div class="header mb-2">
+            <div class="header-content">
+                <h3 id="visit-scope-title" class="m-0">{{ 'admin.settings.site_usage.scope_title' | transloco }}</h3>
+                <p class="text-muted mb-0">{{ 'admin.settings.site_usage.scope_intro' | transloco }}</p>
+            </div>
+        </div>
+        <div role="radiogroup" aria-labelledby="visit-scope-title">
+            @for (option of ['consent', 'support']; track option) {
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="visit-scope" [id]="'visit-scope-' + option"
+                    [checked]="visit().scope === option" [disabled]="isLoading() || savingScope() || !!lock.scope"
+                    (change)="saveVisit({ scope: $any(option) })" [attr.data-visit-scope-option]="option">
+                <label class="form-check-label" [for]="'visit-scope-' + option">
+                    {{ ('admin.settings.site_usage.scope_' + option) | transloco }}
+                    <small class="text-muted d-block">{{ ('admin.settings.site_usage.scope_' + option + '_hint') | transloco }}</small>
+                </label>
+            </div>
+            }
+        </div>
+        @if (lock.scope) {
+        <small class="text-muted d-block" data-visit-scope-locked>
+            <i class="fa-solid fa-lock me-1" aria-hidden="true"></i>{{ 'admin.settings.site_usage.locked' | transloco }}
+        </small>
+        }
+        @if (support()) {
+        <fieldset class="location-options mt-3" data-visit-groups>
+            <legend class="form-label fs-6">{{ 'admin.settings.site_usage.groups_label' | transloco }}</legend>
+            @for (group of supportGroups; track group) {
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" [id]="'visit-group-' + group"
+                    [checked]="visit().groups.includes(group)" [disabled]="isLoading() || savingScope() || !!lock.groups"
+                    (change)="toggleGroup(group, checkedFrom($event))" [attr.data-visit-group-option]="group">
+                <label class="form-check-label" [for]="'visit-group-' + group">
+                    {{ ('admin.settings.site_usage.group_' + group) | transloco }}
+                </label>
+            </div>
+            }
+            @if (lock.groups) {
+            <small class="text-muted d-block mt-1" data-visit-groups-locked>
+                <i class="fa-solid fa-lock me-1" aria-hidden="true"></i>{{ 'admin.settings.site_usage.locked' | transloco }}
+            </small>
+            }
+        </fieldset>
+        }
+    </section>
     <!-- Visitor location: on or off whatever the notice is (specs/visit-details-spec.md, VD-D5). -->
     <section class="location-section mt-4" aria-labelledby="location-title" data-location-lookup>
         <div class="header mb-2">
@@ -155,6 +202,24 @@
                     <option value="ipinfo">ipinfo.io</option>
                 </select>
             </div>
+            <div class="form-group mb-3">
+                <label class="form-label" for="location-precision">{{ 'admin.settings.site_usage.location_precision' | transloco }}</label>
+                <select id="location-precision" class="form-select"
+                    [disabled]="savingLocation() || !!lock.placePrecision" (change)="saveLocation({ precision: precisionFrom($event) })"
+                    data-location-precision>
+                    @for (option of precisions; track option) {
+                    <option [value]="option" [selected]="option === precision()">{{ ('admin.settings.site_usage.precision_' + option) | transloco }}</option>
+                    }
+                </select>
+                @if (lock.placePrecision) {
+                <small class="text-muted d-block mt-1" data-location-precision-locked>
+                    <i class="fa-solid fa-lock me-1" aria-hidden="true"></i>{{ 'admin.settings.site_usage.locked' | transloco }}
+                </small>
+                }
+            </div>
+            @if (support()) {
+            <small class="text-muted d-block" data-location-support>{{ 'admin.settings.site_usage.location_support_hint' | transloco }}</small>
+            } @else {
             <div class="form-check">
                 <input id="location-without-consent" class="form-check-input" type="checkbox"
                     [checked]="place().withoutConsent" [disabled]="savingLocation()"
@@ -166,6 +231,7 @@
             <small class="text-muted d-block mt-1">
                 {{ (place().withoutConsent ? 'admin.settings.site_usage.location_without_consent_hint' : 'admin.settings.site_usage.location_consent_hint') | transloco }}
             </small>
+            }
         </div>
         }
     </section>

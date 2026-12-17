@@ -140,6 +140,7 @@ export function visitDetailGroups(details: VisitDetails | null | undefined, t: T
     if (d.signupMethod && ['form', 'email', 'email-pin', 'phone', 'google'].includes(d.signupMethod)) {
         add('signupMethod', 'method', t(`${K}method_${d.signupMethod.replace('-', '_')}` as TranslationKey), 'fa-right-to-bracket');
     }
+    add('appBuild', 'app_build', text(d.appBuild), 'fa-code-branch');
     if (bool(d.isDisposableEmail) !== undefined) {
         add('isDisposableEmail', 'email_type', t(`${K}${d.isDisposableEmail ? 'email_disposable' : 'email_valid'}` as TranslationKey),
             d.isDisposableEmail ? 'fa-exclamation-triangle' : 'fa-check-circle');

@@ -7,8 +7,9 @@ import { isBlank } from '../shared/blank.js';
 import { computeEmailHash } from '../email-core/unsubscribeToken.js';
 import { callerKey, consumeRateLimits } from '../auth/accounts.js';
 import {
-  HOUR, readEmail, readFormData, readFormId, readShortText, requireActiveForm, trimSignupMetadata,
+  HOUR, readEmail, readFormData, readFormId, readShortText, requireActiveForm,
 } from './formInput.js';
+import { readVisitScopeSetting, scopedVisitDetails } from '../auth/visit-details.js';
 import { issueFormTicket } from './formTicket.js';
 
 /**
@@ -78,8 +79,6 @@ export const joinForm = onCall(async (request): Promise<JoinResult> => {
   const firstName = readShortText(request.data?.firstName, 'Please use a shorter name.');
   const source = readShortText(request.data?.source, 'This form sent too much. Please shorten your answers and try again.');
   const formData = readFormData(request.data?.formData);
-  // Visit details (specs/visit-details-spec.md): how they signed up is the server's to say.
-  const signupMetadata = { ...trimSignupMetadata(request.data?.signupMetadata), signupMethod: 'form' };
 
   await consumeRateLimits([
     { key: `form-join-ip-${callerKey(request)}`, max: JOIN_LIMIT_PER_IP, windowMs: HOUR, message: 'Too many attempts. Please try again later.' },
@@ -112,6 +111,9 @@ export const joinForm = onCall(async (request): Promise<JoinResult> => {
     // U6: no `WaitlistedUsers` record is created; the member doc is the record.
     const memberRef = members.doc();
     const now = Timestamp.now();
+    // Visit details (specs/visit-details-spec.md), cut to the site's scope (docs/features/visit-details.html#scope):
+    // how they signed up is the server's to say.
+    const signupMetadata = { ...scopedVisitDetails(request.data?.signupMetadata, await readVisitScopeSetting()), signupMethod: 'form' };
     await memberRef.set({
       email,
       firstName,

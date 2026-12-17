@@ -43,6 +43,7 @@ export const CUSTOM_STARTERS = [
     { file: 'src/custom/sign-in.ts', exports: { CUSTOM_SIGN_IN: {} } },
     { file: 'src/custom/sign-in-page.ts', exports: { CUSTOM_SIGN_IN_PAGE: {} } },
     { file: 'src/custom/user-dashboard.ts', exports: { CUSTOM_USER_DASHBOARD: null } },
+    { file: 'src/custom/visit-details.ts', exports: { CUSTOM_VISIT_DETAILS: {} } },
     { file: 'functions/src/custom/index.ts', exports: {} },
     { file: 'functions/src/custom/search-sources.ts', exports: { SEARCH_COLLECTIONS: [], CUSTOM_SEARCH_SOURCES: [] } },
     { file: 'functions/src/custom/email-templates.ts', exports: { APP_EMAIL_TEMPLATES: [], ACCOUNT_EMAIL_LANGUAGES: {} } },
@@ -98,6 +99,7 @@ export const SHIPPED_FILES = {
     'src/custom/sign-in-page.ts': '99a406ddce02d276',
     'src/custom/styles.css': '049c0e18bde8bd11',
     'src/custom/user-dashboard.ts': '3bc2d0bdeb9f01a4',
+    'src/custom/visit-details.ts': 'ce60ed61b58ce9fe',
 };
 
 /** The hash SHIPPED_FILES records for a file's contents, the same on any line endings. */

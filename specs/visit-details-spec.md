@@ -246,3 +246,19 @@ ignore it, so the order is safe.
 - `ensureGoogleAccount` writing its record without `newUserRecord`, so its fields can drift
   from the other ways. A small separate fix.
 - Filling in details for people who signed up before this task: there is no data to use.
+
+---
+
+## 6. Phase VD2: a configurable scope (built 2026-12-17)
+
+Some apps keep sign-up details only to debug and help people, never to track them or for
+ads (BrikAve first). VD2 adds a scope, with today's behaviour as the default.
+
+| # | Decision | Choice |
+|---|----------|--------|
+| VD-D20 | Setting | `Settings/site-usage.visitScope`: missing or `'consent'` is VD1 exactly; `'support'` tracks nothing and keeps nothing in the browser (a history kept before is deleted), and at a sign-up or form join sends, for everyone, only the support groups. `visitGroups` (missing: all) picks the groups: `device`, `connection`, `time`, `place`, `app` (`SUPPORT_GROUPS` in the shared field list). |
+| VD-D21 | Place precision | `Settings/site-usage.location.precision`: `'country'`, `'region'` or `'city'` (missing: city), in either scope. Off stays `location.on: false`. |
+| VD-D22 | Server check | The four sign-up callables and `joinForm` read the scope and keep only the fields it allows (`scopeVisitDetails`), whatever the browser sent, and mark a support record `visitScope: 'support'`. If the setting cannot be read: support, every group. |
+| VD-D23 | App build | `appBuild`, from `APP_VERSION` (`text (commit)`), sent by the app in both scopes; published pages have no build to send. |
+| VD-D24 | App lock | `src/custom/visit-details.ts` (`CUSTOM_VISIT_DETAILS`, shipped `{}`): each key set is fixed. Checked at build start, followed by the app at once, shown as fixed on the Cookie notice page, written to Settings by the admin shell after the one-time place copy, only when it differs. |
+| VD-D25 | Place in support | Looked up for everyone once the sign-up page opens or a form starts (memory only), when the place group and the lookup are on; also once the settings arrive after the page opened. |

@@ -13,6 +13,12 @@
  * it nothing is tracked or stored, and a signup carries only the link's campaign, the
  * device's time zone and, when the site chose so (`location.withoutConsent`), the place,
  * looked up once the visitor starts a form or opens the sign-up page and kept in memory.
+ *
+ * A site in the support scope (Settings/site-usage.visitScope, or the app's lock in
+ * src/custom/visit-details.ts; docs/features/visit-details.html#scope) tracks nothing and
+ * keeps nothing in the browser, whatever the consent: a history kept before is deleted,
+ * and a signup carries, for everyone, only the fields of the support groups (device,
+ * connection, time, place, app build), the place looked up as without consent.
  */
 import { Injectable, Injector, OnDestroy, PLATFORM_ID, effect, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
@@ -21,14 +27,19 @@ import { SiteUsageService } from '../../pages/admin/(settings)/site-usage/site-u
 import { ILocationLookup, SITE_USAGE_STORAGE_KEY } from '../../pages/admin/(settings)/site-usage/site-usage.model';
 import { canonicalZone, deviceZone } from '../time/zones';
 import {
+    DEFAULT_VISIT_SCOPE,
     NO_CONSENT_FIELDS,
     PLACE_FIELDS,
     VisitDetails,
+    VisitScopeChoice,
+    atPrecision,
     daysBetween,
     pickVisitDetails,
+    scopeVisitDetails,
     sourceOf,
     trimVisitDetails,
 } from '../../../shared/utils/visit-details';
+import { APP_VERSION, type AppVersion } from '../version/app-version';
 import { browserName, browserVersion, deviceTypeOf, isDisposableEmail, osName } from './visit-device';
 
 /** The visitor's history across visits, shared with arc-site.js. */
@@ -120,6 +131,14 @@ export function countryName(country: string | undefined): string | undefined {
     }
 }
 
+/** The build for `appBuild`: "v1.2.0.25 android (533b6d02)", the version or the commit alone, or nothing. */
+export function appBuildOf(version: AppVersion): string | undefined {
+    const text = version.text.trim();
+    const commit = version.commit.trim();
+    if (text && commit) return `${text} (${commit})`;
+    return text || commit || undefined;
+}
+
 export function placeUrl(provider: ILocationLookup['provider']): string {
     return provider === 'ipinfo' ? 'https://ipinfo.io/json' : 'https://ipapi.co/json/';
 }
@@ -140,6 +159,10 @@ export class VisitTracker implements OnDestroy {
     /** The place looked up without consent: memory only. */
     private memoryPlace: VisitPlace | null = null;
     private placeLookup: Promise<void> | null = null;
+    /** A sign-up or form was started: the place is looked up once the settings allow it. */
+    private placeWanted = false;
+    /** The support scope deleted this browser's history this load. */
+    private historyForgotten = false;
 
     private pageStart = 0;
     private visibleSince = 0;
@@ -171,12 +194,17 @@ export class VisitTracker implements OnDestroy {
                 usage.settingsLoaded();
                 usage.bannerEnabled();
                 const lookup = usage.locationLookup();
-                if (this.trackingAllowed()) {
+                usage.visitScope?.();
+                if (this.inSupportScope()) {
+                    if (this.tracking) this.stopTracking();
+                    this.forgetHistory();
+                } else if (this.trackingAllowed()) {
                     this.begin(location.pathname + location.search);
                     if (lookup.on) void this.lookUpPlace(lookup, true);
                 } else if (this.tracking) {
                     this.stopTracking();
                 }
+                if (this.placeWanted) this.lookUpPlaceWithoutTracking();
             }, { injector: this.injector });
         }
         if (router) {
@@ -221,9 +249,14 @@ export class VisitTracker implements OnDestroy {
     }
     private stopListeners: (() => void) | null = null;
 
-    /** Whether this visit may be tracked. Unknown counts as no. */
+    /**
+     * Whether this visit may be tracked. Unknown counts as no: never in the support scope,
+     * nor before the settings say which scope it is, unless the app locked it.
+     */
     trackingAllowed(): boolean {
         if (!this.browser) return false;
+        const scopeUsage = this.siteUsage();
+        if (scopeUsage && (!this.scopeKnown(scopeUsage) || this.scopeChoice().scope === 'support')) return false;
         let answer: string | null = null;
         try {
             answer = localStorage.getItem(SITE_USAGE_STORAGE_KEY);
@@ -238,7 +271,8 @@ export class VisitTracker implements OnDestroy {
 
     /**
      * The visitor started a form or opened the sign-up page: counts a form start (with
-     * consent) and, when the site looks up the place without consent, looks it up now.
+     * consent) and, when the site looks up the place without consent or in the support
+     * scope, looks it up now, or once the settings arrive.
      */
     signupStarted(): void {
         if (!this.browser) return;
@@ -248,8 +282,48 @@ export class VisitTracker implements OnDestroy {
             data.formStartCount += 1;
             this.save();
         }
-        const lookup = this.siteUsage()?.locationLookup();
-        if (lookup?.on && !this.tracking && lookup.withoutConsent) void this.lookUpPlace(lookup, false);
+        this.placeWanted = true;
+        this.lookUpPlaceWithoutTracking();
+    }
+
+    /** The place for a visitor not tracked, in memory only, when the site wants it for them. */
+    private lookUpPlaceWithoutTracking(): void {
+        const usage = this.siteUsage();
+        const lookup = usage?.locationLookup();
+        if (!usage || !lookup?.on || this.tracking) return;
+        const wanted = this.inSupportScope() ? this.scopeChoice().groups.includes('place') : lookup.withoutConsent;
+        if (wanted) void this.lookUpPlace(lookup, false);
+    }
+
+    /** The scope is known: the app locked it, or the settings arrived. */
+    private scopeKnown(usage: SiteUsageService): boolean {
+        return usage.visitLock?.scope !== undefined || usage.settingsLoaded();
+    }
+
+    private scopeChoice(): VisitScopeChoice {
+        return this.siteUsage()?.visitScope?.() ?? DEFAULT_VISIT_SCOPE;
+    }
+
+    /** The site keeps support details only, as far as is known now. */
+    private inSupportScope(): boolean {
+        const usage = this.siteUsage();
+        return !!usage && this.scopeKnown(usage) && this.scopeChoice().scope === 'support';
+    }
+
+    /** The support scope keeps nothing in the browser: a history from before is deleted, once a load. */
+    private forgetHistory(): void {
+        if (this.historyForgotten) return;
+        this.historyForgotten = true;
+        this.session = null;
+        this.entry = null;
+        try {
+            localStorage.removeItem(SESSION_DATA_KEY);
+            localStorage.removeItem(LEGACY_VISIT_COUNT_KEY);
+            localStorage.removeItem(LEGACY_RETURN_VISITOR_KEY);
+            sessionStorage.removeItem(VISIT_ENTRY_KEY);
+        } catch {
+            // storage off: nothing kept
+        }
     }
 
     /**
@@ -263,6 +337,20 @@ export class VisitTracker implements OnDestroy {
         const now = Date.now();
         const zone = canonicalZone(deviceZone()) ?? undefined;
         const disposable = email ? isDisposableEmail(email) : undefined;
+        const choice = this.scopeChoice();
+
+        if (this.inSupportScope()) {
+            const lookup = this.siteUsage()?.locationLookup();
+            const place = lookup?.on && this.memoryPlace ? pickVisitDetails(this.memoryPlace as VisitDetails, PLACE_FIELDS) : {};
+            return trimVisitDetails(scopeVisitDetails({
+                ...this.deviceFields(),
+                deviceTimeZone: zone,
+                timezoneOffset: new Date(now).getTimezoneOffset(),
+                ...place,
+                appBuild: appBuildOf(APP_VERSION),
+                isDisposableEmail: disposable,
+            }, choice)) as VisitDetails;
+        }
 
         if (!allowed) {
             const lookup = this.siteUsage()?.locationLookup();
@@ -271,7 +359,7 @@ export class VisitTracker implements OnDestroy {
                 { ...utmOf(location.search), deviceTimeZone: zone, isDisposableEmail: disposable, detailsAllowed: false },
                 NO_CONSENT_FIELDS,
             );
-            return trimVisitDetails({ ...base, ...place }) as VisitDetails;
+            return trimVisitDetails(atPrecision({ ...base, ...place }, choice.precision)) as VisitDetails;
         }
 
         const data = this.load();
@@ -279,12 +367,10 @@ export class VisitTracker implements OnDestroy {
         const thisPageUtm = utmOf(location.search);
         const utm = Object.keys(thisPageUtm).length ? thisPageUtm : entry?.utm ?? {};
         const place = data.location;
-        const ua = navigator.userAgent;
-        const conn = (navigator as Navigator & { connection?: { effectiveType?: string; downlink?: number } }).connection;
         const nowDate = new Date(now);
         const running = this.runningTime(now);
 
-        return trimVisitDetails({
+        return trimVisitDetails(atPrecision({
             ...utm,
             referrerUrl: entry?.referrerUrl,
             landingPage: location.href,
@@ -295,18 +381,7 @@ export class VisitTracker implements OnDestroy {
             firstCampaign: data.firstTouch?.campaign,
             firstReferrerUrl: data.firstTouch?.referrerUrl,
             firstLandingPage: data.firstTouch?.landingPage,
-            deviceType: deviceTypeOf(ua),
-            operatingSystem: osName(ua),
-            browser: browserName(ua),
-            browserVersion: browserVersion(ua) || undefined,
-            screenResolution: `${screen.width}x${screen.height}`,
-            viewportSize: `${innerWidth}x${innerHeight}`,
-            language: navigator.language || undefined,
-            connectionType: conn?.effectiveType || undefined,
-            downlinkSpeed: conn?.downlink || undefined,
-            prefersDarkMode: typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)').matches : undefined,
-            isTouchDevice: 'ontouchstart' in window || navigator.maxTouchPoints > 0,
-            pageLoadTimeMs: this.firstPaint(),
+            ...this.deviceFields(),
             deviceTimeZone: zone,
             timezoneOffset: nowDate.getTimezoneOffset(),
             signupHour: nowDate.getHours(),
@@ -331,7 +406,28 @@ export class VisitTracker implements OnDestroy {
             timezone: place?.timezone ?? zone,
             isDisposableEmail: disposable,
             detailsAllowed: true,
-        }) as VisitDetails;
+            appBuild: appBuildOf(APP_VERSION),
+        }, choice.precision)) as VisitDetails;
+    }
+
+    /** The device, browser and connection, as both scopes send them. */
+    private deviceFields(): VisitDetails {
+        const ua = navigator.userAgent;
+        const conn = (navigator as Navigator & { connection?: { effectiveType?: string; downlink?: number } }).connection;
+        return {
+            deviceType: deviceTypeOf(ua),
+            operatingSystem: osName(ua),
+            browser: browserName(ua),
+            browserVersion: browserVersion(ua) || undefined,
+            screenResolution: `${screen.width}x${screen.height}`,
+            viewportSize: `${innerWidth}x${innerHeight}`,
+            language: navigator.language || undefined,
+            connectionType: conn?.effectiveType || undefined,
+            downlinkSpeed: conn?.downlink || undefined,
+            prefersDarkMode: typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)').matches : undefined,
+            isTouchDevice: 'ontouchstart' in window || navigator.maxTouchPoints > 0,
+            pageLoadTimeMs: this.firstPaint(),
+        };
     }
 
     // ─── Tracking ────────────────────────────────────────────────────────────

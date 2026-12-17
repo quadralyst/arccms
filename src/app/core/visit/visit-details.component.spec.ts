@@ -81,6 +81,14 @@ describe('VisitDetailsComponent', () => {
         expect(el.querySelector('[data-visit-field="utmSource"]')).not.toBeNull();
     });
 
+    it('says a record kept in the support scope holds support details only, and shows the app build', () => {
+        const html = render({ visitScope: 'support', deviceType: 'mobile', appBuild: 'v1.2.0.25 (533b6d02)', signupMethod: 'google' });
+        expect(html.querySelector('[data-visit-support]')?.textContent).toContain('Support details only');
+        expect(html.querySelector('[data-visit-not-allowed]')).toBeNull();
+        expect(html.querySelector('[data-visit-field="appBuild"]')?.textContent).toContain('v1.2.0.25 (533b6d02)');
+        expect(html.querySelector('[data-visit-field="visitScope"]')).toBeNull();
+    });
+
     it('says nothing was recorded for an empty set', () => {
         expect(render({}).querySelector('[data-visit-none]')).not.toBeNull();
     });

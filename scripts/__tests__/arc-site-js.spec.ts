@@ -21,6 +21,7 @@ let docs: Record<string, Record<string, unknown> | null>;
 
 const firestoreValue = (v: unknown): Record<string, unknown> =>
     typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) }
+        : Array.isArray(v) ? { arrayValue: { values: v.map(firestoreValue) } }
         : v && typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, firestoreValue(x)])) } }
         : { stringValue: String(v) };
 
@@ -586,6 +587,46 @@ describe('visit details on every page (specs/visit-details-spec.md)', () => {
             deviceTimeZone: expect.any(String), isDisposableEmail: false, detailsAllowed: false,
         });
         expect(localStorage.getItem('arc_session_data')).toBeNull();
+    });
+
+    it('in the support scope, tracks and keeps nothing, deletes a history from before, and sends the support fields for everyone', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        localStorage.setItem('arc_session_data', JSON.stringify({ visitCount: 4, lastVisitTimestamp: Date.now() }));
+        sessionStorage.setItem('arc_visit_entry', JSON.stringify({ entryPage: 'x', utm: {} }));
+        docs['Settings/site-usage'] = { visitScope: 'support', visitGroups: ['device', 'place'], location: { on: true, provider: 'ipapi', withoutConsent: false, precision: 'region' } };
+        page(FORM, '?utm_source=news');
+        await flush();
+        expect(localStorage.getItem('arc_session_data')).toBeNull();
+        expect(sessionStorage.getItem('arc_visit_entry')).toBeNull();
+        expect(placeLookups).toEqual([]);
+        document.querySelector('form')!.dispatchEvent(new Event('focusin'));
+        await signUp();
+        expect(placeLookups).toEqual(['https://ipapi.co/json/']);
+        const sent = calls[0].data['signupMetadata'] as Record<string, unknown>;
+        expect(sent).toMatchObject({ deviceType: expect.any(String), country: 'India', region: 'Maharashtra', timezone: 'Asia/Kolkata', isDisposableEmail: false });
+        for (const field of ['city', 'utmSource', 'pagesViewed', 'visitCount', 'deviceTimeZone', 'detailsAllowed', 'landingPage']) expect(sent).not.toHaveProperty(field);
+        expect(localStorage.getItem('arc_session_data')).toBeNull();
+    });
+
+    it('in the support scope, looks up the place for a form started before the settings arrived', async () => {
+        docs['Settings/site-usage'] = { visitScope: 'support', location: { on: true, provider: 'ipapi', withoutConsent: false } };
+        page(FORM);
+        document.querySelector('form')!.dispatchEvent(new Event('focusin'));
+        await flush();
+        expect(placeLookups).toEqual(['https://ipapi.co/json/']);
+        expect(localStorage.getItem('arc_session_data')).toBeNull();
+    });
+
+    it('cuts the place to the precision in the consent scope too', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        docs['Settings/site-usage'] = { isEnabled: false, location: { on: true, provider: 'ipapi', withoutConsent: false, precision: 'country' } };
+        page(FORM);
+        await flush();
+        await signUp();
+        const sent = calls[0].data['signupMetadata'] as Record<string, unknown>;
+        expect(sent).toMatchObject({ country: 'India', detailsAllowed: true });
+        expect(sent).not.toHaveProperty('region');
+        expect(sent).not.toHaveProperty('city');
     });
 
     it('without consent, sends no place when the site did not choose so', async () => {

@@ -19,6 +19,7 @@ import SiteUsagePageComponent from './site-usage.page';
 import { SiteUsageService } from './site-usage.service';
 import { Firestore } from '@angular/fire/firestore';
 import { DEFAULT_SITE_USAGE_SETTINGS, GRADIENT_PRESETS } from './site-usage.model';
+import { DEFAULT_VISIT_SCOPE } from '../../../../../shared/utils/visit-details';
 
 describe('SiteUsagePageComponent', () => {
     let component: SiteUsagePageComponent;
@@ -37,7 +38,10 @@ describe('SiteUsagePageComponent', () => {
             })),
             saveSettings: vi.fn(() => Promise.resolve()),
             saveLocationLookup: vi.fn(() => Promise.resolve()),
+            saveVisitScope: vi.fn(() => Promise.resolve()),
             locationLookup: signal({ on: false, provider: 'ipapi', withoutConsent: false }),
+            visitScope: signal(DEFAULT_VISIT_SCOPE),
+            visitLock: {},
         };
 
         await TestBed.configureTestingModule({
@@ -295,6 +299,73 @@ describe('SiteUsagePageComponent', () => {
             component.place.set({ on: true, provider: 'ipapi', withoutConsent: false });
             await component.saveLocation({ on: false });
             expect(component.place().on).toBe(true);
+        });
+    });
+
+    describe('Visit details scope (docs/features/visit-details.html#scope)', () => {
+        const el = () => fixture.nativeElement as HTMLElement;
+        const radio = (scope: string) => el().querySelector(`[data-visit-scope-option="${scope}"]`) as HTMLInputElement;
+
+        async function remount(settings: Record<string, unknown>, lock: Record<string, unknown> = {}) {
+            mockSiteUsageService.getSettings.mockReturnValue(of({ ...DEFAULT_SITE_USAGE_SETTINGS, ...settings }));
+            mockSiteUsageService.visitLock = lock;
+            fixture = TestBed.createComponent(SiteUsagePageComponent);
+            component = fixture.componentInstance;
+            fixture.detectChanges();
+        }
+
+        it('shows the consent scope, today\'s, for a site that never chose, with no support groups', () => {
+            expect(radio('consent').checked).toBe(true);
+            expect(radio('support').checked).toBe(false);
+            expect(el().querySelector('[data-visit-groups]')).toBeNull();
+            expect(el().querySelector('[data-visit-scope-locked]')).toBeNull();
+        });
+
+        it('saves the support scope at once and shows its groups, all ticked', async () => {
+            radio('support').dispatchEvent(new Event('change'));
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(mockSiteUsageService.saveVisitScope).toHaveBeenCalledWith({ visitScope: 'support' });
+            const boxes = [...el().querySelectorAll('[data-visit-group-option]')] as HTMLInputElement[];
+            expect(boxes.map((b) => [b.dataset['visitGroupOption'], b.checked])).toEqual([
+                ['device', true], ['connection', true], ['time', true], ['place', true], ['app', true],
+            ]);
+        });
+
+        it('saves a group unticked, the others kept in order', async () => {
+            await remount({ visitScope: 'support' });
+            component.toggleGroup('connection', false);
+            await fixture.whenStable();
+            expect(mockSiteUsageService.saveVisitScope).toHaveBeenCalledWith({ visitGroups: ['device', 'time', 'place', 'app'] });
+        });
+
+        it('puts the page back when saving fails', async () => {
+            mockSiteUsageService.saveVisitScope.mockRejectedValueOnce(new Error('offline'));
+            await component.saveVisit({ scope: 'support' });
+            expect(component.visit().scope).toBe('consent');
+        });
+
+        it('shows what the app locked as fixed, and never saves it', async () => {
+            await remount({ visitScope: 'consent', location: { on: true, provider: 'ipapi', withoutConsent: false } },
+                { scope: 'support', groups: ['device'], placePrecision: 'country' });
+            expect(radio('support').checked).toBe(true);
+            expect(radio('support').disabled).toBe(true);
+            expect(radio('consent').disabled).toBe(true);
+            expect(el().querySelector('[data-visit-scope-locked]')).not.toBeNull();
+            expect(el().querySelector('[data-visit-groups-locked]')).not.toBeNull();
+            expect((el().querySelector('[data-location-precision]') as HTMLSelectElement).disabled).toBe(true);
+            expect(el().querySelector('[data-location-precision-locked]')).not.toBeNull();
+            await component.saveVisit({ scope: 'consent' });
+            expect(mockSiteUsageService.saveVisitScope).not.toHaveBeenCalled();
+            await component.saveLocation({ on: false });
+            expect(mockSiteUsageService.saveLocationLookup).toHaveBeenCalledWith(expect.objectContaining({ on: false, precision: 'country' }));
+        });
+
+        it('offers the place precision and, in the support scope, no tick box for visitors without consent', async () => {
+            await remount({ visitScope: 'support', location: { on: true, provider: 'ipapi', withoutConsent: false, precision: 'region' } });
+            expect((el().querySelector('[data-location-precision]') as HTMLSelectElement).value).toBe('region');
+            expect(el().querySelector('[data-location-without-consent]')).toBeNull();
+            expect(el().querySelector('[data-location-support]')).not.toBeNull();
         });
     });
 });

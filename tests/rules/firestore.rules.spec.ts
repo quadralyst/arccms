@@ -215,6 +215,26 @@ describe('users: visit details (specs/visit-details-spec.md, VD-D14)', () => {
     });
 });
 
+describe('visit details scope (Settings/site-usage.visitScope, docs/features/visit-details.html#scope)', () => {
+    it('lets only an admin choose it, and every visitor read it, as published pages must', async () => {
+        await assertSucceeds(setDoc(doc(admin(), 'Settings', 'site-usage'), { visitScope: 'support', visitGroups: ['device'] }, { merge: true }));
+        await assertFails(setDoc(doc(alice(), 'Settings', 'site-usage'), { visitScope: 'consent' }, { merge: true }));
+        await assertFails(setDoc(doc(editor(), 'Settings', 'site-usage'), { visitScope: 'consent' }, { merge: true }));
+        await assertFails(setDoc(doc(anon(), 'Settings', 'site-usage'), { visitScope: 'consent' }, { merge: true }));
+        await assertSucceeds(getDoc(doc(anon(), 'Settings', 'site-usage')));
+    });
+
+    it('keeps a support record as closed as any: admins read it, the owner cannot, no browser writes it', async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'users', 'alice-doc', 'visit_details', 'signup'), { visitScope: 'support', deviceType: 'mobile', signupMethod: 'google' });
+        });
+        await assertSucceeds(getDoc(doc(admin(), 'users', 'alice-doc', 'visit_details', 'signup')));
+        await assertFails(getDoc(doc(alice(), 'users', 'alice-doc', 'visit_details', 'signup')));
+        await assertFails(setDoc(doc(alice(), 'users', 'alice-doc', 'visit_details', 'signup'), { visitScope: 'consent' }));
+        await assertFails(setDoc(doc(admin(), 'users', 'alice-doc', 'visit_details', 'signup'), { visitScope: 'consent' }));
+    });
+});
+
 describe('first-admin sentinel', () => {
     it('is closed to every client, admins included', async () => {
         await assertFails(getDoc(doc(admin(), '_system', 'first_admin')));

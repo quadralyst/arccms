@@ -3419,20 +3419,38 @@ export type TranslationKey =
     | 'admin.settings.site_usage.banner_message_placeholder'
     | 'admin.settings.site_usage.banner_message_required'
     | 'admin.settings.site_usage.configure'
+    | 'admin.settings.site_usage.group_app'
+    | 'admin.settings.site_usage.group_connection'
+    | 'admin.settings.site_usage.group_device'
+    | 'admin.settings.site_usage.group_place'
+    | 'admin.settings.site_usage.group_time'
+    | 'admin.settings.site_usage.groups_label'
     | 'admin.settings.site_usage.learn_more'
     | 'admin.settings.site_usage.location_consent_hint'
     | 'admin.settings.site_usage.location_intro'
     | 'admin.settings.site_usage.location_on'
+    | 'admin.settings.site_usage.location_precision'
     | 'admin.settings.site_usage.location_provider'
+    | 'admin.settings.site_usage.location_support_hint'
     | 'admin.settings.site_usage.location_title'
     | 'admin.settings.site_usage.location_without_consent'
     | 'admin.settings.site_usage.location_without_consent_hint'
+    | 'admin.settings.site_usage.locked'
     | 'admin.settings.site_usage.policy_link'
     | 'admin.settings.site_usage.policy_link_hint'
     | 'admin.settings.site_usage.policy_placeholder'
+    | 'admin.settings.site_usage.precision_city'
+    | 'admin.settings.site_usage.precision_country'
+    | 'admin.settings.site_usage.precision_region'
     | 'admin.settings.site_usage.reject_placeholder'
     | 'admin.settings.site_usage.reject_text'
     | 'admin.settings.site_usage.reject_text_required'
+    | 'admin.settings.site_usage.scope_consent'
+    | 'admin.settings.site_usage.scope_consent_hint'
+    | 'admin.settings.site_usage.scope_intro'
+    | 'admin.settings.site_usage.scope_support'
+    | 'admin.settings.site_usage.scope_support_hint'
+    | 'admin.settings.site_usage.scope_title'
     | 'admin.settings.site_usage.subtitle'
     | 'admin.settings.site_usage.title'
     | 'admin.settings.site_usage.turned_off'
@@ -3720,6 +3738,7 @@ export type TranslationKey =
     | 'admin.users.view.title'
     | 'admin.users.view.updated'
     | 'admin.users.view.verified'
+    | 'admin.visit_details.app_build'
     | 'admin.visit_details.browser'
     | 'admin.visit_details.city'
     | 'admin.visit_details.clicks'
@@ -3774,6 +3793,7 @@ export type TranslationKey =
     | 'admin.visit_details.scroll_depth'
     | 'admin.visit_details.signup_day'
     | 'admin.visit_details.signup_hour'
+    | 'admin.visit_details.support_only'
     | 'admin.visit_details.tab_switches'
     | 'admin.visit_details.time_on_page'
     | 'admin.visit_details.time_on_site'
@@ -8127,20 +8147,38 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.site_usage.banner_message_placeholder',
     'admin.settings.site_usage.banner_message_required',
     'admin.settings.site_usage.configure',
+    'admin.settings.site_usage.group_app',
+    'admin.settings.site_usage.group_connection',
+    'admin.settings.site_usage.group_device',
+    'admin.settings.site_usage.group_place',
+    'admin.settings.site_usage.group_time',
+    'admin.settings.site_usage.groups_label',
     'admin.settings.site_usage.learn_more',
     'admin.settings.site_usage.location_consent_hint',
     'admin.settings.site_usage.location_intro',
     'admin.settings.site_usage.location_on',
+    'admin.settings.site_usage.location_precision',
     'admin.settings.site_usage.location_provider',
+    'admin.settings.site_usage.location_support_hint',
     'admin.settings.site_usage.location_title',
     'admin.settings.site_usage.location_without_consent',
     'admin.settings.site_usage.location_without_consent_hint',
+    'admin.settings.site_usage.locked',
     'admin.settings.site_usage.policy_link',
     'admin.settings.site_usage.policy_link_hint',
     'admin.settings.site_usage.policy_placeholder',
+    'admin.settings.site_usage.precision_city',
+    'admin.settings.site_usage.precision_country',
+    'admin.settings.site_usage.precision_region',
     'admin.settings.site_usage.reject_placeholder',
     'admin.settings.site_usage.reject_text',
     'admin.settings.site_usage.reject_text_required',
+    'admin.settings.site_usage.scope_consent',
+    'admin.settings.site_usage.scope_consent_hint',
+    'admin.settings.site_usage.scope_intro',
+    'admin.settings.site_usage.scope_support',
+    'admin.settings.site_usage.scope_support_hint',
+    'admin.settings.site_usage.scope_title',
     'admin.settings.site_usage.subtitle',
     'admin.settings.site_usage.title',
     'admin.settings.site_usage.turned_off',
@@ -8428,6 +8466,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.users.view.title',
     'admin.users.view.updated',
     'admin.users.view.verified',
+    'admin.visit_details.app_build',
     'admin.visit_details.browser',
     'admin.visit_details.city',
     'admin.visit_details.clicks',
@@ -8482,6 +8521,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.visit_details.scroll_depth',
     'admin.visit_details.signup_day',
     'admin.visit_details.signup_hour',
+    'admin.visit_details.support_only',
     'admin.visit_details.tab_switches',
     'admin.visit_details.time_on_page',
     'admin.visit_details.time_on_site',

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Visit details | Arc CMS docs</title>
   <meta name="description" content="What Arc CMS records about the visit behind each sign-up and form lead: where they came from, their place, the visit and the device, with consent, shown to admins in one panel.">
-  <meta name="docs:sources" content="src/app/core/visit, src/shared/utils/visit-details.ts, functions/src/shared/visit-details.ts, functions/src/auth/visit-details.ts, public/assets/js/arc-site.js, src/app/pages/admin/(settings)/site-usage, src/app/pages/admin/users/(view-user), src/app/pages/admin/(waitlists)/joined-users/view-user-detail, src/shared/data/disposable-email-domains.ts">
+  <meta name="docs:sources" content="src/app/core/visit, src/shared/utils/visit-details.ts, functions/src/shared/visit-details.ts, functions/src/auth/visit-details.ts, public/assets/js/arc-site.js, src/app/pages/admin/(settings)/site-usage, src/app/pages/admin/users/(view-user), src/app/pages/admin/(waitlists)/joined-users/view-user-detail, src/shared/data/disposable-email-domains.ts, src/custom/visit-details.ts, src/app/core/visit/visit-scope.ts, src/app/core/visit/visit-lock-sync.ts">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="features/visit-details.html">
@@ -30,13 +30,45 @@
         <tr><td>Place and time</td><td><code>country</code>, <code>region</code>, <code>city</code> and <code>timezone</code> from the place lookup, the device's own zone (<code>deviceTimeZone</code>), its UTC offset, and the hour and weekday of the sign-up</td></tr>
         <tr><td>The visit</td><td>Visits, new or returning, pages viewed, time on site (visible time only, every page), time on the sign-up page, days from the first visit, first and last visit, scroll depth, form starts, clicks and tab switches</td></tr>
         <tr><td>Device</td><td>Desktop, mobile or tablet, operating system, browser and version, screen and window size, language, connection, dark mode, touch, page load time</td></tr>
-        <tr><td>Other</td><td>How they signed up (<code>signupMethod</code>: form, email, email and PIN, phone or Google, always set by the server) and, for a form, whether the address is a throwaway one</td></tr>
+        <tr><td>Other</td><td>How they signed up (<code>signupMethod</code>: form, email, email and PIN, phone or Google, always set by the server), the app build the person was on (<code>appBuild</code>, such as <code>v1.2.0.25 android (533b6d02)</code>, from the app's version, see <a href="../app/version.html">App version</a>; left out for a build with none) and, for a form, whether the address is a throwaway one</td></tr>
       </tbody>
     </table>
     <p>The IP address is never kept: the place lookup's answer includes it, and the browser drops it before anything is saved or sent.</p>
 
     <h2>Turn it on or off</h2>
-    <p>Visit details are always on: they come with <a href="forms.html">Signup forms</a> and <a href="sign-in.html">Sign-in methods</a>, and need no switch of their own. What is recorded follows the visitor's consent and two choices on <strong>Admin, Settings, Cookie notice</strong>.</p>
+    <p>Visit details are always on: they come with <a href="forms.html">Signup forms</a> and <a href="sign-in.html">Sign-in methods</a>, and need no switch of their own. What is recorded follows the site's scope, the visitor's consent and the place choices on <strong>Admin, Settings, Cookie notice</strong>.</p>
+    <h3 id="scope">Scope: the whole visit, or support details only</h3>
+    <p>Each site chooses how much to record, under <strong>Visit details</strong> on the Cookie notice page:</p>
+    <table>
+      <thead><tr><th>Scope</th><th>What it records</th></tr></thead>
+      <tbody>
+        <tr><td><strong>The whole visit, as this notice allows</strong> (<code>consent</code>, the default)</td><td>Everything on this page, as <a href="#consent">consent</a> allows, with the visitor's history kept in their browser between visits. A site that never chose has this.</td></tr>
+        <tr><td><strong>Support details only</strong> (<code>support</code>)</td><td>For a site that keeps details only to debug and help people, never to track them or for ads. Nothing is tracked on any page and nothing is kept in the browser: a history kept before is deleted on the next page. At a sign-up or a form join only, for everyone whatever their consent, the browser sends the fields of the groups ticked below, and the server keeps only those.</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>Support group</th><th>Fields</th></tr></thead>
+      <tbody>
+        <tr><td>Device (<code>device</code>)</td><td><code>deviceType</code>, <code>operatingSystem</code>, <code>browser</code>, <code>browserVersion</code>, <code>screenResolution</code>, <code>viewportSize</code>, <code>language</code>, <code>isTouchDevice</code>, <code>prefersDarkMode</code></td></tr>
+        <tr><td>Connection and page load time (<code>connection</code>)</td><td><code>connectionType</code>, <code>downlinkSpeed</code>, <code>pageLoadTimeMs</code></td></tr>
+        <tr><td>Time zone (<code>time</code>)</td><td><code>deviceTimeZone</code>, <code>timezoneOffset</code></td></tr>
+        <tr><td>Approximate place (<code>place</code>)</td><td><code>country</code>, <code>region</code>, <code>city</code>, <code>timezone</code>, when Visitor location is on, to its precision (below)</td></tr>
+        <tr><td>App version (<code>app</code>)</td><td><code>appBuild</code></td></tr>
+      </tbody>
+    </table>
+    <p>Every group is ticked until the site unticks one. A support record also keeps <code>signupMethod</code>, <code>at</code>, the throwaway-address flag of a form join and <code>visitScope: 'support'</code>, which the panel reads to say that only support details were kept. No source, campaign, page, time on site, click or scroll is ever sent or kept. In the support scope the place is looked up for everyone once they open the sign-up page or start a form, kept in memory for that sign-up, never stored; <strong>Also for visitors who have not allowed visit details</strong> does not apply. Say in your privacy notice what support details are kept and why.</p>
+    <p>The server never trusts the browser on this: the sign-up functions and <code>joinForm</code> read the scope from <code>Settings/site-usage</code> and drop every field outside it, whatever was sent. If that document cannot be read, they keep support details only, the narrower choice.</p>
+    <h4 id="scope-lock">An app that fixes its scope</h4>
+    <p>An app can fix any of the three choices in <code>src/custom/visit-details.ts</code> (<code>CUSTOM_VISIT_DETAILS</code>), shipped empty, which leaves them to the admin:</p>
+    <pre><code>import type { CustomVisitDetails } from '../app/core/visit/visit-scope';
+
+export const CUSTOM_VISIT_DETAILS: CustomVisitDetails = {
+    scope: 'support',
+    groups: ['device', 'time', 'place', 'app'],   // optional: leave out 'connection'
+    placePrecision: 'region',                     // optional: country and region, no city
+};</code></pre>
+    <p>Each key set is fixed: the app's browser code follows it at once, the Cookie notice page shows it as <strong>Set by this app</strong> and cannot change it, and the admin area writes it to <code>Settings/site-usage</code> on an admin's next visit, one merge write and only when the stored value differs, where the sign-up functions and published pages read it. A key left out stays the admin's choice. A value Arc CMS does not know stops <code>npm run dev</code> and <code>npm run build</code> with what to write.</p>
+    <p>After deploying an app that fixes its scope, open the admin area once as an admin, so the server and published pages follow it too. Until then the app's own pages already send only what the lock allows.</p>
     <h3 id="consent">Consent</h3>
     <p>The full details are recorded only when analytics consent allows it, the same rule as for Google Analytics: the visitor accepted the cookie notice, or the site shows none. A visitor who rejected it, or has not answered on a site that shows one, has nothing tracked or stored in the browser, and a sign-up sends only:</p>
     <ul>
@@ -53,7 +85,8 @@
       <tbody>
         <tr><td><strong>Look up the visitor's country and city</strong></td><td>On for a new site</td><td>Off, no lookup is made on any page</td></tr>
         <tr><td><strong>Service</strong></td><td>ipapi.co</td><td>Which keyless service answers</td></tr>
-        <tr><td><strong>Also for visitors who have not allowed visit details</strong></td><td>Off</td><td>Each site decides, as its client wants. On, a visitor without consent is looked up too, but only once they start a form or open the sign-up page, and the answer is kept in memory for that sign-up, never stored</td></tr>
+        <tr><td><strong>How exact</strong></td><td>Country, region and city</td><td>The country alone, the country and region, or the city too, in either scope. The browser leaves out what is finer before sending, and the server drops it too. <code>timezone</code> is kept at every precision</td></tr>
+        <tr><td><strong>Also for visitors who have not allowed visit details</strong></td><td>Off</td><td>Each site decides, as its client wants. On, a visitor without consent is looked up too, but only once they start a form or open the sign-up page, and the answer is kept in memory for that sign-up, never stored. Not shown in the support scope, which looks up everyone that way</td></tr>
       </tbody>
     </table>
     <p>With consent, the place is looked up once and kept in the visitor's browser for 7 days, so a sign-up never waits for it. A lookup that fails or takes more than 5 seconds leaves the place out; the sign-up goes on.</p>
@@ -67,23 +100,24 @@
     <ul>
       <li><strong>An account:</strong> Admin, Users, open a person. <strong>Visit details</strong> shows under their other details. Accounts made before this update, by an admin, or by an app have none.</li>
       <li><strong>A form lead:</strong> open the form's people list and a member. The same panel shows under <strong>Visit details</strong>.</li>
-      <li>A line above the groups says when the visitor did not allow visit details, so a short list is not mistaken for a fault.</li>
+      <li>A line above the groups says when the visitor did not allow visit details, or when only support details were kept, so a short list is not mistaken for a fault.</li>
       <li>The form dashboard's <strong>Average time on site</strong> uses the new time on site, and falls back to the old time on page for older members.</li>
     </ul>
 
     <h2>Extend it</h2>
-    <p>An app's own sign-up flow can send the same details. Inject <code>VisitTracker</code> (<code>src/app/core/visit/visit-tracker.ts</code>) and call <code>signupStarted()</code> when the person starts the form, then send <code>await visitTracker.collect(email)</code> with the sign-up. <code>collect</code> follows the consent rule itself. To show details anywhere in the admin, use <code>&lt;arc-visit-details [details]="details" /&gt;</code> (<code>src/app/core/visit/visit-details.component.ts</code>); <code>readSignupVisit(injector, userDocId)</code> reads an account's.</p>
+    <p>An app's own sign-up flow can send the same details. Inject <code>VisitTracker</code> (<code>src/app/core/visit/visit-tracker.ts</code>) and call <code>signupStarted()</code> when the person starts the form, then send <code>await visitTracker.collect(email)</code> with the sign-up. <code>collect</code> follows the scope and the consent rule itself. To show details anywhere in the admin, use <code>&lt;arc-visit-details [details]="details" /&gt;</code> (<code>src/app/core/visit/visit-details.component.ts</code>); <code>readSignupVisit(injector, userDocId)</code> reads an account's.</p>
     <p>The field list is <code>src/shared/utils/visit-details.ts</code> (<code>VISIT_DETAIL_GROUPS</code>), mirrored for Cloud Functions in <code>functions/src/shared/visit-details.ts</code>. Tests keep the two copies, and the app's collector and <code>arc-site.js</code>, the same.</p>
 
     <h2>What it stores</h2>
     <table>
       <thead><tr><th>Where</th><th>What</th></tr></thead>
       <tbody>
-        <tr><td><code>users/{docId}/visit_details/signup</code></td><td>One document per account, written once by the server when the account is created: the trimmed details, <code>signupMethod</code> and <code>at</code> (server time). Never written again, and removed with the account</td></tr>
+        <tr><td><code>users/{docId}/visit_details/signup</code></td><td>One document per account, written once by the server when the account is created: the trimmed details cut to the scope, <code>signupMethod</code>, <code>at</code> (server time) and, in the support scope, <code>visitScope: 'support'</code>. Never written again, and removed with the account in either scope</td></tr>
         <tr><td><code>Waitlists/{form}/users/{member}.signupMetadata</code></td><td>The same details for a form member, with <code>signupMethod: 'form'</code></td></tr>
-        <tr><td><code>Settings/site-usage.location</code></td><td><code>{ on, provider, withoutConsent }</code></td></tr>
-        <tr><td>Browser: <code>localStorage.arc_session_data</code></td><td>Only with consent: first and last visit, visits, pages viewed, time on site, scroll depth, form starts, the first visit's source, and the place with the time it was looked up</td></tr>
-        <tr><td>Browser: <code>sessionStorage.arc_visit_entry</code></td><td>Only with consent: this visit's first page, the page it came from and its <code>utm_*</code> tags. A new visit starts after 30 minutes away</td></tr>
+        <tr><td><code>Settings/site-usage.location</code></td><td><code>{ on, provider, withoutConsent, precision? }</code>; <code>precision</code> is <code>'country'</code>, <code>'region'</code> or <code>'city'</code>, missing means the city</td></tr>
+        <tr><td><code>Settings/site-usage.visitScope</code>, <code>.visitGroups</code></td><td>The scope, <code>'consent'</code> or <code>'support'</code> (missing means <code>'consent'</code>), and the support groups kept (missing means all)</td></tr>
+        <tr><td>Browser: <code>localStorage.arc_session_data</code></td><td>Only in the consent scope, with consent: first and last visit, visits, pages viewed, time on site, scroll depth, form starts, the first visit's source, and the place with the time it was looked up</td></tr>
+        <tr><td>Browser: <code>sessionStorage.arc_visit_entry</code></td><td>Only in the consent scope, with consent: this visit's first page, the page it came from and its <code>utm_*</code> tags. A new visit starts after 30 minutes away</td></tr>
       </tbody>
     </table>
     <p>The server trims what the browser sends instead of refusing it: 60 fields, 500 characters a value, 20 query parameters. A sign-up never fails because of visit details: a failed write is logged and the account is created all the same.</p>
@@ -92,7 +126,7 @@
     <table>
       <thead><tr><th>Who</th><th>Can</th></tr></thead>
       <tbody>
-        <tr><td>Admins</td><td>Read every account's and member's visit details, and change the location setting</td></tr>
+        <tr><td>Admins</td><td>Read every account's and member's visit details, and change the scope and the location setting, except what the app fixed</td></tr>
         <tr><td>The person themself, editors, other members, visitors</td><td>Cannot read an account's visit details</td></tr>
         <tr><td>Any browser, admins included</td><td>Cannot write or delete them: only the sign-up functions write them, and deleting the account removes them</td></tr>
       </tbody>
@@ -105,6 +139,7 @@
         <tr><td>No place on new sign-ups</td><td>Check <strong>Look up the visitor's country and city</strong> on Admin, Settings, Cookie notice. Without consent, the place is looked up only with the tick box on. An ad blocker or a strict network can block the lookup; the details then have no place.</td></tr>
         <tr><td>Only a few fields, and the panel says the visitor did not allow visit details</td><td>Expected: the visitor rejected the cookie notice, or had not answered it.</td></tr>
         <tr><td>Accounts have no visit details at all</td><td>Deploy the sign-up functions (<code>createAccountRecord</code>, <code>completeEmailSignup</code>, <code>completePhoneSignup</code>, <code>ensureGoogleAccount</code>) and the rules after taking this update. Accounts made before it have none.</td></tr>
+        <tr><td>The site chose support details only, but new records still hold the whole visit</td><td>Deploy the sign-up functions and <code>joinForm</code>. For a scope fixed in <code>src/custom/visit-details.ts</code>, open the admin area once as an admin, so it is written to <code>Settings/site-usage</code>.</td></tr>
         <tr><td>The place is wrong</td><td>It comes from the IP address and is approximate: a VPN, a work network or a mobile network can put a visitor in another city or country.</td></tr>
       </tbody>
     </table>

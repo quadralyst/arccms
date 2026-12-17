@@ -3,6 +3,9 @@ import { isPlatformBrowser } from '@angular/common';
 import { Firestore, doc, getDoc, setDoc, serverTimestamp, onSnapshot } from '@angular/fire/firestore';
 import { from, map, Observable, of, catchError, BehaviorSubject } from 'rxjs';
 import { DEFAULT_SITE_USAGE_SETTINGS, ILocationLookup, ISiteUsageSettings, SITE_USAGE_STORAGE_KEY, SiteUsageState, readLocationLookup } from './site-usage.model';
+import { DEFAULT_VISIT_SCOPE, readVisitScope, type SupportGroup, type VisitScope, type VisitScopeChoice } from '../../../../../shared/utils/visit-details';
+import { resolveVisitDetailsLock, withVisitLock, type CustomVisitDetails } from '../../../../core/visit/visit-scope';
+import { CUSTOM_VISIT_DETAILS } from '../../../../../custom/visit-details';
 
 const SETTINGS_COLLECTION = 'Settings';
 const SITE_USAGE_DOC = 'site-usage';
@@ -34,6 +37,15 @@ export class SiteUsageService implements OnDestroy {
     private readonly lookup = signal<ILocationLookup>(readLocationLookup(undefined));
     /** Whether and how to look up the visitor's place (visit details). Off until the settings arrive. */
     readonly locationLookup = this.lookup.asReadonly();
+
+    /** What the app fixed in src/custom/visit-details.ts (docs/features/visit-details.html#scope). */
+    readonly visitLock: CustomVisitDetails = resolveVisitDetailsLock(CUSTOM_VISIT_DETAILS);
+    private readonly scopeChoice = signal<VisitScopeChoice>(withVisitLock(DEFAULT_VISIT_SCOPE, this.visitLock));
+    /**
+     * How much visit details record: the stored choice with the app's lock over it. Until
+     * the settings arrive (`settingsLoaded`), the lock or today's default.
+     */
+    readonly visitScope = this.scopeChoice.asReadonly();
 
     constructor() {
         this.choice.set(this.getUserConsentState());
@@ -71,10 +83,12 @@ export class SiteUsageService implements OnDestroy {
                 this.settingsSubject.next({ ...data, id: snapshot.id });
                 this.bannerOn.set(data.isEnabled === true);
                 this.lookup.set(readLocationLookup(data.location));
+                this.scopeChoice.set(withVisitLock(readVisitScope(data), this.visitLock));
             } else {
                 this.settingsSubject.next({ ...DEFAULT_SITE_USAGE_SETTINGS });
                 this.bannerOn.set(false);
                 this.lookup.set(readLocationLookup(undefined));
+                this.scopeChoice.set(withVisitLock(DEFAULT_VISIT_SCOPE, this.visitLock));
             }
             this.loaded.set(true);
         }, (error) => {
@@ -125,6 +139,12 @@ export class SiteUsageService implements OnDestroy {
         }
 
         await setDoc(docRef, dataToSave, { merge: true });
+    }
+
+    /** Saves only the visit details scope and its support groups, leaving the rest as it is. */
+    async saveVisitScope(change: { visitScope?: VisitScope; visitGroups?: SupportGroup[] }): Promise<void> {
+        const docRef = doc(this.firestore, SETTINGS_COLLECTION, SITE_USAGE_DOC);
+        await setDoc(docRef, { ...change, updatedAt: serverTimestamp() }, { merge: true });
     }
 
     /** Saves only the place lookup, leaving the notice as it is. */

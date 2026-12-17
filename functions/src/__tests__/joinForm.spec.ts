@@ -151,6 +151,17 @@ describe('joinForm', () => {
       expect(member.signupMetadata).toEqual({ country: 'India', signupMethod: 'form' });
     });
 
+    it('keeps only the support fields when the site chose the support scope (docs/features/visit-details.html#scope)', async () => {
+      store.set('Settings/site-usage', { visitScope: 'support', visitGroups: ['device'], location: { precision: 'country' } });
+      const res = await call({
+        waitlistId: FORM, email: 'a@b.com',
+        signupMetadata: { utmSource: 'news', pagesViewed: 3, deviceType: 'mobile', browser: 'Safari', country: 'India', isDisposableEmail: false },
+      });
+      const member = store.get(`Waitlists/${FORM}/users/${res.memberId}`);
+      expect(member.signupMetadata).toEqual({ isDisposableEmail: false, deviceType: 'mobile', browser: 'Safari', visitScope: 'support', signupMethod: 'form' });
+      store.delete('Settings/site-usage');
+    });
+
     it('counts each join against the caller and the address, before anything is written', async () => {
       await call({ waitlistId: FORM, email: 'A@b.com' });
       expect(mockConsume).toHaveBeenCalledWith([

@@ -223,7 +223,7 @@
     var visit = {
         loadedAt: Date.now(), maxScroll: 0, clicks: 0, tabSwitches: 0, formStarted: false,
         tracking: false, allowed: false, session: null, entry: null, visibleSince: 0,
-        lookup: null, memoryPlace: null, placeLookup: null,
+        lookup: null, memoryPlace: null, placeLookup: null, scope: null,
     };
 
     /** Where the app keeps this visitor's answer to the site usage banner (site-usage.model.ts). */
@@ -245,6 +245,49 @@
         var value = settings && settings.location;
         if (!value || typeof value !== 'object') return { on: false, provider: 'ipapi', withoutConsent: false };
         return { on: value.on === true, provider: value.provider === 'ipinfo' ? 'ipinfo' : 'ipapi', withoutConsent: value.withoutConsent === true };
+    }
+
+    /** The support groups and their fields (visit-details.ts SUPPORT_GROUPS); a test keeps the two the same. */
+    var SUPPORT_GROUPS = {
+        device: ['deviceType', 'operatingSystem', 'browser', 'browserVersion', 'screenResolution', 'viewportSize', 'language',
+            'isTouchDevice', 'prefersDarkMode'],
+        connection: ['connectionType', 'downlinkSpeed', 'pageLoadTimeMs'],
+        time: ['deviceTimeZone', 'timezoneOffset'],
+        place: ['country', 'region', 'city', 'timezone'],
+        app: ['appBuild'],
+    };
+
+    /**
+     * The site's scope (visit-details.ts readVisitScope): 'consent', today's, unless
+     * Settings/site-usage says 'support'; the support groups (all when missing); and how
+     * exact the place is (the city when missing). docs/features/visit-details.html#scope.
+     */
+    function visitScope(settings) {
+        var groups = settings && Array.isArray(settings.visitGroups) ? settings.visitGroups : null;
+        var precision = settings && settings.location && settings.location.precision;
+        return {
+            scope: settings && settings.visitScope === 'support' ? 'support' : 'consent',
+            groups: Object.keys(SUPPORT_GROUPS).filter(function (g) { return !groups || groups.indexOf(g) !== -1; }),
+            precision: precision === 'country' || precision === 'region' ? precision : 'city',
+        };
+    }
+
+    /** The place cut to the precision (visit-details.ts atPrecision). */
+    function atPrecision(details, precision) {
+        if (precision === 'country' || precision === 'region') delete details.city;
+        if (precision === 'country') delete details.region;
+        return details;
+    }
+
+    /** The support scope keeps nothing in the browser: a history kept before is deleted. */
+    function forgetHistory() {
+        visit.session = null;
+        try {
+            localStorage.removeItem(SESSION_KEY);
+            localStorage.removeItem(LEGACY_VISIT_COUNT_KEY);
+            localStorage.removeItem(LEGACY_RETURN_VISITOR_KEY);
+            sessionStorage.removeItem(ENTRY_KEY);
+        } catch (e) { /* storage off */ }
     }
 
     /**
@@ -524,10 +567,11 @@
         if (appVisits()) { appVisits().signupStarted(); return; }
         if (visit.formStarted) return;
         visit.formStarted = true;
-        if (visit.allowed) {
+        var support = visit.scope && visit.scope.scope === 'support';
+        if (visit.allowed && !support) {
             loadSession().formStartCount += 1;
             saveSession();
-        } else if (visit.lookup && visit.lookup.on && visit.lookup.withoutConsent) {
+        } else if (visit.lookup && visit.lookup.on && (support ? visit.scope.groups.indexOf('place') !== -1 : visit.lookup.withoutConsent)) {
             lookUpPlace(visit.lookup, false);
         }
     }
@@ -553,40 +597,15 @@
         var domain = String(email || '').split('@')[1];
         var disposable = !!domain && DISPOSABLE_DOMAINS.indexOf(domain.toLowerCase()) !== -1;
         var zone = deviceTimeZone();
-        if (!visit.allowed) {
-            var lookup = visit.lookup;
-            var place = lookup && lookup.on && lookup.withoutConsent && visit.memoryPlace ? visit.memoryPlace : {};
-            return withoutUndefined(Object.assign({}, utmHere, {
-                deviceTimeZone: zone, isDisposableEmail: disposable, detailsAllowed: false,
-                country: place.country, region: place.region, city: place.city, timezone: place.timezone,
-            }));
-        }
+        var scope = visit.scope || visitScope(null);
         var ua = navigator.userAgent;
         var conn = navigator.connection;
-        var query = {};
-        new URLSearchParams(location.search).forEach(function (value, key) { if (!/^utm_(source|medium|campaign|content|term)$|^ref$/.test(key)) query[key] = value; });
         var fcp;
         try {
             var paint = performance.getEntriesByName('first-contentful-paint');
             if (paint.length) fcp = Math.round(paint[0].startTime);
         } catch (e) { /* no Performance API */ }
-        var data = loadSession();
-        var entry = visit.entry || { utm: {} };
-        var first = data.firstTouch || {};
-        var stored = data.location || {};
-        var now = Date.now();
-        var date = new Date(now);
-        var running = visit.visibleSince ? Math.max(0, now - visit.visibleSince) : 0;
-        return withoutUndefined(Object.assign({}, Object.keys(utmHere).length ? utmHere : entry.utm, {
-            referrerUrl: entry.referrerUrl,
-            landingPage: location.href,
-            entryPage: entry.entryPage,
-            queryParams: Object.keys(query).length ? query : undefined,
-            firstSource: first.source,
-            firstMedium: first.medium,
-            firstCampaign: first.campaign,
-            firstReferrerUrl: first.referrerUrl,
-            firstLandingPage: first.landingPage,
+        var device = {
             deviceType: detectDeviceType(ua),
             operatingSystem: detectOS(ua),
             browser: detectBrowser(ua),
@@ -599,6 +618,49 @@
             prefersDarkMode: window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : undefined,
             isTouchDevice: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
             pageLoadTimeMs: fcp,
+        };
+        if (scope.scope === 'support') {
+            // Support details only (docs/features/visit-details.html#scope): the chosen groups, for everyone.
+            var here = visit.lookup && visit.lookup.on && visit.memoryPlace ? visit.memoryPlace : {};
+            var all = Object.assign({}, device, {
+                deviceTimeZone: zone, timezoneOffset: new Date().getTimezoneOffset(),
+                country: here.country, region: here.region, city: here.city, timezone: here.timezone,
+                isDisposableEmail: disposable,
+            });
+            var kept = { isDisposableEmail: all.isDisposableEmail };
+            scope.groups.forEach(function (group) {
+                SUPPORT_GROUPS[group].forEach(function (field) { kept[field] = all[field]; });
+            });
+            return withoutUndefined(atPrecision(kept, scope.precision));
+        }
+        if (!visit.allowed) {
+            var lookup = visit.lookup;
+            var place = lookup && lookup.on && lookup.withoutConsent && visit.memoryPlace ? visit.memoryPlace : {};
+            return withoutUndefined(atPrecision(Object.assign({}, utmHere, {
+                deviceTimeZone: zone, isDisposableEmail: disposable, detailsAllowed: false,
+                country: place.country, region: place.region, city: place.city, timezone: place.timezone,
+            }), scope.precision));
+        }
+        var query = {};
+        new URLSearchParams(location.search).forEach(function (value, key) { if (!/^utm_(source|medium|campaign|content|term)$|^ref$/.test(key)) query[key] = value; });
+        var data = loadSession();
+        var entry = visit.entry || { utm: {} };
+        var first = data.firstTouch || {};
+        var stored = data.location || {};
+        var now = Date.now();
+        var date = new Date(now);
+        var running = visit.visibleSince ? Math.max(0, now - visit.visibleSince) : 0;
+        return withoutUndefined(atPrecision(Object.assign({}, Object.keys(utmHere).length ? utmHere : entry.utm, {
+            referrerUrl: entry.referrerUrl,
+            landingPage: location.href,
+            entryPage: entry.entryPage,
+            queryParams: Object.keys(query).length ? query : undefined,
+            firstSource: first.source,
+            firstMedium: first.medium,
+            firstCampaign: first.campaign,
+            firstReferrerUrl: first.referrerUrl,
+            firstLandingPage: first.landingPage,
+        }, device, {
             deviceTimeZone: zone,
             timezoneOffset: date.getTimezoneOffset(),
             signupHour: date.getHours(),
@@ -623,7 +685,7 @@
             timezone: stored.timezone || zone,
             isDisposableEmail: disposable,
             detailsAllowed: true,
-        }));
+        }), scope.precision));
     }
 
     /** The hidden input a signup form carries for the server's spam check (joinForm's HONEYPOT_FIELD). */
@@ -1387,9 +1449,18 @@
         if (config.functions && forms.length) Array.prototype.forEach.call(forms, bindForm);
         // Visit details on every page, not only pages with a form, as consent allows,
         // unless the app draws this page and tracks the visit itself.
+        // The support scope tracks nothing and keeps nothing (docs/features/visit-details.html#scope).
         if (!appVisits()) Promise.all([trackingAllowed(), readSiteUsage()]).then(function (results) {
             visit.allowed = results[0];
             visit.lookup = locationLookup(results[1]);
+            visit.scope = visitScope(results[1]);
+            if (visit.scope.scope === 'support') {
+                visit.allowed = false;
+                forgetHistory();
+                // A form started before the settings arrived still gets its place.
+                if (visit.formStarted && visit.lookup.on && visit.scope.groups.indexOf('place') !== -1) lookUpPlace(visit.lookup, false);
+                return;
+            }
             if (!visit.allowed) return;
             startTracking();
             if (visit.lookup.on) lookUpPlace(visit.lookup, true);

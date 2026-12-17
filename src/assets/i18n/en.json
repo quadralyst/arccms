@@ -721,7 +721,25 @@
         "location_provider": "Service",
         "location_without_consent": "Also for visitors who have not allowed visit details",
         "location_consent_hint": "Only for visitors who allowed visit details: they accepted this notice, or the notice is off.",
-        "location_without_consent_hint": "For them, only once they start a form or open the sign-up page, and nothing else of their visit. Say so in your privacy notice."
+        "location_without_consent_hint": "For them, only once they start a form or open the sign-up page, and nothing else of their visit. Say so in your privacy notice.",
+        "scope_title": "Visit details",
+        "scope_intro": "What sign-ups and form leads record about the visit behind them. Admins see it on the person's panel; the person cannot.",
+        "scope_consent": "The whole visit, as this notice allows",
+        "scope_consent_hint": "Where they came from, pages, time on site, device and place, for visitors who allowed visit details. Kept in their browser between visits.",
+        "scope_support": "Support details only",
+        "scope_support_hint": "Nothing is tracked and nothing is kept in the browser. At sign-up, for everyone, only the details ticked below, to debug and help people. Say so in your privacy notice.",
+        "groups_label": "Keep at sign-up",
+        "group_device": "Device: type, system, browser and version, screen, language",
+        "group_connection": "Connection and page load time",
+        "group_time": "Time zone",
+        "group_place": "Approximate place, when Visitor location is on",
+        "group_app": "App version",
+        "locked": "Set by this app, so it cannot be changed here.",
+        "location_precision": "How exact",
+        "precision_country": "Country",
+        "precision_region": "Country and region",
+        "precision_city": "Country, region and city",
+        "location_support_hint": "Support details only: looked up for everyone once they open the sign-up page or start a form, when Approximate place is kept, and never stored in the browser."
       },
       "email": {
         "disabled_title": "Email is off",
@@ -4504,7 +4522,9 @@
       "method_google": "Google",
       "email_type": "Email address",
       "email_disposable": "Throwaway address",
-      "email_valid": "Usual address"
+      "email_valid": "Usual address",
+      "support_only": "Support details only: kept at sign-up to help this person. Nothing of their visit was tracked.",
+      "app_build": "App version"
     }
   },
   "user": {

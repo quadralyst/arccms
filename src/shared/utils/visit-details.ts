@@ -86,6 +86,10 @@ export interface VisitDetails {
     /** Whether the visitor allowed visit details (analytics consent). */
     detailsAllowed?: boolean;
     signupMethod?: SignupMethod;
+    /** The app build the person was on, such as "v1.2.0.25 android (533b6d02)". */
+    appBuild?: string;
+    /** 'support' on a record kept in the support scope; set by the server, never taken from the browser. */
+    visitScope?: VisitScope;
 }
 
 /** Old name, kept so form code and old records read as before. */
@@ -107,7 +111,7 @@ export const VISIT_DETAIL_GROUPS = {
         'deviceType', 'operatingSystem', 'browser', 'browserVersion', 'screenResolution', 'viewportSize', 'language',
         'connectionType', 'downlinkSpeed', 'prefersDarkMode', 'isTouchDevice', 'pageLoadTimeMs',
     ],
-    other: ['signupMethod', 'detailsAllowed', 'isDisposableEmail', 'ipAddress'],
+    other: ['signupMethod', 'appBuild', 'detailsAllowed', 'isDisposableEmail', 'ipAddress', 'visitScope'],
 } as const satisfies Record<string, readonly (keyof VisitDetails)[]>;
 
 /** Every field name, from the groups. */
@@ -121,6 +125,101 @@ export const NO_CONSENT_FIELDS: readonly (keyof VisitDetails)[] = [
 
 /** The place fields a site may look up without consent, when it chose to (VD-D19). */
 export const PLACE_FIELDS: readonly (keyof VisitDetails)[] = ['country', 'region', 'city', 'timezone'];
+
+// ─── Scope (Settings/site-usage.visitScope, docs/features/visit-details.html#scope) ───
+
+/**
+ * How much a site records. 'consent' (missing means this): the whole visit, as analytics
+ * consent allows. 'support': nothing tracked and nothing kept in the browser; at signup
+ * only, for everyone, the fields of the chosen support groups, to debug and help people.
+ */
+export type VisitScope = 'consent' | 'support';
+
+/** How exact the looked-up place is: the country, the country and region, or the city too. */
+export type PlacePrecision = 'country' | 'region' | 'city';
+
+export const PLACE_PRECISIONS: readonly PlacePrecision[] = ['country', 'region', 'city'];
+
+/** The groups of fields a support record may keep, each on unless the site turns it off. */
+export const SUPPORT_GROUPS = {
+    device: [
+        'deviceType', 'operatingSystem', 'browser', 'browserVersion', 'screenResolution', 'viewportSize', 'language',
+        'isTouchDevice', 'prefersDarkMode',
+    ],
+    connection: ['connectionType', 'downlinkSpeed', 'pageLoadTimeMs'],
+    time: ['deviceTimeZone', 'timezoneOffset'],
+    place: ['country', 'region', 'city', 'timezone'],
+    app: ['appBuild'],
+} as const satisfies Record<string, readonly (keyof VisitDetails)[]>;
+
+export type SupportGroup = keyof typeof SUPPORT_GROUPS;
+
+export const SUPPORT_GROUP_IDS = Object.keys(SUPPORT_GROUPS) as SupportGroup[];
+
+/** What a support record keeps whatever the groups: the throwaway-address flag of a form join. */
+export const SUPPORT_ALWAYS: readonly (keyof VisitDetails)[] = ['isDisposableEmail'];
+
+/** A site's choice, as read from Settings/site-usage. */
+export interface VisitScopeChoice {
+    scope: VisitScope;
+    /** The support groups kept; only read in the support scope. */
+    groups: SupportGroup[];
+    /** How exact the place is, in either scope. */
+    precision: PlacePrecision;
+}
+
+/** Today's behaviour: the whole visit as consent allows, the place to the city. */
+export const DEFAULT_VISIT_SCOPE: VisitScopeChoice = { scope: 'consent', groups: [...SUPPORT_GROUP_IDS], precision: 'city' };
+
+/** The support groups of a stored value: every group when missing or not a list, unknown names dropped. */
+export function readSupportGroups(value: unknown): SupportGroup[] {
+    if (!Array.isArray(value)) return [...SUPPORT_GROUP_IDS];
+    return SUPPORT_GROUP_IDS.filter((group) => value.includes(group));
+}
+
+export function readPlacePrecision(value: unknown): PlacePrecision {
+    return PLACE_PRECISIONS.includes(value as PlacePrecision) ? value as PlacePrecision : 'city';
+}
+
+/**
+ * The scope a Settings/site-usage document sets: `visitScope`, `visitGroups` and
+ * `location.precision`. Anything missing or unknown reads as today's behaviour.
+ */
+export function readVisitScope(settings: unknown): VisitScopeChoice {
+    const doc = isPlainObject(settings) ? settings : {};
+    const location = isPlainObject(doc['location']) ? doc['location'] : {};
+    return {
+        scope: doc['visitScope'] === 'support' ? 'support' : 'consent',
+        groups: readSupportGroups(doc['visitGroups']),
+        precision: readPlacePrecision(location['precision']),
+    };
+}
+
+/** The fields a support record keeps with these groups. */
+export function supportFields(groups: readonly SupportGroup[]): (keyof VisitDetails)[] {
+    return [...SUPPORT_ALWAYS, ...SUPPORT_GROUP_IDS.filter((group) => groups.includes(group)).flatMap((group) => SUPPORT_GROUPS[group])];
+}
+
+/** The place cut to the precision: no city below 'city', no region at 'country'. */
+export function atPrecision<T extends Record<string, unknown>>(details: T, precision: PlacePrecision): T {
+    if (precision === 'city') return details;
+    const out: Record<string, unknown> = { ...details };
+    delete out['city'];
+    if (precision === 'country') delete out['region'];
+    return out as T;
+}
+
+/**
+ * Details cut to a site's scope, by the browser before sending and by the server before
+ * keeping, so a browser that sends more than its scope allows still has it dropped. The
+ * consent scope keeps every field; either scope cuts the place to the precision.
+ */
+export function scopeVisitDetails<T extends Record<string, unknown>>(details: T, choice: VisitScopeChoice): T {
+    const kept = choice.scope === 'support'
+        ? pickVisitDetails(details as VisitDetails, supportFields(choice.groups)) as Record<string, unknown>
+        : details;
+    return atPrecision(kept, choice.precision) as T;
+}
 
 /** Caps: keys kept, key length, string length, and the nested query parameters. */
 export const MAX_META_KEYS = 60;

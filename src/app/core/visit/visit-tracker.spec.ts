@@ -8,19 +8,26 @@ import { NavigationEnd, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { SiteUsageService } from '../../pages/admin/(settings)/site-usage/site-usage.service';
 import type { ILocationLookup } from '../../pages/admin/(settings)/site-usage/site-usage.model';
-import { PLACE_MAX_AGE_MS, SESSION_DATA_KEY, VISIT_ENTRY_KEY, VISIT_GAP_MS, VisitTracker, placeFrom, utmOf } from './visit-tracker';
+import { PLACE_MAX_AGE_MS, SESSION_DATA_KEY, VISIT_ENTRY_KEY, VISIT_GAP_MS, VisitTracker, appBuildOf, placeFrom, utmOf } from './visit-tracker';
+import { DEFAULT_VISIT_SCOPE, SUPPORT_GROUP_IDS, supportFields, type VisitScopeChoice } from '../../../shared/utils/visit-details';
+import type { CustomVisitDetails } from './visit-scope';
 
 const ON: ILocationLookup = { on: true, provider: 'ipapi', withoutConsent: false };
 const OFF: ILocationLookup = { on: false, provider: 'ipapi', withoutConsent: false };
 
-function setup(options: { consent?: 'accepted' | 'rejected'; banner?: boolean; lookup?: ILocationLookup } = {}) {
+function setup(options: {
+    consent?: 'accepted' | 'rejected'; banner?: boolean; lookup?: ILocationLookup;
+    scope?: Partial<VisitScopeChoice>; lock?: CustomVisitDetails; loaded?: boolean;
+} = {}) {
     if (options.consent) localStorage.setItem('arc_site_usage', options.consent);
     const events = new Subject<unknown>();
     const usage = {
         consent: signal(options.consent ?? 'pending'),
-        settingsLoaded: signal(true),
+        settingsLoaded: signal(options.loaded ?? true),
         bannerEnabled: signal(options.banner ?? false),
         locationLookup: signal(options.lookup ?? OFF),
+        visitScope: signal<VisitScopeChoice>({ ...DEFAULT_VISIT_SCOPE, ...options.scope }),
+        visitLock: options.lock ?? {},
     };
     TestBed.configureTestingModule({
         providers: [
@@ -247,8 +254,110 @@ describe('VisitTracker', () => {
         });
     });
 
+    describe('in the support scope (docs/features/visit-details.html#scope)', () => {
+        const SUPPORT = { scope: 'support' as const };
+        const HISTORY = { firstVisitTimestamp: 1, lastVisitTimestamp: Date.now(), visitCount: 3, maxScrollDepthPercent: 0, totalTimeOnPageMs: 0, formStartCount: 0 };
+
+        it('tracks and stores nothing, even with consent, and deletes a history kept before', async () => {
+            localStorage.setItem(SESSION_DATA_KEY, JSON.stringify(HISTORY));
+            sessionStorage.setItem(VISIT_ENTRY_KEY, JSON.stringify({ entryPage: 'x', utm: {}, at: 1 }));
+            const { tracker, navigate } = setup({ consent: 'accepted', scope: SUPPORT, lookup: ON });
+            navigate('/pricing');
+            window.dispatchEvent(new Event('click'));
+            expect(tracker.trackingAllowed()).toBe(false);
+            expect(localStorage.getItem(SESSION_DATA_KEY)).toBeNull();
+            expect(sessionStorage.getItem(VISIT_ENTRY_KEY)).toBeNull();
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(localStorage.getItem('arc_site_usage')).toBe('accepted');
+        });
+
+        it('sends the support fields for everyone, whatever the consent, and nothing of the visit', async () => {
+            for (const consent of ['accepted', 'rejected'] as const) {
+                const { tracker } = setup({ consent, scope: SUPPORT });
+                const details = await tracker.collect('asha@mailinator.com');
+                for (const key of Object.keys(details)) expect(supportFields(SUPPORT_GROUP_IDS)).toContain(key);
+                expect(details).toMatchObject({ deviceType: expect.any(String), operatingSystem: expect.any(String), deviceTimeZone: expect.any(String), isDisposableEmail: true });
+                for (const field of ['utmSource', 'utmCampaign', 'queryParams', 'pagesViewed', 'clickCount', 'detailsAllowed', 'landingPage']) {
+                    expect(details).not.toHaveProperty(field);
+                }
+                TestBed.resetTestingModule();
+                localStorage.clear();
+            }
+        });
+
+        it('keeps only the groups chosen', async () => {
+            const { tracker } = setup({ scope: { scope: 'support', groups: ['time'] } });
+            expect(Object.keys(await tracker.collect()).sort()).toEqual(['deviceTimeZone', 'timezoneOffset']);
+        });
+
+        it('looks up the place once a sign-up starts, for everyone, in memory only, cut to the precision', async () => {
+            const { tracker } = setup({ consent: 'rejected', scope: { scope: 'support', precision: 'region' }, lookup: ON });
+            expect(fetchMock).not.toHaveBeenCalled();
+            tracker.signupStarted();
+            const details = await tracker.collect();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(details).toMatchObject({ country: 'India', region: 'Maharashtra', timezone: 'Asia/Kolkata' });
+            expect(details).not.toHaveProperty('city');
+            expect(localStorage.getItem(SESSION_DATA_KEY)).toBeNull();
+        });
+
+        it('looks up no place when the place group is off or the lookup is off', async () => {
+            setup({ scope: { scope: 'support', groups: ['device'] }, lookup: ON }).tracker.signupStarted();
+            TestBed.resetTestingModule();
+            setup({ scope: SUPPORT, lookup: OFF }).tracker.signupStarted();
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('looks up the place when the settings arrive after the sign-up page opened', async () => {
+            const { tracker, usage } = setup({ scope: SUPPORT, lookup: OFF, loaded: false });
+            tracker.signupStarted();
+            expect(fetchMock).not.toHaveBeenCalled();
+            usage.locationLookup.set(ON);
+            usage.settingsLoaded.set(true);
+            TestBed.tick();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('waits for the settings before tracking an accepted visitor, unless the app locked the scope', () => {
+            const waiting = setup({ consent: 'accepted', loaded: false });
+            expect(waiting.tracker.trackingAllowed()).toBe(false);
+            expect(stored()).toBeNull();
+            waiting.usage.settingsLoaded.set(true);
+            TestBed.tick();
+            expect(stored()).toMatchObject({ visitCount: 1 });
+            TestBed.resetTestingModule();
+            localStorage.clear();
+            localStorage.setItem('arc_site_usage', 'accepted');
+            const locked = setup({ consent: 'accepted', loaded: false, lock: { scope: 'consent' } });
+            expect(locked.tracker.trackingAllowed()).toBe(true);
+        });
+
+        it('stops tracking and deletes the history when the site switches to the support scope', async () => {
+            const { usage } = setup({ consent: 'accepted' });
+            expect(stored()).toMatchObject({ visitCount: 1 });
+            usage.visitScope.set({ ...DEFAULT_VISIT_SCOPE, scope: 'support' });
+            TestBed.tick();
+            expect(localStorage.getItem(SESSION_DATA_KEY)).toBeNull();
+            window.dispatchEvent(new Event('scroll'));
+            expect(localStorage.getItem(SESSION_DATA_KEY)).toBeNull();
+        });
+    });
+
+    describe('the place precision in the consent scope', () => {
+        it('leaves the city out at the region, as the server does', async () => {
+            const { tracker } = setup({ consent: 'rejected', scope: { precision: 'country' }, lookup: { ...ON, withoutConsent: true } });
+            tracker.signupStarted();
+            const details = await tracker.collect();
+            expect(details).toMatchObject({ country: 'India', timezone: 'Asia/Kolkata', detailsAllowed: false });
+            expect(details).not.toHaveProperty('region');
+            expect(details).not.toHaveProperty('city');
+        });
+    });
+
     describe('on a website page the app draws (arc-site.js)', () => {
         it('lends arc-site.js its details and form starts, so a page is counted once, and takes them back when it goes', async () => {
+            // The clock stands still, so the two sets match on the time fields too.
+            vi.useFakeTimers({ toFake: ['Date'] });
             const { tracker } = setup({ consent: 'accepted' });
             const shared = (window as Window & { arcVisitDetails?: { collect(e?: string): Promise<Record<string, unknown>>; signupStarted(): void } }).arcVisitDetails!;
             expect(await shared.collect('a@b.com')).toEqual(await tracker.collect('a@b.com'));
@@ -260,6 +369,14 @@ describe('VisitTracker', () => {
     });
 
     describe('helpers', () => {
+        it('names the build with its commit, either alone, or nothing', () => {
+            const version = { text: 'v1.2.0.25 android', version: '1.2.0', build: 25, label: 'android', commit: '533b6d02' };
+            expect(appBuildOf(version)).toBe('v1.2.0.25 android (533b6d02)');
+            expect(appBuildOf({ ...version, commit: '' })).toBe('v1.2.0.25 android');
+            expect(appBuildOf({ ...version, text: '' })).toBe('533b6d02');
+            expect(appBuildOf({ ...version, text: '', commit: '' })).toBeUndefined();
+        });
+
         it('reads the campaign tags of an address', () => {
             expect(utmOf('?utm_source=a&utm_term=b&x=1')).toEqual({ utmSource: 'a', utmTerm: 'b' });
         });

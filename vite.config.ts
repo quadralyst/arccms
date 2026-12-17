@@ -19,6 +19,8 @@ import { resolveOwnAccount } from './src/shared/utils/own-account';
 import { CUSTOM_OWN_ACCOUNT } from './src/custom/own-account';
 import { resolveClock } from './src/app/core/time/clock-config';
 import { CUSTOM_CLOCK } from './src/custom/clock';
+import { resolveVisitDetailsLock } from './src/app/core/visit/visit-scope';
+import { CUSTOM_VISIT_DETAILS } from './src/custom/visit-details';
 import { CUSTOM_BRAND } from './src/custom/brand';
 import { noticeProblems } from './src/shared/utils/notice-text';
 import { CUSTOM_NOTICES } from './src/custom/notices';
@@ -45,6 +47,8 @@ resolveFixedSignIn(CUSTOM_SIGN_IN);
 resolveOwnAccount(CUSTOM_OWN_ACCOUNT);
 // The same for the clock's skew threshold (src/custom/clock.ts).
 resolveClock(CUSTOM_CLOCK);
+// The same for the app's lock on the visit details scope (src/custom/visit-details.ts).
+resolveVisitDetailsLock(CUSTOM_VISIT_DETAILS);
 // The same for the admin languages the app keeps (src/custom/admin-languages.ts).
 resolveAdminLanguages(CUSTOM_ADMIN_LANGUAGES);
 // The same for the app's sign-up and contact notices (src/custom/notices.ts): a link that

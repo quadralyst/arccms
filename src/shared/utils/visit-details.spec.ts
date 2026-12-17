@@ -23,6 +23,24 @@ describe('visit details', () => {
             expect(server.trimVisitDetails(input)).toEqual(app.trimVisitDetails(input));
         });
 
+        it('has the same scope groups, defaults and precisions', () => {
+            expect(server.SUPPORT_GROUPS).toEqual(app.SUPPORT_GROUPS);
+            expect(server.SUPPORT_ALWAYS).toEqual(app.SUPPORT_ALWAYS);
+            expect(server.DEFAULT_VISIT_SCOPE).toEqual(app.DEFAULT_VISIT_SCOPE);
+            expect(server.PLACE_PRECISIONS).toEqual(app.PLACE_PRECISIONS);
+        });
+
+        it.each([
+            ['nothing', undefined],
+            ['support', { visitScope: 'support' }],
+            ['support with groups and a precision', { visitScope: 'support', visitGroups: ['place', 'app', 'x'], location: { precision: 'country' } }],
+            ['odd values', { visitScope: 7, visitGroups: 'device', location: { precision: 'street' } }],
+        ])('reads and applies the scope of %s the same way', (_label, settings) => {
+            const details = { utmSource: 'n', deviceType: 'mobile', appBuild: 'v1', country: 'India', region: 'K', city: 'B', pagesViewed: 2, isDisposableEmail: true };
+            expect(server.readVisitScope(settings)).toEqual(app.readVisitScope(settings));
+            expect(server.scopeVisitDetails(details, server.readVisitScope(settings))).toEqual(app.scopeVisitDetails(details, app.readVisitScope(settings)));
+        });
+
         it('works out days and sources the same way', () => {
             const now = Date.UTC(2026, 11, 16, 12);
             for (const first of [undefined, 0, now - 3.5 * 86_400_000, now + 1000]) {
@@ -64,6 +82,38 @@ describe('visit details', () => {
             for (const field of ['visitCount', 'totalTimeOnPageMs', 'deviceType', 'country', 'referrerUrl'] as const) {
                 expect(app.NO_CONSENT_FIELDS).not.toContain(field);
             }
+        });
+    });
+
+    describe('scope', () => {
+        it('reads a missing or broken setting as today: the consent scope, every group, to the city', () => {
+            expect(app.readVisitScope(undefined)).toEqual({ scope: 'consent', groups: ['device', 'connection', 'time', 'place', 'app'], precision: 'city' });
+            expect(app.readVisitScope({ visitScope: 'SUPPORT', visitGroups: null })).toEqual(app.DEFAULT_VISIT_SCOPE);
+        });
+
+        it('keeps an empty list of groups as none, and the groups in their own order', () => {
+            expect(app.readSupportGroups([])).toEqual([]);
+            expect(app.readSupportGroups(['app', 'device'])).toEqual(['device', 'app']);
+        });
+
+        it('keeps every field in the consent scope, only the support fields in the support scope', () => {
+            const details = { utmSource: 'n', pagesViewed: 2, deviceType: 'mobile' as const, deviceTimeZone: 'Asia/Kolkata', isDisposableEmail: false };
+            expect(app.scopeVisitDetails(details, app.DEFAULT_VISIT_SCOPE)).toEqual(details);
+            expect(app.scopeVisitDetails(details, { ...app.DEFAULT_VISIT_SCOPE, scope: 'support', groups: ['time'] }))
+                .toEqual({ deviceTimeZone: 'Asia/Kolkata', isDisposableEmail: false });
+        });
+
+        it('names only known fields in the support groups, none of the visit or its source', () => {
+            const support = app.supportFields(app.SUPPORT_GROUP_IDS);
+            for (const field of support) expect(app.VISIT_DETAIL_FIELDS).toContain(field);
+            for (const field of [...app.VISIT_DETAIL_GROUPS.source, ...app.VISIT_DETAIL_GROUPS.visit]) expect(support).not.toContain(field);
+        });
+
+        it('cuts the place to the precision', () => {
+            const place = { country: 'India', region: 'Karnataka', city: 'Bengaluru', timezone: 'Asia/Kolkata' };
+            expect(app.atPrecision(place, 'city')).toEqual(place);
+            expect(app.atPrecision(place, 'region')).toEqual({ country: 'India', region: 'Karnataka', timezone: 'Asia/Kolkata' });
+            expect(app.atPrecision(place, 'country')).toEqual({ country: 'India', timezone: 'Asia/Kolkata' });
         });
     });
 

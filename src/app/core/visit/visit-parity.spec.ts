@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SiteUsageService } from '../../pages/admin/(settings)/site-usage/site-usage.service';
 import { VisitTracker } from './visit-tracker';
-import { VISIT_DETAIL_FIELDS } from '../../../shared/utils/visit-details';
+import { DEFAULT_VISIT_SCOPE, SUPPORT_GROUPS, VISIT_DETAIL_FIELDS, readVisitScope, type VisitScopeChoice } from '../../../shared/utils/visit-details';
 import { DISPOSABLE_EMAIL_DOMAINS } from '../../../shared/data/disposable-email-domains';
 import { RENAMED } from '../time/zones';
 
@@ -32,10 +32,16 @@ const ENTRY = { entryPage: 'https://site.test/?utm_source=news', referrerUrl: 'h
  * The app's details, then the app's tracker ended: a published page has no app, and
  * arc-site.js would otherwise hand its details to it (window.arcVisitDetails).
  */
-async function fromApp(email: string): Promise<Record<string, unknown>> {
+async function fromApp(email: string, scope: VisitScopeChoice = DEFAULT_VISIT_SCOPE): Promise<Record<string, unknown>> {
     TestBed.configureTestingModule({
         providers: [
-            { provide: SiteUsageService, useValue: { consent: signal('pending'), settingsLoaded: signal(true), bannerEnabled: signal(false), locationLookup: signal({ on: false, provider: 'ipapi', withoutConsent: false }) } },
+            {
+                provide: SiteUsageService,
+                useValue: {
+                    consent: signal('pending'), settingsLoaded: signal(true), bannerEnabled: signal(false),
+                    locationLookup: signal({ on: false, provider: 'ipapi', withoutConsent: false }), visitScope: signal(scope), visitLock: {},
+                },
+            },
             { provide: Router, useValue: { events: new Subject(), url: '/' } },
         ],
     });
@@ -100,6 +106,31 @@ describe('visit details: published page and app', () => {
             expect(page[key], key).toEqual(app[key]);
         }
         expect(app).toMatchObject({ visitCount: 2, pagesViewed: 4, daysToSignup: 2, firstSource: 'search.example', referrerUrl: 'https://mail.example/', queryParams: { plan: 'pro' } });
+    });
+
+    it('sends the same support fields in the support scope, nothing of the visit, and keeps nothing (docs/features/visit-details.html#scope)', async () => {
+        history.replaceState({}, '', '/signup?utm_source=news&plan=pro');
+        localStorage.setItem('arc_site_usage', 'accepted');
+        const settings = { visitScope: 'support', visitGroups: ['device', 'time'] };
+        const app = await fromApp('asha@example.com', readVisitScope(settings));
+        localStorage.setItem('arc_session_data', JSON.stringify(HISTORY));
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('Settings/site-usage')
+            ? { ok: true, status: 200, json: async () => ({ fields: { visitScope: { stringValue: 'support' }, visitGroups: { arrayValue: { values: [{ stringValue: 'device' }, { stringValue: 'time' }] } } } }) }
+            : { ok: false, status: 404, json: async () => ({}) })));
+        const page = await fromPage('asha@example.com');
+
+        expect(Object.keys(page).sort()).toEqual(Object.keys(app).sort());
+        const allowed = new Set<string>(['isDisposableEmail', ...SUPPORT_GROUPS.device, ...SUPPORT_GROUPS.time]);
+        for (const key of Object.keys(page)) expect(allowed.has(key), key).toBe(true);
+        expect(page).toMatchObject({ deviceType: app['deviceType'], deviceTimeZone: app['deviceTimeZone'], isDisposableEmail: false });
+        expect(localStorage.getItem('arc_session_data')).toBeNull();
+    });
+
+    it('keeps the same support groups', () => {
+        const start = ARC_SITE.indexOf('var SUPPORT_GROUPS = {');
+        const block = ARC_SITE.slice(start, ARC_SITE.indexOf('};', start));
+        const groups = Object.fromEntries([...block.matchAll(/(\w+): \[([^\]]*)\]/g)].map((m) => [m[1], [...m[2].matchAll(/'([^']+)'/g)].map((f) => f[1])]));
+        expect(groups).toEqual(SUPPORT_GROUPS);
     });
 
     it('flags the same throwaway addresses', () => {

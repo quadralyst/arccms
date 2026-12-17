@@ -10,6 +10,7 @@ import { afterNextRender, inject, Injector } from '@angular/core';
 import { Firestore, doc, getDoc, setDoc, serverTimestamp } from '@angular/fire/firestore';
 import { AuthState } from '../../pages/(auth)/auth.store';
 import type { ILocationLookup } from '../../pages/admin/(settings)/site-usage/site-usage.model';
+import { syncVisitLockOnce } from './visit-lock-sync';
 
 let doneThisLoad = false;
 
@@ -23,10 +24,13 @@ export function lookupFromOldSetting(integrations: Record<string, unknown> | und
     };
 }
 
-/** For the admin shell: copy the old switch once the page is drawn, admins only. */
+/**
+ * For the admin shell: copy the old switch once the page is drawn, admins only; then
+ * write the app's visit details lock (visit-lock-sync.ts), which needs `location` to exist.
+ */
 export function useLocationLookupCopy(): void {
     const injector = inject(Injector);
-    afterNextRender(() => void copyLocationLookupOnce(injector));
+    afterNextRender(() => void copyLocationLookupOnce(injector).then(() => syncVisitLockOnce(injector)));
 }
 
 /**
