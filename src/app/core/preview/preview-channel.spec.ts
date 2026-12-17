@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
     PreviewChannel, isPreviewUrl, parsePreviewMessage, previewChannelName, previewSessionKey, previewUrl,
     previewWindowName, resolvePreviewField, sessionKeyFromFragment, wrapPreviewMessage, PreviewMessage,
@@ -84,44 +84,10 @@ describe('preview window and session (VE-D5)', () => {
     });
 });
 
-/**
- * An in-memory BroadcastChannel. Node's real one sometimes never delivers in a
- * large suite run (vmThreads pool), so the test would fail for no fault of ours.
- * Like the browser's: the sender clones the message at once (a value that
- * cannot be cloned throws DataCloneError), every other open channel of the same
- * name gets its own copy a moment later, and a closed channel hears nothing.
- */
-class FakeBroadcastChannel {
-    static open = new Set<FakeBroadcastChannel>();
-    onmessage: ((event: { data: unknown }) => void) | null = null;
-
-    constructor(readonly name: string) {
-        FakeBroadcastChannel.open.add(this);
-    }
-
-    postMessage(payload: unknown): void {
-        const data = structuredClone(payload);
-        for (const channel of FakeBroadcastChannel.open) {
-            if (channel === this || channel.name !== this.name) continue;
-            queueMicrotask(() => {
-                if (FakeBroadcastChannel.open.has(channel)) channel.onmessage?.({ data: structuredClone(data) });
-            });
-        }
-    }
-
-    close(): void {
-        FakeBroadcastChannel.open.delete(this);
-    }
-}
-
 describe('PreviewChannel', () => {
+    // Every app spec's BroadcastChannel stays in its own file (src/test/in-memory-broadcast-channel.ts).
     const channels: PreviewChannel[] = [];
-    beforeEach(() => vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel));
-    afterEach(() => {
-        channels.splice(0).forEach((c) => c.close());
-        FakeBroadcastChannel.open.clear();
-        vi.unstubAllGlobals();
-    });
+    afterEach(() => channels.splice(0).forEach((c) => c.close()));
 
     it('delivers checked messages to the other window on the same key only', async () => {
         const previewGot = vi.fn();

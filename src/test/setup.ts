@@ -10,7 +10,14 @@ import { ReadableStream } from 'stream/web';
 import 'zone.js';
 import 'zone.js/testing';
 
-import { beforeEach, expect, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { InMemoryBroadcastChannel } from './in-memory-broadcast-channel';
+
+// Node's BroadcastChannel reaches every worker thread and outlives a spec file's zone.js:
+// each spec gets one that stays in its own file (see in-memory-broadcast-channel.ts).
+// Set, not stubbed, so a spec's vi.unstubAllGlobals() never brings Node's back.
+(globalThis as { BroadcastChannel: unknown }).BroadcastChannel = InMemoryBroadcastChannel;
+afterEach(() => InMemoryBroadcastChannel.closeAll());
 
 /**
  * Core specs test Arc CMS as it ships: each custom starter file reads as Arc CMS
