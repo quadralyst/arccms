@@ -49,6 +49,7 @@ import { isWarmUp, WARM } from './warmUp.js';
 import { refuse } from './refusal.js';
 import { APP_MANAGED, isLockedAppAccount } from '../users/lockedAppAccount.js';
 import { emailForLog } from './logSafe.js';
+import { recordSignupVisit } from './visit-details.js';
 
 const HOUR = 60 * 60 * 1000;
 const TOO_MANY = 'Too many attempts. Please try again later.';
@@ -218,6 +219,7 @@ export const completeEmailSignup = onCall(async (request) => {
         applyNewAccountClaims(uid, ref.id, settings.defaultRole),
         rememberDevice(uid, readDeviceKey(request.data?.deviceKey)),
         issueSignInToken(uid),
+        recordSignupVisit(ref.id, request.data?.visit, 'email-pin'),
     ]);
     logger.info(`completeEmailSignup: account created for ${emailForLog(email)} with a PIN.`);
     return { token };

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visit details | Arc CMS docs</title>
+  <meta name="description" content="What Arc CMS records about the visit behind each sign-up and form lead: where they came from, their place, the visit and the device, with consent, shown to admins in one panel.">
+  <meta name="docs:sources" content="src/app/core/visit, src/shared/utils/visit-details.ts, functions/src/shared/visit-details.ts, functions/src/auth/visit-details.ts, public/assets/js/arc-site.js, src/app/pages/admin/(settings)/site-usage, src/app/pages/admin/users/(view-user), src/app/pages/admin/(waitlists)/joined-users/view-user-detail, src/shared/data/disposable-email-domains.ts">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="features/visit-details.html">
+  <main>
+    <h1>Visit details</h1>
+    <p class="lead">When someone joins a signup form or creates an account, Arc CMS records details of the visit that led to it: where they came from, roughly where they are, how they used the site and what device they used. Form leads and accounts share one system, and admins see both in the same panel.</p>
+
+    <h2>What it is</h2>
+    <p>One field list, one collector in the browser, one server check and one admin panel, for two kinds of sign-up:</p>
+    <table>
+      <thead><tr><th>Sign-up</th><th>Sent with</th><th>Kept on</th><th>Shown on</th></tr></thead>
+      <tbody>
+        <tr><td>A signup form, on a published page or on <code>/waitlist/{form}</code></td><td><code>joinForm</code></td><td>The member: <code>Waitlists/{form}/users/{member}.signupMetadata</code></td><td>The member's panel in the form's people list</td></tr>
+        <tr><td>A new account: email and password, email and PIN, phone or Google</td><td><code>createAccountRecord</code>, <code>completeEmailSignup</code>, <code>completePhoneSignup</code>, <code>ensureGoogleAccount</code></td><td><code>users/{docId}/visit_details/signup</code></td><td>Admin, Users, the person's details</td></tr>
+      </tbody>
+    </table>
+    <p>The details come in five groups. Each value is left out when the browser does not know it.</p>
+    <table>
+      <thead><tr><th>Group</th><th>Fields</th></tr></thead>
+      <tbody>
+        <tr><td>Source</td><td>The first visit ever (<code>firstSource</code>, <code>firstMedium</code>, <code>firstCampaign</code>, <code>firstReferrerUrl</code>, <code>firstLandingPage</code>) and this visit: the <code>utm_*</code> tags it arrived with, the page it came from (<code>referrerUrl</code>), the first page of the visit (<code>entryPage</code>), the page they signed up on (<code>landingPage</code>) and its other query parameters</td></tr>
+        <tr><td>Place and time</td><td><code>country</code>, <code>region</code>, <code>city</code> and <code>timezone</code> from the place lookup, the device's own zone (<code>deviceTimeZone</code>), its UTC offset, and the hour and weekday of the sign-up</td></tr>
+        <tr><td>The visit</td><td>Visits, new or returning, pages viewed, time on site (visible time only, every page), time on the sign-up page, days from the first visit, first and last visit, scroll depth, form starts, clicks and tab switches</td></tr>
+        <tr><td>Device</td><td>Desktop, mobile or tablet, operating system, browser and version, screen and window size, language, connection, dark mode, touch, page load time</td></tr>
+        <tr><td>Other</td><td>How they signed up (<code>signupMethod</code>: form, email, email and PIN, phone or Google, always set by the server) and, for a form, whether the address is a throwaway one</td></tr>
+      </tbody>
+    </table>
+    <p>The IP address is never kept: the place lookup's answer includes it, and the browser drops it before anything is saved or sent.</p>
+
+    <h2>Turn it on or off</h2>
+    <p>Visit details are always on: they come with <a href="forms.html">Signup forms</a> and <a href="sign-in.html">Sign-in methods</a>, and need no switch of their own. What is recorded follows the visitor's consent and two choices on <strong>Admin, Settings, Cookie notice</strong>.</p>
+    <h3 id="consent">Consent</h3>
+    <p>The full details are recorded only when analytics consent allows it, the same rule as for Google Analytics: the visitor accepted the cookie notice, or the site shows none. A visitor who rejected it, or has not answered on a site that shows one, has nothing tracked or stored in the browser, and a sign-up sends only:</p>
+    <ul>
+      <li>the <code>utm_*</code> tags of the page they signed up on,</li>
+      <li>the device's time zone (<code>deviceTimeZone</code>),</li>
+      <li>for a form, whether the address is a throwaway one,</li>
+      <li>the place, only if the site turned on <strong>Also for visitors who have not allowed visit details</strong> (below),</li>
+      <li><code>detailsAllowed: false</code>, so the panel can say why the rest is missing.</li>
+    </ul>
+    <h3 id="place">Visitor location</h3>
+    <p>The place comes from a free lookup that needs no key: <code>https://ipapi.co/json/</code> by default, or <code>https://ipinfo.io/json</code>. It is approximate, from the visitor's IP address, and is run in the visitor's browser. The country is kept by its English name with either service. Set it on <strong>Admin, Settings, Cookie notice</strong>, under <strong>Visitor location</strong>:</p>
+    <table>
+      <thead><tr><th>Choice</th><th>Default</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Look up the visitor's country and city</strong></td><td>On for a new site</td><td>Off, no lookup is made on any page</td></tr>
+        <tr><td><strong>Service</strong></td><td>ipapi.co</td><td>Which keyless service answers</td></tr>
+        <tr><td><strong>Also for visitors who have not allowed visit details</strong></td><td>Off</td><td>Each site decides, as its client wants. On, a visitor without consent is looked up too, but only once they start a form or open the sign-up page, and the answer is kept in memory for that sign-up, never stored</td></tr>
+      </tbody>
+    </table>
+    <p>With consent, the place is looked up once and kept in the visitor's browser for 7 days, so a sign-up never waits for it. A lookup that fails or takes more than 5 seconds leaves the place out; the sign-up goes on.</p>
+    <p>The setting is kept in <code>Settings/site-usage.location</code>, which visitors can read, so published pages follow it. A site from before this setting moved used the switch on Settings, Integrations: the admin area copies that switch across once, the first time an admin opens it after the update, and only while the new setting is missing.</p>
+
+    <h2>Set it up</h2>
+    <p>Nothing to set up. Forms on published pages need <code>arc-site.js</code> (see <a href="../website/forms.html">Add signup forms to your site</a>); the app's own pages track from the root component. Both read and write the same browser store, so a visit that starts on a published page and ends on the app's sign-up page is one visit. On a website page the app draws itself, such as the home page, <code>arc-site.js</code> hands its forms' details to the app's tracker (<code>window.arcVisitDetails</code>), so each page is counted once.</p>
+    <p>If your site shows the cookie notice, say in your privacy or cookie policy that sign-ups record these details and, when location is on, that an outside service is asked for an approximate place.</p>
+
+    <h2>Use it</h2>
+    <ul>
+      <li><strong>An account:</strong> Admin, Users, open a person. <strong>Visit details</strong> shows under their other details. Accounts made before this update, by an admin, or by an app have none.</li>
+      <li><strong>A form lead:</strong> open the form's people list and a member. The same panel shows under <strong>Visit details</strong>.</li>
+      <li>A line above the groups says when the visitor did not allow visit details, so a short list is not mistaken for a fault.</li>
+      <li>The form dashboard's <strong>Average time on site</strong> uses the new time on site, and falls back to the old time on page for older members.</li>
+    </ul>
+
+    <h2>Extend it</h2>
+    <p>An app's own sign-up flow can send the same details. Inject <code>VisitTracker</code> (<code>src/app/core/visit/visit-tracker.ts</code>) and call <code>signupStarted()</code> when the person starts the form, then send <code>await visitTracker.collect(email)</code> with the sign-up. <code>collect</code> follows the consent rule itself. To show details anywhere in the admin, use <code>&lt;arc-visit-details [details]="details" /&gt;</code> (<code>src/app/core/visit/visit-details.component.ts</code>); <code>readSignupVisit(injector, userDocId)</code> reads an account's.</p>
+    <p>The field list is <code>src/shared/utils/visit-details.ts</code> (<code>VISIT_DETAIL_GROUPS</code>), mirrored for Cloud Functions in <code>functions/src/shared/visit-details.ts</code>. Tests keep the two copies, and the app's collector and <code>arc-site.js</code>, the same.</p>
+
+    <h2>What it stores</h2>
+    <table>
+      <thead><tr><th>Where</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td><code>users/{docId}/visit_details/signup</code></td><td>One document per account, written once by the server when the account is created: the trimmed details, <code>signupMethod</code> and <code>at</code> (server time). Never written again, and removed with the account</td></tr>
+        <tr><td><code>Waitlists/{form}/users/{member}.signupMetadata</code></td><td>The same details for a form member, with <code>signupMethod: 'form'</code></td></tr>
+        <tr><td><code>Settings/site-usage.location</code></td><td><code>{ on, provider, withoutConsent }</code></td></tr>
+        <tr><td>Browser: <code>localStorage.arc_session_data</code></td><td>Only with consent: first and last visit, visits, pages viewed, time on site, scroll depth, form starts, the first visit's source, and the place with the time it was looked up</td></tr>
+        <tr><td>Browser: <code>sessionStorage.arc_visit_entry</code></td><td>Only with consent: this visit's first page, the page it came from and its <code>utm_*</code> tags. A new visit starts after 30 minutes away</td></tr>
+      </tbody>
+    </table>
+    <p>The server trims what the browser sends instead of refusing it: 60 fields, 500 characters a value, 20 query parameters. A sign-up never fails because of visit details: a failed write is logged and the account is created all the same.</p>
+
+    <h2>Who can do what</h2>
+    <table>
+      <thead><tr><th>Who</th><th>Can</th></tr></thead>
+      <tbody>
+        <tr><td>Admins</td><td>Read every account's and member's visit details, and change the location setting</td></tr>
+        <tr><td>The person themself, editors, other members, visitors</td><td>Cannot read an account's visit details</td></tr>
+        <tr><td>Any browser, admins included</td><td>Cannot write or delete them: only the sign-up functions write them, and deleting the account removes them</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Troubleshooting</h2>
+    <table>
+      <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>No place on new sign-ups</td><td>Check <strong>Look up the visitor's country and city</strong> on Admin, Settings, Cookie notice. Without consent, the place is looked up only with the tick box on. An ad blocker or a strict network can block the lookup; the details then have no place.</td></tr>
+        <tr><td>Only a few fields, and the panel says the visitor did not allow visit details</td><td>Expected: the visitor rejected the cookie notice, or had not answered it.</td></tr>
+        <tr><td>Accounts have no visit details at all</td><td>Deploy the sign-up functions (<code>createAccountRecord</code>, <code>completeEmailSignup</code>, <code>completePhoneSignup</code>, <code>ensureGoogleAccount</code>) and the rules after taking this update. Accounts made before it have none.</td></tr>
+        <tr><td>The place is wrong</td><td>It comes from the IP address and is approximate: a VPN, a work network or a mobile network can put a visitor in another city or country.</td></tr>
+      </tbody>
+    </table>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

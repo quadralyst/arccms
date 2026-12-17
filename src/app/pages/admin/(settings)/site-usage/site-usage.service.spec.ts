@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { PLATFORM_ID } from '@angular/core';
-import { DEFAULT_SITE_USAGE_SETTINGS, ISiteUsageSettings, SITE_USAGE_STORAGE_KEY, getGradientById } from './site-usage.model';
+import { DEFAULT_LOCATION_LOOKUP, DEFAULT_SITE_USAGE_SETTINGS, ISiteUsageSettings, SITE_USAGE_STORAGE_KEY, getGradientById, readLocationLookup } from './site-usage.model';
 import { GRADIENT_PRESETS } from '../message/global-message.model';
 
 const { mockOnSnapshot, mockUnsubscribe } = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ vi.mock('@angular/fire/firestore', () => ({
     onSnapshot: (...args: any[]) => mockOnSnapshot(...args),
 }));
 
-import { Firestore } from '@angular/fire/firestore';
+import { Firestore, setDoc } from '@angular/fire/firestore';
 import { SiteUsageService } from './site-usage.service';
 
 describe('Site Usage Model', () => {
@@ -191,5 +191,30 @@ describe('SiteUsageService', () => {
             onError(new Error('denied'));
             expect(service.bannerEnabled()).toBe(false);
         });
+    });
+});
+
+describe('visitor location setting (specs/visit-details-spec.md, VD-D5)', () => {
+    it('reads a missing or broken setting as off, and a saved one as saved', () => {
+        expect(readLocationLookup(undefined)).toEqual({ on: false, provider: 'ipapi', withoutConsent: false });
+        expect(readLocationLookup('rubbish')).toEqual({ on: false, provider: 'ipapi', withoutConsent: false });
+        expect(readLocationLookup({ on: true, provider: 'ipinfo', withoutConsent: true })).toEqual({ on: true, provider: 'ipinfo', withoutConsent: true });
+        expect(readLocationLookup({ on: true, provider: 'other' })).toEqual({ on: true, provider: 'ipapi', withoutConsent: false });
+    });
+
+    it('is on, with ipapi.co and only with consent, for a new site', () => {
+        expect(DEFAULT_LOCATION_LOOKUP).toEqual({ on: true, provider: 'ipapi', withoutConsent: false });
+    });
+
+    it('saves into Settings/site-usage, merged, and follows the saved value', () => {
+        TestBed.resetTestingModule();
+        mockOnSnapshot.mockReturnValue(mockUnsubscribe);
+        TestBed.configureTestingModule({ providers: [{ provide: Firestore, useValue: {} }, { provide: PLATFORM_ID, useValue: 'browser' }] });
+        const service = TestBed.inject(SiteUsageService);
+        void service.saveLocationLookup({ on: true, provider: 'ipinfo', withoutConsent: true });
+        expect(setDoc).toHaveBeenCalledWith(expect.anything(), { location: { on: true, provider: 'ipinfo', withoutConsent: true }, updatedAt: expect.anything() }, { merge: true });
+        const onNext = mockOnSnapshot.mock.lastCall![1] as (snap: unknown) => void;
+        onNext({ exists: () => true, data: () => ({ isEnabled: true, location: { on: true, provider: 'ipinfo', withoutConsent: false } }) });
+        expect(service.locationLookup()).toEqual({ on: true, provider: 'ipinfo', withoutConsent: false });
     });
 });

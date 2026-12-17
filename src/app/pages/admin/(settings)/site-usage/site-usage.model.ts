@@ -16,6 +16,35 @@ export function getGradientById(id: string): IGradientPreset {
     return GRADIENT_PRESETS.find((g) => g.id === id) || GRADIENT_PRESETS[0];
 }
 
+/** The keyless services that give an approximate place from the visitor's IP address. */
+export type LocationProvider = 'ipapi' | 'ipinfo';
+
+/**
+ * Looking up the visitor's country and city for visit details (specs/visit-details-spec.md,
+ * VD-D5). Kept on this public document so published pages and signed-out visitors can read it.
+ */
+export interface ILocationLookup {
+    /** Look up the place at all. */
+    on: boolean;
+    provider: LocationProvider;
+    /** Also for visitors who have not allowed visit details: each site decides (VD-D19). */
+    withoutConsent: boolean;
+}
+
+/** New installs look up the place, only with consent. */
+export const DEFAULT_LOCATION_LOOKUP: ILocationLookup = { on: true, provider: 'ipapi', withoutConsent: false };
+
+/** What a stored value means: missing or broken is off (an old install until an admin opens the admin area). */
+export function readLocationLookup(value: unknown): ILocationLookup {
+    if (!value || typeof value !== 'object') return { on: false, provider: 'ipapi', withoutConsent: false };
+    const v = value as Partial<ILocationLookup>;
+    return {
+        on: v.on === true,
+        provider: v.provider === 'ipinfo' ? 'ipinfo' : 'ipapi',
+        withoutConsent: v.withoutConsent === true,
+    };
+}
+
 /**
  * Site Usage Settings Interface
  */
@@ -33,6 +62,8 @@ export interface ISiteUsageSettings {
     privacyPolicyLink: string;
     /** Selected gradient preset ID */
     gradientId: string;
+    /** Looking up the visitor's place; missing on installs from before visit details. */
+    location?: ILocationLookup;
     /** Timestamp when settings were created */
     createdAt?: Date;
     /** Timestamp when settings were last updated */

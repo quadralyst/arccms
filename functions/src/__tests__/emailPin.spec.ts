@@ -237,6 +237,15 @@ describe('sign-up with a PIN', () => {
         await expect(call(pin.signInWithEmailPin, { email: EMAIL, pin: '604175', deviceKey: PHONE_KEY })).resolves.toEqual({ token: 'token-uid-1' });
     });
 
+    it('keeps the visit details the page sent, as an email and PIN sign-up', async () => {
+        settings({ emailSignIn: 'pin', defaultRole: 'user' });
+        await call(checkEmailAccount, { email: EMAIL, sendCode: true });
+        const { ticket } = await call(verifySignupOtp, { email: EMAIL, code: lastCode() });
+        await call(pin.completeEmailSignup, { email: EMAIL, name: 'Asha Rao', pin: '604175', ticket, deviceKey: PHONE_KEY, visit: { utmSource: 'news', country: 'India', pagesViewed: 4, signupMethod: 'google', at: 'forged' } });
+        const [record] = mem.all('users');
+        expect(mem.read(`users/${record.id}/visit_details`, 'signup')).toMatchObject({ utmSource: 'news', country: 'India', signupMethod: 'email-pin' });
+    });
+
     it('needs the verified code with its ticket, the site on PINs, and an address nobody has', async () => {
         await call(checkEmailAccount, { email: EMAIL, sendCode: true });
         await call(verifySignupOtp, { email: EMAIL, code: lastCode() });

@@ -142,7 +142,13 @@ describe('joinForm', () => {
       });
       const member = store.get(`Waitlists/${FORM}/users/${res.memberId}`);
       expect(member.formData).toEqual({ company: 'Acme' });
-      expect(member.signupMetadata).toEqual({ referrerUrl: 'r'.repeat(500) });
+      expect(member.signupMetadata).toEqual({ referrerUrl: 'r'.repeat(500), signupMethod: 'form' });
+    });
+
+    it('says how they signed up itself: a page cannot claim another way', async () => {
+      const res = await call({ waitlistId: FORM, email: 'a@b.com', signupMetadata: { signupMethod: 'google', country: 'India' } });
+      const member = store.get(`Waitlists/${FORM}/users/${res.memberId}`);
+      expect(member.signupMetadata).toEqual({ country: 'India', signupMethod: 'form' });
     });
 
     it('counts each join against the caller and the address, before anything is written', async () => {

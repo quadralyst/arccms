@@ -57,6 +57,7 @@ import {
 import { forgetDevices, knownDevice, newDeviceRefusal, readDeviceKey, rememberDevice } from './devices.js';
 import { isWarmUp, WARM } from './warmUp.js';
 import { codeOrRefusal, refuse } from './refusal.js';
+import { recordSignupVisit } from './visit-details.js';
 
 const HOUR = 60 * 60 * 1000;
 const TOO_MANY = 'Too many attempts. Please try again later.';
@@ -246,6 +247,7 @@ export const completePhoneSignup = onCall(async (request) => {
         applyNewAccountClaims(uid, ref.id, signIn.defaultRole),
         rememberDevice(uid, readDeviceKey(request.data?.deviceKey)),
         issueSignInToken(uid),
+        recordSignupVisit(ref.id, request.data?.visit, 'phone', now),
     ]);
     logger.info(`completePhoneSignup: account created for ${maskPhone(phone)}.`);
     return { token };

@@ -14,6 +14,7 @@ import { applyNewAccountClaims, findUserByEmail, findUserByUid, readSignInSettin
 import { isWarmUp, WARM } from './warmUp.js';
 import { refuseOtherSignIn } from './appAccountLock.js';
 import { refuse } from './refusal.js';
+import { recordSignupVisit } from './visit-details.js';
 
 /**
  * A sign-in account older than this was not made by the Google sign-in that
@@ -73,6 +74,9 @@ export const ensureGoogleAccount = onCall(async (request) => {
         createdAt: now,
         modifiedAt: now,
     });
-    await applyNewAccountClaims(uid, ref.id, settings.defaultRole);
+    await Promise.all([
+        applyNewAccountClaims(uid, ref.id, settings.defaultRole),
+        recordSignupVisit(ref.id, request.data?.visit, 'google', now),
+    ]);
     return { created: true };
 });

@@ -133,4 +133,40 @@
         </div>
     </form>
     }
+    <!-- Visitor location: on or off whatever the notice is (specs/visit-details-spec.md, VD-D5). -->
+    <section class="location-section mt-4" aria-labelledby="location-title" data-location-lookup>
+        <div class="header mb-2">
+            <div class="header-content">
+                <h3 id="location-title" class="m-0">{{ 'admin.settings.site_usage.location_title' | transloco }}</h3>
+                <p class="text-muted mb-0">{{ 'admin.settings.site_usage.location_intro' | transloco }}</p>
+            </div>
+        </div>
+        <mat-slide-toggle [checked]="place().on" [disabled]="isLoading() || savingLocation()"
+            (change)="saveLocation({ on: $event.checked })" color="primary" data-location-on>
+            {{ 'admin.settings.site_usage.location_on' | transloco }}
+        </mat-slide-toggle>
+        @if (place().on) {
+        <div class="location-options mt-3">
+            <div class="form-group mb-3">
+                <label class="form-label" for="location-provider">{{ 'admin.settings.site_usage.location_provider' | transloco }}</label>
+                <select id="location-provider" class="form-select" [value]="place().provider"
+                    [disabled]="savingLocation()" (change)="saveLocation({ provider: providerFrom($event) })">
+                    <option value="ipapi">ipapi.co</option>
+                    <option value="ipinfo">ipinfo.io</option>
+                </select>
+            </div>
+            <div class="form-check">
+                <input id="location-without-consent" class="form-check-input" type="checkbox"
+                    [checked]="place().withoutConsent" [disabled]="savingLocation()"
+                    (change)="saveLocation({ withoutConsent: checkedFrom($event) })" data-location-without-consent>
+                <label class="form-check-label" for="location-without-consent">
+                    {{ 'admin.settings.site_usage.location_without_consent' | transloco }}
+                </label>
+            </div>
+            <small class="text-muted d-block mt-1">
+                {{ (place().withoutConsent ? 'admin.settings.site_usage.location_without_consent_hint' : 'admin.settings.site_usage.location_consent_hint') | transloco }}
+            </small>
+        </div>
+        }
+    </section>
 </div>

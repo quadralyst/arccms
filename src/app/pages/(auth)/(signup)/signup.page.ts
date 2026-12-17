@@ -40,6 +40,7 @@ import { AuthState, NO_ACCESS_KEY } from '../auth.store';
 import { BLOCKED_KEY } from '../auth-messages';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { injectLiveText, PageLanguage } from '../../../core/i18n/live-text';
+import { VisitTracker } from '../../../core/visit/visit-tracker';
 import { sentenceParts } from '../../../core/i18n/sentence-parts';
 import type { TranslationKey } from '../../../core/i18n/translation-keys';
 import { AuthService } from '../auth.service';
@@ -152,6 +153,7 @@ export function instanceLabelFor(devServer: boolean, production: boolean, projec
 export default class SignupComponent extends BaseComponent implements OnInit {
   override constantVariables = inject(ConstantVariables);
   private platformId = inject(PLATFORM_ID);
+  private visitTracker = inject(VisitTracker);
   currentYear = new Date().getFullYear();
 
   /**
@@ -435,6 +437,8 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
+    // A sign-up may start here: counts as starting a form for visit details.
+    this.visitTracker.signupStarted();
 
     // The sign-in settings, from this browser's copy at once when it has one, and
     // from the server alongside the onboarding check rather than after it.

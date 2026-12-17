@@ -9,6 +9,9 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 
+const readSignupVisit = vi.hoisted(() => vi.fn());
+vi.mock('../../../../core/visit/signup-visit', () => ({ readSignupVisit }));
+
 import ViewUserComponent from './view-user.component';
 import { UserStore } from '../user.store';
 import { ToastService } from '../../../../../shared/services/toast.service';
@@ -57,6 +60,7 @@ describe('ViewUserComponent', () => {
     };
 
     beforeEach(async () => {
+        readSignupVisit.mockReset().mockResolvedValue(null);
         await TestBed.configureTestingModule({
             imports: [ViewUserComponent, BrowserAnimationsModule],
             providers: [
@@ -214,6 +218,35 @@ describe('ViewUserComponent', () => {
             const text = (fixture.nativeElement as HTMLElement).textContent!;
             expect(text).toContain('That user no longer exists.');
             expect(text).not.toContain('Test User');
+        });
+    });
+
+    describe('visit details (docs/features/visit-details.html)', () => {
+        it('reads the account\'s visit details and shows them', async () => {
+            readSignupVisit.mockResolvedValue({ utmSource: 'news', city: 'Pune', signupMethod: 'email' });
+            mockUserStore.currentItem.set({ ...mockUser, id: 'user-2' });
+            component.id = 'user-2';
+            expect(readSignupVisit).toHaveBeenLastCalledWith(expect.anything(), 'user-2');
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const section = (fixture.nativeElement as HTMLElement).querySelector('[data-visit-details-section]');
+            expect(section?.querySelector('[data-visit-field="city"]')?.textContent).toContain('Pune');
+        });
+
+        it('shows no section for an account with none', async () => {
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect((fixture.nativeElement as HTMLElement).querySelector('[data-visit-details-section]')).toBeNull();
+        });
+
+        it('never shows one account\'s details on another opened meanwhile', async () => {
+            let answer!: (v: unknown) => void;
+            readSignupVisit.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+            component.id = 'user-slow';
+            component.id = 'user-3';
+            answer({ city: 'Pune' });
+            await fixture.whenStable();
+            expect(component.visit()).toBeNull();
         });
     });
 });

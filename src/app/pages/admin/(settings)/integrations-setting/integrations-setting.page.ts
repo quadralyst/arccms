@@ -16,7 +16,6 @@ import { BaseComponent } from '../../../../../shared/components/base/base.compon
 import { roleGuard } from '../../../../guards/role.guard';
 import { IntegrationsSettingService } from './integrations-setting.service';
 import { DEFAULT_INTEGRATIONS_SETTINGS } from './integrations-setting.model';
-import { isOn } from '../../../../core/features/features';
 import { LoaderComponent } from '../../../../../shared/components/loader/loader.component';
 import { APP_INTEGRATIONS, type AppIntegration, type AppKeyChanges, type AppKeyStub, type AppKeyStubs } from '../../../../core/settings/app-integrations';
 
@@ -212,196 +211,6 @@ export const routeMeta: RouteMeta = {
                         </form>
                     </mat-card-content>
                 </mat-card>
-
-                <!-- ═══════════════════ Geolocation Card ═══════════════════ -->
-                <!-- Only signup forms record a visitor's location, so it goes with them. -->
-                @if (formsOn) {
-                <mat-card class="mb-4 integration-card">
-                    <mat-card-header>
-                        <mat-card-title>
-                            <i class="fa-solid fa-location-dot me-2"></i>
-                            {{ 'admin.settings.integrations.geo' | transloco }}
-                        </mat-card-title>
-                        <mat-card-subtitle>
-                            {{ 'admin.settings.integrations.geo_subtitle' | transloco }}
-                        </mat-card-subtitle>
-                    </mat-card-header>
-
-                    <mat-card-content class="pt-3">
-                        <!-- Geolocation Setup Guide -->
-                        <div class="setup-guide-section">
-                            <div class="setup-guide-header" (click)="showGeoGuide.set(!showGeoGuide())">
-                                <i class="fa-solid fa-location-dot guide-icon geo-accent me-2"></i>
-                                <span class="setup-guide-title">{{ 'admin.settings.integrations.geo_guide' | transloco }}</span>
-                                <button mat-icon-button type="button" class="toggle-btn" [attr.aria-label]="'admin.settings.integrations.geo_guide' | transloco" [attr.aria-expanded]="showGeoGuide()">
-                                    <mat-icon aria-hidden="true">{{ showGeoGuide() ? 'expand_less' : 'expand_more' }}</mat-icon>
-                                </button>
-                            </div>
-
-                            @if (showGeoGuide()) {
-                            <div class="setup-guide-body">
-                                <p class="guide-intro geo-intro">
-                                    {{ 'admin.settings.integrations.geo_intro' | transloco }}
-                                </p>
-
-                                <div class="setup-step">
-                                    <div class="step-number-badge geo-badge">1</div>
-                                    <div class="step-content">
-                                        <h6 class="step-title">{{ 'admin.settings.integrations.geo_s1_title' | transloco }}</h6>
-                                        <ol class="step-instructions">
-                                            <li [innerHTML]="'admin.settings.integrations.geo_s1_a' | transloco"></li>
-                                            <li [innerHTML]="'admin.settings.integrations.geo_s1_b' | transloco"></li>
-                                            <li [innerHTML]="'admin.settings.integrations.geo_s1_c' | transloco"></li>
-                                        </ol>
-                                    </div>
-                                </div>
-
-                                <div class="setup-step">
-                                    <div class="step-number-badge geo-badge">2</div>
-                                    <div class="step-content">
-                                        <h6 class="step-title">{{ 'admin.settings.integrations.geo_s2_title' | transloco }}</h6>
-                                        <ol class="step-instructions">
-                                            <li [innerHTML]="'admin.settings.integrations.geo_s2_a' | transloco"></li>
-                                            <li [innerHTML]="'admin.settings.integrations.geo_s2_b' | transloco"></li>
-                                            <li [innerHTML]="'admin.settings.integrations.geo_s2_c' | transloco"></li>
-                                        </ol>
-                                    </div>
-                                </div>
-
-                                <div class="setup-step last">
-                                    <div class="step-number-badge geo-badge">3</div>
-                                    <div class="step-content">
-                                        <h6 class="step-title">{{ 'admin.settings.integrations.geo_s3_title' | transloco }}</h6>
-                                        <ol class="step-instructions">
-                                            <li [innerHTML]="'admin.settings.integrations.geo_s3_a' | transloco"></li>
-                                            <li>{{ 'admin.settings.integrations.geo_s3_b' | transloco }}</li>
-                                            <li [innerHTML]="'admin.settings.integrations.geo_s3_c' | transloco"></li>
-                                        </ol>
-                                        <p class="step-note">
-                                            <i class="fa-solid fa-circle-info me-1"></i>
-                                            {{ 'admin.settings.integrations.geo_note' | transloco }}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                            }
-                        </div>
-
-                        <!-- Geolocation Form Fields -->
-                        <form [formGroup]="geoForm" (ngSubmit)="saveGeo()">
-                            <div class="mt-3">
-                                <div class="mb-3">
-                                    <mat-slide-toggle
-                                        formControlName="geoEnabled"
-                                        color="primary"
-                                    >
-                                        {{ 'admin.settings.integrations.geo_enable' | transloco }}
-                                    </mat-slide-toggle>
-                                    <p class="hint-text mt-1">
-                                        {{ 'admin.settings.integrations.geo_disabled_hint' | transloco }}
-                                    </p>
-                                </div>
-
-                                @if (geoForm.get('geoEnabled')?.value) {
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <mat-form-field appearance="outline" class="w-100">
-                                            <mat-label>{{ 'admin.settings.integrations.geo_provider' | transloco }}</mat-label>
-                                            <mat-select formControlName="geoApiProvider">
-                                                <mat-option value="ipapi">{{ 'admin.settings.integrations.geo_ipapi_option' | transloco }}</mat-option>
-                                                <mat-option value="ipinfo">{{ 'admin.settings.integrations.geo_ipinfo_option' | transloco }}</mat-option>
-                                                <mat-option value="custom">{{ 'admin.settings.integrations.geo_custom_option' | transloco }}</mat-option>
-                                            </mat-select>
-                                        </mat-form-field>
-                                    </div>
-
-                                    @if (geoForm.get('geoApiProvider')?.value === 'ipapi') {
-                                    <div class="col-md-6 d-flex align-items-center">
-                                        <p class="hint-text mb-0">
-                                            <i class="fa-solid fa-circle-check text-success me-1"></i>
-                                            {{ 'admin.settings.integrations.geo_ipapi_hint' | transloco }}
-                                        </p>
-                                    </div>
-                                    }
-
-                                    @if (geoForm.get('geoApiProvider')?.value === 'ipinfo') {
-                                    <div class="col-md-6">
-                                        <mat-form-field appearance="outline" class="w-100">
-                                            <mat-label>{{ 'admin.settings.integrations.geo_token' | transloco }}</mat-label>
-                                            <input
-                                                matInput
-                                                formControlName="geoApiKey"
-                                                [placeholder]="'admin.settings.integrations.geo_token_placeholder' | transloco"
-                                                autocomplete="off"
-                                            />
-                                            <mat-hint [innerHTML]="'admin.settings.integrations.geo_token_hint' | transloco"></mat-hint>
-                                        </mat-form-field>
-                                    </div>
-                                    }
-
-                                    @if (geoForm.get('geoApiProvider')?.value === 'custom') {
-                                    <div class="col-md-6">
-                                        <mat-form-field appearance="outline" class="w-100">
-                                            <mat-label>{{ 'admin.settings.integrations.geo_key' | transloco }}</mat-label>
-                                            <input
-                                                matInput
-                                                formControlName="geoApiKey"
-                                                [placeholder]="'admin.settings.integrations.geo_key_placeholder' | transloco"
-                                                autocomplete="off"
-                                            />
-                                        </mat-form-field>
-                                    </div>
-                                    }
-                                </div>
-
-                                @if (geoForm.get('geoApiProvider')?.value === 'custom') {
-                                <div class="row">
-                                    <div class="col-12">
-                                        <mat-form-field appearance="outline" class="w-100">
-                                            <mat-label>{{ 'admin.settings.integrations.geo_endpoint' | transloco }}</mat-label>
-                                            <input
-                                                matInput
-                                                formControlName="geoApiEndpoint"
-                                                [placeholder]="'admin.settings.integrations.geo_endpoint_placeholder' | transloco"
-                                                autocomplete="off"
-                                            />
-                                            <mat-hint>{{ 'admin.settings.integrations.geo_endpoint_hint' | transloco }}</mat-hint>
-                                        </mat-form-field>
-                                    </div>
-                                </div>
-                                }
-                                }
-                            </div>
-
-                            <!-- Geolocation Save -->
-                            <div class="action-row mt-3">
-                                <button
-                                    mat-stroked-button
-                                    type="button"
-                                    (click)="resetGeo()"
-                                    [disabled]="isSavingGeo() || geoForm.pristine"
-                                >
-                                    {{ 'common.actions.cancel' | transloco }}
-                                </button>
-                                <button
-                                    mat-raised-button
-                                    color="primary"
-                                    type="submit"
-                                    [disabled]="isSavingGeo() || geoForm.pristine"
-                                >
-                                    @if (isSavingGeo()) {
-                                        <mat-spinner diameter="20" class="me-2"></mat-spinner>
-                                        {{ 'common.actions.saving' | transloco }}
-                                    } @else {
-                                        <i class="fa-solid fa-floppy-disk me-2"></i>
-                                        {{ 'admin.settings.integrations.save_geo' | transloco }}
-                                    }
-                                </button>
-                            </div>
-                        </form>
-                    </mat-card-content>
-                </mat-card>
-                }
 
                 <!-- ═══════════════════ App keys (src/custom/integrations.ts) ═══════════════════ -->
                 <!-- Only when the app declares a service: docs/app/app-keys.html. -->
@@ -603,14 +412,6 @@ export const routeMeta: RouteMeta = {
             border-left: 3px solid light-dark(#111, #d5d9db);
         }
 
-        /* Geolocation accent */
-        .geo-accent { color: #e74c3c; }
-        .geo-badge { background: #e74c3c; }
-        .geo-intro {
-            background: light-dark(#fef2f0, #24272a);
-            border-left: 3px solid #e74c3c;
-        }
-
         .guide-intro {
             font-size: 0.85rem;
             color: light-dark(#495057, #a1a8af);
@@ -760,19 +561,14 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
     private integrationsSettingService = inject(IntegrationsSettingService);
 
     unsplashForm!: FormGroup;
-    geoForm!: FormGroup;
-    readonly formsOn = isOn('forms');
 
     isLoading = signal(true);
     isSavingUnsplash = signal(false);
-    isSavingGeo = signal(false);
     showAccessKey = signal(false);
     showSecretKey = signal(false);
     showUnsplashGuide = signal(true);
-    showGeoGuide = signal(true);
 
     private originalUnsplash: any = null;
-    private originalGeo: any = null;
 
     /** The app's own services (src/custom/integrations.ts); the section shows only when there is one. */
     appIntegrations: readonly AppIntegration[] = APP_INTEGRATIONS;
@@ -796,13 +592,6 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
         this.unsplashForm = this.fb.group({
             accessKey: [''],
             secretKey: [''],
-        });
-
-        this.geoForm = this.fb.group({
-            geoEnabled: [false],
-            geoApiProvider: ['ipapi'],
-            geoApiKey: [''],
-            geoApiEndpoint: [''],
         });
 
         for (const integration of this.appIntegrations) {
@@ -962,30 +751,19 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
                 if (settings.unsplash) {
                     this.unsplashForm.patchValue(settings.unsplash);
                 }
-                if (settings.geo) {
-                    this.geoForm.patchValue(settings.geo);
-                }
                 this.unsplashForm.markAsPristine();
-                this.geoForm.markAsPristine();
                 this.originalUnsplash = this.unsplashForm.getRawValue();
-                this.originalGeo = this.geoForm.getRawValue();
 
                 if (settings.unsplash?.accessKey) {
                     this.showUnsplashGuide.set(false);
-                }
-                if (settings.geo?.geoEnabled) {
-                    this.showGeoGuide.set(false);
                 }
                 this.loadAppKeys(settings.app);
                 this.isLoading.set(false);
             },
             error: () => {
                 this.unsplashForm.patchValue(DEFAULT_INTEGRATIONS_SETTINGS.unsplash);
-                this.geoForm.patchValue(DEFAULT_INTEGRATIONS_SETTINGS.geo);
                 this.unsplashForm.markAsPristine();
-                this.geoForm.markAsPristine();
                 this.originalUnsplash = this.unsplashForm.getRawValue();
-                this.originalGeo = this.geoForm.getRawValue();
                 this.loadAppKeys(undefined);
                 this.isLoading.set(false);
             },
@@ -999,13 +777,6 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
         }
     }
 
-    resetGeo(): void {
-        if (this.originalGeo) {
-            this.geoForm.patchValue(this.originalGeo);
-            this.geoForm.markAsPristine();
-        }
-    }
-
     async saveUnsplash(): Promise<void> {
         if (this.isSavingUnsplash()) return;
 
@@ -1013,7 +784,6 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
         try {
             const payload = {
                 unsplash: this.unsplashForm.getRawValue(),
-                geo: this.originalGeo,
             };
             await this.integrationsSettingService.saveIntegrationsSettings(payload);
             this.originalUnsplash = this.unsplashForm.getRawValue();
@@ -1024,27 +794,6 @@ export default class IntegrationsSettingPageComponent extends BaseComponent impl
             this.notify.error('admin.settings.integrations.unsplash_save_failed');
         } finally {
             this.isSavingUnsplash.set(false);
-        }
-    }
-
-    async saveGeo(): Promise<void> {
-        if (this.isSavingGeo()) return;
-
-        this.isSavingGeo.set(true);
-        try {
-            const payload = {
-                unsplash: this.originalUnsplash,
-                geo: this.geoForm.getRawValue(),
-            };
-            await this.integrationsSettingService.saveIntegrationsSettings(payload);
-            this.originalGeo = this.geoForm.getRawValue();
-            this.geoForm.markAsPristine();
-            this.notify.success('admin.settings.integrations.geo_saved');
-        } catch (error) {
-            console.error('Error saving Geolocation settings:', error);
-            this.notify.error('admin.settings.integrations.geo_save_failed');
-        } finally {
-            this.isSavingGeo.set(false);
         }
     }
 }

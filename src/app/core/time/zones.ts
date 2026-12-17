@@ -13,8 +13,9 @@ export const UTC = 'UTC';
 /**
  * Names some browsers (and Node) still report for zones that were renamed. `Intl` keeps
  * the old spelling as its canonical one, so Chrome can say `Asia/Calcutta` for India.
+ * arc-site.js keeps a copy for visit details on published pages; a test keeps the two the same.
  */
-const RENAMED: Readonly<Record<string, string>> = {
+export const RENAMED: Readonly<Record<string, string>> = {
     'Africa/Asmera': 'Africa/Asmara',
     'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
     'America/Catamarca': 'America/Argentina/Catamarca',

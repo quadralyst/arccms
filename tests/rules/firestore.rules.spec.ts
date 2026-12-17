@@ -189,6 +189,32 @@ describe('users: read', () => {
     });
 });
 
+describe('users: visit details (specs/visit-details-spec.md, VD-D14)', () => {
+    const seed = () => env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), 'users', 'alice-doc', 'visit_details', 'signup'), { utmSource: 'news', signupMethod: 'email' });
+    });
+
+    it('lets an admin read them', async () => {
+        await seed();
+        await assertSucceeds(getDoc(doc(admin(), 'users', 'alice-doc', 'visit_details', 'signup')));
+    });
+
+    it('keeps them from the owner, another member, an editor and a visitor', async () => {
+        await seed();
+        await assertFails(getDoc(doc(alice(), 'users', 'alice-doc', 'visit_details', 'signup')));
+        await assertFails(getDoc(doc(env.authenticatedContext(BOB).firestore(), 'users', 'alice-doc', 'visit_details', 'signup')));
+        await assertFails(getDoc(doc(editor(), 'users', 'alice-doc', 'visit_details', 'signup')));
+        await assertFails(getDoc(doc(anon(), 'users', 'alice-doc', 'visit_details', 'signup')));
+    });
+
+    it('lets no browser write them, an admin or the owner included', async () => {
+        await assertFails(setDoc(doc(alice(), 'users', 'alice-doc', 'visit_details', 'signup'), { signupMethod: 'google' }));
+        await assertFails(setDoc(doc(admin(), 'users', 'alice-doc', 'visit_details', 'signup'), { signupMethod: 'google' }));
+        await seed();
+        await assertFails(deleteDoc(doc(admin(), 'users', 'alice-doc', 'visit_details', 'signup')));
+    });
+});
+
 describe('first-admin sentinel', () => {
     it('is closed to every client, admins included', async () => {
         await assertFails(getDoc(doc(admin(), '_system', 'first_admin')));

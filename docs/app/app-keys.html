@@ -67,7 +67,7 @@ export const CUSTOM_INTEGRATIONS: readonly AppIntegration[] = [
         <tr><td><code>appKeyActivity</code></td><td>One entry per change: see <a href="#record">The record of changes</a></td><td>Admins</td><td><code>saveAppKeys</code> only</td></tr>
       </tbody>
     </table>
-    <p>The page's <strong>Save</strong> calls <code>saveAppKeys</code> with only the fields that changed. It checks the caller is an admin, then writes the values, the previews and the record in one transaction. The Unsplash and geolocation keys, the other services and the other fields stay as they are, and saving Unsplash or geolocation never writes the app keys. <code>saveAppKeys</code> is a core function: deploy functions once after taking this update, or Save answers with an error.</p>
+    <p>The page's <strong>Save</strong> calls <code>saveAppKeys</code> with only the fields that changed. It checks the caller is an admin, then writes the values, the previews and the record in one transaction. The Unsplash keys, the other services and the other fields stay as they are, and saving Unsplash never writes the app keys. <code>saveAppKeys</code> is a core function: deploy functions once after taking this update, or Save answers with an error.</p>
 
     <h2 id="read">Read a key in your function</h2>
     <p><code>appKey(id, key)</code> from the app kit returns the saved value:</p>

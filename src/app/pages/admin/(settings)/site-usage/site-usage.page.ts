@@ -1,5 +1,5 @@
 import { RouteMeta } from '@analogjs/router';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, linkedSignal, OnInit, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -19,7 +19,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { BaseComponent } from '../../../../../shared/components/base/base.component';
 import { SiteUsageService } from './site-usage.service';
-import { DEFAULT_SITE_USAGE_SETTINGS, GRADIENT_PRESETS, getGradientById, ISiteUsageSettings } from './site-usage.model';
+import { GRADIENT_PRESETS, getGradientById, ILocationLookup, ISiteUsageSettings, LocationProvider, readLocationLookup } from './site-usage.model';
 
 @Component({
     standalone: true,
@@ -47,6 +47,15 @@ export default class SiteUsagePageComponent extends BaseComponent implements OnI
     isLoading = signal(true);
     isSaving = signal(false);
 
+    /** Looking up the visitor's place for visit details, saved on each change. */
+    /**
+     * Follows the live setting (the service listens to Settings/site-usage), so a change
+     * made elsewhere, such as the admin shell's one-time copy of the old Integrations
+     * switch, shows here without a reload. Set at once on a change, before it is saved.
+     */
+    place = linkedSignal<ILocationLookup>(() => this.siteUsageService.locationLookup());
+    savingLocation = signal(false);
+
     ngOnInit(): void {
         this.initForm();
         this.loadSettings();
@@ -69,6 +78,7 @@ export default class SiteUsagePageComponent extends BaseComponent implements OnI
             next: (settings) => {
                 this.consentForm.patchValue(settings);
                 this.consentEnabled.set(settings.isEnabled);
+                this.place.set(readLocationLookup(settings.location));
                 this.consentForm.markAsPristine();
                 this.isLoading.set(false);
             },
@@ -139,5 +149,31 @@ export default class SiteUsagePageComponent extends BaseComponent implements OnI
         } finally {
             this.isSaving.set(false);
         }
+    }
+
+    /** Saves a change to the place lookup at once; a failure puts the page back as it was. */
+    async saveLocation(change: Partial<ILocationLookup>): Promise<void> {
+        const before = this.place();
+        const next = { ...before, ...change };
+        this.place.set(next);
+        this.savingLocation.set(true);
+        try {
+            await this.siteUsageService.saveLocationLookup(next);
+            this.notify.success('common.messages.saved');
+        } catch (error) {
+            console.error('Failed to save the visitor location setting:', error);
+            this.notify.error('common.messages.save_failed');
+            this.place.set(before);
+        } finally {
+            this.savingLocation.set(false);
+        }
+    }
+
+    providerFrom(event: Event): LocationProvider {
+        return (event.target as HTMLSelectElement).value === 'ipinfo' ? 'ipinfo' : 'ipapi';
+    }
+
+    checkedFrom(event: Event): boolean {
+        return (event.target as HTMLInputElement).checked;
     }
 }

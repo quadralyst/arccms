@@ -7,7 +7,7 @@
 
 import { SIGN_IN_USERNAMES } from '../../../../core/sign-in/sign-in-strength';
 import { SiteBrandService } from '../../../../core/brand/site-brand';
-import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, Injector, Input, input, Output, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ArcTime } from '../../../../core/time/arc-time.service';
@@ -15,6 +15,9 @@ import { BaseComponent } from '../../../../../shared/components/base/base.compon
 import { UserStore } from '../user.store';
 import { IUser, roleLabel, signInOffByApp } from '../user.model';
 import type { TranslationKey } from '../../../../core/i18n/translation-keys';
+import { VisitDetailsComponent } from '../../../../core/visit/visit-details.component';
+import { readSignupVisit } from '../../../../core/visit/signup-visit';
+import type { VisitDetails } from '../../../../../shared/utils/visit-details';
 
 /** The statuses a user record can have (UserStatus, Detached, and Off from setAppSignIn), by their stored value in lower case. */
 const VIEW_STATUSES: Record<string, TranslationKey> = {
@@ -29,7 +32,7 @@ const VIEW_STATUSES: Record<string, TranslationKey> = {
 @Component({
     selector: 'arc-view-user',
     standalone: true,
-    imports: [ReactiveFormsModule, TranslocoPipe],
+    imports: [ReactiveFormsModule, TranslocoPipe, VisitDetailsComponent],
     templateUrl: './view-user.html',
     styleUrl: './view-user.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +54,10 @@ export default class ViewUserComponent extends BaseComponent {
 
     userStore = inject(UserStore);
     private arcTime = inject(ArcTime);
+    private injector = inject(Injector);
+
+    /** The visit that led to this account's sign-up, if it recorded one. */
+    readonly visit = signal<VisitDetails | null>(null);
     // private variable for id
     #id = '';
     @Input()
@@ -59,8 +66,13 @@ export default class ViewUserComponent extends BaseComponent {
     }
     set id(newValue: string) {
         this.#id = newValue;
+        this.visit.set(null);
         if (this.id) {
             this.userStore.getById(this.id);
+            const id = this.id;
+            void readSignupVisit(this.injector, id).then((details) => {
+                if (this.#id === id) this.visit.set(details);
+            });
         }
     }
 

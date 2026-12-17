@@ -9,7 +9,10 @@ export interface IUnsplashConfig {
 }
 
 /**
- * Geolocation Integration Configuration
+ * The old Geolocation switch, from before visit details. Never written any more: the
+ * place lookup is set on the Cookie notice page (Settings/site-usage.location), and the
+ * admin area copies `geoEnabled` there once on an install that had it
+ * (core/visit/location-lookup-copy.ts).
  */
 export interface IGeoConfig {
     geoEnabled: boolean;
@@ -25,7 +28,8 @@ export interface IGeoConfig {
 export interface IIntegrationsSettings {
     id?: string;
     unsplash: IUnsplashConfig;
-    geo: IGeoConfig;
+    /** Old installs only: see IGeoConfig. */
+    geo?: IGeoConfig;
     /**
      * What the page shows of the app's own keys (src/custom/integrations.ts,
      * docs/app/app-keys.html): a preview per field, never a secret. Written only by the
@@ -43,11 +47,5 @@ export const DEFAULT_INTEGRATIONS_SETTINGS: IIntegrationsSettings = {
     unsplash: {
         accessKey: '',
         secretKey: '',
-    },
-    geo: {
-        geoEnabled: false,
-        geoApiProvider: 'ipapi',
-        geoApiKey: '',
-        geoApiEndpoint: '',
     },
 };

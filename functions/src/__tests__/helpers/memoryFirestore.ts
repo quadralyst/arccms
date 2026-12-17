@@ -118,6 +118,8 @@ export class MemoryFirestore {
             id,
             path: `${name}/${id}`,
             _name: name,
+            /** A subcollection, kept as the collection `${name}/${id}/${sub}`. */
+            collection: (sub: string) => db.collection(`${name}/${id}/${sub}`),
             get: async () => db.snapshot(name, id),
             set: async (data: Data, options?: { merge?: boolean }) => {
                 const existing = options?.merge ? db.coll(name).get(id) ?? {} : {};

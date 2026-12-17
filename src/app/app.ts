@@ -1,3 +1,4 @@
+import { VisitTracker } from './core/visit/visit-tracker';
 import { Component, DOCUMENT, effect, inject, signal } from '@angular/core';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -88,6 +89,8 @@ export class App {
   readonly fullScreen = inject(FullScreenService);
   // Recovers a tap whose screen's code a deploy removed (specs/app-route-code-spec.md).
   private staleCode = inject(StaleCodeService);
+  // Visit details for signups, on every page, only as consent allows (core/visit/visit-tracker.ts).
+  private visitTracker = inject(VisitTracker);
 
   /**
    * True while the router is between pages, when the lazy chunk of the next
@@ -99,6 +102,7 @@ export class App {
 
   constructor() {
     this.gaTracking.initializeTracking();
+    this.visitTracker.start();
     // Out of search until a public content page says otherwise (core/site/search-engines.ts).
     keepOutOfSearchOnEachMove();
 

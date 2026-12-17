@@ -198,10 +198,12 @@ describe('OnboardingSetupService', () => {
                 showPoweredBy: true,
             }));
 
-            const integrationsCall = mockSetDoc.mock.calls[2];
-            expect(integrationsCall[1]).toEqual(expect.objectContaining({
-                geo: { geoEnabled: true, geoApiProvider: 'ipapi', geoApiKey: '', geoApiEndpoint: '' },
-            }));
+            // Visit details look up the visitor's place, only with consent (Cookie notice page).
+            const siteUsageCall = mockSetDoc.mock.calls[2];
+            expect(siteUsageCall[1]).toEqual({
+                location: { on: true, provider: 'ipapi', withoutConsent: false },
+            });
+            expect(siteUsageCall[2]).toEqual({ merge: true });
         });
 
         it('should use serverTimestamp for users doc', async () => {

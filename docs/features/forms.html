@@ -99,7 +99,7 @@
         <tr><td>Checking a code</td><td>5 tries for each code; 20 wrong codes a day for one address across its forms (counted apart from its sign-in codes), and 60 checks an hour from one connection, as for <a href="sign-in.html#codes-waits-and-limits">sign-in codes</a></td></tr>
         <tr><td>Name and source</td><td>100 characters each. Longer is refused with "Please use a shorter name."</td></tr>
         <tr><td>Form answers</td><td>Text, numbers and yes/no only; at most 50 inputs, 5,000 characters each and 20,000 in all. More is refused, so the visitor can shorten it</td></tr>
-        <tr><td>Signup metadata</td><td>Gathered by the page, not typed, so it is trimmed instead of refused: 60 keys, 500 characters a value, 20 query parameters. On a published page, the visit's details are gathered only when analytics consent allows it (<a href="../website/forms.html">Add signup forms to your site</a>)</td></tr>
+        <tr><td>Visit details (<code>signupMetadata</code>)</td><td>Gathered by the page, not typed, so it is trimmed instead of refused: 60 keys, 500 characters a value, 20 query parameters. Gathered only when analytics consent allows it, on published pages and on <code>/waitlist/{form}</code> alike; the server sets <code>signupMethod: 'form'</code> itself (see <a href="visit-details.html">Visit details</a>)</td></tr>
         <tr><td>Bots</td><td>A published form carries a hidden input, <code>arc_website</code>, as the contact form does. A sign-up with it filled gets the usual answer, but nothing is stored or counted</td></tr>
       </tbody>
     </table>
@@ -160,7 +160,7 @@
       <thead><tr><th>Firestore</th><th>Holds</th></tr></thead>
       <tbody>
         <tr><td><code>Waitlists/{form}</code></td><td>The form: name, slug, description, <code>isActive</code>, <code>uiConfig</code>, <code>defaultTagId</code>, <code>targetListIds</code>, <code>fieldMap</code>, <code>otpEnabled</code>, <code>totalSignups</code></td></tr>
-        <tr><td><code>Waitlists/{form}/users/{member}</code></td><td>One member: <code>email</code>, <code>firstName</code>, <code>formData</code> (the answers), <code>signupMetadata</code>, <code>emailVerified</code>, <code>isConfirmed</code>, <code>verifiedAt</code>, <code>tags</code></td></tr>
+        <tr><td><code>Waitlists/{form}/users/{member}</code></td><td>One member: <code>email</code>, <code>firstName</code>, <code>formData</code> (the answers), <code>signupMetadata</code> (the <a href="visit-details.html">visit details</a>), <code>emailVerified</code>, <code>isConfirmed</code>, <code>verifiedAt</code>, <code>tags</code></td></tr>
         <tr><td><code>Waitlists/{form}/users/{member}/notes/{id}</code></td><td>Admin notes on a member</td></tr>
         <tr><td><code>form_otps/{form}_{emailHash}</code></td><td>The pending code, stored hashed, with its expiry and tries</td></tr>
         <tr><td><code>_rate_limits</code></td><td>The counts behind the limits above (ids starting <code>form-join-</code> and <code>form-otp-</code>), beside the sign-in ones</td></tr>

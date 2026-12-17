@@ -71,10 +71,10 @@ function ageLastCode(): void {
     if (ref) mem.seed('phone_otps', phoneHash(E164), { ...ref, lastSentAt: { toMillis: () => Date.now() - 120_000 } });
 }
 
-async function signUp(pin = '246810'): Promise<string> {
+async function signUp(pin = '246810', extra: Record<string, unknown> = {}): Promise<string> {
     await call(phone.requestPhoneOtp, { phone: NUMBER, purpose: 'signup' });
     const { ticket } = await call(phone.verifyPhoneOtp, { phone: NUMBER, code: lastCode(), purpose: 'signup' });
-    const { token } = await call(phone.completePhoneSignup, { phone: NUMBER, name: 'Asha Rao', pin, ticket });
+    const { token } = await call(phone.completePhoneSignup, { phone: NUMBER, name: 'Asha Rao', pin, ticket, ...extra });
     return token;
 }
 
@@ -86,6 +86,20 @@ beforeEach(() => {
     for (const uid of Object.keys(claims)) delete claims[uid];
     owner.createUser.mockResolvedValue({ uid: 'uid-asha' });
     mem.seed('Settings', 'users', { isSignupEnabled: true, phoneSignIn: true });
+});
+
+describe('completePhoneSignup: visit details', () => {
+    it('keeps the visit details the page sent, as a phone sign-up', async () => {
+        await signUp('246810', { visit: { utmSource: 'news', country: 'India', pagesViewed: 4, signupMethod: 'google', at: 'forged' } });
+        const [record] = mem.all('users');
+        expect(mem.read(`users/${record.id}/visit_details`, 'signup')).toMatchObject({ utmSource: 'news', country: 'India', pagesViewed: 4, signupMethod: 'phone' });
+    });
+
+    it('signs up all the same when the page sent nothing or rubbish', async () => {
+        await expect(signUp('246810', { visit: 'rubbish' })).resolves.toEqual(expect.any(String));
+        const [record] = mem.all('users');
+        expect(mem.read(`users/${record.id}/visit_details`, 'signup')).toMatchObject({ signupMethod: 'phone' });
+    });
 });
 
 describe('checkPhoneAccount', () => {

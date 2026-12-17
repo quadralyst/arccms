@@ -60,6 +60,7 @@ describe('App Component', () => {
             consent: signal('pending'),
             bannerEnabled: signal(false),
             settingsLoaded: signal(true),
+            locationLookup: signal({ on: false, provider: 'ipapi', withoutConsent: false }),
         } as unknown as Partial<SiteUsageService>;
 
         mockGaTrackingService = {

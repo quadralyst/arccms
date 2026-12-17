@@ -260,87 +260,33 @@ describe('ViewUserDetailComponent', () => {
         });
     });
 
-    describe('Signup Metadata Display', () => {
-        it('should return empty array if no metadata', () => {
-            component.user = { ...mockUser, signupMetadata: undefined };
-            component.ngOnChanges({
-                user: new SimpleChange(null, component.user, true)
-            });
+    describe('Visit details (specs/visit-details-spec.md)', () => {
+        const show = (signupMetadata: Record<string, unknown> | undefined) => {
+            component.user = { ...mockUser, signupMetadata } as typeof mockUser;
+            component.ngOnChanges({ user: new SimpleChange(null, component.user, true) });
             fixture.detectChanges();
-            expect(component.metadataEntries()).toEqual([]);
+            return fixture.nativeElement as HTMLElement;
+        };
+
+        it('shows no section when nothing was recorded', () => {
+            const el = show(undefined);
             expect(component.hasSignupMetadata()).toBe(false);
+            expect(el.querySelector('arc-visit-details')).toBeNull();
         });
 
-        it('should format metadata entries correctly', () => {
-            component.user = {
-                ...mockUser,
-                signupMetadata: {
-                    utmSource: 'google',
-                    deviceType: 'mobile',
-                    timeOnPageMs: 5000,
-                    isReturnVisitor: true,
-                    country: 'US',
-                    isDisposableEmail: true
-                }
-            };
-            component.ngOnChanges({
-                user: new SimpleChange(null, component.user, true)
-            });
-            fixture.detectChanges();
-
-            const entries = component.metadataEntries();
-            const keys = entries.map(e => e.key);
-            
-            expect(keys).toContain('utmSource');
-            expect(keys).toContain('deviceType');
-            expect(keys).toContain('timeOnPage');
-            expect(keys).toContain('isReturnVisitor');
-            expect(keys).toContain('country');
-            expect(keys).toContain('isDisposableEmail');
+        it('shows the shared visit details panel, grouped, with the member\'s details', () => {
+            const el = show({ utmSource: 'google', deviceType: 'mobile', totalTimeOnPageMs: 65000, country: 'US', isDisposableEmail: true });
+            expect(component.hasSignupMetadata()).toBe(true);
+            const panel = el.querySelector('arc-visit-details')!;
+            expect(panel).not.toBeNull();
+            expect(panel.querySelector('[data-visit-field="utmSource"]')?.textContent).toContain('google');
+            expect(panel.querySelector('[data-visit-field="totalTimeOnPageMs"]')?.textContent).toContain('1m 5s');
+            expect([...panel.querySelectorAll('[data-visit-group]')].map((g) => g.getAttribute('data-visit-group'))).toEqual(['source', 'place', 'visit', 'device', 'other']);
         });
 
-        it('should format duration correctly', () => {
-           // Access private method via any cast for testing, or rely on public output
-           // Since we test the public metadataEntries(), let's check the value there
-           component.user = {
-               ...mockUser,
-               signupMetadata: { timeOnPageMs: 65000 }
-           };
-           component.ngOnChanges({
-            user: new SimpleChange(null, component.user, true)
-           });
-           fixture.detectChanges();
-           
-           const entry = component.metadataEntries().find(e => e.key === 'timeOnPage');
-           expect(entry?.value).toBe('1m 5s');
-        });
-
-        it('should add icons for known fields', () => {
-            component.user = {
-                ...mockUser,
-                signupMetadata: { deviceType: 'mobile' }
-            };
-            component.ngOnChanges({
-                user: new SimpleChange(null, component.user, true)
-            });
-            fixture.detectChanges();
-            
-            const entry = component.metadataEntries().find(e => e.key === 'deviceType');
-            expect(entry?.icon).toBe('fa-mobile-alt');
-        });
-
-        it('should display visitor count for return visitors', () => {
-            component.user = {
-                ...mockUser,
-                signupMetadata: { isReturnVisitor: true, visitCount: 5 }
-            };
-            component.ngOnChanges({
-                user: new SimpleChange(null, component.user, true)
-            });
-            fixture.detectChanges();
-            
-            const entry = component.metadataEntries().find(e => e.key === 'isReturnVisitor');
-            expect(entry?.value).toBe('Returning (5)');
+        it('says when the visitor did not allow visit details', () => {
+            const el = show({ utmSource: 'news', detailsAllowed: false });
+            expect(el.querySelector('[data-visit-not-allowed]')).not.toBeNull();
         });
     });
 });

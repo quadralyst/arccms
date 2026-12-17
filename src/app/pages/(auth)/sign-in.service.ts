@@ -22,6 +22,7 @@ import { genericErrorText, isOfflineError, offlineText } from './auth-messages';
 import { minPasswordLength } from '../../../shared/utils/password-rule';
 import { SIGN_IN_STRENGTH } from '../../core/sign-in/sign-in-strength';
 import { deviceKey } from '../../core/sign-in/device-key';
+import { VisitTracker } from '../../core/visit/visit-tracker';
 
 export type PhoneOtpPurpose = 'signup' | 'reset' | 'link' | 'device';
 
@@ -224,6 +225,19 @@ export class SignInService {
     private readonly functions = inject(Functions);
     private readonly injector = inject(Injector);
     private readonly transloco = inject(TranslocoService);
+    private readonly visitTracker = inject(VisitTracker);
+
+    /**
+     * The visit details sent with a call that may create an account; the server keeps
+     * them only when it does (specs/visit-details-spec.md). Never stops a sign-up.
+     */
+    private async visit(): Promise<Record<string, unknown>> {
+        try {
+            return { visit: await this.visitTracker.collect() };
+        } catch {
+            return {};
+        }
+    }
 
     /**
      * Tickets from verified codes, by purpose and number or address. The step
@@ -320,7 +334,7 @@ export class SignInService {
     /** A new address, after its sign-up code: name and PIN create the account, which signs in. */
     async completeEmailSignup(email: string, name: string, pin: string): Promise<void> {
         const key = `email:signup:${email.trim().toLowerCase()}`;
-        const { token } = await this.call<{ token: string }>('completeEmailSignup', { email, name, pin, ticket: this.tickets.get(key), deviceKey: deviceKey() });
+        const { token } = await this.call<{ token: string }>('completeEmailSignup', { email, name, pin, ticket: this.tickets.get(key), deviceKey: deviceKey(), ...(await this.visit()) });
         this.tickets.delete(key);
         await this.signInWithToken(token);
     }
@@ -353,7 +367,7 @@ export class SignInService {
         const result = await this.call<{ id: string; created: boolean }>('createAccountRecord', {
             name, ...(ticket ? { ticket } : {}), ...(options.finish ? { finish: true } : {}),
             ...(options.username ? { username: options.username } : {}),
-            ...(options.firstAdmin ? { firstAdmin: true } : {}),
+            ...(options.firstAdmin ? { firstAdmin: true } : await this.visit()),
         });
         this.tickets.delete(`email:signup:${email}`);
         await this.auth.currentUser?.getIdToken(true);
@@ -492,7 +506,7 @@ export class SignInService {
 
     async completePhoneSignup(phone: string, name: string, pin: string): Promise<void> {
         const ticket = this.tickets.get(`phone:signup:${phone}`);
-        const { token } = await this.call<{ token: string }>('completePhoneSignup', { phone, name, pin, ticket, deviceKey: deviceKey() });
+        const { token } = await this.call<{ token: string }>('completePhoneSignup', { phone, name, pin, ticket, deviceKey: deviceKey(), ...(await this.visit()) });
         this.tickets.delete(`phone:signup:${phone}`);
         await this.signInWithToken(token);
     }
@@ -550,7 +564,7 @@ export class SignInService {
     /** Google popup, then make sure the person has a record, and a token carrying its claims. */
     async signInWithGoogle(): Promise<boolean> {
         await runInInjectionContext(this.injector, () => signInWithPopup(this.auth, new GoogleAuthProvider()));
-        const { created } = await this.call<{ created?: boolean }>('ensureGoogleAccount', {});
+        const { created } = await this.call<{ created?: boolean }>('ensureGoogleAccount', await this.visit());
         await this.auth.currentUser?.getIdToken(true);
         return created === true;
     }

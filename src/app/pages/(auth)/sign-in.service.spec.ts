@@ -233,8 +233,10 @@ describe('SignInService code tickets (review F)', () => {
             auth: { currentUser: { email, getIdToken: vi.fn() } },
             call: vi.fn(async (name: string) => replies[name]),
             signInWithToken: vi.fn(),
+            visitTracker: { collect: vi.fn(async () => ({ utmSource: 'news' })) },
         };
         c['rememberTicket'] = (proto as any)['rememberTicket'].bind(c);
+        c['visit'] = (proto as any)['visit'].bind(c);
         return c;
     }
 
@@ -250,14 +252,21 @@ describe('SignInService code tickets (review F)', () => {
         const c = service();
         await proto['verifyPhoneCode'].call(c, '+919876543210', '123456', 'reset');
         await proto['completePhoneSignup'].call(c, '+919876543210', 'Asha', '246810');
-        expect(c['call']).toHaveBeenLastCalledWith('completePhoneSignup', { phone: '+919876543210', name: 'Asha', pin: '246810', ticket: undefined, deviceKey: deviceKey() });
+        expect(c['call']).toHaveBeenLastCalledWith('completePhoneSignup', { phone: '+919876543210', name: 'Asha', pin: '246810', ticket: undefined, deviceKey: deviceKey(), visit: { utmSource: 'news' } });
     });
 
     it('sends the email ticket when creating the account for that address', async () => {
         const c = service('Asha@Example.com');
         await proto['verifySignupCode'].call(c, 'asha@example.com ', '123456');
         await proto['createAccountRecord'].call(c, 'Asha');
-        expect(c['call']).toHaveBeenLastCalledWith('createAccountRecord', { name: 'Asha', ticket: 'email-ticket' });
+        expect(c['call']).toHaveBeenLastCalledWith('createAccountRecord', { name: 'Asha', ticket: 'email-ticket', visit: { utmSource: 'news' } });
+    });
+
+    it('signs up all the same when the visit details cannot be gathered (specs/visit-details-spec.md)', async () => {
+        const c = service();
+        c['visitTracker'].collect.mockRejectedValue(new Error('storage blocked'));
+        await proto['createAccountRecord'].call(c, 'Asha');
+        expect(c['call']).toHaveBeenLastCalledWith('createAccountRecord', { name: 'Asha' });
     });
 });
 

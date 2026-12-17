@@ -2,7 +2,7 @@ import { inject, Injectable, OnDestroy, PLATFORM_ID, signal } from '@angular/cor
 import { isPlatformBrowser } from '@angular/common';
 import { Firestore, doc, getDoc, setDoc, serverTimestamp, onSnapshot } from '@angular/fire/firestore';
 import { from, map, Observable, of, catchError, BehaviorSubject } from 'rxjs';
-import { DEFAULT_SITE_USAGE_SETTINGS, ISiteUsageSettings, SITE_USAGE_STORAGE_KEY, SiteUsageState } from './site-usage.model';
+import { DEFAULT_SITE_USAGE_SETTINGS, ILocationLookup, ISiteUsageSettings, SITE_USAGE_STORAGE_KEY, SiteUsageState, readLocationLookup } from './site-usage.model';
 
 const SETTINGS_COLLECTION = 'Settings';
 const SITE_USAGE_DOC = 'site-usage';
@@ -30,6 +30,10 @@ export class SiteUsageService implements OnDestroy {
     readonly bannerEnabled = this.bannerOn.asReadonly();
     /** True once the settings have been read (or could not be), so `bannerEnabled` is the real answer. */
     readonly settingsLoaded = this.loaded.asReadonly();
+
+    private readonly lookup = signal<ILocationLookup>(readLocationLookup(undefined));
+    /** Whether and how to look up the visitor's place (visit details). Off until the settings arrive. */
+    readonly locationLookup = this.lookup.asReadonly();
 
     constructor() {
         this.choice.set(this.getUserConsentState());
@@ -66,9 +70,11 @@ export class SiteUsageService implements OnDestroy {
                 const data = snapshot.data() as ISiteUsageSettings;
                 this.settingsSubject.next({ ...data, id: snapshot.id });
                 this.bannerOn.set(data.isEnabled === true);
+                this.lookup.set(readLocationLookup(data.location));
             } else {
                 this.settingsSubject.next({ ...DEFAULT_SITE_USAGE_SETTINGS });
                 this.bannerOn.set(false);
+                this.lookup.set(readLocationLookup(undefined));
             }
             this.loaded.set(true);
         }, (error) => {
@@ -119,6 +125,12 @@ export class SiteUsageService implements OnDestroy {
         }
 
         await setDoc(docRef, dataToSave, { merge: true });
+    }
+
+    /** Saves only the place lookup, leaving the notice as it is. */
+    async saveLocationLookup(location: ILocationLookup): Promise<void> {
+        const docRef = doc(this.firestore, SETTINGS_COLLECTION, SITE_USAGE_DOC);
+        await setDoc(docRef, { location, updatedAt: serverTimestamp() }, { merge: true });
     }
 
     /**

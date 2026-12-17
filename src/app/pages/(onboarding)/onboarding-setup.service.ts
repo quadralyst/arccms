@@ -6,6 +6,7 @@
  * that the admin services use.
  */
 
+import { DEFAULT_LOCATION_LOOKUP } from '../admin/(settings)/site-usage/site-usage.model';
 import { inject, Injectable } from '@angular/core';
 import { DEFAULT_MISC_SETTINGS } from '../admin/(settings)/misc/misc-settings.model';
 import { Firestore, doc, collection, setDoc, getDoc, getDocFromCache, getDocFromServer, getDocsFromServer, query, where, serverTimestamp } from '@angular/fire/firestore';
@@ -139,8 +140,9 @@ export class OnboardingSetupService {
             mediaConvertToWebp: DEFAULT_MISC_SETTINGS.mediaConvertToWebp,
         }, { merge: true });
 
-        await setDoc(doc(this.firestore, 'Settings', 'integrations'), {
-            geo: { geoEnabled: true, geoApiProvider: 'ipapi', geoApiKey: '', geoApiEndpoint: '' },
+        // Visit details look up the visitor's place, only with consent (Cookie notice page).
+        await setDoc(doc(this.firestore, 'Settings', 'site-usage'), {
+            location: { ...DEFAULT_LOCATION_LOOKUP },
         }, { merge: true });
     }
 

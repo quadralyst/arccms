@@ -38,6 +38,7 @@ import { logTermsAcceptance, termsFields } from './terms.js';
 import { readDeviceKey } from './devices.js';
 import { hasPassword, passwordChangedFields } from './passwordChanged.js';
 import { AUTH_OWNER } from '../users/authOwner.js';
+import { recordSignupVisit } from './visit-details.js';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -213,6 +214,7 @@ export const createAccountRecord = onCall(async (request) => {
         applyNewAccountClaims(uid, ref.id, settings.defaultRole),
         emailVerified ? verifiedEmailCode(email, 'signup', ticket, true) : Promise.resolve(false),
         logTermsAcceptance(ref.id, settings.termsVersion, 'sign-up', now),
+        recordSignupVisit(ref.id, request.data?.visit, hasPassword(account) ? 'email' : 'email-pin', now),
     ]);
     return { id: ref.id, created: true };
 });

@@ -78,7 +78,8 @@ export const joinForm = onCall(async (request): Promise<JoinResult> => {
   const firstName = readShortText(request.data?.firstName, 'Please use a shorter name.');
   const source = readShortText(request.data?.source, 'This form sent too much. Please shorten your answers and try again.');
   const formData = readFormData(request.data?.formData);
-  const signupMetadata = trimSignupMetadata(request.data?.signupMetadata);
+  // Visit details (specs/visit-details-spec.md): how they signed up is the server's to say.
+  const signupMetadata = { ...trimSignupMetadata(request.data?.signupMetadata), signupMethod: 'form' };
 
   await consumeRateLimits([
     { key: `form-join-ip-${callerKey(request)}`, max: JOIN_LIMIT_PER_IP, windowMs: HOUR, message: 'Too many attempts. Please try again later.' },

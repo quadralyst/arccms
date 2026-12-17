@@ -21,6 +21,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { BaseComponent } from '../../../shared/components/base/base.component';
+import { VisitTracker } from '../../core/visit/visit-tracker';
 import { WaitlistService } from './waitlist.service';
 import { IWaitlist, StepType, DEFAULT_UI_CONFIG } from './waitlist.model';
 import { GaTrackingService } from '../../../shared/services/ga-tracking.service';
@@ -180,6 +181,7 @@ export class WaitlistComponent extends BaseComponent implements OnInit, OnChange
     private cdr = inject(ChangeDetectorRef);
     private gaTracking = inject(GaTrackingService);
     private emailConfigService = inject(EmailConfigStatusService);
+    private visitTracker = inject(VisitTracker);
 
     // Form properties
     signupForm!: FormGroup;
@@ -327,6 +329,11 @@ export class WaitlistComponent extends BaseComponent implements OnInit, OnChange
         await this.onSignup({});
     }
 
+    /** The first focus in the form: a form start for visit details. */
+    onFormStarted(): void {
+        this.visitTracker.signupStarted();
+    }
+
     async onSignup(formData: Record<string, unknown>): Promise<void> {
         if (this.signupForm.valid && !this.loading) {
             this.loading = true;
@@ -357,6 +364,7 @@ export class WaitlistComponent extends BaseComponent implements OnInit, OnChange
                     ...formData,
                     firstName: finalFirstName.trim(),
                     email: email.trim(),
+                    signupMetadata: await this.visitTracker.collect(email.trim()).catch(() => ({})),
                 });
 
                 this.userData = { email: email.trim(), firstName: finalFirstName.trim() };

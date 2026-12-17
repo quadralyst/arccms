@@ -43,6 +43,7 @@
       <li><p>Set the policy link. While it is the default, <code>/p/cookie-policy</code>, the banner links to the published <strong>Cookie Policy</strong> standard page (<code>/info/cookie-policy</code>, see <a href="content.html#standard-pages">Standard pages</a>) once there is one, so publishing that page is all it takes. Until then the default opens the built-in page from <code>public/_site/pages/cookie-policy.html</code>, a sample that names Arc CMS and <code>support@example.com</code>. A link you set yourself is always kept.</p></li>
       <li><p>Pick a background style and click <strong>Save Settings</strong>.</p></li>
     </ol>
+    <p>The same page holds <strong>Visitor location</strong>, shown whether the banner is on or off: whether sign-ups look up the visitor's approximate place, with which service, and whether also for visitors who have not allowed visit details. Each change saves at once. See <a href="visit-details.html#place">Visit details</a>.</p>
 
     <h2>Use it</h2>
     <p>Both banners update in open browsers as soon as you save: nobody has to reload.</p>
@@ -63,7 +64,7 @@
       <thead><tr><th>Where</th><th>Holds</th></tr></thead>
       <tbody>
         <tr><td><code>Settings/global-message</code></td><td><code>isEnabled</code>, <code>heading</code>, <code>message</code>, <code>buttonLabel</code>, <code>buttonLink</code>, <code>gradientId</code></td></tr>
-        <tr><td><code>Settings/site-usage</code></td><td><code>isEnabled</code>, <code>bannerText</code>, <code>acceptButtonText</code>, <code>rejectButtonText</code>, <code>privacyPolicyLink</code>, <code>gradientId</code></td></tr>
+        <tr><td><code>Settings/site-usage</code></td><td><code>isEnabled</code>, <code>bannerText</code>, <code>acceptButtonText</code>, <code>rejectButtonText</code>, <code>privacyPolicyLink</code>, <code>gradientId</code>, and <code>location</code> (<code>{ on, provider, withoutConsent }</code>, see <a href="visit-details.html#place">Visit details</a>)</td></tr>
         <tr><td><code>Settings/email_status</code></td><td>What the two status banners read: <code>isEnabled</code> and <code>debugMode</code></td></tr>
         <tr><td>Visitor's browser</td><td><code>arc_site_usage</code> (local storage): <code>accepted</code> or <code>rejected</code>; <code>email_banner_dismissed</code> (session storage) for an admin who closed the email banner</td></tr>
       </tbody>

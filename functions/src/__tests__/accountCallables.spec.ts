@@ -84,6 +84,18 @@ describe('createAccountRecord (email sign-up)', () => {
         expect(mem.read('users', shared.id)).not.toHaveProperty('passwordChangedAt');
     });
 
+    it('keeps the visit details of a new account, with how they signed up, and none on a later call', async () => {
+        owner.getUser.mockImplementation(async () => ({
+            uid: 'u1', customClaims: claims['u1'], providerData: [{ providerId: 'password' }], metadata: { creationTime: new Date().toUTCString() },
+        }));
+        const { id } = await call(createAccountRecord, { name: 'Asha', visit: { utmSource: 'news', country: 'India', pagesViewed: 4, signupMethod: 'google', at: 'forged' } }, 'u1', password);
+        expect(mem.read(`users/${id}/visit_details`, 'signup')).toMatchObject({ utmSource: 'news', country: 'India', pagesViewed: 4, signupMethod: 'email' });
+        expect(mem.read(`users/${id}/visit_details`, 'signup')!['at']).toBeInstanceOf(FakeTimestamp);
+        mem.store.delete(`users/${id}/visit_details`);
+        await expect(call(createAccountRecord, { name: 'Asha', visit: { utmSource: 'again' } }, 'u1', password)).resolves.toMatchObject({ created: false });
+        expect(mem.read(`users/${id}/visit_details`, 'signup')).toBeUndefined();
+    });
+
     it('takes emailVerified from the server\'s sign-up code, not the browser', async () => {
         const { id } = await call(createAccountRecord, { name: 'Asha', emailVerified: true }, 'u1', password);
         expect(mem.read('users', id)!['emailVerified']).toBe(false);

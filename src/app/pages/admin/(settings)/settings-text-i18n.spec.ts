@@ -28,7 +28,7 @@ function template(path: string): string {
 }
 
 /** Text that is not words to translate: product names, units and technical values. */
-const LITERAL = /^(Outlook \/ Microsoft 365|Yahoo Mail|Zoho Mail|PDF|USD|KB|MB|SSL|TLS|resend\.com\/api-keys|https?:\/\/\S+|\/\S+)$/;
+const LITERAL = /^(Outlook \/ Microsoft 365|Yahoo Mail|Zoho Mail|PDF|USD|KB|MB|SSL|TLS|resend\.com\/api-keys|ipapi\.co|ipinfo\.io|https?:\/\/\S+|\/\S+)$/;
 
 /** The template without Angular's control flow: `@if (...) {`, `@for (...) {`, `@let x = ...;` and the braces. */
 function withoutControlFlow(html: string): string {

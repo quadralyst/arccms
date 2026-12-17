@@ -125,6 +125,7 @@ window.ARC_DOCS_NAV = [
       { path: "features/analytics.html", title: "Analytics" },
       { path: "features/banners.html", title: "Banners" },
       { path: "features/setup-panel.html", title: "Setup panel" },
+      { path: "features/visit-details.html", title: "Visit details" },
       { path: "features/data.html", title: "Data import and export" }
     ]
   },

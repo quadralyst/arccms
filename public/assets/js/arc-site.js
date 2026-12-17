@@ -24,11 +24,14 @@
  *   and the time since the page loaded go with it, for the server's spam checks
  *   (specs/site-sections-spec.md, SS5). The privacy line is added by publishing.
  * - Live counts, <span data-waitlist-count="form-id">: confirmed sign-ups.
- * - Signup metadata: the same fields and visitor history as the app's forms
- *   (device, UTM, visits, scroll depth, time on page), and "Welcome back" for
- *   someone already on the list. Only when analytics consent allows it: the visitor
- *   accepted the site usage banner, or gave no answer on a site that shows none.
- *   Otherwise only the UTM fields and the throwaway-address flag are sent.
+ * - Visit details (specs/visit-details-spec.md): the same fields and visitor history
+ *   as the app's VisitTracker (first source, device, UTM, visits, pages, visible time
+ *   on the site, scroll depth, and the place when the site looks it up), counted on
+ *   every page, and "Welcome back" for someone already on the list. Only when
+ *   analytics consent allows it: the visitor accepted the site usage banner, or gave
+ *   no answer on a site that shows none. Otherwise only the UTM fields, the device's
+ *   time zone and the throwaway-address flag are sent, plus the place when the site
+ *   chose to look it up without consent (then only after the visitor starts a form).
  * - The installable app, when the page links a manifest: registers the service
  *   worker; <button data-arc-install hidden> appears once the browser offers
  *   installing, and window.arcSite.install() asks.
@@ -185,23 +188,67 @@
         return name.charAt(0).toUpperCase() + name.slice(1);
     }
 
-    // ─── Signup metadata ───────────────────────────────────────────────────
-    // The same fields, names and visitor history (localStorage arc_session_data)
-    // as the app's forms (src/app/pages/waitlist/signup-metadata.service.ts), so
-    // a signup from a published page records what one from the app does.
+    // ─── Visit details ─────────────────────────────────────────────────────
+    // The same fields, names and visitor history (localStorage arc_session_data,
+    // sessionStorage arc_visit_entry) as the app's VisitTracker
+    // (src/app/core/visit/visit-tracker.ts), so a signup from a published page records
+    // what one from the app does. Field list: src/shared/utils/visit-details.ts.
 
     var SESSION_KEY = 'arc_session_data';
+    var ENTRY_KEY = 'arc_visit_entry';
     var LEGACY_VISIT_COUNT_KEY = 'arc_visit_count';
     var LEGACY_RETURN_VISITOR_KEY = 'arc_return_visitor';
-    var DISPOSABLE_DOMAINS = ['10minutemail.com', 'guerrillamail.com', 'mailinator.com', 'tempmail.com', 'yopmail.com',
-        'throwaway.email', 'maildrop.cc', 'fakeinbox.com', 'trashmail.com', 'getnada.com', 'temp-mail.org'];
-    var visit = { loadedAt: Date.now(), maxScroll: 0, clicks: 0, tabSwitches: 0, formStarted: false, tracking: false, allowed: false, session: null };
+    /** A new visit after this long without a page. */
+    var VISIT_GAP_MS = 30 * 60 * 1000;
+    /** The place is looked up again after this long. */
+    var PLACE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+    /** src/shared/data/disposable-email-domains.ts; a test keeps the two the same. */
+    var DISPOSABLE_DOMAINS = ['10minutemail.com', '10minutemail.net', 'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org',
+        'guerrillamail.biz', 'guerrillamail.de', 'sharklasers.com', 'maildrop.cc', 'mailinator.com',
+        'mailinator.net', 'mailinator.org', 'mailinator2.com', 'tempmail.com', 'tempmail.net',
+        'temp-mail.org', 'temp-mail.io', 'throwaway.email', 'throwawaymail.com', 'trashmail.com',
+        'trashmail.net', 'yopmail.com', 'yopmail.fr', 'yopmail.net', 'fakeinbox.com', 'fakeemail.com',
+        'disposablemail.com', 'dispostable.com', 'getnada.com', 'nada.email', 'getairmail.com', 'airmail.cc',
+        'burnermail.io', 'mailcatch.com', 'inboxed.im', 'inboxed.pw', 'mytemp.email', 'mohmal.com',
+        'tempinbox.com', 'tmpmail.org', 'tmpmail.net', '1secmail.com', '1secmail.org', '1secmail.net',
+        'emailondeck.com', 'spambox.us', 'spamgourmet.com', 'safetymail.info', 'tempmailaddress.com',
+        'tempr.email', 'discard.email', 'discardmail.com', 'mailsac.com', 'mt2015.com', 'mt2014.com',
+        'minutemail.com', 'tempmailo.com', 'fakemailgenerator.com', 'hidemail.de', 'instantemailaddress.com',
+        'jetable.org', 'mailfreeonline.com', 'mailpoof.com', 'mail-temp.com', 'mintemail.com', 'moakt.com',
+        'nowmymail.com', 'objectmail.com', 'otherinbox.com', 'proxymail.eu', 'punkmail.com', 'rcpt.at',
+        'spamevader.com', 'spamfree24.org', 'spamspot.com', 'spamtroll.net', 'superrito.com', 'teleworm.us',
+        'tempemail.co.za', 'tempemail.net', 'tempinbox.co.uk', 'tempmailgen.com', 'uggsrock.com',
+        'veryrealemail.com', 'whatpaas.com', 'willhackforfood.biz', 'willselfdestruct.com', 'wuzup.net',
+        'wuzupmail.net', 'yepmail.net', 'yourdomain.com', 'zoemail.org'];
+    var visit = {
+        loadedAt: Date.now(), maxScroll: 0, clicks: 0, tabSwitches: 0, formStarted: false,
+        tracking: false, allowed: false, session: null, entry: null, visibleSince: 0,
+        lookup: null, memoryPlace: null, placeLookup: null,
+    };
 
     /** Where the app keeps this visitor's answer to the site usage banner (site-usage.model.ts). */
     var CONSENT_KEY = 'arc_site_usage';
 
+    var siteUsageRead = null;
+    /** Settings/site-usage, read once: the banner switch and the place lookup. */
+    function readSiteUsage() {
+        if (!siteUsageRead) {
+            siteUsageRead = config.project
+                ? readDoc('Settings/site-usage').catch(function () { return null; })
+                : Promise.resolve(null);
+        }
+        return siteUsageRead;
+    }
+
+    /** The place lookup setting; missing or broken is off (site-usage.model.ts readLocationLookup). */
+    function locationLookup(settings) {
+        var value = settings && settings.location;
+        if (!value || typeof value !== 'object') return { on: false, provider: 'ipapi', withoutConsent: false };
+        return { on: value.on === true, provider: value.provider === 'ipinfo' ? 'ipinfo' : 'ipapi', withoutConsent: value.withoutConsent === true };
+    }
+
     /**
-     * Whether this visitor's visit may be tracked for the signup metadata, as analytics
+     * Whether this visitor's visit may be tracked for visit details, as analytics
      * consent allows: yes once they accepted the site usage banner, never once they
      * rejected it, and without an answer only when the site shows no banner
      * (Settings/site-usage). Unknown counts as no.
@@ -211,9 +258,7 @@
         try { answer = localStorage.getItem(CONSENT_KEY) || ''; } catch (e) { /* storage off */ }
         if (answer === 'accepted') return Promise.resolve(true);
         if (answer === 'rejected' || !config.project) return Promise.resolve(false);
-        return readDoc('Settings/site-usage')
-            .then(function (settings) { return !(settings && settings.isEnabled === true); })
-            .catch(function () { return false; });
+        return readSiteUsage().then(function (settings) { return !(settings && settings.isEnabled === true); });
     }
 
     function detectDeviceType(ua) {
@@ -229,11 +274,11 @@
         if (/Windows NT 6.2/i.test(ua)) return 'Windows 8';
         if (/Windows NT 6.1/i.test(ua)) return 'Windows 7';
         if (/Windows/i.test(ua)) return 'Windows';
-        if (/Mac OS X/i.test(ua)) return (m = ua.match(/Mac OS X (\d+[._]\d+)/)) ? 'macOS ' + m[1].replace('_', '.') : 'macOS';
         if (/iPhone|iPad|iPod/i.test(ua)) return (m = ua.match(/OS (\d+_\d+)/)) ? 'iOS ' + m[1].replace('_', '.') : 'iOS';
+        if (/Mac OS X/i.test(ua)) return (m = ua.match(/Mac OS X (\d+[._]\d+)/)) ? 'macOS ' + m[1].replace('_', '.') : 'macOS';
         if (/Android/i.test(ua)) return (m = ua.match(/Android (\d+\.?\d*)/)) ? 'Android ' + m[1] : 'Android';
-        if (/Linux/i.test(ua)) return 'Linux';
         if (/CrOS/i.test(ua)) return 'Chrome OS';
+        if (/Linux/i.test(ua)) return 'Linux';
         return 'Unknown';
     }
 
@@ -257,17 +302,70 @@
         return m ? m[1] : '';
     }
 
+    /** Old zone names some browsers still report (src/app/core/time/zones.ts RENAMED); a test keeps the two the same. */
+    var RENAMED_ZONES = {
+        'Africa/Asmera': 'Africa/Asmara',
+        'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+        'America/Catamarca': 'America/Argentina/Catamarca',
+        'America/Coral_Harbour': 'America/Atikokan',
+        'America/Cordoba': 'America/Argentina/Cordoba',
+        'America/Godthab': 'America/Nuuk',
+        'America/Indianapolis': 'America/Indiana/Indianapolis',
+        'America/Jujuy': 'America/Argentina/Jujuy',
+        'America/Louisville': 'America/Kentucky/Louisville',
+        'America/Mendoza': 'America/Argentina/Mendoza',
+        'Asia/Calcutta': 'Asia/Kolkata',
+        'Asia/Katmandu': 'Asia/Kathmandu',
+        'Asia/Rangoon': 'Asia/Yangon',
+        'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+        'Atlantic/Faeroe': 'Atlantic/Faroe',
+        'Europe/Kiev': 'Europe/Kyiv',
+        'Pacific/Enderbury': 'Pacific/Kanton',
+        'Pacific/Ponape': 'Pacific/Pohnpei',
+        'Pacific/Truk': 'Pacific/Chuuk',
+    };
+
+    /** The device's IANA zone by its current name, such as Asia/Kolkata (never Asia/Calcutta). */
+    function deviceTimeZone() {
+        var zone;
+        try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; }
+        if (!zone) return undefined;
+        return RENAMED_ZONES[zone] || zone;
+    }
+
+    /** The campaign tags of this address, as utmSource and so on. */
+    function utmOf(search) {
+        var params = new URLSearchParams(search);
+        var utm = {};
+        ['source', 'medium', 'campaign', 'content', 'term'].forEach(function (k) {
+            var value = params.get('utm_' + k);
+            if (value) utm['utm' + k.charAt(0).toUpperCase() + k.slice(1)] = value;
+        });
+        return utm;
+    }
+
+    /** The first visit's source: the campaign, else another site, else direct (visit-details.ts sourceOf). */
+    function sourceOf(utmSource, referrer) {
+        if (utmSource) return utmSource;
+        if (referrer) {
+            try {
+                var host = new URL(referrer).hostname;
+                if (host && host !== location.hostname) return host;
+            } catch (e) { /* not a URL */ }
+        }
+        return 'direct';
+    }
+
     function loadSession() {
         if (visit.session) return visit.session;
-        var fresh = { firstVisitTimestamp: Date.now(), lastVisitTimestamp: Date.now(), visitCount: 0, maxScrollDepthPercent: 0, totalTimeOnPageMs: 0, formStartCount: 0 };
+        var fresh = { firstVisitTimestamp: 0, lastVisitTimestamp: 0, visitCount: 0, maxScrollDepthPercent: 0, totalTimeOnPageMs: 0, formStartCount: 0 };
         try {
             var stored = localStorage.getItem(SESSION_KEY);
-            if (stored) return (visit.session = JSON.parse(stored));
+            var parsed = stored ? JSON.parse(stored) : null;
+            if (parsed && typeof parsed === 'object') return (visit.session = Object.assign(fresh, parsed));
             var legacyCount = parseInt(localStorage.getItem(LEGACY_VISIT_COUNT_KEY) || '0', 10);
             var legacyReturn = localStorage.getItem(LEGACY_RETURN_VISITOR_KEY) === 'true';
-            var migrated = legacyCount > 0 ? legacyCount : legacyReturn ? 1 : 0;
-            fresh.visitCount = migrated;
-            if (migrated > 0) fresh.firstVisitTimestamp = 0;
+            fresh.visitCount = legacyCount > 0 ? legacyCount : legacyReturn ? 1 : 0;
             if (legacyCount > 0 || legacyReturn) {
                 localStorage.removeItem(LEGACY_VISIT_COUNT_KEY);
                 localStorage.removeItem(LEGACY_RETURN_VISITOR_KEY);
@@ -277,18 +375,60 @@
     }
 
     function saveSession() {
+        if (!visit.tracking) return;
         try { if (visit.session) localStorage.setItem(SESSION_KEY, JSON.stringify(visit.session)); } catch (e) { /* storage off */ }
     }
 
-    /** Starts counting visits, scroll depth, clicks and tab switches, as the app's forms do. */
+    function loadEntry() {
+        try {
+            var parsed = JSON.parse(sessionStorage.getItem(ENTRY_KEY) || 'null');
+            return parsed && typeof parsed.entryPage === 'string' ? Object.assign({ utm: {} }, parsed) : null;
+        } catch (e) { return null; }
+    }
+
+    /** Visible time since the last save goes into the history. */
+    function flushTime() {
+        if (!visit.tracking) return;
+        var now = Date.now();
+        if (visit.visibleSince) {
+            var data = loadSession();
+            data.totalTimeOnPageMs += Math.max(0, now - visit.visibleSince);
+            data.lastVisitTimestamp = now;
+            saveSession();
+        }
+        visit.visibleSince = document.visibilityState === 'hidden' ? 0 : now;
+    }
+
+    /** Starts counting this page: visits, pages, visible time, scroll, clicks and tab switches. */
     function startTracking() {
         if (visit.tracking) return;
         visit.tracking = true;
+        var now = Date.now();
         var data = loadSession();
-        data.visitCount += 1;
-        data.lastVisitTimestamp = Date.now();
-        if (data.firstVisitTimestamp === 0 && data.visitCount === 1) data.firstVisitTimestamp = Date.now();
-        visit.maxScroll = data.maxScrollDepthPercent || 0;
+        var entry = loadEntry();
+        // A new visit only after the gap; another tab within it is the same visit, with its own entry.
+        var newVisit = !data.lastVisitTimestamp || now - data.lastVisitTimestamp > VISIT_GAP_MS;
+        if (newVisit) {
+            data.visitCount += 1;
+            if (!data.firstVisitTimestamp) data.firstVisitTimestamp = now;
+        }
+        if (newVisit || !entry) {
+            entry = { entryPage: location.href, referrerUrl: document.referrer || undefined, utm: utmOf(location.search), at: now };
+            try { sessionStorage.setItem(ENTRY_KEY, JSON.stringify(entry)); } catch (e) { /* storage off */ }
+        }
+        visit.entry = entry;
+        if (!data.firstTouch) {
+            data.firstTouch = withoutUndefined({
+                source: sourceOf(entry.utm.utmSource, entry.referrerUrl),
+                medium: entry.utm.utmMedium,
+                campaign: entry.utm.utmCampaign,
+                referrerUrl: entry.referrerUrl,
+                landingPage: entry.entryPage,
+            });
+        }
+        data.pagesViewed = (data.pagesViewed || 0) + 1;
+        data.lastVisitTimestamp = now;
+        visit.visibleSince = document.visibilityState === 'hidden' ? 0 : now;
         saveSession();
         window.addEventListener('scroll', function () {
             var top = window.scrollY || document.documentElement.scrollTop;
@@ -301,20 +441,95 @@
             }
         }, { passive: true });
         window.addEventListener('click', function () { visit.clicks++; }, { passive: true });
-        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') visit.tabSwitches++; });
-        window.addEventListener('beforeunload', function () {
-            data.totalTimeOnPageMs += Date.now() - visit.loadedAt;
-            data.maxScrollDepthPercent = visit.maxScroll;
-            saveSession();
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') {
+                visit.tabSwitches++;
+                visit.visibleSince = Date.now();
+            } else {
+                flushTime();
+            }
+        });
+        window.addEventListener('pagehide', flushTime);
+    }
+
+    /** ipinfo.io gives a two-letter code (IN) where ipapi.co gives the name: both are kept as the English name. */
+    function countryName(country) {
+        if (!country || !/^[A-Z]{2}$/.test(country)) return country;
+        try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(country) || country; } catch (e) { return country; }
+    }
+
+    /** The place from either keyless service's answer; the IP address is left out. */
+    function placeFrom(data) {
+        function text() {
+            for (var i = 0; i < arguments.length; i++) {
+                var value = data && data[arguments[i]];
+                if (typeof value === 'string' && value.trim()) return value.trim();
+            }
+            return undefined;
+        }
+        return withoutUndefined({
+            country: countryName(text('country_name', 'country')),
+            region: text('region', 'region_name'),
+            city: text('city'),
+            timezone: text('timezone', 'time_zone'),
+            at: Date.now(),
         });
     }
 
-    /** Counts a person starting to fill a form, once a page view. */
+    /** Looks up the place once: kept in arc_session_data with consent, in memory without. */
+    function lookUpPlace(lookup, store) {
+        if (visit.placeLookup) return visit.placeLookup;
+        if (store) {
+            var cached = loadSession().location;
+            if (cached && Date.now() - cached.at < PLACE_MAX_AGE_MS) return Promise.resolve();
+        } else if (visit.memoryPlace) {
+            return Promise.resolve();
+        }
+        var url = lookup.provider === 'ipinfo' ? 'https://ipinfo.io/json' : 'https://ipapi.co/json/';
+        var signal;
+        try { signal = AbortSignal.timeout(5000); } catch (e) { /* older browser: no timeout */ }
+        visit.placeLookup = fetch(url, signal ? { signal: signal } : {})
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (data) {
+                if (!data) return;
+                var place = placeFrom(data);
+                if (store && visit.tracking) { loadSession().location = place; saveSession(); }
+                else visit.memoryPlace = place;
+            })
+            .catch(function () { /* no place: never an error */ })
+            .then(function () { visit.placeLookup = null; });
+        return visit.placeLookup;
+    }
+
+    /** A place lookup under way, so a fast submit still carries the place (5 s at most). */
+    function placeReady() {
+        return visit.placeLookup || Promise.resolve();
+    }
+
+    /**
+     * Counts a person starting to fill a form, once a page view; and, when the site looks
+     * up the place without consent, looks it up now.
+     */
+    /**
+     * The app's own tracker (src/app/core/visit/visit-tracker.ts), on a website page the
+     * app draws: it already counts this page and the whole visit, so this script hands
+     * the visit details to it instead of counting the page a second time.
+     */
+    function appVisits() {
+        var app = window.arcVisitDetails;
+        return app && typeof app.collect === 'function' ? app : null;
+    }
+
     function trackFormStart() {
-        if (visit.formStarted || !visit.allowed) return;
+        if (appVisits()) { appVisits().signupStarted(); return; }
+        if (visit.formStarted) return;
         visit.formStarted = true;
-        loadSession().formStartCount += 1;
-        saveSession();
+        if (visit.allowed) {
+            loadSession().formStartCount += 1;
+            saveSession();
+        } else if (visit.lookup && visit.lookup.on && visit.lookup.withoutConsent) {
+            lookUpPlace(visit.lookup, false);
+        }
     }
 
     function withoutUndefined(object) {
@@ -328,64 +543,86 @@
     }
 
     /**
-     * What a signup records about the visit: the app's ISignupMetadata. Without
-     * consent to track (trackingAllowed), only the campaign the link named (UTM) and
-     * whether the address is a throwaway one: nothing about the device or the visit.
+     * What a signup records about the visit: VisitDetails. Without consent to track
+     * (trackingAllowed), only the campaign the link named (UTM), the device's time zone,
+     * whether the address is a throwaway one and, when the site chose so, the place:
+     * nothing about the device or the visit.
      */
     function signupMetadata(email) {
-        var params = new URLSearchParams(location.search);
-        var utm = {};
-        ['source', 'medium', 'campaign', 'content', 'term'].forEach(function (k) {
-            var value = params.get('utm_' + k);
-            if (value) utm['utm' + k.charAt(0).toUpperCase() + k.slice(1)] = value;
-        });
+        var utmHere = utmOf(location.search);
         var domain = String(email || '').split('@')[1];
         var disposable = !!domain && DISPOSABLE_DOMAINS.indexOf(domain.toLowerCase()) !== -1;
-        if (!visit.allowed) return Object.assign({}, utm, { isDisposableEmail: disposable });
+        var zone = deviceTimeZone();
+        if (!visit.allowed) {
+            var lookup = visit.lookup;
+            var place = lookup && lookup.on && lookup.withoutConsent && visit.memoryPlace ? visit.memoryPlace : {};
+            return withoutUndefined(Object.assign({}, utmHere, {
+                deviceTimeZone: zone, isDisposableEmail: disposable, detailsAllowed: false,
+                country: place.country, region: place.region, city: place.city, timezone: place.timezone,
+            }));
+        }
         var ua = navigator.userAgent;
         var conn = navigator.connection;
         var query = {};
-        params.forEach(function (value, key) { if (!/^utm_(source|medium|campaign|content|term)$|^ref$/.test(key)) query[key] = value; });
+        new URLSearchParams(location.search).forEach(function (value, key) { if (!/^utm_(source|medium|campaign|content|term)$|^ref$/.test(key)) query[key] = value; });
         var fcp;
         try {
             var paint = performance.getEntriesByName('first-contentful-paint');
             if (paint.length) fcp = Math.round(paint[0].startTime);
         } catch (e) { /* no Performance API */ }
         var data = loadSession();
-        var now = new Date();
-        var onPage = Date.now() - visit.loadedAt;
-        return withoutUndefined(Object.assign({}, utm, {
+        var entry = visit.entry || { utm: {} };
+        var first = data.firstTouch || {};
+        var stored = data.location || {};
+        var now = Date.now();
+        var date = new Date(now);
+        var running = visit.visibleSince ? Math.max(0, now - visit.visibleSince) : 0;
+        return withoutUndefined(Object.assign({}, Object.keys(utmHere).length ? utmHere : entry.utm, {
+            referrerUrl: entry.referrerUrl,
+            landingPage: location.href,
+            entryPage: entry.entryPage,
+            queryParams: Object.keys(query).length ? query : undefined,
+            firstSource: first.source,
+            firstMedium: first.medium,
+            firstCampaign: first.campaign,
+            firstReferrerUrl: first.referrerUrl,
+            firstLandingPage: first.landingPage,
             deviceType: detectDeviceType(ua),
             operatingSystem: detectOS(ua),
             browser: detectBrowser(ua),
-            browserVersion: detectBrowserVersion(ua),
+            browserVersion: detectBrowserVersion(ua) || undefined,
             screenResolution: screen.width + 'x' + screen.height,
+            viewportSize: window.innerWidth + 'x' + window.innerHeight,
             language: navigator.language || undefined,
             connectionType: (conn && conn.effectiveType) || undefined,
             downlinkSpeed: (conn && conn.downlink) || undefined,
             prefersDarkMode: window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : undefined,
-            viewportSize: window.innerWidth + 'x' + window.innerHeight,
             isTouchDevice: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
-            timezoneOffset: now.getTimezoneOffset(),
-            signupHour: now.getHours(),
-            signupDayOfWeek: now.getDay(),
             pageLoadTimeMs: fcp,
-            referrerUrl: document.referrer || undefined,
-            landingPage: location.href,
-            pageLoadTimestamp: visit.loadedAt,
-            queryParams: Object.keys(query).length ? query : undefined,
-            timeOnPageMs: onPage,
+            deviceTimeZone: zone,
+            timezoneOffset: date.getTimezoneOffset(),
+            signupHour: date.getHours(),
+            signupDayOfWeek: date.getDay(),
+            timeOnPageMs: now - visit.loadedAt,
             scrollDepthPercent: visit.maxScroll,
+            maxScrollDepthPercent: data.maxScrollDepthPercent,
             isReturnVisitor: data.visitCount > 1,
             visitCount: data.visitCount,
+            pageLoadTimestamp: visit.loadedAt,
             firstVisitTimestamp: data.firstVisitTimestamp || undefined,
             lastVisitTimestamp: data.lastVisitTimestamp || undefined,
-            totalTimeOnPageMs: data.totalTimeOnPageMs + onPage,
-            maxScrollDepthPercent: visit.maxScroll,
+            totalTimeOnPageMs: data.totalTimeOnPageMs + running,
             formStartCount: data.formStartCount || undefined,
             clickCount: visit.clicks || undefined,
             tabSwitchCount: visit.tabSwitches || undefined,
+            pagesViewed: data.pagesViewed || undefined,
+            daysToSignup: data.firstVisitTimestamp && data.firstVisitTimestamp <= now ? Math.floor((now - data.firstVisitTimestamp) / 86400000) : undefined,
+            country: stored.country,
+            region: stored.region,
+            city: stored.city,
+            timezone: stored.timezone || zone,
             isDisposableEmail: disposable,
+            detailsAllowed: true,
         }));
     }
 
@@ -561,7 +798,6 @@
             firstName: state.firstName,
             source: source,
             formData: data,
-            signupMetadata: signupMetadata(state.email),
             origin: location.origin,
         };
         request[SIGNUP_TRAP] = trapValue(form, SIGNUP_TRAP);
@@ -569,7 +805,13 @@
         hideFields(form, state);
         loading(form, t('signup_loading', 'Signing you up...'));
 
-        call('joinForm', request).then(function (joined) {
+        var details = appVisits()
+            ? appVisits().collect(state.email).catch(function () { return {}; })
+            : placeReady().then(function () { return signupMetadata(state.email); });
+        details.then(function (metadata) {
+            request.signupMetadata = metadata;
+            return call('joinForm', request);
+        }).then(function (joined) {
             // A sealed, short-lived ticket, never the member id: the later steps take it.
             state.ticket = joined && joined.ticket;
             return Promise.all([
@@ -1142,13 +1384,16 @@
         checkSetup();
         setupInstall();
         var forms = document.querySelectorAll('form[data-waitlist-form]');
-        if (config.functions && forms.length) {
-            Array.prototype.forEach.call(forms, bindForm);
-            trackingAllowed().then(function (allowed) {
-                visit.allowed = allowed;
-                if (allowed) startTracking();
-            });
-        }
+        if (config.functions && forms.length) Array.prototype.forEach.call(forms, bindForm);
+        // Visit details on every page, not only pages with a form, as consent allows,
+        // unless the app draws this page and tracks the visit itself.
+        if (!appVisits()) Promise.all([trackingAllowed(), readSiteUsage()]).then(function (results) {
+            visit.allowed = results[0];
+            visit.lookup = locationLookup(results[1]);
+            if (!visit.allowed) return;
+            startTracking();
+            if (visit.lookup.on) lookUpPlace(visit.lookup, true);
+        });
         var contactForms = document.querySelectorAll('form[data-arc-contact-form]');
         if (config.functions) Array.prototype.forEach.call(contactForms, bindContactForm);
         if (config.project) updateCounts();
@@ -1157,7 +1402,7 @@
     site.drawEditorStrip = drawEditorStrip;
 
     site._internal = {
-        call: call, readDoc: readDoc, plain: plain, signupMetadata: signupMetadata,
+        call: call, readDoc: readDoc, plain: plain, signupMetadata: signupMetadata, trackFormStart: trackFormStart, placeReady: placeReady,
         stripLinks: stripLinks, drawEditorStrip: drawEditorStrip,
         redirect: function (url) { location.replace(url); },
     };

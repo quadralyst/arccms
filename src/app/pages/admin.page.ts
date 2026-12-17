@@ -1,3 +1,4 @@
+import { useLocationLookupCopy } from '../core/visit/location-lookup-copy';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, inject, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -125,6 +126,8 @@ export default class AdminComponent extends BaseComponent {
         useTranslatedPaginator();
         // Tier codes older versions left on public products move once a session (admins only).
         useProductCodesUpkeep();
+        // The visitor location switch moves to the Cookie notice once (core/visit/location-lookup-copy.ts).
+        useLocationLookupCopy();
         this.breakpointObserver.observe('(max-width: 768px)').subscribe((state) => {
             this.drawerMode.set(state.matches ? 'over' : 'side');
         });

@@ -21,12 +21,8 @@ export const MAX_FIELD_KEY = 100;
 export const MAX_FIELD_VALUE = 5000;
 /** All of the form's fields together, as JSON. */
 export const MAX_FORM_DATA = 20000;
-/** Signup metadata: keys kept, string length, and the nested query parameters. */
-export const MAX_META_KEYS = 60;
-export const MAX_META_KEY = 64;
-export const MAX_META_VALUE = 500;
-export const MAX_META_PARAMS = 20;
-export const MAX_META_PARAM = 200;
+/** Signup metadata (visit details): the caps live with the field list. */
+export { MAX_META_KEYS, MAX_META_KEY, MAX_META_VALUE, MAX_META_PARAMS, MAX_META_PARAM } from '../shared/visit-details.js';
 
 /** A form id from the request: a string with no slash, so it names one document. */
 export function readFormId(value: unknown): string {
@@ -83,36 +79,8 @@ export function readFormData(value: unknown): Record<string, string | number | b
   return out;
 }
 
-type MetaValue = string | number | boolean | Record<string, string>;
-
 /** The signup metadata, trimmed to the caps: anything else is dropped, never refused. */
-export function trimSignupMetadata(value: unknown): Record<string, MetaValue> {
-  if (!isPlainObject(value)) return {};
-  const out: Record<string, MetaValue> = {};
-  let kept = 0;
-  for (const [key, field] of Object.entries(value)) {
-    if (kept >= MAX_META_KEYS) break;
-    if (!key || key.length > MAX_META_KEY || /^__.*__$/.test(key)) continue;
-    if (typeof field === 'string') {
-      out[key] = field.slice(0, MAX_META_VALUE);
-    } else if ((typeof field === 'number' && Number.isFinite(field)) || typeof field === 'boolean') {
-      out[key] = field;
-    } else if (isPlainObject(field)) {
-      // queryParams: one level of text.
-      const params: Record<string, string> = {};
-      for (const [name, param] of Object.entries(field).slice(0, MAX_META_PARAMS)) {
-        if (name && name.length <= MAX_META_KEY && !/^__.*__$/.test(name) && typeof param === 'string') {
-          params[name] = param.slice(0, MAX_META_PARAM);
-        }
-      }
-      out[key] = params;
-    } else {
-      continue;
-    }
-    kept++;
-  }
-  return out;
-}
+export { trimVisitDetails as trimSignupMetadata } from '../shared/visit-details.js';
 
 /**
  * The form, which must exist and be open. A closed form (`isActive: false`) takes

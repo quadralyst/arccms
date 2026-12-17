@@ -95,22 +95,11 @@
     </div>
     }
 
-    <!-- Where they came from -->
+    <!-- The visit that led to the signup -->
     @if(hasSignupMetadata()) {
-    <div class="section">
-      <div class="section-title">{{ 'admin.forms.detail.metadata' | transloco }}</div>
-
-      @for(entry of metadataEntries(); track entry.key) {
-      <div class="detail-row">
-        <label>
-          @if(entry.icon) {
-          <i class="fas {{ entry.icon }} me-1" aria-hidden="true"></i>
-          }
-          {{ entry.label }}:
-        </label>
-        <span>{{ entry.value }}</span>
-      </div>
-      }
+    <div class="section" data-visit-details-section>
+      <div class="section-title">{{ 'admin.visit_details.title' | transloco }}</div>
+      <arc-visit-details [details]="signupMetadata()" />
     </div>
     }
 

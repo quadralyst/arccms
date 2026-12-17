@@ -106,6 +106,14 @@
             <p class="detail-value">{{ formatDisplayDate(currentItem.updatedAt) }}</p>
         </div>
         }
+
+        <!-- The visit that led to the sign-up (core/visit/visit-details.component.ts) -->
+        @if (visit(); as details) {
+        <div class="detail-row visit-details-row" data-visit-details-section>
+            <h6 class="detail-label">{{ 'admin.visit_details.title' | transloco }}</h6>
+            <arc-visit-details [details]="details" />
+        </div>
+        }
     </div>
     } @else if (notFound()) {
     <div class="alert alert-warning" role="status">{{ 'admin.users.errors.not_found' | transloco }}</div>

@@ -1520,47 +1520,6 @@ export type TranslationKey =
     | 'admin.forms.detail.delete_note'
     | 'admin.forms.detail.edit_note'
     | 'admin.forms.detail.email_checked'
-    | 'admin.forms.detail.email_disposable'
-    | 'admin.forms.detail.email_valid'
-    | 'admin.forms.detail.meta.browser'
-    | 'admin.forms.detail.meta.city'
-    | 'admin.forms.detail.meta.clicks'
-    | 'admin.forms.detail.meta.connection'
-    | 'admin.forms.detail.meta.country'
-    | 'admin.forms.detail.meta.dark_mode'
-    | 'admin.forms.detail.meta.device'
-    | 'admin.forms.detail.meta.download_speed'
-    | 'admin.forms.detail.meta.email_type'
-    | 'admin.forms.detail.meta.first_visit'
-    | 'admin.forms.detail.meta.form_interactions'
-    | 'admin.forms.detail.meta.landing_page'
-    | 'admin.forms.detail.meta.language'
-    | 'admin.forms.detail.meta.last_visit'
-    | 'admin.forms.detail.meta.max_scroll_depth'
-    | 'admin.forms.detail.meta.os'
-    | 'admin.forms.detail.meta.page_load'
-    | 'admin.forms.detail.meta.query_params'
-    | 'admin.forms.detail.meta.referrer'
-    | 'admin.forms.detail.meta.region'
-    | 'admin.forms.detail.meta.screen'
-    | 'admin.forms.detail.meta.scroll_depth'
-    | 'admin.forms.detail.meta.signup_day'
-    | 'admin.forms.detail.meta.signup_hour'
-    | 'admin.forms.detail.meta.tab_switches'
-    | 'admin.forms.detail.meta.time_on_page'
-    | 'admin.forms.detail.meta.timezone'
-    | 'admin.forms.detail.meta.total_time'
-    | 'admin.forms.detail.meta.touch_device'
-    | 'admin.forms.detail.meta.utc_offset'
-    | 'admin.forms.detail.meta.utm_campaign'
-    | 'admin.forms.detail.meta.utm_content'
-    | 'admin.forms.detail.meta.utm_medium'
-    | 'admin.forms.detail.meta.utm_source'
-    | 'admin.forms.detail.meta.utm_term'
-    | 'admin.forms.detail.meta.viewport'
-    | 'admin.forms.detail.meta.visitor_type'
-    | 'admin.forms.detail.metadata'
-    | 'admin.forms.detail.new_visitor'
     | 'admin.forms.detail.note_delete_failed'
     | 'admin.forms.detail.note_placeholder'
     | 'admin.forms.detail.note_save_failed'
@@ -1569,7 +1528,6 @@ export type TranslationKey =
     | 'admin.forms.detail.notes_load_failed'
     | 'admin.forms.detail.person'
     | 'admin.forms.detail.remove_tag'
-    | 'admin.forms.detail.returning'
     | 'admin.forms.detail.tag_create'
     | 'admin.forms.detail.tag_hint'
     | 'admin.forms.detail.tag_search'
@@ -3251,44 +3209,9 @@ export type TranslationKey =
     | 'admin.settings.integrations.app_saved'
     | 'admin.settings.integrations.app_saved_secret'
     | 'admin.settings.integrations.app_show_value'
-    | 'admin.settings.integrations.geo'
-    | 'admin.settings.integrations.geo_custom_option'
-    | 'admin.settings.integrations.geo_disabled_hint'
-    | 'admin.settings.integrations.geo_enable'
-    | 'admin.settings.integrations.geo_endpoint'
-    | 'admin.settings.integrations.geo_endpoint_hint'
-    | 'admin.settings.integrations.geo_endpoint_placeholder'
-    | 'admin.settings.integrations.geo_guide'
-    | 'admin.settings.integrations.geo_intro'
-    | 'admin.settings.integrations.geo_ipapi_hint'
-    | 'admin.settings.integrations.geo_ipapi_option'
-    | 'admin.settings.integrations.geo_ipinfo_option'
-    | 'admin.settings.integrations.geo_key'
-    | 'admin.settings.integrations.geo_key_placeholder'
-    | 'admin.settings.integrations.geo_note'
-    | 'admin.settings.integrations.geo_provider'
-    | 'admin.settings.integrations.geo_s1_a'
-    | 'admin.settings.integrations.geo_s1_b'
-    | 'admin.settings.integrations.geo_s1_c'
-    | 'admin.settings.integrations.geo_s1_title'
-    | 'admin.settings.integrations.geo_s2_a'
-    | 'admin.settings.integrations.geo_s2_b'
-    | 'admin.settings.integrations.geo_s2_c'
-    | 'admin.settings.integrations.geo_s2_title'
-    | 'admin.settings.integrations.geo_s3_a'
-    | 'admin.settings.integrations.geo_s3_b'
-    | 'admin.settings.integrations.geo_s3_c'
-    | 'admin.settings.integrations.geo_s3_title'
-    | 'admin.settings.integrations.geo_save_failed'
-    | 'admin.settings.integrations.geo_saved'
-    | 'admin.settings.integrations.geo_subtitle'
-    | 'admin.settings.integrations.geo_token'
-    | 'admin.settings.integrations.geo_token_hint'
-    | 'admin.settings.integrations.geo_token_placeholder'
     | 'admin.settings.integrations.hide_access_key'
     | 'admin.settings.integrations.hide_secret_key'
     | 'admin.settings.integrations.save_app'
-    | 'admin.settings.integrations.save_geo'
     | 'admin.settings.integrations.save_unsplash'
     | 'admin.settings.integrations.secret_key'
     | 'admin.settings.integrations.secret_key_placeholder'
@@ -3497,6 +3420,13 @@ export type TranslationKey =
     | 'admin.settings.site_usage.banner_message_required'
     | 'admin.settings.site_usage.configure'
     | 'admin.settings.site_usage.learn_more'
+    | 'admin.settings.site_usage.location_consent_hint'
+    | 'admin.settings.site_usage.location_intro'
+    | 'admin.settings.site_usage.location_on'
+    | 'admin.settings.site_usage.location_provider'
+    | 'admin.settings.site_usage.location_title'
+    | 'admin.settings.site_usage.location_without_consent'
+    | 'admin.settings.site_usage.location_without_consent_hint'
     | 'admin.settings.site_usage.policy_link'
     | 'admin.settings.site_usage.policy_link_hint'
     | 'admin.settings.site_usage.policy_placeholder'
@@ -3790,6 +3720,76 @@ export type TranslationKey =
     | 'admin.users.view.title'
     | 'admin.users.view.updated'
     | 'admin.users.view.verified'
+    | 'admin.visit_details.browser'
+    | 'admin.visit_details.city'
+    | 'admin.visit_details.clicks'
+    | 'admin.visit_details.connection'
+    | 'admin.visit_details.country'
+    | 'admin.visit_details.dark_mode'
+    | 'admin.visit_details.days_to_signup'
+    | 'admin.visit_details.device'
+    | 'admin.visit_details.device_desktop'
+    | 'admin.visit_details.device_mobile'
+    | 'admin.visit_details.device_tablet'
+    | 'admin.visit_details.device_time_zone'
+    | 'admin.visit_details.direct'
+    | 'admin.visit_details.download_speed'
+    | 'admin.visit_details.email_disposable'
+    | 'admin.visit_details.email_type'
+    | 'admin.visit_details.email_valid'
+    | 'admin.visit_details.entry_page'
+    | 'admin.visit_details.first_campaign'
+    | 'admin.visit_details.first_landing_page'
+    | 'admin.visit_details.first_medium'
+    | 'admin.visit_details.first_referrer'
+    | 'admin.visit_details.first_source'
+    | 'admin.visit_details.first_visit'
+    | 'admin.visit_details.form_starts'
+    | 'admin.visit_details.group_device'
+    | 'admin.visit_details.group_other'
+    | 'admin.visit_details.group_place'
+    | 'admin.visit_details.group_source'
+    | 'admin.visit_details.group_visit'
+    | 'admin.visit_details.landing_page'
+    | 'admin.visit_details.language'
+    | 'admin.visit_details.last_visit'
+    | 'admin.visit_details.max_scroll_depth'
+    | 'admin.visit_details.method'
+    | 'admin.visit_details.method_email'
+    | 'admin.visit_details.method_email_pin'
+    | 'admin.visit_details.method_form'
+    | 'admin.visit_details.method_google'
+    | 'admin.visit_details.method_phone'
+    | 'admin.visit_details.new_visitor'
+    | 'admin.visit_details.none'
+    | 'admin.visit_details.not_allowed'
+    | 'admin.visit_details.os'
+    | 'admin.visit_details.page_load'
+    | 'admin.visit_details.pages_viewed'
+    | 'admin.visit_details.query_params'
+    | 'admin.visit_details.referrer'
+    | 'admin.visit_details.region'
+    | 'admin.visit_details.returning'
+    | 'admin.visit_details.screen'
+    | 'admin.visit_details.scroll_depth'
+    | 'admin.visit_details.signup_day'
+    | 'admin.visit_details.signup_hour'
+    | 'admin.visit_details.tab_switches'
+    | 'admin.visit_details.time_on_page'
+    | 'admin.visit_details.time_on_site'
+    | 'admin.visit_details.timezone'
+    | 'admin.visit_details.title'
+    | 'admin.visit_details.touch_device'
+    | 'admin.visit_details.unknown'
+    | 'admin.visit_details.utc_offset'
+    | 'admin.visit_details.utm_campaign'
+    | 'admin.visit_details.utm_content'
+    | 'admin.visit_details.utm_medium'
+    | 'admin.visit_details.utm_source'
+    | 'admin.visit_details.utm_term'
+    | 'admin.visit_details.viewport'
+    | 'admin.visit_details.visitor_type'
+    | 'admin.visit_details.visits'
     | 'common.actions.add'
     | 'common.actions.back'
     | 'common.actions.cancel'
@@ -6228,47 +6228,6 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.forms.detail.delete_note',
     'admin.forms.detail.edit_note',
     'admin.forms.detail.email_checked',
-    'admin.forms.detail.email_disposable',
-    'admin.forms.detail.email_valid',
-    'admin.forms.detail.meta.browser',
-    'admin.forms.detail.meta.city',
-    'admin.forms.detail.meta.clicks',
-    'admin.forms.detail.meta.connection',
-    'admin.forms.detail.meta.country',
-    'admin.forms.detail.meta.dark_mode',
-    'admin.forms.detail.meta.device',
-    'admin.forms.detail.meta.download_speed',
-    'admin.forms.detail.meta.email_type',
-    'admin.forms.detail.meta.first_visit',
-    'admin.forms.detail.meta.form_interactions',
-    'admin.forms.detail.meta.landing_page',
-    'admin.forms.detail.meta.language',
-    'admin.forms.detail.meta.last_visit',
-    'admin.forms.detail.meta.max_scroll_depth',
-    'admin.forms.detail.meta.os',
-    'admin.forms.detail.meta.page_load',
-    'admin.forms.detail.meta.query_params',
-    'admin.forms.detail.meta.referrer',
-    'admin.forms.detail.meta.region',
-    'admin.forms.detail.meta.screen',
-    'admin.forms.detail.meta.scroll_depth',
-    'admin.forms.detail.meta.signup_day',
-    'admin.forms.detail.meta.signup_hour',
-    'admin.forms.detail.meta.tab_switches',
-    'admin.forms.detail.meta.time_on_page',
-    'admin.forms.detail.meta.timezone',
-    'admin.forms.detail.meta.total_time',
-    'admin.forms.detail.meta.touch_device',
-    'admin.forms.detail.meta.utc_offset',
-    'admin.forms.detail.meta.utm_campaign',
-    'admin.forms.detail.meta.utm_content',
-    'admin.forms.detail.meta.utm_medium',
-    'admin.forms.detail.meta.utm_source',
-    'admin.forms.detail.meta.utm_term',
-    'admin.forms.detail.meta.viewport',
-    'admin.forms.detail.meta.visitor_type',
-    'admin.forms.detail.metadata',
-    'admin.forms.detail.new_visitor',
     'admin.forms.detail.note_delete_failed',
     'admin.forms.detail.note_placeholder',
     'admin.forms.detail.note_save_failed',
@@ -6277,7 +6236,6 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.forms.detail.notes_load_failed',
     'admin.forms.detail.person',
     'admin.forms.detail.remove_tag',
-    'admin.forms.detail.returning',
     'admin.forms.detail.tag_create',
     'admin.forms.detail.tag_hint',
     'admin.forms.detail.tag_search',
@@ -7959,44 +7917,9 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.integrations.app_saved',
     'admin.settings.integrations.app_saved_secret',
     'admin.settings.integrations.app_show_value',
-    'admin.settings.integrations.geo',
-    'admin.settings.integrations.geo_custom_option',
-    'admin.settings.integrations.geo_disabled_hint',
-    'admin.settings.integrations.geo_enable',
-    'admin.settings.integrations.geo_endpoint',
-    'admin.settings.integrations.geo_endpoint_hint',
-    'admin.settings.integrations.geo_endpoint_placeholder',
-    'admin.settings.integrations.geo_guide',
-    'admin.settings.integrations.geo_intro',
-    'admin.settings.integrations.geo_ipapi_hint',
-    'admin.settings.integrations.geo_ipapi_option',
-    'admin.settings.integrations.geo_ipinfo_option',
-    'admin.settings.integrations.geo_key',
-    'admin.settings.integrations.geo_key_placeholder',
-    'admin.settings.integrations.geo_note',
-    'admin.settings.integrations.geo_provider',
-    'admin.settings.integrations.geo_s1_a',
-    'admin.settings.integrations.geo_s1_b',
-    'admin.settings.integrations.geo_s1_c',
-    'admin.settings.integrations.geo_s1_title',
-    'admin.settings.integrations.geo_s2_a',
-    'admin.settings.integrations.geo_s2_b',
-    'admin.settings.integrations.geo_s2_c',
-    'admin.settings.integrations.geo_s2_title',
-    'admin.settings.integrations.geo_s3_a',
-    'admin.settings.integrations.geo_s3_b',
-    'admin.settings.integrations.geo_s3_c',
-    'admin.settings.integrations.geo_s3_title',
-    'admin.settings.integrations.geo_save_failed',
-    'admin.settings.integrations.geo_saved',
-    'admin.settings.integrations.geo_subtitle',
-    'admin.settings.integrations.geo_token',
-    'admin.settings.integrations.geo_token_hint',
-    'admin.settings.integrations.geo_token_placeholder',
     'admin.settings.integrations.hide_access_key',
     'admin.settings.integrations.hide_secret_key',
     'admin.settings.integrations.save_app',
-    'admin.settings.integrations.save_geo',
     'admin.settings.integrations.save_unsplash',
     'admin.settings.integrations.secret_key',
     'admin.settings.integrations.secret_key_placeholder',
@@ -8205,6 +8128,13 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.site_usage.banner_message_required',
     'admin.settings.site_usage.configure',
     'admin.settings.site_usage.learn_more',
+    'admin.settings.site_usage.location_consent_hint',
+    'admin.settings.site_usage.location_intro',
+    'admin.settings.site_usage.location_on',
+    'admin.settings.site_usage.location_provider',
+    'admin.settings.site_usage.location_title',
+    'admin.settings.site_usage.location_without_consent',
+    'admin.settings.site_usage.location_without_consent_hint',
     'admin.settings.site_usage.policy_link',
     'admin.settings.site_usage.policy_link_hint',
     'admin.settings.site_usage.policy_placeholder',
@@ -8498,6 +8428,76 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.users.view.title',
     'admin.users.view.updated',
     'admin.users.view.verified',
+    'admin.visit_details.browser',
+    'admin.visit_details.city',
+    'admin.visit_details.clicks',
+    'admin.visit_details.connection',
+    'admin.visit_details.country',
+    'admin.visit_details.dark_mode',
+    'admin.visit_details.days_to_signup',
+    'admin.visit_details.device',
+    'admin.visit_details.device_desktop',
+    'admin.visit_details.device_mobile',
+    'admin.visit_details.device_tablet',
+    'admin.visit_details.device_time_zone',
+    'admin.visit_details.direct',
+    'admin.visit_details.download_speed',
+    'admin.visit_details.email_disposable',
+    'admin.visit_details.email_type',
+    'admin.visit_details.email_valid',
+    'admin.visit_details.entry_page',
+    'admin.visit_details.first_campaign',
+    'admin.visit_details.first_landing_page',
+    'admin.visit_details.first_medium',
+    'admin.visit_details.first_referrer',
+    'admin.visit_details.first_source',
+    'admin.visit_details.first_visit',
+    'admin.visit_details.form_starts',
+    'admin.visit_details.group_device',
+    'admin.visit_details.group_other',
+    'admin.visit_details.group_place',
+    'admin.visit_details.group_source',
+    'admin.visit_details.group_visit',
+    'admin.visit_details.landing_page',
+    'admin.visit_details.language',
+    'admin.visit_details.last_visit',
+    'admin.visit_details.max_scroll_depth',
+    'admin.visit_details.method',
+    'admin.visit_details.method_email',
+    'admin.visit_details.method_email_pin',
+    'admin.visit_details.method_form',
+    'admin.visit_details.method_google',
+    'admin.visit_details.method_phone',
+    'admin.visit_details.new_visitor',
+    'admin.visit_details.none',
+    'admin.visit_details.not_allowed',
+    'admin.visit_details.os',
+    'admin.visit_details.page_load',
+    'admin.visit_details.pages_viewed',
+    'admin.visit_details.query_params',
+    'admin.visit_details.referrer',
+    'admin.visit_details.region',
+    'admin.visit_details.returning',
+    'admin.visit_details.screen',
+    'admin.visit_details.scroll_depth',
+    'admin.visit_details.signup_day',
+    'admin.visit_details.signup_hour',
+    'admin.visit_details.tab_switches',
+    'admin.visit_details.time_on_page',
+    'admin.visit_details.time_on_site',
+    'admin.visit_details.timezone',
+    'admin.visit_details.title',
+    'admin.visit_details.touch_device',
+    'admin.visit_details.unknown',
+    'admin.visit_details.utc_offset',
+    'admin.visit_details.utm_campaign',
+    'admin.visit_details.utm_content',
+    'admin.visit_details.utm_medium',
+    'admin.visit_details.utm_source',
+    'admin.visit_details.utm_term',
+    'admin.visit_details.viewport',
+    'admin.visit_details.visitor_type',
+    'admin.visit_details.visits',
     'common.actions.add',
     'common.actions.back',
     'common.actions.cancel',

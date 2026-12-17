@@ -8,7 +8,7 @@
     <div class="signup-step">
         <h2>{{ title }}</h2>
         <p>{{ description }}</p>
-        <form [formGroup]="signupForm" (ngSubmit)="onSignupSubmit()">
+        <form [formGroup]="signupForm" (ngSubmit)="onSignupSubmit()" (focusin)="onFormStarted()">
             <div class="form-group">
                 <label for="firstName">{{ 'member.signup_form.name_label' | transloco }} <span class="required" aria-hidden="true">*</span></label>
                 <input type="text" id="firstName" formControlName="firstName" autocomplete="given-name" required [placeholder]="'member.signup_form.name_placeholder' | transloco">
@@ -86,7 +86,7 @@
             <div class="signup-step">
                 <h2>{{ title }}</h2>
                 <p>{{ description }}</p>
-                <form [formGroup]="signupForm" (ngSubmit)="onSignupSubmit()">
+                <form [formGroup]="signupForm" (ngSubmit)="onSignupSubmit()" (focusin)="onFormStarted()">
                     <div class="form-group">
                         <label for="firstName">{{ 'member.signup_form.name_label' | transloco }} <span class="required" aria-hidden="true">*</span></label>
                         <input type="text" id="firstName" formControlName="firstName" autocomplete="given-name" required [placeholder]="'member.signup_form.name_placeholder' | transloco">

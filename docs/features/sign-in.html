@@ -259,6 +259,7 @@ gcloud iam service-accounts add-iam-policy-binding &lt;service-account&gt; --mem
       <thead><tr><th>Where</th><th>What</th></tr></thead>
       <tbody>
         <tr><td><code>users/{docId}</code></td><td><code>email</code>, <code>emailVerified</code>, <code>phone</code> (E.164) and <code>phoneVerified</code>, and <code>by</code> (how the account was made).</td></tr>
+        <tr><td><code>users/{docId}/visit_details/signup</code></td><td>The visit behind the sign-up and how they signed up (<code>signupMethod</code>), written once by the sign-up function, read by admins only (see <a href="visit-details.html">Visit details</a>).</td></tr>
         <tr><td><code>email_lookup/{sha256(email)}</code></td><td>Whether an address is registered.</td></tr>
         <tr><td><code>phone_index/{sha256(number)}</code></td><td>Which record a number belongs to.</td></tr>
         <tr><td><code>usernames/{name in lower case}</code></td><td>Which record a username belongs to, while the app has usernames; <code>username</code> and <code>usernameLower</code> on the record. Closed to every browser.</td></tr>

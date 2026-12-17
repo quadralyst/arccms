@@ -7,6 +7,7 @@ import { PageHeaderComponent } from '../../../../../shared/components/page-heade
 import { NotifyService } from '../../../../../shared/services/notify.service';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { formatDuration } from '../../../../core/visit/visit-detail-rows';
 
 interface WaitlistUser {
     id: string;
@@ -20,6 +21,7 @@ interface WaitlistUser {
         utmSource?: string;
         deviceType?: string;
         timeOnPageMs?: number;
+        totalTimeOnPageMs?: number;
         visitCount?: number;
         isReturnVisitor?: boolean;
     };
@@ -121,17 +123,15 @@ export default class WaitlistDashboardComponent implements OnInit {
         return (total / usersWithData.length).toFixed(1);
     });
 
-    // Avg Time on Page (average timeOnPageMs, formatted as Xm Ys)
+    // Average time on the site before signing up (totalTimeOnPageMs, which visit details
+    // count on every page), or on the form's page for a signup that has only that, written
+    // as the visit details panel writes it: 1h 5m, 4m 10s, 12s.
     avgTimeOnPage = computed(() => {
-        const usersWithData = this.users().filter(u => u.signupMetadata?.timeOnPageMs != null);
+        const timeOf = (u: WaitlistUser) => u.signupMetadata?.totalTimeOnPageMs ?? u.signupMetadata?.timeOnPageMs;
+        const usersWithData = this.users().filter(u => timeOf(u) != null);
         if (usersWithData.length === 0) return '-';
-        const totalMs = usersWithData.reduce((sum, u) => sum + (u.signupMetadata!.timeOnPageMs || 0), 0);
-        const avgMs = totalMs / usersWithData.length;
-        const totalSecs = Math.round(avgMs / 1000);
-        const mins = Math.floor(totalSecs / 60);
-        const secs = totalSecs % 60;
-        if (mins === 0) return `${secs}s`;
-        return `${mins}m ${secs}s`;
+        const totalMs = usersWithData.reduce((sum, u) => sum + (timeOf(u) || 0), 0);
+        return formatDuration(totalMs / usersWithData.length);
     });
 
     // Recent Signups

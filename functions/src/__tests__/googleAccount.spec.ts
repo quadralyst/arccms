@@ -27,8 +27,8 @@ import type { MemoryFirestore } from './helpers/memoryFirestore.js';
 
 const mem = db as unknown as MemoryFirestore;
 const googleToken = { email: 'Ravi@Gmail.com', email_verified: true, name: 'Ravi K', picture: 'https://p/x.jpg', firebase: { sign_in_provider: 'google.com' } };
-const call = (token: Record<string, unknown> = googleToken, uid = 'uid-g') =>
-    (ensureGoogleAccount as unknown as (r: unknown) => Promise<any>)({ data: {}, auth: { uid, token } });
+const call = (token: Record<string, unknown> = googleToken, uid = 'uid-g', data: Record<string, unknown> = {}) =>
+    (ensureGoogleAccount as unknown as (r: unknown) => Promise<any>)({ data, auth: { uid, token } });
 
 beforeEach(() => {
     mem.store.clear();
@@ -47,6 +47,13 @@ describe('ensureGoogleAccount', () => {
             photo: 'https://p/x.jpg', role: 'user', authOwner: 'arccms', by: 'google',
         });
         expect(owner.setCustomUserClaims).toHaveBeenCalledWith('uid-g', { arccms_role: 'user', arccms_uid: user.id });
+    });
+
+    it('keeps the visit details of a new account, with google as the way, whatever the page said', async () => {
+        await call(googleToken, 'uid-g', { visit: { utmSource: 'news', country: 'India', pagesViewed: 4, signupMethod: 'google', at: 'forged' } });
+        const [user] = mem.all('users');
+        expect(mem.read(`users/${user.id}/visit_details`, 'signup')).toMatchObject({ utmSource: 'news', country: 'India', signupMethod: 'google' });
+        expect(mem.read(`users/${user.id}/visit_details`, 'signup')!['at']).not.toBe('forged');
     });
 
     it('does nothing for someone who already has a record', async () => {

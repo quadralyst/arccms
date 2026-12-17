@@ -433,6 +433,14 @@ service cloud.firestore {
          && !(isLockedAppRecord(resource.data)
               && request.resource.data.diff(resource.data).affectedKeys().hasAny(['name', 'photo', 'emailVerified']))));
       allow delete: if false;
+
+      // The visit that led to the sign-up (specs/visit-details-spec.md, VD-D14): written
+      // once by the sign-up callables, read by admins in the user's View panel. The owner
+      // does not read it, and no browser writes it.
+      match /visit_details/{docId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
     }
 
     // First-admin sentinel, written once by the claimFirstAdmin callable.

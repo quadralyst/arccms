@@ -20,7 +20,13 @@ let callables: Record<string, Responder>;
 let docs: Record<string, Record<string, unknown> | null>;
 
 const firestoreValue = (v: unknown): Record<string, unknown> =>
-    typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: String(v) };
+    typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) }
+        : v && typeof v === 'object' ? { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, firestoreValue(x)])) } }
+        : { stringValue: String(v) };
+
+/** What the keyless place lookup answers (ipapi.co or ipinfo.io). */
+let placeLookups: string[];
+const PLACE = { ip: '203.0.113.9', country_name: 'India', region: 'Maharashtra', city: 'Pune', timezone: 'Asia/Kolkata' };
 
 function mockFetch(): void {
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { body?: string }) => {
@@ -36,6 +42,12 @@ function mockFetch(): void {
                 const reason = (error as { reason?: string }).reason;
                 return { ok: false, status: 400, json: async () => ({ error: { message: (error as Error).message, status, ...(reason ? { details: { reason } } : {}) } }) };
             }
+        }
+        if (url.startsWith('https://ipapi.co/') || url.startsWith('https://ipinfo.io/')) {
+            placeLookups.push(url);
+            // ipinfo.io answers with the country's code, ipapi.co with its name.
+            const { country_name: _name, ...rest } = PLACE;
+            return { ok: true, status: 200, json: async () => (url.includes('ipinfo') ? { ...rest, country: 'IN' } : PLACE) };
         }
         if (url.startsWith(FIRESTORE)) {
             const path = decodeURIComponent(url.slice(FIRESTORE.length));
@@ -71,7 +83,9 @@ async function signUp(email = 'Asha@Example.com'): Promise<HTMLFormElement> {
 
 beforeEach(() => {
     calls = [];
+    placeLookups = [];
     localStorage.clear();
+    sessionStorage.clear();
     callables = {
         joinForm: () => ({ ticket: 'ticket-1' }),
         requestFormOtp: () => ({ sent: true, status: 'sent' }),
@@ -430,15 +444,18 @@ describe('signup metadata and consent', () => {
         expect(localStorage.getItem('arc_session_data')).not.toBeNull();
     });
 
-    it('tracks nothing for a visitor who rejected it: only the campaign and the throwaway flag go', async () => {
+    it('tracks nothing for a visitor who rejected it: only the campaign, the zone and the throwaway flag go', async () => {
         localStorage.setItem('arc_site_usage', 'rejected');
         page(FORM, '?utm_source=news');
         await flush();
         document.querySelector('form')!.dispatchEvent(new Event('focusin'));
         window.dispatchEvent(new Event('click'));
         await signUp('asha@mailinator.com');
-        expect(calls[0].data['signupMetadata']).toEqual({ utmSource: 'news', isDisposableEmail: true });
+        expect(calls[0].data['signupMetadata']).toEqual({
+            utmSource: 'news', isDisposableEmail: true, deviceTimeZone: expect.any(String), detailsAllowed: false,
+        });
         expect(localStorage.getItem('arc_session_data')).toBeNull();
+        expect(sessionStorage.getItem('arc_visit_entry')).toBeNull();
     });
 
     it('waits for an answer when the site shows the banner, and tracks without one when it does not', async () => {
@@ -458,6 +475,131 @@ describe('signup metadata and consent', () => {
 });
 
 // SS5 (specs/site-sections-spec.md): contact forms on any published page.
+describe('visit details on every page (specs/visit-details-spec.md)', () => {
+    const PLAIN = '<main><h1>About</h1></main>';
+    const session = () => JSON.parse(localStorage.getItem('arc_session_data') ?? 'null');
+
+    it('counts a page with no form, for a visitor who allowed it, and keeps where they first came from', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        page(PLAIN, '?utm_source=news&utm_medium=email');
+        await flush();
+        expect(session()).toMatchObject({ visitCount: 1, pagesViewed: 1, firstTouch: { source: 'news', medium: 'email' } });
+        expect(JSON.parse(sessionStorage.getItem('arc_visit_entry')!)).toMatchObject({ utm: { utmSource: 'news', utmMedium: 'email' } });
+    });
+
+    it('keeps the visit\'s campaign for a signup on a later page of the same visit', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        page(PLAIN, '?utm_source=news');
+        await flush();
+        page(FORM);
+        await flush();
+        await signUp();
+        const sent = calls[0].data['signupMetadata'] as Record<string, unknown>;
+        expect(sent).toMatchObject({ utmSource: 'news', firstSource: 'news', visitCount: 1, pagesViewed: 2, detailsAllowed: true });
+        expect(sent['entryPage']).toContain('utm_source=news');
+    });
+
+    it('treats another tab within 30 minutes as the same visit, and a later one as a new visit', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        page(PLAIN, '?utm_source=news');
+        await flush();
+        sessionStorage.clear();
+        page(PLAIN, '?utm_source=mail');
+        await flush();
+        expect(session()).toMatchObject({ visitCount: 1, pagesViewed: 2 });
+        expect(JSON.parse(sessionStorage.getItem('arc_visit_entry')!)).toMatchObject({ utm: { utmSource: 'mail' } });
+        localStorage.setItem('arc_session_data', JSON.stringify({ ...session(), lastVisitTimestamp: Date.now() - 31 * 60_000 }));
+        page(PLAIN);
+        await flush();
+        expect(session()).toMatchObject({ visitCount: 2, pagesViewed: 3 });
+    });
+
+    it('on a page the app draws, leaves the counting to the app and sends the app\'s details with a sign-up', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        const app = { collect: vi.fn(async () => ({ utmSource: 'app', detailsAllowed: true })), signupStarted: vi.fn() };
+        (window as Window & { arcVisitDetails?: unknown }).arcVisitDetails = app;
+        try {
+            page(FORM, '?utm_source=news');
+            await flush();
+            expect(localStorage.getItem('arc_session_data')).toBeNull();
+            document.querySelector('form')!.dispatchEvent(new Event('focusin'));
+            expect(app.signupStarted).toHaveBeenCalled();
+            await signUp('asha@example.com');
+            expect(app.collect).toHaveBeenCalledWith('asha@example.com');
+            expect(calls[0].data['signupMetadata']).toEqual({ utmSource: 'app', detailsAllowed: true });
+        } finally {
+            delete (window as Window & { arcVisitDetails?: unknown }).arcVisitDetails;
+        }
+    });
+
+    it('keeps the country\'s name when ipinfo.io answers with a code', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        docs['Settings/site-usage'] = { isEnabled: true, location: { on: true, provider: 'ipinfo', withoutConsent: false } };
+        page(PLAIN);
+        await flush();
+        expect(session().location).toMatchObject({ country: 'India' });
+    });
+
+    it('tracks nothing on a page with no form for a visitor who said no', async () => {
+        localStorage.setItem('arc_site_usage', 'rejected');
+        page(PLAIN);
+        await flush();
+        expect(localStorage.getItem('arc_session_data')).toBeNull();
+    });
+
+    it('looks up the place once with consent, keeps it without the IP address, and sends it', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        docs['Settings/site-usage'] = { isEnabled: true, location: { on: true, provider: 'ipapi', withoutConsent: false } };
+        page(FORM);
+        await flush();
+        expect(placeLookups).toEqual(['https://ipapi.co/json/']);
+        expect(session().location).toMatchObject({ country: 'India', city: 'Pune' });
+        expect(localStorage.getItem('arc_session_data')).not.toContain('203.0.113.9');
+        page(FORM);
+        await flush();
+        expect(placeLookups).toHaveLength(1);
+        await signUp();
+        expect(calls[0].data['signupMetadata']).toMatchObject({ country: 'India', region: 'Maharashtra', city: 'Pune', timezone: 'Asia/Kolkata' });
+    });
+
+    it('looks up nothing while the site has the place off', async () => {
+        localStorage.setItem('arc_site_usage', 'accepted');
+        docs['Settings/site-usage'] = { isEnabled: true, location: { on: false, provider: 'ipapi', withoutConsent: false } };
+        page(FORM);
+        await flush();
+        await signUp();
+        expect(placeLookups).toEqual([]);
+        expect(calls[0].data['signupMetadata']).not.toHaveProperty('country');
+    });
+
+    it('without consent, looks up the place only once a form starts, when the site chose so, and stores nothing', async () => {
+        localStorage.setItem('arc_site_usage', 'rejected');
+        docs['Settings/site-usage'] = { isEnabled: true, location: { on: true, provider: 'ipinfo', withoutConsent: true } };
+        page(FORM);
+        await flush();
+        expect(placeLookups).toEqual([]);
+        document.querySelector('form')!.dispatchEvent(new Event('focusin'));
+        await signUp();
+        expect(placeLookups).toEqual(['https://ipinfo.io/json']);
+        expect(calls[0].data['signupMetadata']).toEqual({
+            country: 'India', region: 'Maharashtra', city: 'Pune', timezone: 'Asia/Kolkata',
+            deviceTimeZone: expect.any(String), isDisposableEmail: false, detailsAllowed: false,
+        });
+        expect(localStorage.getItem('arc_session_data')).toBeNull();
+    });
+
+    it('without consent, sends no place when the site did not choose so', async () => {
+        localStorage.setItem('arc_site_usage', 'rejected');
+        docs['Settings/site-usage'] = { isEnabled: true, location: { on: true, provider: 'ipapi', withoutConsent: false } };
+        page(FORM);
+        await flush();
+        document.querySelector('form')!.dispatchEvent(new Event('focusin'));
+        await signUp();
+        expect(placeLookups).toEqual([]);
+        expect(calls[0].data['signupMetadata']).not.toHaveProperty('country');
+    });
+});
+
 describe('contact forms', () => {
     const CONTACT = '<form data-arc-contact-form><input name="name"><input name="email"><textarea name="message"></textarea>'
         + '<p data-contact-notice>We use your details only to reply.</p><button type="submit">Send</button></form>';

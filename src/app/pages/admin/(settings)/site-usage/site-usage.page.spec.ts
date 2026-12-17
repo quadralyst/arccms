@@ -10,6 +10,7 @@
  */
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
@@ -34,7 +35,9 @@ describe('SiteUsagePageComponent', () => {
                 privacyPolicyLink: 'https://example.com/privacy',
                 gradientId: 'info-blue'
             })),
-            saveSettings: vi.fn(() => Promise.resolve())
+            saveSettings: vi.fn(() => Promise.resolve()),
+            saveLocationLookup: vi.fn(() => Promise.resolve()),
+            locationLookup: signal({ on: false, provider: 'ipapi', withoutConsent: false }),
         };
 
         await TestBed.configureTestingModule({
@@ -249,6 +252,49 @@ describe('SiteUsagePageComponent', () => {
         it('should have isSaving signal for save state management', () => {
             expect(component.isSaving).toBeDefined();
             expect(typeof component.isSaving()).toBe('boolean');
+        });
+    });
+
+    describe('Visitor location (specs/visit-details-spec.md, VD-D5, VD-D19)', () => {
+        const el = () => fixture.nativeElement as HTMLElement;
+
+        it('shows the place setting whether the banner is on or off, off when an install never set it', () => {
+            expect(el().querySelector('[data-location-lookup]')).not.toBeNull();
+            expect(component.place()).toEqual({ on: false, provider: 'ipapi', withoutConsent: false });
+            expect(el().querySelector('[data-location-without-consent]')).toBeNull();
+        });
+
+        it('loads the saved setting and shows the provider and the consent choice while it is on', () => {
+            mockSiteUsageService.getSettings.mockReturnValue(of({ ...DEFAULT_SITE_USAGE_SETTINGS, location: { on: true, provider: 'ipinfo', withoutConsent: true } }));
+            component.ngOnInit();
+            fixture.detectChanges();
+            expect(component.place()).toEqual({ on: true, provider: 'ipinfo', withoutConsent: true });
+            const box = el().querySelector('[data-location-without-consent]') as HTMLInputElement;
+            expect(box.checked).toBe(true);
+        });
+
+        it('follows the live setting, as when the admin shell copies the old switch across', () => {
+            expect(component.place().on).toBe(false);
+            mockSiteUsageService.locationLookup.set({ on: true, provider: 'ipinfo', withoutConsent: false });
+            fixture.detectChanges();
+            expect(component.place()).toEqual({ on: true, provider: 'ipinfo', withoutConsent: false });
+            expect((fixture.nativeElement as HTMLElement).querySelector('#location-provider')).not.toBeNull();
+        });
+
+        it('saves each change at once, keeping the rest', async () => {
+            component.place.set({ on: true, provider: 'ipapi', withoutConsent: false });
+            await component.saveLocation({ withoutConsent: true });
+            expect(mockSiteUsageService.saveLocationLookup).toHaveBeenCalledWith({ on: true, provider: 'ipapi', withoutConsent: true });
+            expect(component.place().withoutConsent).toBe(true);
+            expect(component.savingLocation()).toBe(false);
+        });
+
+        it('puts the switch back when the save fails', async () => {
+            mockSiteUsageService.saveLocationLookup.mockRejectedValueOnce(new Error('denied'));
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            component.place.set({ on: true, provider: 'ipapi', withoutConsent: false });
+            await component.saveLocation({ on: false });
+            expect(component.place().on).toBe(true);
         });
     });
 });
