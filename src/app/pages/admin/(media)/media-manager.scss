@@ -271,6 +271,18 @@ arc-media-manager {
             line-height: 1.6;
             font-size: 0.9rem;
         }
+
+        /* The gear and the words on one middle line. */
+        .configure-api-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+
+            i {
+                margin: 0;
+            }
+        }
     }
 
     /* Centered search box for empty state */
@@ -377,20 +389,38 @@ arc-media-manager {
         border-bottom: none;
     }
 
+    /* A 44 px square with the X in its middle, so the hover fills evenly on every side;
+       the negative margin keeps the header as tall as the title. */
     .close-modal-btn {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        margin: -0.625rem -0.625rem -0.625rem 0;
+        padding: 0;
         background: none;
         border: none;
         color: var(--danger-color);
         cursor: pointer;
-        padding: 0.25rem;
         font-size: 1.2rem;
         line-height: 1;
-        transition: all 0.2s;
-        border-radius: 4px;
+        transition: background-color 0.2s;
+        border-radius: 8px;
+
+        /* Not the margin every icon here gets (`i` above), which pushed the X left of centre. */
+        i {
+            margin: 0;
+        }
 
         &:hover {
             background-color: rgba(239, 68, 68, 0.1);
-            transform: scale(1.1);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--danger-color);
+            outline-offset: -2px;
         }
     }
 

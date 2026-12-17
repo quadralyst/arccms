@@ -142,8 +142,25 @@ export function clock(seconds: number): string {
             color: #fff;
             font-size: 0.875rem;
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
         }
-        .fb-button:disabled { opacity: 0.8; }
+        /* A little lighter and lifted on hover; the theme's focus ring for the keyboard, light and dark. */
+        .fb-button:hover:not(:disabled) {
+            background: #374151;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+            transform: translateY(-1px);
+        }
+        .fb-button:focus-visible {
+            outline: 2px solid var(--bs-primary);
+            outline-offset: 2px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), 0 0 0 0.3rem var(--bs-focus-ring-color);
+        }
+        .fb-button:disabled { opacity: 0.8; cursor: default; }
+        @media (prefers-reduced-motion: reduce) {
+            .fb-button { transition: none; }
+            .fb-button:hover:not(:disabled) { transform: none; }
+        }
         @media (max-width: 575px) {
             .fb-button { padding: 0.625rem 0.75rem; }
             .fb-button-label { display: none; }

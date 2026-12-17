@@ -262,8 +262,8 @@
                                             <p class="text-muted">
                                                 {{ 'admin.media.api_hint' | transloco }}
                                             </p>
-                                            <button class="btn btn-primary" (click)="navigateToIntegrations()">
-                                                <i class="fa-solid fa-gear me-2"></i>
+                                            <button type="button" class="btn btn-primary configure-api-btn" (click)="navigateToIntegrations()">
+                                                <i class="fa-solid fa-gear" aria-hidden="true"></i>
                                                 {{ 'admin.media.configure_api' | transloco }}
                                             </button>
                                         </div>
