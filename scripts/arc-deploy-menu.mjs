@@ -16,8 +16,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
     DEFAULT_DATABASE_ID, ROOT, configForProject, hasInstallSettings, isMarkedProduction, readArcInstallConfig, readFirebaseAliases,
@@ -25,15 +25,15 @@ import {
 import {
     checkFunctionsRegion, cliActiveProject, generatedConfigPath, runDeploy,
 } from './arc-deploy.mjs';
-import { builtArccms, isCloudFunction } from './arc-built-functions.mjs';
 import { DEFAULT_FUNCTIONS_REGION } from './arc-region.mjs';
 import { deployedParts, gitHead, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
+import {
+    TARGET_PATHS, buildAndReadFunctions, changedFilesSince, functionsChange, readFunctionsGraph,
+} from './arc-deploy-changes.mjs';
 import {
     APP_USERS_OWN, APP_USERS_UNCONFIGURED, HOSTING_OFF, OWN_USERS_PATH, PATHS,
     buildModeOf, main as configure, normalizeConfig, sharesDefaultBucket,
 } from './arc-configure.mjs';
-
-const FUNCTIONS_SRC = resolve(ROOT, 'functions/src');
 
 // ---------------------------------------------------------------------------
 // Step 1: the project
@@ -135,13 +135,7 @@ export function installProblems({ projectId, settings, committed }) {
 // Step 3: what to deploy
 // ---------------------------------------------------------------------------
 
-/** Files whose changes mean a target should be deployed again. */
-const TARGET_PATHS = {
-    rules: [/^firestore(\.app)?\.rules$/, /^firestore(\.app)?\.indexes\.json$/],
-    storage: [/^storage(\.app)?\.rules$/],
-    website: [/^src\//, /^public\//, /^index\.html$/, /^vite\.config\.ts$/, /^package(-lock)?\.json$/],
-};
-
+// TARGET_PATHS (which files each target is deployed for) is in arc-deploy-changes.mjs.
 
 /**
  * The deploy menu for a project. `changed` is from changedFunctions() (null
@@ -176,142 +170,14 @@ export function deployChoices({ websiteOn, changed, dirty = {}, storageOn = true
 }
 
 // ---------------------------------------------------------------------------
-// Only the functions changed since the last deploy
+// Only the functions changed since the last deploy: arc-deploy-changes.mjs, which
+// `npm run deploy -- --changed` uses too. Re-exported for the specs and callers that
+// read them from here.
 // ---------------------------------------------------------------------------
 
-function sourceFiles(dir) {
-    return readdirSync(dir).flatMap((name) => {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sourceFiles(path);
-        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
-    });
-}
-
-/**
- * What each source file imports and which functions it defines, from the
- * source text. Relative to functions/src, with `.ts` names.
- */
-export function functionsGraph(files) {
-    const imports = new Map();
-    const defines = new Map();
-    for (const [file, code] of files) {
-        const deps = [];
-        for (const match of code.matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+)'/g)) {
-            deps.push(join(dirname(file), match[1]).replace(/\.js$/, '.ts'));
-        }
-        imports.set(file, deps);
-        // Second generation (onCall(...), onDocumentDeleted(...)) and first (functionsV1.region(...)...).
-        const names = [...code.matchAll(/export const (\w+)\s*=\s*(?:(?:on[A-Z]\w*|beforeUser\w*)\s*(?:<[^>]*>)?\s*\(|functionsV1\b)/g)].map((m) => m[1]);
-        if (names.length) defines.set(file, names);
-    }
-    return { imports, defines };
-}
-
-/** Every file a file depends on, itself included. */
-function closure(graph, file, seen = new Set()) {
-    if (seen.has(file)) return seen;
-    seen.add(file);
-    for (const dep of graph.imports.get(file) ?? []) closure(graph, dep, seen);
-    return seen;
-}
-
-/**
- * Custom files the functions read through a generated file (scripts/arc-features.mjs).
- * Git does not track the generated files, so a change to the custom file stands for
- * a change to them.
- */
-export const GENERATED_FROM = {
-    'src/custom/features.ts': ['enabled-features.gen.ts', 'feature-exports.gen.ts', 'feature-tasks.gen.ts'],
-    'src/custom/sign-in.ts': ['sign-in.gen.ts'],
-    'src/custom/own-account.ts': ['own-account.gen.ts'],
-};
-
-/**
- * Changes that affect every function: outside the source, and the entry every function
- * starts from (index.ts and what it runs first: the region, which file to load, and the
- * instances kept running), which no function's own file imports.
- */
-const ALL_FUNCTIONS = [
-    /^functions\/package(-lock)?\.json$/, /^functions\/tsconfig.*\.json$/, /^functions\/\.env/,
-    /^functions\/src\/(index|region|load-functions|keep-warm)\.ts$/, /^scripts\/arc-function-map\.mjs$/,
-];
-
-/**
- * The functions to deploy for these changed files (repo-relative paths).
- * `deployable` is every function name the build exports, the `custom` group
- * as `custom`; `previous` the names deployed last time, so new functions are
- * included. `all` is true when the change touches every function.
- */
-export function affectedFunctions({ graph, changed, deployable, previous }) {
-    if (changed.some((path) => ALL_FUNCTIONS.some((re) => re.test(path)))) return { all: true, names: [...deployable] };
-    const changedSrc = new Set(changed.filter((p) => p.startsWith('functions/src/')).map((p) => p.slice('functions/src/'.length)));
-    for (const path of changed) for (const generated of GENERATED_FROM[path] ?? []) changedSrc.add(generated);
-    const names = new Set();
-    for (const [file, defined] of graph.defines) {
-        if (file.startsWith('custom/')) continue;
-        const deps = closure(graph, file);
-        if ([...deps].some((dep) => changedSrc.has(dep))) for (const name of defined) names.add(name);
-    }
-    if ([...changedSrc].some((p) => p.startsWith('custom/'))) names.add('custom');
-    // A function the source defines in some other way: deploy it whenever the source changed.
-    const found = new Set([...graph.defines.values()].flat());
-    if (changedSrc.size) for (const name of deployable) if (name !== 'custom' && !found.has(name)) names.add(name);
-    // New functions since the last deploy.
-    if (previous) for (const name of deployable) if (!previous.includes(name)) names.add(name);
-    const kept = [...names].filter((name) => deployable.includes(name)).sort();
-    return { all: false, names: kept };
-}
-
-/** `--only` targets for function names (`custom` is the app's group). */
-export function functionTargets(names) {
-    return names.map((name) => `functions:arccms:arccms.${name}`);
-}
-
-function git(args) {
-    const result = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-    return result.status === 0 ? result.stdout : null;
-}
-
-/** Files changed since a commit, committed or not (the deploy builds the working tree). */
-export function changedFilesSince(commit, run = git) {
-    if (!commit || run(['cat-file', '-e', `${commit}^{commit}`]) === null) return null;
-    const committed = run(['diff', '--name-only', commit, 'HEAD']) ?? '';
-    const working = run(['status', '--porcelain', '--untracked-files=all']) ?? '';
-    const files = new Set(committed.split('\n').filter(Boolean));
-    for (const line of working.split('\n')) {
-        const path = line.slice(3).split(' -> ').pop()?.trim();
-        if (path) files.add(path);
-    }
-    return [...files];
-}
-
-/** The function names the built functions export (the build runs first). */
-async function deployableFunctions() {
-    const build = spawnSync('npm', ['run', 'build', '--prefix', resolve(ROOT, 'functions')], {
-        encoding: 'utf8', shell: process.platform === 'win32',
-    });
-    if (build.status !== 0) return null;
-    try {
-        return deployableNames(await builtArccms());
-    } catch (error) {
-        // A setting the build refuses (ARC_FUNCTIONS_CPU, ARC_KEEP_WARM) stops it: say which.
-        console.error(`\nThe functions build could not be read: ${error.message}`);
-        return null;
-    }
-}
-
-/**
- * The names a deploy can target in the built `arccms` group. The app's `custom`
- * group counts only when it has a function in it: targeting an empty group
- * fails the deploy.
- */
-export function deployableNames(arccms) {
-    return Object.entries(arccms ?? {})
-        .filter(([name, value]) => isCloudFunction(value)
-            || (name === 'custom' && !!value && Object.values(value).some(isCloudFunction)))
-        .map(([name]) => name)
-        .sort();
-}
+export {
+    GENERATED_FROM, affectedFunctions, changedFilesSince, deployableNames, functionTargets, functionsGraph,
+} from './arc-deploy-changes.mjs';
 
 // ---------------------------------------------------------------------------
 // The first-time setup
@@ -409,6 +275,7 @@ function optionHelp() {
         '  npm run deploy -- --only firestore --project default               database rules and indexes',
         '  npm run deploy -- --only storage --project default                 storage rules',
         '  npm run deploy -- --only hosting --project default                 the website (build it first)',
+        '  npm run deploy -- --changed --project default                     only what changed since the last deploy (--plan to list it)',
         'The callables a deploy creates are checked afterwards; add --probe to check every one.',
         'A project marked production also needs --confirm-production=<project id>.',
     ].join('\n');
@@ -492,20 +359,21 @@ async function menu(rl) {
     const head = gitHead();
     const sinceFunctions = changedFilesSince(history.functions?.commit);
     console.log('\nBuilding the functions to see what changed...');
-    const deployable = await deployableFunctions();
-    if (!deployable) {
-        console.error('The functions build failed, so nothing was deployed. Run npm run build --prefix functions to see why.');
+    const build = await buildAndReadFunctions();
+    if (build.error) {
+        console.error(`${build.error} Nothing was deployed.`);
         return 1;
     }
+    const { deployable } = build;
     let changed = null;
     if (sinceFunctions) {
-        const graph = functionsGraph(sourceFiles(FUNCTIONS_SRC).map((path) => [relative(FUNCTIONS_SRC, path), readFileSync(path, 'utf8')]));
-        const affected = affectedFunctions({ graph, changed: sinceFunctions, deployable, previous: history.functions?.names });
-        changed = affected.all ? null : { names: affected.names, targets: functionTargets(affected.names) };
-        if (affected.all) console.log('A change affects every function (dependencies or settings), so "All functions" is the one to pick.');
-        else if (!affected.names.length) console.log('No function changed since the last deploy from this checkout.');
-        const removed = (history.functions?.names ?? []).filter((name) => !deployable.includes(name));
-        if (removed.length) console.log(`Removed from the code since then: ${removed.join(', ')}. "All functions" deletes them from the project.`);
+        const change = functionsChange({
+            files: sinceFunctions, graph: readFunctionsGraph(), deployable, map: build.map, previous: history.functions?.names,
+        });
+        changed = change.all ? null : { names: change.names, targets: change.targets };
+        if (change.all) console.log(`A change affects every function (${change.because}), so "All functions" is the one to pick.`);
+        else if (!change.names.length) console.log('No function changed since the last deploy from this checkout.');
+        if (change.removed.length) console.log(`Removed from the code since then: ${change.removed.join(', ')}. "All functions" deletes them from the project.`);
     } else {
         console.log('No earlier functions deploy from this checkout to compare with, so the changed-functions choice is not offered.');
     }

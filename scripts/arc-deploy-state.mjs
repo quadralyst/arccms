@@ -3,7 +3,9 @@
  * committed): the last project and choice, and per project the commit each part
  * was last deployed from, so the next deploy can offer "only what changed".
  * Both deploy paths record it: the menu (arc-deploy-menu.mjs) and a deploy
- * with options (arc-deploy.mjs).
+ * with options (arc-deploy.mjs), and `--changed` reads it (arc-deploy-changes.mjs).
+ * The function names (`names`, deployableNames: `custom.<name>` for the app's own)
+ * let the next deploy see new and removed functions.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -34,8 +36,10 @@ export function gitHead() {
 
 /**
  * Which parts a deploy with these `--only` targets brought fully up to date.
- * Single functions do not count: the rest may still be behind. No `--only`
- * (a plain deploy) is everything.
+ * Single functions do not count here: the rest may still be behind. The two
+ * deploys of only the changed functions (the menu's choice and --changed) record
+ * the functions part themselves, since they worked out that the rest had not
+ * changed. No `--only` (a plain deploy) is everything.
  */
 export function deployedParts(only) {
     if (only === null) return ['functions', 'rules', 'storage', 'website'];

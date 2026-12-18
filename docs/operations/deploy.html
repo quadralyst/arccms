@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Deploy | Arc CMS docs</title>
   <meta name="description" content="Deploy Arc CMS to a Firebase project with npm run deploy: the guided questions, the flags for scripts and CI, deleted functions, the callable check and the static pages.">
-  <meta name="docs:sources" content="scripts/arc-deploy.mjs, scripts/arc-callable-access.mjs, scripts/arc-hosting-release.mjs, scripts/arc-redirects.mjs, scripts/arc-headers.mjs, functions/src/shared/site-files.ts, scripts/arc-region.mjs, scripts/arc-deploy-menu.mjs, scripts/arc-deploy-state.mjs, scripts/arc-sign-in-setup.mjs, scripts/arc-artifact-cleanup.mjs, scripts/arc-built-functions.mjs, scripts/arc-callables.mjs, scripts/arc-rules-build.mjs, functions/scripts/check-callable-access.sh, functions/scripts/call-seed.cjs, functions/src/pages/seedStaticPages.ts, functions/src/publishQueue/processPublishQueue.ts, functions/src/publishQueue/onSiteSettingsWritten.ts, firebase.json, package.json">
+  <meta name="docs:sources" content="scripts/arc-deploy.mjs, scripts/arc-callable-access.mjs, scripts/arc-hosting-release.mjs, scripts/arc-redirects.mjs, scripts/arc-headers.mjs, functions/src/shared/site-files.ts, scripts/arc-region.mjs, scripts/arc-deploy-menu.mjs, scripts/arc-deploy-state.mjs, scripts/arc-deploy-changes.mjs, scripts/arc-sign-in-setup.mjs, scripts/arc-artifact-cleanup.mjs, scripts/arc-built-functions.mjs, scripts/arc-callables.mjs, scripts/arc-rules-build.mjs, functions/scripts/check-callable-access.sh, functions/scripts/call-seed.cjs, functions/src/pages/seedStaticPages.ts, functions/src/publishQueue/processPublishQueue.ts, functions/src/publishQueue/onSiteSettingsWritten.ts, firebase.json, package.json">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="operations/deploy.html">
@@ -38,7 +38,7 @@
     <table>
       <thead><tr><th>Choice</th><th>Firebase targets</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td>Only the functions changed since the last deploy</td><td>One <code>functions:arccms:arccms.&lt;name&gt;</code> per function</td><td>Offered after a functions deploy from this checkout. How it is worked out: <a href="targeted-deploys.html#how-the-guided-deploy-finds-the-changed-functions">Deploy only what changed</a></td></tr>
+        <tr><td>Only the functions changed since the last deploy</td><td>One <code>functions:arccms:arccms.&lt;name&gt;</code> per function, and <code>functions:arccms:arccms.custom.&lt;name&gt;</code> per app function</td><td>Offered after a functions deploy from this checkout. The app's own functions are picked one by one, like core's; only a change to <code>functions/src/custom/index.ts</code> picks all of them. <code>--changed</code> picks the same functions without the questions. How it is worked out: <a href="targeted-deploys.html#how-the-changed-functions-are-found">Deploy only what changed</a></td></tr>
         <tr><td>Everything</td><td><code>functions:arccms</code>, <code>firestore</code>, <code>storage</code>, <code>hosting</code></td><td>Storage and the website only where they apply (below). With the website, it builds the site first and publishes every page again after</td></tr>
         <tr><td>All functions</td><td><code>functions:arccms</code></td><td>Deletes functions the build no longer has, after asking (see <a href="#functions-that-are-deleted">Functions that are deleted</a>)</td></tr>
         <tr><td>Database rules and indexes</td><td><code>firestore</code></td><td>The rules and indexes are combined with the app's own first (see <a href="security-rules.html">Security rules</a>)</td></tr>
@@ -56,7 +56,8 @@
 npm run deploy -- --only functions:arccms:arccms.&lt;name&gt; --project default
 npm run deploy -- --only firestore --project default
 npm run deploy -- --only storage --project default
-npm run deploy -- --only hosting --project default</code></pre>
+npm run deploy -- --only hosting --project default
+npm run deploy -- --changed --project default</code></pre>
     <p>Copy these as they are, except for the project. <code>arccms</code> in <code>functions:arccms</code> is not a project or database name: it is the name of the Arc CMS functions codebase in <code>firebase.json</code>, the same in every install, and the <code>arccms-</code> in front of every function name. The part that differs from person to person is <code>--project</code>: an alias from your own <code>.firebaserc</code> (<code>default</code>, <code>production</code>) or a project id.</p>
 
     <table>
@@ -64,6 +65,9 @@ npm run deploy -- --only hosting --project default</code></pre>
       <tbody>
         <tr><td><code>--project &lt;alias or id&gt;</code></td><td>The project. Without it: the <code>firebase use</code> project, else the <code>default</code> alias. The project is always passed to the Firebase CLI</td></tr>
         <tr><td><code>--only &lt;targets&gt;</code></td><td>What to deploy, as the Firebase CLI takes it. No <code>--only</code> deploys everything in the config</td></tr>
+        <tr><td><code>--changed</code></td><td>Instead of <code>--only</code>: deploys only what changed since this checkout's last recorded deploy to the project, the functions one by one (the app's own too), plus the rules, storage rules and website when their files changed. It prints each target with the file that brought it in first, and deploys nothing when there is no record to compare with or a function was removed. See <a href="targeted-deploys.html#deploy-what-changed-with-changed">Deploy what changed with --changed</a>. Not passed on to Firebase</td></tr>
+        <tr><td><code>--plan</code></td><td>With <code>--changed</code>: prints what it would deploy, and deploys nothing</td></tr>
+        <tr><td><code>--since &lt;commit&gt;</code></td><td>With <code>--changed</code>: compares with this commit instead of the record, such as when the last deploy went out from another checkout</td></tr>
         <tr><td><code>--yes</code></td><td>Lets a deploy of all the functions delete the ones the build no longer has without asking (needed off a terminal). Not passed on to Firebase itself; when there is something to delete, the deploy adds <code>--force</code> for it</td></tr>
         <tr><td><code>--force</code></td><td>The same as <code>--yes</code>, and passed on to Firebase</td></tr>
         <tr><td><code>--confirm-production=&lt;project id&gt;</code></td><td>Needed to deploy a project marked production (<code>arc:configure --production=yes</code>): the id of the project this deploys to. Without it, a terminal asks for the id and anywhere else nothing is deployed. An id that is not the target's stops any deploy. Not passed on to Firebase</td></tr>
@@ -83,7 +87,7 @@ npm run deploy -- --only hosting --project default</code></pre>
       <li>fails when a function still never reported success, and prints the command that redeploys it;</li>
       <li>stops with a plain message when you ask for hosting on a project with no website, or for storage rules on a bucket shared with another app;</li>
       <li>in a deploy that includes the website, checks the app's redirects in <code class="new">src/custom/site/redirects.json</code> before anything is built, stops with a message when one is wrong, and puts them first in the website's Hosting config (see <a href="../website/redirects.html">Redirect old addresses</a>);</li>
-      <li>records a whole deploy of a part (all functions, <code>firestore</code>, <code>storage</code>, <code>hosting</code>) for the guided deploy's "only what changed";</li>
+      <li>records a whole deploy of a part (all functions, <code>firestore</code>, <code>storage</code>, <code>hosting</code>, or <code>--changed</code>), with the names of the functions, for "only what changed";</li>
       <li>with the <code>sms</code> feature on, checks once per project, with <code>gcloud</code>, that phone sign-in can sign people in (the IAM Service Account Credentials API and the Token Creator role for the functions' service account), and in a terminal offers to set up what is missing. A yes or a no is remembered in <code>.arc-deploy-state.json</code>; without <code>gcloud</code> it says so once. It never stops the deploy. See <a href="../features/sign-in.html#google-cloud-setup-for-phone-sign-in">Google Cloud setup for phone sign-in</a>. Links to private files need the same setup, which the deploy does not check: see <a href="#signing">Signing links and sign-in tokens</a>.</li>
     </ul>
 
@@ -262,6 +266,8 @@ npm run seed -- staging</code></pre>
         <tr><td>"arccms.config.json says the database is ..., but src/environments/arc-install.ts says ..."</td><td>The two were changed separately. Run <code>npm run arc:configure -- --project=&lt;alias&gt;</code>, check the result and commit <code>src/environments/arc-install.ts</code></td></tr>
         <tr><td>"Hosting is off for ..."</td><td>The project publishes no website. Deploy the other parts</td></tr>
         <tr><td>"Storage rules are not deployed for ..."</td><td>Arc CMS shares the default bucket with another app, and a bucket has one rules file. Give Arc CMS a bucket of its own (see <a href="../concepts/shared-firebase-project.html">Sharing a Firebase project</a>)</td></tr>
+        <tr><td>"no record of an earlier deploy to this project"</td><td><code>--changed</code> has nothing to compare with in this checkout. Add <code>--since &lt;commit&gt;</code> with the commit last deployed, or run a full deploy</td></tr>
+        <tr><td>"These functions were removed from the code since the last deploy"</td><td><code>--changed</code> never deletes. Run a full functions deploy: <code>npm run deploy -- --only functions:arccms --project &lt;alias&gt; --yes</code></td></tr>
         <tr><td>"Not deleting without a yes"</td><td>A deploy of all the functions would delete some. Add <code>--yes</code>, or deploy only the functions you changed</td></tr>
         <tr><td>"The functions build failed, so nothing was deployed"</td><td>Run <code>npm run build --prefix functions</code> to see the TypeScript errors</td></tr>
         <tr><td>"These functions were started but never reported success"</td><td>The old version may still be live. Run the redeploy command it prints</td></tr>

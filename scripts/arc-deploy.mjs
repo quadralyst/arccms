@@ -75,7 +75,12 @@
  *   --confirm-production=<its project id>, or on a terminal the id typed back;
  *   off a terminal without it, nothing is deployed (productionGuard).
  *
+ * With --changed it deploys only what changed since the project's last recorded deploy
+ * (runChanged, scripts/arc-deploy-changes.mjs): --plan lists it and deploys nothing, and
+ * --since <commit> compares with that commit instead of the record.
+ *
  *   node scripts/arc-deploy.mjs --only functions --project default
+ *   node scripts/arc-deploy.mjs --changed --project staging --plan
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
@@ -88,7 +93,12 @@ import {
 import { deployedParts, gitHead, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
 import { builtArccms, callableNames, isCloudFunction, largerFunctionIds, triggerIds } from './arc-built-functions.mjs';
 import { accessProblem, callablesToCheck, checkAndGrant, targetNames } from './arc-callable-access.mjs';
-import { main as configure, normalizeConfig, refreshFirebaseConfig, updateFunctionsEnv } from './arc-configure.mjs';
+import {
+    HOSTING_OFF, main as configure, normalizeConfig, refreshFirebaseConfig, sharesDefaultBucket, updateFunctionsEnv,
+} from './arc-configure.mjs';
+import {
+    buildAndReadFunctions, changedFilesSince, changedPlan, deployableNames, planText, readFunctionsGraph, uncommittedFiles,
+} from './arc-deploy-changes.mjs';
 import { checkSignInSetup, smsBuilt } from './arc-sign-in-setup.mjs';
 import {
     applyPolicy, cleanupSetting, cliFoundNoPolicy, ensureCleanupPolicy, forgetPolicy, reportPolicy, watchForRepository,
@@ -1055,11 +1065,121 @@ export async function runDeploy(allArgs, options = {}) {
         const parts = deployedParts(only);
         if (parts.length) {
             try {
-                writeState(recordDeploy(readState(), projectId, parts, { commit: gitHead(), at: new Date().toISOString() }));
+                const record = { commit: gitHead(), at: new Date().toISOString() };
+                // With the function names, so the next --changed sees new and removed functions.
+                if (parts.includes('functions')) {
+                    try { record.names = deployableNames(await (options.builtArccms ?? builtArccms)()); } catch { /* the commit alone still counts */ }
+                }
+                writeState(recordDeploy(readState(), projectId, parts, record));
             } catch { /* a record is a convenience; never fail a deploy over it */ }
         }
     }
     return { status, created: [...created].sort() };
+}
+
+/**
+ * `--changed`, `--plan` and `--since <commit>` taken off the deploy's arguments. `since` is
+ * null when --since is not given, and '' when it is given without a commit.
+ */
+export function splitChangedFlags(args) {
+    let changed = false;
+    let plan = false;
+    let since = null;
+    const rest = [];
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i];
+        if (arg === '--changed') changed = true;
+        else if (arg === '--plan') plan = true;
+        else if (arg === '--since') since = args[i + 1] && !args[i + 1].startsWith('-') ? args[++i] : '';
+        else if (arg.startsWith('--since=')) since = arg.slice('--since='.length);
+        else rest.push(arg);
+    }
+    return { changed, plan, since, rest };
+}
+
+/** Why the --changed options cannot run as given, or ''. */
+export function changedFlagsProblem({ changed, plan, since, rest }) {
+    if (!changed && (plan || since !== null)) return '--plan and --since go with --changed. Nothing was deployed.';
+    if (!changed) return '';
+    if (since === '') return '--since needs a commit: --since <commit>. Nothing was deployed.';
+    if (rest.some((a) => a === '--only' || a.startsWith('--only=') || a === '--except' || a.startsWith('--except='))) {
+        return '--changed works out the targets itself, so it takes no --only or --except. Nothing was deployed.';
+    }
+    return '';
+}
+
+/**
+ * `npm run deploy -- --changed`: only what changed since the project's last recorded deploy
+ * from this checkout, or since `--since <commit>` (arc-deploy-changes.mjs, changedPlan). It
+ * builds the functions, prints each target with the changed file that brought it in, and
+ * deploys those targets through runDeploy; `--plan` stops after the list. With nothing to
+ * compare with, or a function removed (a targeted deploy never deletes), nothing is deployed.
+ * After a deploy that worked, every part it compared is recorded at the current commit, the
+ * functions with their names. After the website, the static pages are published again,
+ * as the guided deploy's Website choice does.
+ *
+ * `options` replaces, in tests: `readFunctions` (the build), `filesSince`, `graph`,
+ * `uncommitted`, `readState`, `writeState`, `config`, `deploy` (runDeploy) and `seed`.
+ */
+export async function runChanged(allArgs, options = {}) {
+    const flags = splitChangedFlags(allArgs);
+    const problem = changedFlagsProblem(flags);
+    if (problem) {
+        console.error(problem);
+        return { status: 1, created: [] };
+    }
+    const { plan: planOnly, rest } = flags;
+    const since = flags.since ?? '';
+    const projectId = deployProject(rest, readFirebaseAliases());
+    if (!projectId) {
+        console.error('No Firebase project: pass --project=<alias or id>, run firebase use, or add a "default" alias to .firebaserc.');
+        return { status: 1, created: [] };
+    }
+    const config = options.config ?? projectConfig(projectId);
+    console.log('> npm run build --prefix functions (to see which functions changed)');
+    const build = await (options.readFunctions ?? buildAndReadFunctions)({ quiet: false });
+    if (build.error) {
+        console.error(`\n${build.error} Nothing was deployed.`);
+        return { status: 1, created: [] };
+    }
+    const read = options.readState ?? readState;
+    const plan = changedPlan({
+        history: read().deployed?.[projectId] ?? {},
+        since,
+        filesSince: options.filesSince ?? changedFilesSince,
+        functions: { graph: options.graph ?? readFunctionsGraph(), deployable: build.deployable, map: build.map },
+        websiteOn: config.hostingSite !== HOSTING_OFF,
+        storageOn: !sharesDefaultBucket(config),
+        uncommitted: options.uncommitted ?? uncommittedFiles(),
+    });
+    console.log('');
+    for (const line of planText(plan, { projectId, since })) console.log(line);
+    if (plan.stop) {
+        console.error(`\n${plan.stop}`);
+        return { status: 1, created: [] };
+    }
+    if (planOnly) {
+        if (plan.targets.length) console.log(`\n--plan: nothing was deployed. To deploy these, run it again without --plan.`);
+        return { status: 0, created: [] };
+    }
+    if (!plan.targets.length) return { status: 0, created: [] };
+    const head = gitHead();
+    const deployArgsList = [...rest, ...(projectArg(rest) ? [] : ['--project', projectId]), '--only', plan.targets.join(',')];
+    const result = await (options.deploy ?? runDeploy)(deployArgsList, { ...options, built: true, record: false });
+    // As the guided deploy's Website choice: publish the static pages again after the website.
+    if (result.status === 0 && plan.targets.includes('hosting')) {
+        (options.seed ?? ((id) => spawnSync('node', [resolve(ROOT, 'functions/scripts/call-seed.cjs'), id], { stdio: 'inherit' })))(projectId);
+    }
+    if (result.status === 0) {
+        try {
+            const record = { commit: head, at: new Date().toISOString() };
+            const write = options.writeState ?? writeState;
+            let state = recordDeploy(read(), projectId, plan.parts.filter((part) => part !== 'functions'), record);
+            if (plan.parts.includes('functions')) state = recordDeploy(state, projectId, ['functions'], { ...record, names: build.deployable });
+            write(state);
+        } catch { /* a record is a convenience; never fail a deploy over it */ }
+    }
+    return result;
 }
 
 /** The image cleanup policy's state and log, as a deploy uses them. */
@@ -1125,6 +1245,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         // own process: the menu imports this module, which is still loading here.
         const menu = spawnSync(process.execPath, [resolve(ROOT, 'scripts/arc-deploy-menu.mjs')], { stdio: 'inherit' });
         process.exitCode = menu.status ?? 1;
+    } else if (args.some((a) => a === '--changed' || a === '--plan' || a === '--since' || a.startsWith('--since='))) {
+        process.exitCode = (await runChanged(args)).status;
     } else {
         process.exitCode = (await runDeploy(args)).status;
     }

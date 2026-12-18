@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Deploy only what changed | Arc CMS docs</title>
   <meta name="description" content="Deploy one or a few Cloud Functions, only the rules, only the indexes or only the website, and know which part to deploy for the files you changed.">
-  <meta name="docs:sources" content="scripts/arc-deploy.mjs, scripts/arc-deploy-menu.mjs, scripts/arc-deploy-state.mjs, functions/src/index.ts, functions/src/load-functions.ts, functions/src/keep-warm.ts, functions/src/all.ts, functions/src/function-names.ts, functions/src/custom/index.ts, firebase.json">
+  <meta name="docs:sources" content="scripts/arc-deploy.mjs, scripts/arc-deploy-menu.mjs, scripts/arc-deploy-state.mjs, scripts/arc-deploy-changes.mjs, scripts/arc-function-map.mjs, functions/src/index.ts, functions/src/load-functions.ts, functions/src/keep-warm.ts, functions/src/all.ts, functions/src/function-names.ts, functions/src/custom/index.ts, firebase.json">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="operations/targeted-deploys.html">
@@ -15,7 +15,9 @@
 
     <p>The quickest way is the guided deploy's first choice, "Only the functions changed since the last deploy", which works out the functions for you:</p>
     <pre><code>npm run deploy</code></pre>
-    <p>The rest of this page is for deploying by name, from a script, or when that choice is not offered. Everything about the guided deploy and the flags is in <a href="deploy.html">Deploy</a>.</p>
+    <p>From a script, or when you would rather not answer questions, <code>--changed</code> works out the same functions, and the rules, storage rules and website too (see <a href="#deploy-what-changed-with-changed">Deploy what changed with --changed</a>):</p>
+    <pre><code>npm run deploy -- --changed --project staging</code></pre>
+    <p>The rest of this page is for deploying by name, and for how the changed functions are found. Everything about the guided deploy and the flags is in <a href="deploy.html">Deploy</a>.</p>
 
     <h2>Deploy one or a few functions</h2>
     <p>Every Arc CMS function is exported in one group, <code>arccms</code>, from the <code>arccms</code> codebase, so a function exported as <code>search</code> is deployed as <code>arccms-search</code>. The Firebase CLI names it <code>functions:arccms:arccms.search</code>:</p>
@@ -56,7 +58,7 @@ npm run seed:dev</code></pre>
       <thead><tr><th>You changed</th><th>Deploy</th></tr></thead>
       <tbody>
         <tr><td>A file in <code>functions/src/</code></td><td>The functions that use it: the guided deploy's "Only the functions changed", or those functions by name</td></tr>
-        <tr><td>A file in <code>functions/src/custom/</code></td><td><code>functions:arccms:arccms.custom</code></td></tr>
+        <tr><td>A file in <code>functions/src/custom/</code></td><td>The app functions that use it, each as <code>functions:arccms:arccms.custom.&lt;name&gt;</code>: <code>--changed</code>, the guided deploy's "Only the functions changed", or those functions by name. A change to <code>functions/src/custom/index.ts</code> itself reaches every app function (<code>functions:arccms:arccms.custom</code>)</td></tr>
         <tr><td><code>functions/package.json</code>, <code>functions/package-lock.json</code>, <code>functions/tsconfig.json</code>, or a <code>.env</code> file in <code>functions/</code></td><td>Every function (<code>functions:arccms</code>)</td></tr>
         <tr><td><code>functions/src/custom/email-templates.ts</code></td><td><code>functions:arccms:arccms.custom</code> (the functions that send your templates) and <code>functions:arccms:arccms.syncAppEmailTemplates</code> (the admin's list). For a change to <code>ACCOUNT_EMAIL_LANGUAGES</code>, also <code>functions:arccms:arccms.requestSignupOtp,functions:arccms:arccms.requestPasswordReset,functions:arccms:arccms.requestEmailLinkOtp</code>. See <a href="../app/app-email.html#deploy">Send email from your app</a></td></tr>
         <tr><td>The collections in <code>functions/src/custom/search-sources.ts</code></td><td>Every function: each collection has its own trigger, and a removed one is deleted only by a deploy of every function</td></tr>
@@ -69,23 +71,40 @@ npm run seed:dev</code></pre>
     </table>
     <p>When a change touches functions, rules and the website together, mind the order: see <a href="deploy.html#when-the-order-matters">When the order matters</a>.</p>
 
-    <h2>How the guided deploy finds the changed functions</h2>
-    <p>Each successful deploy is recorded per project, with its git commit, in <code>.arc-deploy-state.json</code> in your checkout. Next time, the guided deploy:</p>
+    <h2 id="deploy-what-changed-with-changed">Deploy what changed with --changed</h2>
+    <p><code>--changed</code> turns into the <code>--only</code> targets for what changed since the project's last recorded deploy from this checkout, and asks nothing, so a script, CI job or agent can use it:</p>
+    <pre><code>npm run deploy -- --changed --project staging --non-interactive
+npm run deploy -- --changed --project staging --since 9c209594
+npm run deploy -- --changed --project staging --plan</code></pre>
+    <ul>
+      <li>It builds the functions, then prints each target with the changed file that brought it in, and only then deploys. A file you have not committed is marked "(not committed)": the deploy ships the working tree.</li>
+      <li>The functions are picked one by one, the app's own included, as below. Database rules and indexes (<code>firestore</code>), storage rules (<code>storage</code>) and the website (<code>hosting</code>) are added when their files changed (the files are in the table above). Storage and the website are left out for a project that has none. After the website, it publishes the static pages again, as the guided deploy's "Website" choice does.</li>
+      <li><code>--plan</code> prints the list and deploys nothing.</li>
+      <li><code>--since &lt;commit&gt;</code> compares with that commit instead of the record: for a checkout with no record of the project, or when the last deploy went out from another checkout or computer.</li>
+      <li>With no record and no <code>--since</code>, it deploys nothing and says so. It never falls back to a full deploy on its own.</li>
+      <li>When a change reaches every function (the list under <a href="#how-the-changed-functions-are-found">How the changed functions are found</a>), it deploys them all as <code>functions:arccms</code> and names the file. Like any deploy of all the functions, that deletes the ones the build no longer has, so off a terminal it needs <code>--yes</code>.</li>
+      <li>When a function was removed from the code since the last deploy, it stops and names it: a targeted deploy never deletes, so the old function would stay live. Run a full functions deploy instead, which does (<code>npm run deploy -- --only functions:arccms --project &lt;alias&gt; --yes</code>).</li>
+      <li>After a deploy that worked, it records every part it compared at the current commit, so the next <code>--changed</code> starts from there.</li>
+    </ul>
+    <p>It cannot be combined with <code>--only</code> or <code>--except</code>. Every other option works as in any deploy, such as <code>--yes</code> and <code>--confirm-production=&lt;project id&gt;</code>.</p>
+
+    <h2 id="how-the-changed-functions-are-found">How the changed functions are found</h2>
+    <p>Each successful deploy is recorded per project, with its git commit and the names of the functions, in <code>.arc-deploy-state.json</code> in your checkout. Next time, the guided deploy and <code>--changed</code> do the same:</p>
     <ol class="steps">
-      <li><p>Lists the files changed since the commit of the last functions deploy: committed changes, uncommitted changes and new files, because the deploy builds the working tree.</p></li>
-      <li><p>Builds the functions and reads which functions the build exports.</p></li>
-      <li><p>Reads the imports of every <code>.ts</code> file in <code>functions/src/</code> (not specs), and which functions each file defines (<code>export const name = onCall(...)</code>, any other <code>on...</code> trigger, or <code>beforeUser...</code>).</p></li>
-      <li><p>Picks every function whose file, or any file it imports directly or indirectly, changed. A change in <code>functions/src/custom/</code> picks the whole <code>custom</code> group.</p></li>
-      <li><p>Adds functions that are new since the last deploy, and every function it cannot find a definition for whenever any source changed.</p></li>
+      <li><p>List the files changed since the commit of the last functions deploy (or <code>--since</code>): committed changes, uncommitted changes and new files, because the deploy builds the working tree.</p></li>
+      <li><p>Build the functions and read which functions the build exports, the app's own each by its name (<code>custom.&lt;name&gt;</code>).</p></li>
+      <li><p>Read the imports of every <code>.ts</code> file in <code>functions/src/</code> (not specs), and which file defines each function: the build's <code class="new">functions/lib/function-map.json</code> says (see <a href="../app/functions.html#cold-starts">Cold starts</a>), so a function exported under another name is still found. A function the map does not place is looked up by its <code>export const name = onCall(...)</code> line, any other <code>on...</code> trigger, or <code>beforeUser...</code>.</p></li>
+      <li><p>Pick every function whose file, or any file it imports directly or indirectly, changed. That holds for the app's functions in <code>functions/src/custom/</code> too, each deployed as <code>functions:arccms:arccms.custom.&lt;name&gt;</code>. Only <code>functions/src/custom/index.ts</code> itself picks every app function, as it decides which functions the app has and their names.</p></li>
+      <li><p>Add functions that are new since the last deploy, and every function it cannot find a definition for whenever any source changed.</p></li>
     </ol>
-    <p>It does not offer the choice when:</p>
+    <p>The guided deploy does not offer its choice when:</p>
     <ul>
       <li>this checkout has no recorded functions deploy for the project (the first time, or after deploying from another computer);</li>
       <li>a dependency, TypeScript setting or <code>.env</code> file changed, or the code every function starts from (<code>functions/src/index.ts</code>, <code>region.ts</code>, <code>load-functions.ts</code>, <code>keep-warm.ts</code>, or <code>scripts/arc-function-map.mjs</code>), which affects every function: it says so, and "All functions" is the one to pick;</li>
       <li>no function changed.</li>
     </ul>
     <p>It also names functions that were removed from the code since the last deploy: only "All functions" deletes them from the project.</p>
-    <div class="trap"><p>Only whole deploys are recorded: all the functions, the "changed" choice, <code>firestore</code>, <code>storage</code> or <code>hosting</code>. A deploy of named functions with flags is not, so the next guided deploy still counts their files as changed. That is on purpose: the other functions may still be behind.</p></div>
+    <div class="trap"><p>Only whole deploys are recorded: all the functions, the "changed" choice, <code>--changed</code>, <code>firestore</code>, <code>storage</code> or <code>hosting</code>. A deploy of named functions with <code>--only</code> is not, so the next one still counts their files as changed. That is on purpose: the other functions may still be behind. The record is in this checkout only: after deploying from another worktree or computer, give <code>--since</code> the commit that deploy went out from.</p></div>
   </main>
   <script src="../assets/nav.js"></script>
   <script src="../assets/search-index.js"></script>

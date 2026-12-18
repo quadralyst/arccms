@@ -128,11 +128,11 @@ describe('only the functions changed since the last deploy', () => {
         ['custom/index.ts', "export const hello = onCall(() => 1);"],
         ['init.ts', 'export const db = 1;'],
     ]);
-    const deployable = ['onAppEventCreate', 'processDripQueue', 'search', 'custom'];
+    const deployable = ['onAppEventCreate', 'processDripQueue', 'search', 'custom.hello'];
 
     it('follows imports, including a dynamic import, to the functions that use a changed file', () => {
         const res = affectedFunctions({ graph, changed: ['functions/src/email-core/queueEmail.ts'], deployable, previous: deployable });
-        expect(res).toEqual({ all: false, names: ['onAppEventCreate', 'processDripQueue'] });
+        expect(res).toMatchObject({ all: false, names: ['onAppEventCreate', 'processDripQueue'] });
         expect(functionTargets(res.names)).toEqual(['functions:arccms:arccms.onAppEventCreate', 'functions:arccms:arccms.processDripQueue']);
     });
 
@@ -142,9 +142,10 @@ describe('only the functions changed since the last deploy', () => {
         expect(affectedFunctions({ graph, changed: ['docs/index.html'], deployable, previous: deployable }).names).toEqual([]);
     });
 
-    it('deploys the app\'s custom group as one, and new functions as well', () => {
-        expect(affectedFunctions({ graph, changed: ['functions/src/custom/index.ts'], deployable, previous: deployable }).names).toEqual(['custom']);
-        expect(affectedFunctions({ graph, changed: [], deployable, previous: ['search'] }).names).toEqual(['custom', 'onAppEventCreate', 'processDripQueue']);
+    it('deploys an app function on its own (custom.<name>), and new functions as well', () => {
+        expect(affectedFunctions({ graph, changed: ['functions/src/custom/index.ts'], deployable, previous: deployable }).names).toEqual(['custom.hello']);
+        expect(functionTargets(['custom.hello'])).toEqual(['functions:arccms:arccms.custom.hello']);
+        expect(affectedFunctions({ graph, changed: [], deployable, previous: ['search'] }).names).toEqual(['custom.hello', 'onAppEventCreate', 'processDripQueue']);
     });
 
     it('finds a first generation function, and deploys it only when its own files change', () => {
