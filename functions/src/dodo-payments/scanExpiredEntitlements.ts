@@ -1,6 +1,7 @@
 import { logger } from 'firebase-functions/v2';
 import { Timestamp, QueryDocumentSnapshot, type Query } from 'firebase-admin/firestore';
 import { db } from '../init.js';
+import { forgetCancelNote } from './entitlements.js';
 import { MEMBER_PLANS } from './memberPlans.js';
 
 /** Days past `premiumExpiresAt` before we force-expire — absorbs renewal-webhook lag. */
@@ -78,6 +79,7 @@ async function expireIn(plans: Query): Promise<number> {
             premiumStatus: 'expired',
             premiumType: null,
             premiumTierRank: null,
+            ...forgetCancelNote(),
             modifiedAt: Timestamp.now(),
           },
           { merge: true },

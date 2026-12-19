@@ -118,6 +118,8 @@ export interface UpsertContactParams {
   name?: string;
   firstName?: string;
   userId?: string;
+  /** Leave the account a contact already belongs to: the address was typed, not proved. */
+  keepUserId?: boolean;
   source: ContactSource;
   /** Lists to join (membership goes through addContactToLists). */
   addLists?: string[];
@@ -157,7 +159,7 @@ export async function upsertContact(params: UpsertContactParams): Promise<Upsert
     data['name'] = params.firstName;
   }
   if (params.firstName) data['firstName'] = params.firstName;
-  if (params.userId) data['userId'] = params.userId;
+  if (params.userId && !(params.keepUserId && snap.data()?.['userId'])) data['userId'] = params.userId;
 
   if (!snap.exists) {
     data['createdAt'] = now;

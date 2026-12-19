@@ -63,6 +63,7 @@ const fake = vi.hoisted(() => {
 });
 const createSession = vi.hoisted(() => vi.fn());
 const updateSubscription = vi.hoisted(() => vi.fn());
+const retrieveSubscription = vi.hoisted(() => vi.fn());
 const notifyAdmins = vi.hoisted(() => vi.fn());
 const hooks = vi.hoisted(() => ({ PLAN_HOOKS: {} as { mayBuyFor?: (r: unknown) => unknown } }));
 const getUser = vi.hoisted(() => vi.fn());
@@ -87,7 +88,7 @@ vi.mock('../dodo-payments/paymentEmailHelper', () => ({ sendPaymentEmail: vi.fn(
 vi.mock('../dodo-payments/credits', () => ({ grantCredits: vi.fn(), refundCredits: vi.fn(), refundableCreditAmount: vi.fn() }));
 vi.mock('../dodo-payments/dodoClient', () => ({
   getDodoClient: async () => ({
-    client: { checkoutSessions: { create: createSession }, subscriptions: { update: updateSubscription } },
+    client: { checkoutSessions: { create: createSession }, subscriptions: { update: updateSubscription, retrieve: retrieveSubscription } },
     settings: { successUrl: 'https://site.test/checkout/success', cancelUrl: 'https://site.test/checkout/cancel' },
   }),
 }));
@@ -95,6 +96,7 @@ vi.mock('../dodo-payments/dodoClient', () => ({
 import { cleanReturnPath, createCheckoutSession, siteUrl } from '../dodo-payments/createCheckoutSession.js';
 import { handlePaymentEvent } from '../dodo-payments/handlePaymentEvent.js';
 import { setPlanRenewal } from '../dodo-payments/setPlanRenewal.js';
+import { stopRenewal, subscriptionsOf } from '../dodo-payments/stopRenewal.js';
 
 const { store } = fake;
 const MONTH = { name: 'Monthly', active: true, type: 'subscription', interval: 'month', premiumType: 'child', tierRank: 1, tiers: [], purchaseCount: 0, providerProductIds: { dodo: 'prod_m' } };
@@ -220,10 +222,50 @@ describe('payment events on a plan for someone', () => {
     expect([...store.keys()].some((k) => k.includes('memberPlans'))).toBe(false);
   });
 
-  it('tells the admins when one person ends up with two subscriptions', async () => {
+  it('stops the older of two subscriptions and tells the admins, and its end leaves the plan', async () => {
     await event('subscription.active', active('s1'), 'kid1');
     await event('subscription.active', active('s1b'), 'kid1');
-    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('two subscriptions') }));
+    expect(updateSubscription.mock.calls).toEqual([['s1', { cancel_at_next_billing_date: true }]]);
+    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('The older subscription, s1, will not renew') }));
+    await event('subscription.expired', { subscription_id: 's1' }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: true, providerSubscriptionId: 's1b' });
+  });
+
+  it('names the older one when it could not be stopped', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    updateSubscription.mockRejectedValueOnce(new Error('down'));
+    retrieveSubscription.mockRejectedValueOnce(new Error('down'));
+    await event('subscription.active', active('s1b'), 'kid1');
+    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('End s1 in Dodo') }));
+  });
+
+  it('stops a subscription on hold once its closed plan is bought again, and asks nobody', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    store.set('users/rec1/memberPlans/kid1', { ...planOf('kid1')!, isPro: false, premiumStatus: 'expired' });
+    await event('subscription.active', active('s2'), 'kid1');
+    expect(updateSubscription).toHaveBeenCalledWith('s1', { cancel_at_next_billing_date: true });
+    expect(notifyAdmins).not.toHaveBeenCalledWith('admin_payment_check', expect.anything());
+    expect(planOf('kid1')).toMatchObject({ isPro: true, providerSubscriptionId: 's2' });
+  });
+
+  it('an old subscription never ends or marks a plan bought once', async () => {
+    store.set('users/rec1/memberPlans/kid1', { isPro: true, premiumStatus: 'active', providerSubscriptionId: null });
+    await event('subscription.on_hold', { subscription_id: 'old' }, 'kid1');
+    await event('subscription.expired', { subscription_id: 'old' }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumStatus: 'active' });
+  });
+
+  it('a first payment that fails makes no plan', async () => {
+    await event('subscription.failed', { subscription_id: 's1' }, 'kid1');
+    expect(planOf('kid1')).toBeUndefined();
+  });
+
+  it('an event for an account that is gone never lands on whoever has the typed email', async () => {
+    store.set('users/rec9', { uid: 'uid9', email: 'p@site.test' });
+    store.delete('users/rec1');
+    await event('subscription.renewed', active('s1'), 'kid1');
+    expect([...store.keys()].some((k) => k.includes('memberPlans'))).toBe(false);
+    expect(store.get('users/rec9')).not.toHaveProperty('isPro');
   });
 });
 
@@ -235,6 +277,42 @@ describe('stopping and restarting renewal', () => {
     expect(planOf('kid1')).toMatchObject({ isPro: true, premiumCancelAtEnd: true });
     await call(setPlanRenewal, { planFor: 'kid1', renews: true });
     expect(planOf('kid1')).toMatchObject({ premiumCancelAtEnd: false });
+  });
+
+  it('keeps the last of two changes whose events come in the wrong order', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    const before = clock;
+    clock = before + 600_000;
+    await event('subscription.updated', { ...active('s1'), cancel_at_next_billing_date: false }, 'kid1');
+    clock = before + 60_000;
+    await event('subscription.updated', { ...active('s1'), cancel_at_next_billing_date: true }, 'kid1');
+    await event('subscription.renewed', { ...active('s1'), cancel_at_next_billing_date: true }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumCancelAtEnd: false });
+    clock = before + 700_000;
+  });
+
+  it('stops a subscription on hold after its plan has closed, but does not restart it', async () => {
+    store.set('users/rec1/memberPlans/kid1', { isPro: false, premiumStatus: 'expired', providerSubscriptionId: 's1' });
+    await expect(call(setPlanRenewal, { planFor: 'kid1', renews: true })).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(call(setPlanRenewal, { planFor: 'kid1', renews: false })).resolves.toEqual({ renews: false });
+  });
+
+  it('believes a refusal only when the gateway says the subscription is over', async () => {
+    const refused = Object.assign(new Error('no'), { status: 422 });
+    updateSubscription.mockRejectedValue(refused);
+    retrieveSubscription.mockResolvedValueOnce({ status: 'cancelled' });
+    await expect(stopRenewal('s1')).resolves.toBeUndefined();
+    retrieveSubscription.mockRejectedValueOnce(Object.assign(new Error('gone'), { status: 404 }));
+    await expect(stopRenewal('s1')).resolves.toBeUndefined();
+    retrieveSubscription.mockResolvedValueOnce({ status: 'active', cancel_at_next_billing_date: false });
+    await expect(stopRenewal('s1')).rejects.toBe(refused);
+  });
+
+  it('finds every subscription of an account: its own, and each person\'s', async () => {
+    store.set('users/rec1/memberPlans/kid1', { providerSubscriptionId: 's1' });
+    store.set('users/rec1/memberPlans/kid2', { providerSubscriptionId: 's2', premiumCancelAtEnd: true });
+    store.set('users/rec1/memberPlans/kid3', { isPro: false });
+    await expect(subscriptionsOf('rec1', { providerSubscriptionId: 's0' })).resolves.toEqual(['s0', 's1']);
   });
 
   it('says nothing was changed when the gateway refuses', async () => {

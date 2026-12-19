@@ -52,6 +52,9 @@ vi.mock('../init', () => ({
     storage: { bucket: mockBucket },
 }));
 
+const { mockSubscriptions, mockStop, mockAlert } = vi.hoisted(() => ({ mockSubscriptions: vi.fn(), mockStop: vi.fn(), mockAlert: vi.fn() }));
+vi.mock('../dodo-payments/stopRenewal.js', () => ({ subscriptionsOf: mockSubscriptions, stopRenewal: mockStop }));
+vi.mock('../email-core/adminAlerts.js', () => ({ notifyAdmins: mockAlert }));
 vi.mock('../email-core/appEvents', () => ({ emitAppEvent: mockEmitAppEvent }));
 
 vi.mock('firebase-functions/v2/firestore', () => ({
@@ -85,6 +88,8 @@ describe('onUserDelete Cloud Function', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mockDeleteUser.mockResolvedValue(undefined);
+        mockSubscriptions.mockResolvedValue([]);
+        mockStop.mockResolvedValue(undefined);
         mockDocDelete.mockResolvedValue(undefined);
         mockRecursiveDelete.mockResolvedValue(undefined);
         mockDeleteFiles.mockResolvedValue(undefined);
@@ -95,6 +100,32 @@ describe('onUserDelete Cloud Function', () => {
         mockSetClaims.mockImplementation(async (_uid: string, claims: Record<string, unknown>) => { storedClaims = claims; });
         mockRevoke.mockResolvedValue(undefined);
         mockEmitAppEvent.mockResolvedValue('event-1');
+    });
+
+    describe('the subscriptions of a deleted account', () => {
+        it('stops every one before the plans that name them are deleted', async () => {
+            mockSubscriptions.mockResolvedValue(['s1', 's2']);
+            await HANDLER(makeEvent({ uid: 'u1' }));
+            expect(mockStop.mock.calls.map((c) => c[0])).toEqual(['s1', 's2']);
+            expect(mockStop.mock.invocationCallOrder[1]).toBeLessThan(mockRecursiveDelete.mock.invocationCallOrder[0]);
+        });
+
+        it('keeps the plans and tries again when one could not be stopped', async () => {
+            mockSubscriptions.mockResolvedValue(['s1', 's2']);
+            mockStop.mockRejectedValueOnce(new Error('down'));
+            await expect(HANDLER(makeEvent({ uid: 'u1' }))).rejects.toThrow('stopping its subscriptions');
+            expect(mockDeleteUser).toHaveBeenCalled();
+            expect(mockRecursiveDelete).not.toHaveBeenCalled();
+            expect(mockAlert).not.toHaveBeenCalled();
+        });
+
+        it('names them to the admins when the retries end, and deletes the data', async () => {
+            mockSubscriptions.mockResolvedValue(['s1']);
+            mockStop.mockRejectedValue(new Error('down'));
+            await HANDLER(makeEvent({ uid: 'u1' }, 'doc-1', OLD));
+            expect(mockAlert).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('s1') }));
+            expect(mockRecursiveDelete).toHaveBeenCalled();
+        });
     });
 
     describe('Source file structure', () => {

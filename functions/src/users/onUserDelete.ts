@@ -5,6 +5,8 @@
  * Responsibilities (docs/app/account-contract.html, "Deleting an account"):
  * 0. End ArcCMS access first: remove the ArcCMS claims and sign out every session,
  *    whoever owns the sign-in, so a later failure cannot leave a removed admin an admin.
+ * 0b. Stop the renewal of every subscription the account holds, its own and those for the
+ *    people it looks after, before the plans that name them are deleted
  * 1. Delete the corresponding Firebase Auth account (so the user can't sign in again).
  *    An account another app owns or shares is kept, without ArcCMS claims.
  * 2. Remove the hashed email from the `email_lookup` collection (first-run / signup check)
@@ -32,6 +34,7 @@
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { owner, db, storage } from '../init.js';
 import { arcDocument, arcStorageBucket, userStorageFolder } from '../arc-config.js';
+import { notifyAdmins } from '../email-core/adminAlerts.js';
 import { emitAppEvent } from '../email-core/appEvents.js';
 import { arccmsOwnsAuthAccount } from './authOwner.js';
 import { clearArcClaims } from './claims.js';
@@ -109,6 +112,25 @@ export const onUserDeleted = onDocumentDeleted(
             }));
         }
 
+        // 0b. Nothing more is charged for an account that is gone. Its plans name the
+        //     subscriptions, so they are kept until every one is stopped, or the retries end.
+        const stopping = await step('stopping its subscriptions', async () => {
+            const { stopRenewal, subscriptionsOf } = await import('../dodo-payments/stopRenewal.js');
+            const ids = await subscriptionsOf(docId, deletedData);
+            const results = await Promise.allSettled(ids.map((id) => stopRenewal(id)));
+            const left = ids.filter((_, i) => results[i].status === 'rejected');
+            if (!left.length) return;
+            if (!shouldRetryUserDelete(event.time)) {
+                await notifyAdmins('admin_payment_check', {
+                    title: 'Payment to check',
+                    body: `An account was deleted, but Dodo did not stop what it pays for. End in Dodo: ${left.join(', ')}.`,
+                    link: '/admin/transactions',
+                });
+            }
+            throw new Error(`still renewing: ${left.join(', ')}`);
+        });
+        failures.push(stopping);
+
         const tasks: Promise<string | null>[] = [];
 
         // 1. Delete the Firebase Auth account, unless a host app owns or shares it
@@ -162,7 +184,9 @@ export const onUserDeleted = onDocumentDeleted(
         }
 
         // 4. Everything stored under the record: subcollections, and the Storage folders.
-        tasks.push(step(`data under users/${docId}`, () => db.recursiveDelete(db.collection('users').doc(docId))));
+        if (!stopping || !shouldRetryUserDelete(event.time)) {
+            tasks.push(step(`data under users/${docId}`, () => db.recursiveDelete(db.collection('users').doc(docId))));
+        }
         // Their feedback (docs/features/feedback.html); its files are in the Storage folder below.
         tasks.push(step('feedback', async () => {
             const snap = await db.collection('Feedback').where('userDocId', '==', docId).get();

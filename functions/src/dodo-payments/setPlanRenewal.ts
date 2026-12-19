@@ -31,7 +31,9 @@ export const setPlanRenewal = onCall(async (request) => {
   const planRef = planFor ? memberPlanRef(userRef, planFor) : userRef;
   const plan = (await planRef.get()).data();
   const subscriptionId = plan?.['providerSubscriptionId'];
-  if (plan?.['isPro'] !== true || typeof subscriptionId !== 'string' || !subscriptionId) {
+  // Stopping needs only a subscription: one on hold whose plan has closed could still charge,
+  // should its payment come good. Renewing again needs one that runs.
+  if (typeof subscriptionId !== 'string' || !subscriptionId || (renews && plan?.['isPro'] !== true)) {
     throw new HttpsError('failed-precondition', 'There is no running subscription to change.');
   }
 

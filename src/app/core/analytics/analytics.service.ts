@@ -158,12 +158,19 @@ export class AnalyticsService {
             if (!(await fns.isSupported())) return;
             const app = this.injector.get(FirebaseApp);
             // Google's own page view for this first page is sent as it starts.
-            this.instance = this.noIds
-                ? fns.initializeAnalytics(app, { config: this.address(this.router.url) })
-                : fns.initializeAnalytics(app);
+            if (this.noIds) {
+                // The clean address goes in as the default of every event, never in this first
+                // configuration: Google lets that win over the default, so each later page would
+                // be counted as this one. The page view is then ours to send.
+                const address = this.address(this.router.url);
+                fns.setDefaultEventParameters(address);
+                this.instance = fns.initializeAnalytics(app, { config: { send_page_view: false } });
+                fns.logEvent(this.instance, 'page_view', address);
+            } else {
+                this.instance = fns.initializeAnalytics(app);
+            }
             this.fns = fns;
-            if (this.noIds) this.hideIds(this.router.url);
-            else this.trackUser();
+            if (!this.noIds) this.trackUser();
             // The first page's screen view. Before the first navigation ends, NavigationEnd sends it.
             if (this.router.navigated) this.sendScreenView();
         } catch (error) {
@@ -178,14 +185,18 @@ export class AnalyticsService {
         for (const fn of pending) this.call(fn);
     }
 
-    private lastAddress = '';
+    private page = { page_location: '', page_referrer: '' };
 
-    /** The full address of a page on this site, and of the one before it, with no record ids. */
+    /**
+     * The full address of a page on this site, and of the one before it, with no record ids.
+     * Asking again for the page already open keeps the page before it: where the visitor came from.
+     */
     private address(url: string): { page_location: string; page_referrer: string } {
-        return {
-            page_location: withoutRecordIds(`${location.origin}${url}`),
-            page_referrer: this.lastAddress || withoutRecordIds(document.referrer),
-        };
+        const page_location = withoutRecordIds(`${location.origin}${url}`);
+        if (page_location !== this.page.page_location) {
+            this.page = { page_location, page_referrer: this.page.page_location || withoutRecordIds(document.referrer) };
+        }
+        return { ...this.page };
     }
 
     /** Every event from here on, Google's own page views included, carries the clean address. */
@@ -193,7 +204,6 @@ export class AnalyticsService {
         if (!this.noIds) return;
         const params = this.address(url);
         this.fns?.setDefaultEventParameters(params);
-        this.lastAddress = params.page_location;
     }
 
     /** What AngularFire's UserTrackingService did. */

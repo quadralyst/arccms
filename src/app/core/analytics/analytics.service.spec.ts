@@ -58,7 +58,7 @@ describe('AnalyticsService (docs/features/analytics.html)', () => {
                 { provide: FirebaseApp, useValue: app },
                 { provide: Auth, useValue: {} },
                 { provide: SiteUsageService, useValue: { consent, bannerEnabled } },
-                { provide: ANALYTICS_OPTIONS, useValue: { mode: 'required', featureOn: true, measurementId: ID, load, ...options } },
+                { provide: ANALYTICS_OPTIONS, useValue: { mode: 'required', featureOn: true, measurementId: ID, ids: 'user', load, ...options } },
                 ...(extra as never[]),
             ],
         });
@@ -279,6 +279,18 @@ describe('AnalyticsService (docs/features/analytics.html)', () => {
             expect(fns.setDefaultEventParameters).toHaveBeenLastCalledWith(expect.objectContaining({
                 page_location: `${location.origin}/child/:id?child=:id&n=3`, page_referrer: `${location.origin}/`,
             }));
+        });
+
+        it('sends the first page view itself, so no fixed address wins over the later pages', async () => {
+            Object.defineProperty(document, 'referrer', { value: 'https://search.test/', configurable: true });
+            await setup({ mode: 'always', ids: 'none' });
+            await settle();
+            const first = { page_location: `${location.origin}/`, page_referrer: 'https://search.test/' };
+            expect(fns.initializeAnalytics).toHaveBeenCalledWith(app, { config: { send_page_view: false } });
+            expect(fns.logEvent).toHaveBeenCalledWith(instance, 'page_view', first);
+            expect(fns.setDefaultEventParameters.mock.invocationCallOrder[0]).toBeLessThan(fns.initializeAnalytics.mock.invocationCallOrder[0]);
+            expect(fns.setDefaultEventParameters).toHaveBeenLastCalledWith(first);
+            Reflect.deleteProperty(document, 'referrer');
         });
 
         it('has the clean address in place before the address bar changes', async () => {

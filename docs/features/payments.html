@@ -106,11 +106,13 @@
         <tr><td><code>payment.failed</code></td><td>Records it, sends the failure email, notifies the member and the admins.</td></tr>
         <tr><td><code>subscription.failed</code>, <code>subscription.on_hold</code></td><td>Marks the plan <code>past_due</code> (access stays) and sends the lifecycle email.</td></tr>
         <tr><td><code>subscription.updated</code></td><td>Notes on the plan whether the subscription ends at its next billing date instead of renewing. Access does not change.</td></tr>
-        <tr><td><code>subscription.cancelled</code>, <code>subscription.expired</code></td><td>Ends the plan and sends the lifecycle email.</td></tr>
+        <tr><td><code>subscription.cancelled</code>, <code>subscription.expired</code></td><td>Ends the plan and sends the lifecycle email. A <code>subscription.cancelled</code> for one that still runs until its next billing date only notes that, as <code>subscription.updated</code> does.</td></tr>
         <tr><td><code>refund.succeeded</code></td><td>Records the refund and sends the lifecycle email. A full refund also ends the plan when the refunded payment is the one that gives the member their plan (the one-time payment that granted it, or the subscription they hold), and takes back the credits that charge granted to the member it was for. A plan from another purchase stays. A partial refund leaves the plan and credits as they are.</td></tr>
       </tbody>
     </table>
     <p>Every step is safe to repeat, so a webhook Dodo sends twice is counted once. Events that arrive out of order never undo a newer one.</p>
+
+    <p>An event whose checkout named an account that has since been deleted changes nothing: it is never matched by the email typed on Dodo's page.</p>
 
     <h3 id="product-checks">The product check</h3>
     <p>The checkout says which product to grant, but a buyer can put their own details on a Dodo payment link, so a grant also needs Dodo's own record of what was bought: the product Dodo says was paid for must be the product's Dodo product (<strong>Dodo Product ID</strong> on Products). A one-time payment whose event names no product is read back from Dodo first. One exception keeps paying subscribers: a renewal of the subscription the member already holds still renews when Dodo bills it under another Dodo product, because the plan was changed in Dodo (the member gets the product linked to the new Dodo product) or you linked the product to another Dodo product (the member keeps the product they hold). Each of these, and every refused payment, sends the admins an <code>admin_payment_check</code> notification, and a refused payment shows <code>productMismatch</code> on its transaction. Check it in Dodo, and refund it there when it was a mistake.</p>

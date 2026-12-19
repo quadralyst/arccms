@@ -5,15 +5,18 @@ import { DodoWebhookData, ProductDoc, UserEntitlement, PAYMENT_PROVIDER } from '
 import { isBlank } from '../shared/blank.js';
 
 /**
- * Locate the users/{id} document for a webhook event.
- * Preference order: metadata.userId (the Firebase Auth uid we set at checkout) →
- * customer email lookup. Returns null if no user can be matched.
+ * Locate the users/{id} document for a webhook event: metadata.userId (the Firebase Auth
+ * uid we set at checkout), or the customer's email for a purchase that names no account.
+ * An event that names an account which is gone matches nobody: the buyer types the email
+ * on the gateway's page, and it may be someone else's.
  */
 export async function findUserRef(data: DodoWebhookData): Promise<DocumentReference | null> {
   const uid = data?.metadata?.userId;
   if (uid) {
     const byUid = await db.collection('users').where('uid', '==', uid).limit(1).get();
     if (!byUid.empty) return byUid.docs[0].ref;
+    logger.warn('Payment event for an account that is gone', { uid, subscriptionId: data.subscription_id });
+    return null;
   }
 
   const email = data?.customer?.email;
@@ -22,7 +25,7 @@ export async function findUserRef(data: DodoWebhookData): Promise<DocumentRefere
     if (!byEmail.empty) return byEmail.docs[0].ref;
   }
 
-  logger.warn('No matching user for payment event', { uid, email: data?.customer?.email });
+  logger.warn('No matching user for payment event', { email: data?.customer?.email });
   return null;
 }
 
@@ -125,13 +128,44 @@ export async function grantEntitlement(
         ...expiresAtPatch(product, current, opts),
         ...updatesUntilPatch(product, current, opts.eventAt),
         ...eventAtPatch(current, opts.eventAt),
-        ...(opts.cancelAtEnd === undefined ? {} : { premiumCancelAtEnd: opts.cancelAtEnd }),
+        ...cancelNotePatch(current, opts),
         ...(opts.planFor ? { planFor: opts.planFor.id, uid: opts.planFor.uid } : {}),
         modifiedAt: Timestamp.now(),
       },
       { merge: true },
     );
   });
+}
+
+/**
+ * Whether the subscription ends instead of renewing. A note about another subscription
+ * goes, and one made after this event (the buyer changed their mind meanwhile) stays.
+ */
+function cancelNotePatch(
+  current: Record<string, unknown>,
+  opts: { subscriptionId?: string; cancelAtEnd?: boolean; eventAt?: Date },
+): Record<string, unknown> {
+  const same = !!opts.subscriptionId && current['providerSubscriptionId'] === opts.subscriptionId;
+  if (opts.cancelAtEnd === undefined || !opts.subscriptionId) return same ? {} : forgetCancelNote();
+  if (same && noteIsNewer(current, opts.eventAt)) return {};
+  return { premiumCancelAtEnd: opts.cancelAtEnd, premiumCancelNoteAt: opts.eventAt ? Timestamp.fromDate(opts.eventAt) : FieldValue.delete() };
+}
+
+/** Merge patch for a plan no subscription's end is noted on any more. */
+export function forgetCancelNote(): Record<string, unknown> {
+  return { premiumCancelAtEnd: FieldValue.delete(), premiumCancelNoteAt: FieldValue.delete() };
+}
+
+function noteIsNewer(current: Record<string, unknown>, eventAt?: Date): boolean {
+  const noted = current['premiumCancelNoteAt'];
+  return !!eventAt && noted instanceof Timestamp && noted.toMillis() > eventAt.getTime();
+}
+
+/** Whether an event is about a subscription other than the one that gives this plan. */
+function otherSubscription(current: Record<string, unknown>, subscriptionId?: string): boolean {
+  const held = current['providerSubscriptionId'];
+  // A plan that runs with no subscription was bought once: no subscription's end touches it.
+  return !!subscriptionId && held !== subscriptionId && (!!held || current['isPro'] === true);
 }
 
 /** First of `incoming`/`stored` that is a non-empty string, else null. */
@@ -243,7 +277,7 @@ export async function revokeEntitlement(
     const current = snap.data() ?? {};
 
     // If the user's active subscription differs from the one ending, leave it.
-    if (subscriptionId && current['providerSubscriptionId'] && current['providerSubscriptionId'] !== subscriptionId) {
+    if (otherSubscription(current, subscriptionId)) {
       logger.info('Skipping revoke — different active subscription', {
         ending: subscriptionId,
         active: current['providerSubscriptionId'],
@@ -267,7 +301,7 @@ export async function revokeEntitlement(
         providerSubscriptionId: FieldValue.delete(),
         premiumProductId: FieldValue.delete(),
         premiumPaymentId: FieldValue.delete(),
-        premiumCancelAtEnd: FieldValue.delete(),
+        ...forgetCancelNote(),
         ...eventAtPatch(current, eventAt),
         modifiedAt: Timestamp.now(),
       },
@@ -290,7 +324,10 @@ export async function markPastDue(
     const snap = await tx.get(userRef);
     const current = snap.data() ?? {};
 
-    if (subscriptionId && current['providerSubscriptionId'] && current['providerSubscriptionId'] !== subscriptionId) {
+    // A first payment that fails is not a plan whose renewal failed.
+    if (current['isPro'] !== true) return;
+
+    if (otherSubscription(current, subscriptionId)) {
       logger.info('Skipping past-due — different active subscription', {
         failing: subscriptionId,
         active: current['providerSubscriptionId'],
@@ -313,18 +350,20 @@ export async function markPastDue(
 
 /**
  * Note on a plan whether its subscription ends at the next billing date instead of
- * renewing. Only for the subscription that gives the plan; access does not change.
+ * renewing. Only for the subscription that gives the plan; access does not change. The
+ * note keeps its own time: two changes in a row, told in the wrong order, leave the last.
  */
 export async function setCancelAtEnd(
   planRef: DocumentReference,
   subscriptionId: string,
   cancelAtEnd: boolean,
+  /** The event's time; without it, the person changed it just now. */
   eventAt?: Date,
 ): Promise<void> {
   await db.runTransaction(async (tx) => {
     const current = (await tx.get(planRef)).data() ?? {};
-    if (current['providerSubscriptionId'] !== subscriptionId || isStaleEvent(current, eventAt)) return;
-    tx.set(planRef, { premiumCancelAtEnd: cancelAtEnd, modifiedAt: Timestamp.now() }, { merge: true });
+    if (current['providerSubscriptionId'] !== subscriptionId || isStaleEvent(current, eventAt) || noteIsNewer(current, eventAt)) return;
+    tx.set(planRef, { premiumCancelAtEnd: cancelAtEnd, premiumCancelNoteAt: Timestamp.fromDate(eventAt ?? new Date()), modifiedAt: Timestamp.now() }, { merge: true });
   });
 }
 

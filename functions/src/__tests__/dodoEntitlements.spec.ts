@@ -233,20 +233,20 @@ describe('revokeEntitlement — scoping + ordering', () => {
 
 describe('markPastDue — scoping + ordering', () => {
   it('ignores a failure for a subscription that is not the active one', async () => {
-    const { set } = withCurrent({ providerSubscriptionId: 'subA' });
+    const { set } = withCurrent({ isPro: true, providerSubscriptionId: 'subA' });
     await markPastDue(userRef, 'subB');
     expect(set).not.toHaveBeenCalled();
   });
 
   it('marks past_due for the active subscription', async () => {
-    const { set } = withCurrent({ providerSubscriptionId: 'subA' });
+    const { set } = withCurrent({ isPro: true, providerSubscriptionId: 'subA' });
     await markPastDue(userRef, 'subA', new Date(1000));
     expect(set).toHaveBeenCalledTimes(1);
     expect(set.mock.calls[0][1]).toMatchObject({ premiumStatus: 'past_due' });
   });
 
   it('skips a stale past_due event', async () => {
-    const { set } = withCurrent({ providerSubscriptionId: 'subA', premiumEventAt: new FakeTimestamp(8000) });
+    const { set } = withCurrent({ isPro: true, providerSubscriptionId: 'subA', premiumEventAt: new FakeTimestamp(8000) });
     await markPastDue(userRef, 'subA', new Date(1000));
     expect(set).not.toHaveBeenCalled();
   });

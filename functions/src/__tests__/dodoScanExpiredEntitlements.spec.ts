@@ -27,7 +27,7 @@ const { mockSource, mockGet, mockStartAfter, mockBatchSet, mockBatchCommit, Fake
 });
 
 vi.mock('firebase-functions/v2', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock('firebase-admin/firestore', () => ({ Timestamp: FakeTimestamp, QueryDocumentSnapshot: class {} }));
+vi.mock('firebase-admin/firestore', () => ({ Timestamp: FakeTimestamp, FieldValue: { delete: () => 'DELETED' }, QueryDocumentSnapshot: class {} }));
 
 /** Chainable query stub — every builder call returns itself; get() is the mock. */
 const query: any = {

@@ -247,6 +247,8 @@ export interface UserEntitlement {
   premiumEventAt?: Timestamp | null;
   /** Subscriptions: it stops at `premiumExpiresAt` instead of renewing (setPlanRenewal.ts). */
   premiumCancelAtEnd?: boolean;
+  /** When that was last changed, so an older event never undoes it. */
+  premiumCancelNoteAt?: Timestamp;
   /**
    * One-time purchases only: the end of the included free-updates window
    * (purchase date + product.updatesYears/updatesDays). Access is lifetime; this

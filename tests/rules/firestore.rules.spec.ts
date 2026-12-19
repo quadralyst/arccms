@@ -113,6 +113,7 @@ describe('users: update', () => {
         // What granted the access: a renewal or refund is matched against these.
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { premiumProductId: 'gold' }));
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { premiumPaymentId: 'pay_1' }));
+        await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { premiumCancelAtEnd: true }));
     });
 
     it("refuses editing someone else's doc", async () => {

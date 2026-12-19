@@ -59,7 +59,8 @@ export async function sendSms(message: SmsMessage, settings?: SmsSettings): Prom
             error = err instanceof Error ? err.message : String(err);
             maybeSent = err instanceof SmsSendError && err.maybeSent;
             logger.error(`sendSms: ${provider.id} failed for ${maskPhone(message.to)}: ${error}`);
-            if (counted?.ok) await counted.release();
+            // A text that may have gone out stays in the day's count: it may be billed.
+            if (counted?.ok && !maybeSent) await counted.release();
         }
     }
 

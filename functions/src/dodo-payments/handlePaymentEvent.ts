@@ -14,6 +14,7 @@ import { toMajorUnits } from './money.js';
 import { DodoWebhookPayload, DodoWebhookData, ProductDoc, TransactionDoc, TransactionStatus, PAYMENT_PROVIDER, providerProductId } from './types.js';
 import type { DocumentReference } from 'firebase-admin/firestore';
 import { isAdminTestCheckout } from './testCheckouts.js';
+import { stopRenewal } from './stopRenewal.js';
 import { planRefFor } from './memberPlans.js';
 import { getDodoClient } from './dodoClient.js';
 import { arcDocument } from '../arc-config.js';
@@ -500,7 +501,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
   }
 
   if (userRef && planRef && product && check === 'paid') {
-    if (planRef !== userRef && eventType === 'subscription.active' && created) await alertSecondSubscription(planRef, data);
+    if (planRef !== userRef && SUBSCRIPTION_SUCCESS.has(eventType)) await settleSecondSubscription(planRef, data, eventType, eventAt, created);
     const isTrial = (data.trial_period_days ?? 0) > 0 && eventType === 'subscription.active';
     await grantEntitlement(planRef, product, {
       subscriptionId: data.subscription_id,
@@ -540,6 +541,8 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
         email: customerEmail,
         name: data.customer?.name,
         userId: userId || undefined,
+        // The buyer types this address on the gateway's page: it never takes over another account's contact.
+        keepUserId: true,
         source: 'customer',
         addLists: [SYSTEM_LISTS.ALL_CUSTOMERS],
       });
@@ -654,17 +657,37 @@ async function handleUpdated(data: DodoWebhookData, eventAt?: Date): Promise<voi
 }
 
 /**
- * Someone paid twice for the same person, from two checkouts opened side by side (checkout
- * refuses a second one once the first is paid). Both renew, so an admin has to end one.
+ * One person, two subscriptions: two checkouts opened side by side (checkout refuses a
+ * second one once the first is paid), or a new one bought while the old was on hold and
+ * closed. The plan follows the newer, so the older must not charge again: it is set to
+ * stop renewing. When both were paid for, the admins hear of it, as one may need a refund.
  */
-async function alertSecondSubscription(planRef: DocumentReference, data: DodoWebhookData): Promise<void> {
+async function settleSecondSubscription(planRef: DocumentReference, data: DodoWebhookData, eventType: string, eventAt: Date | undefined, tell: boolean): Promise<void> {
   const current = await currentEntitlement(planRef);
   const held = current['providerSubscriptionId'];
-  if (current['isPro'] !== true || typeof held !== 'string' || !held || held === data.subscription_id) return;
-  logger.warn('Two subscriptions for one person', { held, started: data.subscription_id });
+  const incoming = data.subscription_id;
+  if (typeof held !== 'string' || !held || !incoming || held === incoming) return;
+  const heldAt = current['premiumEventAt'];
+  const late = !!eventAt && heldAt instanceof Timestamp && heldAt.toMillis() > eventAt.getTime();
+  const older = late ? incoming : held;
+  // Only a start says which is newer; a renewal of the one not held is for a person to look at.
+  let stopped = false;
+  if (eventType === 'subscription.active') {
+    try {
+      await stopRenewal(older);
+      stopped = true;
+    } catch (error) {
+      logger.error('The older of two subscriptions could not be stopped', { older, error });
+    }
+  }
+  logger.warn('Two subscriptions for one person', { held, incoming, older, stopped });
+  if (!tell || (stopped && current['isPro'] !== true)) return;
+  const who = data.customer?.email || 'A customer';
   await notifyAdmins('admin_payment_check', {
     title: 'Payment to check',
-    body: `${data.customer?.email || 'A customer'} now has two subscriptions for the same person. End one of them in Dodo.`,
+    body: stopped
+      ? `${who} paid twice for the same person. The older subscription, ${older}, will not renew. Refund its payment in Dodo if it was a mistake.`
+      : `${who} has two subscriptions for the same person, ${held} and ${incoming}. End ${older} in Dodo, the older one.`,
     link: '/admin/transactions',
   });
 }
