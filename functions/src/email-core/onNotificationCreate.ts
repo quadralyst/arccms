@@ -1,15 +1,11 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { db } from '../init.js';
-import type { EmailSettings, EmailTemplateData } from '../types.js';
+import type { EmailSettings } from '../types.js';
 import { getNotificationTypeConfig } from './notifications.js';
-import { computeEmailHash, getPublicBaseUrl } from './unsubscribeToken.js';
-import { emailLink, notificationsPage } from './emailLinks.js';
-import { ensureDefaultTemplates } from './defaultTemplates.js';
-import { queueEmail } from './queueEmail.js';
+import { loadNotificationTemplate, queueNotificationEmail } from './notificationEmail.js';
+import { computeEmailHash } from './unsubscribeToken.js';
 import { arcDocument } from '../arc-config.js';
-
-const GENERIC_TEMPLATE_TYPE = 'notification_generic_email';
 
 /**
  * Decide whether a newly-created notification is also delivered by email, and
@@ -62,37 +58,20 @@ export const onNotificationCreate = onDocumentCreated(arcDocument('Notifications
     }
 
     // 5. Resolve the template (seed defaults if needed).
-    const templateType = config.emailTemplateType || GENERIC_TEMPLATE_TYPE;
-    let template = await loadTemplate(templateType);
-    if (!template && templateType === GENERIC_TEMPLATE_TYPE) {
-      await ensureDefaultTemplates();
-      template = await loadTemplate(templateType);
-    }
+    const template = await loadNotificationTemplate(config);
     if (!template) return record(false, { skippedReason: 'no_template' });
 
     // 6. Queue — queueEmail enforces the master switch + suppression. A blocked
     //    send (e.g. master off) comes back non-pending; record why.
-    const result = await queueEmail({
-      source: 'notification',
-      category: config.category,
+    const result = await queueNotificationEmail({
+      config,
+      template,
       toEmail: email,
-      senderEmail: template.senderEmail,
-      senderName: template.senderName,
-      subject: template.subject,
-      template: template.template,
-      text: template.previewText || '',
-      type: templateType,
-      templateIsActive: template.isActive !== false,
-      isSubscribed: true, // marketing consent still checked against Contacts inside queueEmail
-      emailSettings: settings,
-      // A notification's link is an in-app path, such as /admin/users, which a mail client
-      // cannot open: the email carries it as a full address on the site. One with no link
-      // goes to the recipient's own notifications, so "View details" always leads somewhere.
-      data: {
-        title: notif['title'],
-        body: notif['body'],
-        link: emailLink(notif['link'], getPublicBaseUrl(settings?.liveUrl), notificationsPage(user?.['role'])),
-      },
+      role: user?.['role'],
+      title: notif['title'],
+      body: notif['body'],
+      link: notif['link'],
+      settings,
     });
 
     if (result.status === 'pending') {
@@ -104,10 +83,3 @@ export const onNotificationCreate = onDocumentCreated(arcDocument('Notifications
   }
   return undefined;
 });
-
-async function loadTemplate(
-  templateType: string,
-): Promise<(EmailTemplateData & { isActive?: boolean }) | null> {
-  const snap = await db.collection('EmailTemplate').where('type', '==', templateType).limit(1).get();
-  return snap.empty ? null : (snap.docs[0].data() as EmailTemplateData & { isActive?: boolean });
-}

@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -9,11 +10,12 @@ import { AuthState } from '../(auth)/auth.store';
 import { CUSTOM_HOME } from '../../../custom/home';
 
 /** The 403 page as `person` sees it (null: signed out). */
-function render(person: { role?: string } | null) {
+function render(person: { role?: string } | null, from?: string) {
     TestBed.configureTestingModule({
         imports: [UnauthorizedComponent],
         providers: [provideRouter([]), { provide: AuthState, useValue: { currentUser: signal(person) } }],
     });
+    TestBed.inject(Location).go('/admin/unauthorized', '', from === undefined ? null : { from });
     const fixture = TestBed.createComponent(UnauthorizedComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
@@ -38,6 +40,14 @@ describe('the 403 page (F26)', () => {
 
     it('offers someone signed out the way to sign in', () => {
         expect(render(null).links).toEqual([{ text: 'Sign in', href: '/signup' }]);
+    });
+
+    it('takes someone signed out back to the page they asked for after signing in', () => {
+        expect(render(null, '/admin/feedback?item=f1').links).toEqual([{ text: 'Sign in', href: '/signup?redirect=%2Fadmin%2Ffeedback%3Fitem%3Df1' }]);
+    });
+
+    it('never sends them to another site', () => {
+        expect(render(null, '//evil.example').links).toEqual([{ text: 'Sign in', href: '/signup' }]);
     });
 
     it('says what happened, in the person\'s language, with no typo', () => {

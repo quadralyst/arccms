@@ -49,6 +49,7 @@
         <tr><td>Every 5 minutes</td><td><code>retryPendingEmails</code></td><td>Core</td><td>Sends again the emails in <code>retrying</code> or <code>deferred</code> whose next attempt is due.</td></tr>
         <tr><td>Every 5 minutes</td><td><code>processScheduledBroadcasts</code></td><td><code>email-marketing</code></td><td>Starts scheduled broadcasts that are due, and marks those more than a day late as failed.</td></tr>
         <tr><td>Every 10 minutes</td><td><code>recoverPublishQueue</code></td><td><code>content</code></td><td>Runs again a <code>redeploy-all</code>, <code>home</code> or <code>items-from</code> item left <code>running</code> or <code>waiting</code> for more than 15 minutes by a run that never finished or never started (the function timed out or crashed), from the part it was on and with any change it was marked <code>dirty</code> for. It counts as a failed run, so an item that keeps dying stops after 3. Without it, the changes a dead run was marked for would wait for the next change to ask again.</td></tr>
+        <tr><td>Every 10 minutes</td><td><code>sendFeedbackSummaries</code></td><td>Core</td><td>Sends each admin one email about the feedback a person sent past the 10 an hour that are emailed one by one (see <a href="../features/feedback.html#emails">Feedback button</a>). One query when there is none.</td></tr>
         <tr><td>Every 15 minutes</td><td><code>processDripQueue</code></td><td><code>email-marketing</code></td><td>Sends the due step of each active sequence enrollment.</td></tr>
         <tr><td>Every hour, on the hour</td><td><code>sendAdminDigest</code></td><td>Core</td><td>Emails every admin a 24-hour summary when the digest is on, only in the hour the email settings choose.</td></tr>
         <tr><td>Daily, 02:00</td><td><code>scheduledPurgeEmailLogs</code></td><td>Core</td><td>Deletes email logs older than the retention in the email settings (60 days by default).</td></tr>
@@ -372,7 +373,7 @@
     <table>
       <thead><tr><th>Function</th><th>Kind</th><th>Who or what starts it</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>onFeedbackCreated</code></td><td>Firestore trigger: <code>Feedback/{id}</code> created</td><td>A person sending feedback</td><td>Adds the sender's name, email and phone from their record, and notifies the admins, up to 10 alerts an hour per sender.</td></tr>
+        <tr><td><code>onFeedbackCreated</code></td><td>Firestore trigger: <code>Feedback/{id}</code> created</td><td>A person sending feedback</td><td>Adds the sender's name, email and phone from their record, and notifies the admins, up to 10 alerts an hour per sender, with an email of the whole message when <code>Settings/feedback.emailAdmins</code> is on. Past the 10 it marks the item for <code>sendFeedbackSummaries</code>.</td></tr>
       </tbody>
     </table>
 

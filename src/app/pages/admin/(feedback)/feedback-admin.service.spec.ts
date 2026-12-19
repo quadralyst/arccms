@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeBrowser, ownFeedbackFile, sitePath, toFeedbackItem } from './feedback-admin.service';
+import { describeBrowser, feedbackEmailProblem, ownFeedbackFile, sitePath, toFeedbackItem } from './feedback-admin.service';
 
 describe('describeBrowser', () => {
     it('names the browser and the system', () => {
@@ -11,6 +11,22 @@ describe('describeBrowser', () => {
 
     it('shows the raw description when it knows neither', () => {
         expect(describeBrowser('SomeBot/1.0')).toBe('SomeBot/1.0');
+    });
+});
+
+describe('feedbackEmailProblem', () => {
+    const ready = { isEnabled: true, activeProvider: 'resend', resend: { apiKey: 'k' } } as never as Parameters<typeof feedbackEmailProblem>[0];
+    const features = (off: Record<string, boolean>) => ({ ...ready, features: { notificationEmails: true, adminAlerts: true, ...off } }) as typeof ready;
+
+    it('says why the emails do not go out, with the switches the server checks', () => {
+        expect(feedbackEmailProblem(ready)).toBeNull();
+        expect(feedbackEmailProblem(features({}))).toBeNull();
+        expect(feedbackEmailProblem(undefined)).toBe('off');
+        expect(feedbackEmailProblem({ ...ready, isEnabled: false })).toBe('off');
+        expect(feedbackEmailProblem({ ...ready, resend: undefined })).toBe('off');
+        expect(feedbackEmailProblem({ isEnabled: true, activeProvider: 'debug_log' })).toBe('simulated');
+        expect(feedbackEmailProblem(features({ notificationEmails: false }))).toBe('notifications_off');
+        expect(feedbackEmailProblem(features({ adminAlerts: false }))).toBe('alerts_off');
     });
 });
 

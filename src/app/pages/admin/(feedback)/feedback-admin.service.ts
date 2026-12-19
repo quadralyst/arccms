@@ -1,11 +1,12 @@
 import { inject, Injectable, Injector, runInInjectionContext, signal } from '@angular/core';
 import {
-    Firestore, QueryConstraint, QueryDocumentSnapshot, Timestamp, collection, deleteDoc, doc, getDoc, getDocs,
+    DocumentSnapshot, Firestore, QueryConstraint, QueryDocumentSnapshot, Timestamp, collection, deleteDoc, doc, getDoc, getDocs,
     limit, orderBy, query, setDoc, startAfter, updateDoc, where,
 } from '@angular/fire/firestore';
 import { deleteObject, getDownloadURL, ref } from '@angular/fire/storage';
 import { ArcStorage } from '../../../core/config/arc-storage';
 import { withStoragePrefix } from '../../../core/config/arc-config';
+import { hasValidProviderConfig, type IEmailSettings } from '../(settings)/email-setting/email-setting.model';
 import { FEEDBACK_COLLECTION, FEEDBACK_SETTINGS, FeedbackService } from '../../../core/feedback/feedback.service';
 
 export type FeedbackStatus = 'new' | 'done';
@@ -31,6 +32,17 @@ export interface FeedbackItem {
 }
 
 export const PAGE_SIZE = 25;
+
+/** Why the emails about new feedback do not reach anyone, or null when they go out. */
+export type FeedbackEmailProblem = 'off' | 'simulated' | 'alerts_off' | 'notifications_off';
+
+/** The same switches the server checks before it sends one (functions/src/email-core). */
+export function feedbackEmailProblem(settings: Partial<IEmailSettings> | undefined): FeedbackEmailProblem | null {
+    if (settings?.features?.adminAlerts === false) return 'alerts_off';
+    if (!settings?.isEnabled || !hasValidProviderConfig(settings)) return 'off';
+    if (settings.features?.notificationEmails === false) return 'notifications_off';
+    return settings.activeProvider === 'debug_log' ? 'simulated' : null;
+}
 
 /** "Chrome on Android", from the browser's own description. */
 export function describeBrowser(raw: unknown = ''): string {
@@ -103,7 +115,7 @@ export function toFeedbackItem(id: string, data: Record<string, any>): FeedbackI
     };
 }
 
-function toItem(snap: QueryDocumentSnapshot): FeedbackItem {
+function toItem(snap: DocumentSnapshot): FeedbackItem {
     return toFeedbackItem(snap.id, snap.data() as Record<string, any>);
 }
 
@@ -121,7 +133,13 @@ export class FeedbackAdminService {
     readonly enabled = signal(false);
     /** The button shows on admin pages too, while it is on. */
     readonly adminPages = signal(false);
+    /** Admins get an email about each new item. */
+    readonly emailAdmins = signal(false);
+    /** Why those emails do not go out, read while they are on. */
+    readonly emailProblem = signal<FeedbackEmailProblem | null>(null);
     private last: QueryDocumentSnapshot | null = null;
+    /** The latest read of the list: a slower, earlier one never replaces what it put there. */
+    private reading = 0;
 
     private run<T>(fn: () => T): T {
         return runInInjectionContext(this.injector, fn);
@@ -129,6 +147,7 @@ export class FeedbackAdminService {
 
     /** The first page for a filter, or the next page with `more`. */
     async load(filter: FeedbackFilter, more = false): Promise<void> {
+        const turn = ++this.reading;
         this.loading.set(true);
         try {
             const constraints: QueryConstraint[] = [
@@ -138,12 +157,33 @@ export class FeedbackAdminService {
                 limit(PAGE_SIZE),
             ];
             const snap = await this.run(() => getDocs(query(collection(this.firestore, FEEDBACK_COLLECTION), ...constraints)));
+            const page = await Promise.all(snap.docs.map((d) => this.withLinks(toItem(d))));
+            if (turn !== this.reading) return;
             this.last = snap.docs[snap.docs.length - 1] ?? this.last;
             this.hasMore.set(snap.docs.length === PAGE_SIZE);
-            const page = await Promise.all(snap.docs.map((d) => this.withLinks(toItem(d))));
             this.items.set(more ? [...this.items(), ...page] : page);
+        } catch (err) {
+            if (turn === this.reading) throw err; // a read that was replaced has nothing left to say
         } finally {
-            this.loading.set(false);
+            if (turn === this.reading) this.loading.set(false);
+        }
+    }
+
+    /** Only the item with this id, done or not and however old; none when it was deleted. */
+    async loadOne(id: string): Promise<void> {
+        const turn = ++this.reading;
+        this.loading.set(true);
+        try {
+            // An id with a slash is no id, and doc() would throw on it.
+            const snap = id.includes('/') ? null : await this.run(() => getDoc(doc(this.firestore, FEEDBACK_COLLECTION, id)));
+            const found = snap?.exists() ? [await this.withLinks(toItem(snap))] : [];
+            if (turn !== this.reading) return;
+            this.hasMore.set(false);
+            this.items.set(found);
+        } catch (err) {
+            if (turn === this.reading) throw err; // a read that was replaced has nothing left to say
+        } finally {
+            if (turn === this.reading) this.loading.set(false);
         }
     }
 
@@ -167,6 +207,8 @@ export class FeedbackAdminService {
         const snap = await this.run(() => getDoc(doc(this.firestore, 'Settings', FEEDBACK_SETTINGS)));
         this.enabled.set(snap.data()?.['enabled'] === true);
         this.adminPages.set(snap.data()?.['adminPages'] === true);
+        this.emailAdmins.set(snap.data()?.['emailAdmins'] === true);
+        if (this.emailAdmins()) await this.checkEmail();
     }
 
     async setEnabled(enabled: boolean): Promise<void> {
@@ -180,6 +222,23 @@ export class FeedbackAdminService {
         await this.save({ adminPages });
         this.adminPages.set(adminPages);
         this.button.adminPages.set(adminPages);
+    }
+
+    async setEmailAdmins(emailAdmins: boolean): Promise<void> {
+        await this.save({ emailAdmins });
+        this.emailAdmins.set(emailAdmins);
+        if (emailAdmins) await this.checkEmail();
+    }
+
+    /** Whether the emails can go out now. A read that fails says nothing: the switch itself is saved. */
+    private async checkEmail(): Promise<void> {
+        try {
+            const snap = await this.run(() => getDoc(doc(this.firestore, 'Settings', 'email')));
+            this.emailProblem.set(feedbackEmailProblem(snap.data() as Partial<IEmailSettings> | undefined));
+        } catch (err) {
+            console.error('Reading the email settings failed:', err);
+            this.emailProblem.set(null);
+        }
     }
 
     /** Writes only the fields given, so one switch never changes another. */

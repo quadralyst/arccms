@@ -1461,6 +1461,12 @@ export type TranslationKey =
     | 'admin.feedback.button_on'
     | 'admin.feedback.delete_confirm'
     | 'admin.feedback.delete_failed'
+    | 'admin.feedback.email_admins'
+    | 'admin.feedback.email_admins_hint'
+    | 'admin.feedback.email_alerts_off'
+    | 'admin.feedback.email_notifications_off'
+    | 'admin.feedback.email_off'
+    | 'admin.feedback.email_simulated'
     | 'admin.feedback.empty'
     | 'admin.feedback.empty_new'
     | 'admin.feedback.filter'
@@ -1468,14 +1474,18 @@ export type TranslationKey =
     | 'admin.feedback.filter_done'
     | 'admin.feedback.filter_new'
     | 'admin.feedback.installed_app'
+    | 'admin.feedback.item_missing'
     | 'admin.feedback.load_more'
     | 'admin.feedback.mark_done'
     | 'admin.feedback.mark_new'
     | 'admin.feedback.needs_button'
     | 'admin.feedback.off_hint'
+    | 'admin.feedback.one_item'
+    | 'admin.feedback.open_email_settings'
     | 'admin.feedback.open_screenshot'
     | 'admin.feedback.options'
     | 'admin.feedback.setting_failed'
+    | 'admin.feedback.show_all'
     | 'admin.feedback.someone'
     | 'admin.feedback.status_failed'
     | 'admin.feedback.subtitle'
@@ -6203,6 +6213,12 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.feedback.button_on',
     'admin.feedback.delete_confirm',
     'admin.feedback.delete_failed',
+    'admin.feedback.email_admins',
+    'admin.feedback.email_admins_hint',
+    'admin.feedback.email_alerts_off',
+    'admin.feedback.email_notifications_off',
+    'admin.feedback.email_off',
+    'admin.feedback.email_simulated',
     'admin.feedback.empty',
     'admin.feedback.empty_new',
     'admin.feedback.filter',
@@ -6210,14 +6226,18 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.feedback.filter_done',
     'admin.feedback.filter_new',
     'admin.feedback.installed_app',
+    'admin.feedback.item_missing',
     'admin.feedback.load_more',
     'admin.feedback.mark_done',
     'admin.feedback.mark_new',
     'admin.feedback.needs_button',
     'admin.feedback.off_hint',
+    'admin.feedback.one_item',
+    'admin.feedback.open_email_settings',
     'admin.feedback.open_screenshot',
     'admin.feedback.options',
     'admin.feedback.setting_failed',
+    'admin.feedback.show_all',
     'admin.feedback.someone',
     'admin.feedback.status_failed',
     'admin.feedback.subtitle',

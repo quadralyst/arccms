@@ -57,7 +57,19 @@
 
     <h3>The inbox</h3>
     <p>Admin, <strong>Feedback</strong> (<code>/admin/feedback</code>) lists feedback newest first, filtered <strong>New</strong>, <strong>Done</strong> or <strong>All</strong>. Each item shows who sent it and when, the message, the voice note, the screenshot (open it full size), the page (a link only when it is a path on this site, else plain text, since the browser sends it), the device and, when the app has one, the build it was sent from with its commit (<code>v1.2.0.25 android · 533b6d02</code>, see <a href="../app/version.html">Version and build number</a>). <strong>Mark done</strong> moves it out of New, <strong>Mark as new</strong> moves it back, and <strong>Delete</strong> removes it with its files.</p>
-    <p>Each new item rings the admin bell (notification type <code>admin_new_feedback</code>), for up to 10 items an hour from one person. Past that the feedback is still saved, without a notification. See <a href="notifications.html">Notifications</a>.</p>
+    <p>Each new item rings the admin bell (notification type <code>admin_new_feedback</code>), for up to 10 items an hour from one person. Past that the feedback is still saved, without a notification. Admins can get an <a href="#emails">email</a> too. See <a href="notifications.html">Notifications</a>.</p>
+
+    <p>An item can be opened by itself at <code>/admin/feedback?item=</code> and its id, whether it is new or done and however old it is. <strong>Show all feedback</strong> goes back to the list. An item that was deleted says so.</p>
+    <h3 id="emails">Email admins about new feedback</h3>
+    <p>The switch <strong>Email admins about new feedback</strong>, at the top of Admin, Feedback, emails every admin about each new item. It is <strong>off</strong> by default, and needs the <a href="email.html">Email engine</a> but not the Email marketing feature. A blocked admin gets none.</p>
+    <ul>
+      <li>The email has the whole message, who sent it, the page's title and path, whether there is a screenshot or a voice note (the files themselves stay in the inbox), and a link that opens that item. An admin who is signed out signs in first and then sees the item. The bell keeps its short text.</li>
+      <li>What a person typed is shown as text, so it cannot put a link, a picture or a tag of the site's in the email.</li>
+      <li>From one person, up to 10 items an hour are emailed one by one. The rest of that hour comes in <strong>one summary email</strong>, up to about 12 minutes after the hour is over: the first 25 items, each cut at 300 characters, and how many more there are. Several people sharing one login count as one person.</li>
+      <li>It takes the place of the <strong>Email</strong> switch of the <code>admin_new_feedback</code> notification type, so nobody gets two emails about one item. With this switch off, that one works as before: a short email with the start of the message.</li>
+      <li>The email uses the <code>notification_generic_email</code> template, and the switches for all email still apply: email sending itself, <strong>Notification emails</strong>, <strong>Admin alerts</strong>, the template's own switch, and the suppression list. When one of the first three, or the debug provider, keeps the emails from going out, the page says so beside the switch.</li>
+    </ul>
+    <p>The summary costs almost nothing to run: one small query every 10 minutes, no scheduler job of its own, and for each item past the 10 two more reads and two more writes.</p>
 
     <h2>Extend it</h2>
     <ul>
@@ -85,13 +97,13 @@ inject(FeedbackService).openPanel();</code></pre>
     <table>
       <thead><tr><th>Where</th><th>What</th></tr></thead>
       <tbody>
-        <tr><td><code>Feedback/{id}</code></td><td><code>uid</code>, <code>userDocId</code>, <code>message</code> (up to 5,000 characters), <code>screenshotPath</code>, <code>voicePath</code>, <code>voiceSeconds</code>, <code>page</code>, <code>device</code>, <code>version</code> (the build's <code>text</code> and <code>commit</code>, only from an app with a version), <code>status</code> (<code>new</code> or <code>done</code>), <code>createdAt</code>, and <code>sender</code> (name, email, phone), which only the server adds.</td></tr>
+        <tr><td><code>Feedback/{id}</code></td><td><code>uid</code>, <code>userDocId</code>, <code>message</code> (up to 5,000 characters), <code>screenshotPath</code>, <code>voicePath</code>, <code>voiceSeconds</code>, <code>page</code>, <code>device</code>, <code>version</code> (the build's <code>text</code> and <code>commit</code>, only from an app with a version), <code>status</code> (<code>new</code> or <code>done</code>), <code>createdAt</code>, and <code>sender</code> (name, email, phone), which only the server adds. So is <code>summaryDue</code>, on an item waiting for the summary email, until it is sent.</td></tr>
         <tr><td>Storage <code>users/{userDocId}/feedback/{id}/</code></td><td><code>screenshot.jpg</code> (JPEG, under 5 MB) and <code>voice.mp4</code>, <code>voice.webm</code> or <code>voice.ogg</code> (audio, under 10 MB), in the sender's own folder, under the install's upload folder if it has one.</td></tr>
-        <tr><td><code>Settings/feedback</code></td><td><code>enabled</code>: the switch. <code>adminPages</code>: the button shows on admin pages too; missing means off.</td></tr>
+        <tr><td><code>Settings/feedback</code></td><td><code>enabled</code>: the switch. <code>adminPages</code>: the button shows on admin pages too. <code>emailAdmins</code>: admins get an email about new feedback. Missing means off for each.</td></tr>
       </tbody>
     </table>
-    <p>Cloud Function: <code>onFeedbackCreated</code> runs on each new <code>Feedback</code> document. It adds <code>sender</code> from the sender's record and notifies the admins. See <a href="../reference/cloud-functions.html">Cloud Functions</a>.</p>
-    <p>Deleting an account deletes the person's feedback and its files (see <a href="users-and-roles.html#what-deleting-an-account-removes">Users and roles</a>).</p>
+    <p>Cloud Function: <code>onFeedbackCreated</code> runs on each new <code>Feedback</code> document. It adds <code>sender</code> from the sender's record and notifies the admins. The scheduled task <code>sendFeedbackSummaries</code> sends the summary emails. See <a href="../reference/cloud-functions.html">Cloud Functions</a>.</p>
+    <p>Deleting an account deletes the person's feedback and its files (see <a href="users-and-roles.html#what-deleting-an-account-removes">Users and roles</a>). An email already sent about it stays in the admins' mailboxes, and its copy in Email logs until the logs are purged (after 60 days by default), so tell people in your privacy notice if you turn the emails on.</p>
 
     <h2>Who can do what</h2>
     <table>
@@ -101,7 +113,7 @@ inject(FeedbackService).openPanel();</code></pre>
         <tr><td>Upload the screenshot and voice note</td><td>The sender, into their own folder, as new files only (never over an existing file).</td></tr>
         <tr><td>Read, mark done, delete feedback</td><td>Admins</td></tr>
         <tr><td>Read the files</td><td>The sender and admins</td></tr>
-        <tr><td>Turn the button on or off, for the site or on admin pages</td><td>Admins. Anyone can read <code>Settings/feedback</code>.</td></tr>
+        <tr><td>Turn the button on or off, for the site or on admin pages, and the emails to admins</td><td>Admins. Anyone can read <code>Settings/feedback</code>.</td></tr>
       </tbody>
     </table>
     <p>The inbox links only to pages on this site, and opens or deletes only the item's own files, whatever the stored paths say.</p>
@@ -113,6 +125,7 @@ inject(FeedbackService).openPanel();</code></pre>
         <tr><td>No button anywhere</td><td>The switch is off, the person is not signed in, or it is an admin page and <strong>Show the feedback button on admin pages</strong> is off. After turning it on, reload the page.</td></tr>
         <tr><td>No button while a panel is open on an admin page</td><td>Meant: it hides so it never covers the panel. It is back when the panel closes.</td></tr>
         <tr><td>No button for one signed-in person</td><td>Their token has no <code>arccms_uid</code> claim, such as another app's user with no Arc CMS record. Signing out and in again refreshes the claim for a person who has a record.</td></tr>
+        <tr><td>No email about new feedback</td><td>Read the note beside <strong>Email admins about new feedback</strong>. If there is none, find the email in Email logs: a skipped one says why. Past 10 items an hour from one person, the rest wait for the summary.</td></tr>
         <tr><td>No record button</td><td>The page is not on <code>https</code>, or the browser cannot record.</td></tr>
         <tr><td>"Could not send."</td><td>The connection dropped, or the switch was turned off after the page loaded.</td></tr>
         <tr><td>The inbox shows no sender name</td><td>It shows "Someone": the <code>onFeedbackCreated</code> function is not deployed, or the sender's record has no name, email or phone.</td></tr>

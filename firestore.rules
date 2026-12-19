@@ -332,8 +332,9 @@ service cloud.firestore {
       // holds only `completed` and two timestamps — it says whether the site
       // finished its setup, which any visitor to an unfinished site can see
       // anyway. Writes are admin only, via the catch-all below.
-      // `feedback` holds only whether the feedback button is on (docs/features/feedback.html);
-      // admins switch it on the Feedback page.
+      // `feedback` holds only the switches of the Feedback page (docs/features/feedback.html):
+      // whether the button is on, on admin pages too, and whether admins get an email. No
+      // addresses: who the admins are is never in it.
       // `about` is public-read as well: it is the site's published identity
       // (name, URL, address, logo, description, profile links, public contact
       // email), the same data every static page already carries as schema.org

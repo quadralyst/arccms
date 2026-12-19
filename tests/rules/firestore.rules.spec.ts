@@ -754,6 +754,18 @@ describe('feedback (docs/features/feedback.html)', () => {
         await assertFails(setDoc(doc(sender(), 'Settings', 'feedback'), { enabled: true }));
         await assertSucceeds(setDoc(doc(admin(), 'Settings', 'feedback'), { enabled: true }));
     });
+
+    it('lets only admins switch the button on admin pages and the emails to admins', async () => {
+        for (const change of [{ adminPages: true }, { emailAdmins: true }]) {
+            await assertFails(setDoc(doc(sender(), 'Settings', 'feedback'), change, { merge: true }));
+            await assertFails(setDoc(doc(anon(), 'Settings', 'feedback'), change, { merge: true }));
+            await assertSucceeds(setDoc(doc(admin(), 'Settings', 'feedback'), change, { merge: true }));
+        }
+    });
+
+    it('never takes the summary mark from a browser: only the server asks for a summary email', async () => {
+        await assertFails(setDoc(doc(sender(), 'Feedback', 'f1'), feedback({ summaryDue: serverTimestamp() })));
+    });
 });
 
 describe('app accounts: no email, no phone (docs/app/app-accounts.html)', () => {

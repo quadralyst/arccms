@@ -3403,7 +3403,17 @@
       "admin_pages": "Show the feedback button on admin pages",
       "admin_pages_hint": "Admins can send feedback from any admin screen, the same way members do.",
       "needs_button": "Turn on the feedback button first.",
-      "setting_failed": "That setting did not save. Try again."
+      "setting_failed": "That setting did not save. Try again.",
+      "email_admins": "Email admins about new feedback",
+      "email_admins_hint": "Every admin gets an email with the full message and a link to it. When one person sends more than 10 items in an hour, the rest come in one summary email.",
+      "email_off": "These emails are not going out: email sending is off or not set up.",
+      "email_simulated": "These emails are not going out: the debug provider only writes them to Email logs.",
+      "email_notifications_off": "These emails are not going out: Notification emails is off in Email sending.",
+      "email_alerts_off": "These emails are not going out, and the bell does not ring either: Admin alerts is off in Email sending.",
+      "open_email_settings": "Open Email sending",
+      "one_item": "You are looking at one item.",
+      "show_all": "Show all feedback",
+      "item_missing": "This feedback is not here any more. It may have been deleted."
     },
     "messages": {
       "title": "Messages",

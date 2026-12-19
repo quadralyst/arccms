@@ -42,6 +42,10 @@ export class FakeTimestamp {
     toMillis(): number {
         return this.ms;
     }
+    /** So a range filter compares times, as Firestore does. */
+    valueOf(): number {
+        return this.ms;
+    }
 }
 
 function applyFields(target: Data, fields: Data): Data {

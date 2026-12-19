@@ -63,7 +63,7 @@ export const CUSTOM_ROUTES: Routes = [
         <tr><td>Anyone</td><td>None</td><td></td><td></td></tr>
         <tr><td>Any signed-in person</td><td><code>userGuard</code></td><td><code>src/app/pages/user/user.guards.ts</code></td><td><code>/signup?redirect=</code> and the page, then back to the page after signing in</td></tr>
         <tr><td>Paying members</td><td><code>userGuard</code>, <code>entitledGuard</code></td><td><code>src/app/pages/user/user.guards.ts</code></td><td>Sign-up if signed out, <code>/pricing</code> if not a paying member (<a href="payments.html">Add payments and premium features</a>)</td></tr>
-        <tr><td>Some roles</td><td><code>roleGuard</code> with <code>data: { allowedRoles: [...] }</code></td><td><code>src/app/guards/role.guard.ts</code></td><td><code>/admin/unauthorized</code></td></tr>
+        <tr><td>Some roles</td><td><code>roleGuard</code> with <code>data: { allowedRoles: [...] }</code></td><td><code>src/app/guards/role.guard.ts</code></td><td><code>/admin/unauthorized</code>; signed out, its Sign in button leads back to the page</td></tr>
       </tbody>
     </table>
     <div class="trap"><p>Always give <code>roleGuard</code> a <code>data.allowedRoles</code> list. Without one, nobody can open the page: the guard sends every visitor to <code>/admin/unauthorized</code> and writes the reason in the browser console.</p></div>

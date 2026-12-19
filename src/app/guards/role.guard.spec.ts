@@ -106,6 +106,14 @@ describe('roleGuard', () => {
         });
     });
 
+    it('remembers the page a signed-out person asked for, so signing in can lead back to it', async () => {
+        mockAuthState.recordReady.mockResolvedValue(null);
+        const asked = '/admin/feedback?item=f1';
+        await TestBed.runInInjectionContext(() =>
+            new Promise((resolve) => (roleGuard({ data: { allowedRoles: ['admin'] } } as any, { url: asked } as any) as any).subscribe(resolve)));
+        expect(mockRouter.navigate).toHaveBeenCalledWith(['/admin/unauthorized'], { state: { from: asked } });
+    });
+
     describe('when no allowedRoles defined', () => {
         it('lets nobody in, not even an admin: the developer reads why in the console, the visitor sees no toast', () => {
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

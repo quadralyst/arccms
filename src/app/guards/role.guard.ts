@@ -57,7 +57,10 @@ export const roleGuard: CanActivateFn | CanMatchFn = (
                     return true;
                 }
             }
-            router.navigate(['/admin/unauthorized']);
+            // Nobody signed in, such as an admin following a link in an email: the page
+            // remembers where they were going, so signing in takes them there.
+            if (!user && typeof state?.url === 'string') router.navigate(['/admin/unauthorized'], { state: { from: state.url } });
+            else router.navigate(['/admin/unauthorized']);
             return false;
         }),
     );

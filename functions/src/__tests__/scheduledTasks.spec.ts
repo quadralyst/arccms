@@ -191,6 +191,7 @@ describe('the task list', () => {
         const timetables = (tasks: readonly ArcTask[]) => Object.fromEntries(tasks.map((t) => [t.name, t.when]));
         expect(timetables(CORE_TASKS)).toEqual({
             retryPendingEmails: { every: 5 },
+            sendFeedbackSummaries: { every: 10 },
             sendAdminDigest: { hourly: 0 },
             scheduledPurgeEmailLogs: { daily: '02:00' },
             purgePrivateFileActivity: { daily: '03:45' },

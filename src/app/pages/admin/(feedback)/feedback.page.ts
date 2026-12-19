@@ -1,26 +1,37 @@
 /**
  * Admin, Feedback: what people sent with the feedback button (docs/features/feedback.html),
  * newest first. The switch at the top turns the button on or off for everyone; the
- * options under it are off until an admin turns them on.
+ * options under it are off until an admin turns them on. With `?item=<id>` it shows that
+ * one item, which is where the emails about feedback lead.
  */
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ArcTimePipe } from '../../../core/time/arc-time.pipe';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { map } from 'rxjs';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { injectT } from '../../../core/i18n/inject-t';
-import { describeBrowser, FeedbackAdminService, type FeedbackFilter, type FeedbackItem } from './feedback-admin.service';
+import { describeBrowser, FeedbackAdminService, type FeedbackEmailProblem, type FeedbackFilter, type FeedbackItem } from './feedback-admin.service';
 import { LoaderComponent } from '../../../../shared/components/loader/loader.component';
 import { ConfirmService } from '../../../../shared/components/confirmation-popup/confirm.service';
 import { NotifyService } from '../../../../shared/services/notify.service';
 import { isSitePath } from '../../../../shared/utils/site-path';
 
+const EMAIL_PROBLEMS: Record<FeedbackEmailProblem, string> = {
+    off: 'admin.feedback.email_off',
+    simulated: 'admin.feedback.email_simulated',
+    alerts_off: 'admin.feedback.email_alerts_off',
+    notifications_off: 'admin.feedback.email_notifications_off',
+};
+
 @Component({
     selector: 'arc-feedback-inbox',
     standalone: true,
-    imports: [LoaderComponent, ArcTimePipe, MatButtonModule, MatButtonToggleModule, MatSlideToggleModule, TranslocoPipe, PageHeaderComponent],
+    imports: [LoaderComponent, ArcTimePipe, MatButtonModule, MatButtonToggleModule, MatSlideToggleModule, RouterLink, TranslocoPipe, PageHeaderComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { ngSkipHydration: 'true' },
     template: `
@@ -31,22 +42,42 @@ import { isSitePath } from '../../../../shared/utils/site-path';
                 </mat-slide-toggle>
             </arc-page-header>
 
-            <section class="fb-options" [attr.aria-label]="'admin.feedback.options' | transloco">
-                <div class="fb-option">
-                    <mat-slide-toggle [checked]="inbox.adminPages()" (change)="setAdminPages($event)"
-                        [disabled]="saving() || !settingLoaded() || !inbox.enabled()" aria-describedby="fb-admin-pages-hint">
-                        {{ 'admin.feedback.admin_pages' | transloco }}
-                    </mat-slide-toggle>
-                    <p id="fb-admin-pages-hint">{{ (settingLoaded() && !inbox.enabled() ? 'admin.feedback.needs_button' : 'admin.feedback.admin_pages_hint') | transloco }}</p>
+            @if (itemId()) {
+                <div class="fb-one" role="status">
+                    <span>@if (inbox.items().length) { {{ 'admin.feedback.one_item' | transloco }} }</span>
+                    <a mat-stroked-button routerLink="/admin/feedback">{{ 'admin.feedback.show_all' | transloco }}</a>
                 </div>
-            </section>
+            } @else {
+                <section class="fb-options" [attr.aria-label]="'admin.feedback.options' | transloco">
+                    <div class="fb-option">
+                        <mat-slide-toggle [checked]="inbox.adminPages()" (change)="setAdminPages($event)"
+                            [disabled]="saving() || !settingLoaded() || !inbox.enabled()" aria-describedby="fb-admin-pages-hint">
+                            {{ 'admin.feedback.admin_pages' | transloco }}
+                        </mat-slide-toggle>
+                        <p id="fb-admin-pages-hint">{{ (settingLoaded() && !inbox.enabled() ? 'admin.feedback.needs_button' : 'admin.feedback.admin_pages_hint') | transloco }}</p>
+                    </div>
+                    <div class="fb-option">
+                        <mat-slide-toggle [checked]="inbox.emailAdmins()" (change)="setEmailAdmins($event)"
+                            [disabled]="saving() || !settingLoaded() || !inbox.enabled()" aria-describedby="fb-email-admins-hint">
+                            {{ 'admin.feedback.email_admins' | transloco }}
+                        </mat-slide-toggle>
+                        <p id="fb-email-admins-hint">{{ (settingLoaded() && !inbox.enabled() ? 'admin.feedback.needs_button' : 'admin.feedback.email_admins_hint') | transloco }}</p>
+                        @if (emailWarning(); as key) {
+                            <div class="alert alert-warning d-flex flex-wrap align-items-start gap-2 mt-2 mb-0 text-start" role="status">
+                                <span>{{ key | transloco }}</span>
+                                <a class="alert-link" routerLink="/admin/settings/email">{{ 'admin.feedback.open_email_settings' | transloco }}</a>
+                            </div>
+                        }
+                    </div>
+                </section>
 
-            <mat-button-toggle-group class="mb-3" [value]="filter()" (change)="setFilter($event.value)"
-                [attr.aria-label]="'admin.feedback.filter' | transloco">
-                <mat-button-toggle value="new">{{ 'admin.feedback.filter_new' | transloco }}</mat-button-toggle>
-                <mat-button-toggle value="done">{{ 'admin.feedback.filter_done' | transloco }}</mat-button-toggle>
-                <mat-button-toggle value="all">{{ 'admin.feedback.filter_all' | transloco }}</mat-button-toggle>
-            </mat-button-toggle-group>
+                <mat-button-toggle-group class="mb-3" [value]="filter()" (change)="setFilter($event.value)"
+                    [attr.aria-label]="'admin.feedback.filter' | transloco">
+                    <mat-button-toggle value="new">{{ 'admin.feedback.filter_new' | transloco }}</mat-button-toggle>
+                    <mat-button-toggle value="done">{{ 'admin.feedback.filter_done' | transloco }}</mat-button-toggle>
+                    <mat-button-toggle value="all">{{ 'admin.feedback.filter_all' | transloco }}</mat-button-toggle>
+                </mat-button-toggle-group>
+            }
 
             @if (loadError() && !inbox.loading()) {
                 <!-- The detail is in the console; the admin reads a plain sentence and can try again. -->
@@ -57,8 +88,8 @@ import { isSitePath } from '../../../../shared/utils/site-path';
             } @else if (!inbox.loading() && !inbox.items().length) {
                 <div class="fb-empty">
                     <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
-                    <p>{{ (filter() === 'new' ? 'admin.feedback.empty_new' : 'admin.feedback.empty') | transloco }}</p>
-                    @if (!inbox.enabled()) {
+                    <p>{{ (itemId() ? 'admin.feedback.item_missing' : filter() === 'new' ? 'admin.feedback.empty_new' : 'admin.feedback.empty') | transloco }}</p>
+                    @if (!inbox.enabled() && !itemId()) {
                         <p class="text-muted">{{ 'admin.feedback.off_hint' | transloco }}</p>
                     }
                 </div>
@@ -141,6 +172,7 @@ import { isSitePath } from '../../../../shared/utils/site-path';
             background: var(--bs-body-bg, light-dark(#fff, #1e2124));
         }
         .fb-option p { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
+        .fb-one { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
         .fb-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .fb-empty i { font-size: 2rem; margin-bottom: 0.75rem; }
         .fb-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
@@ -177,6 +209,8 @@ export default class FeedbackInboxPage implements OnInit {
     private confirmDialog = inject(ConfirmService);
     private notify = inject(NotifyService);
 
+    /** The one item asked for (`?item=`), or null for the whole inbox. */
+    readonly itemId = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.get('item'))), { initialValue: null });
     readonly filter = signal<FeedbackFilter>('new');
     readonly saving = signal(false);
     /** The switches were read: until then they wait, so a press cannot act on a guess. */
@@ -185,12 +219,24 @@ export default class FeedbackInboxPage implements OnInit {
     readonly loadError = signal(false);
     /** Whether the read that failed was a Load more, so Retry asks for the same page. */
     private retryMore = false;
+    /** The words for why the emails do not go out, while they are on. */
+    readonly emailWarning = computed(() => {
+        const problem = this.inbox.emailProblem();
+        return problem && this.inbox.emailAdmins() && this.inbox.enabled() ? EMAIL_PROBLEMS[problem] : null;
+    });
+
+    constructor() {
+        // The first list, and the next one when the address changes between one item and all.
+        effect(() => {
+            this.itemId();
+            untracked(() => void this.load());
+        });
+    }
 
     ngOnInit(): void {
         void this.inbox.loadSetting()
             .then(() => this.settingLoaded.set(true))
             .catch((err) => console.error('Feedback setting:', err));
-        void this.load();
     }
 
     setFilter(filter: FeedbackFilter): void {
@@ -198,11 +244,12 @@ export default class FeedbackInboxPage implements OnInit {
         void this.load();
     }
 
-    /** The first page for the filter, or the next one with `more`. */
+    /** The item asked for, else the first page for the filter, or the next one with `more`. */
     async load(more = false): Promise<void> {
         this.loadError.set(false);
         try {
-            await this.inbox.load(this.filter(), more);
+            const one = this.itemId();
+            await (one ? this.inbox.loadOne(one) : this.inbox.load(this.filter(), more));
         } catch (err) {
             console.error('Feedback:', err);
             this.retryMore = more;
@@ -234,6 +281,10 @@ export default class FeedbackInboxPage implements OnInit {
 
     async setAdminPages(change: MatSlideToggleChange): Promise<void> {
         await this.saveOption(change, () => this.inbox.setAdminPages(change.checked));
+    }
+
+    async setEmailAdmins(change: MatSlideToggleChange): Promise<void> {
+        await this.saveOption(change, () => this.inbox.setEmailAdmins(change.checked));
     }
 
     /** Saves an option; if it does not save, the switch goes back to what is stored and the page says so. */
