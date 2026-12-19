@@ -64,6 +64,8 @@ export class FeedbackService {
 
     /** The admin turned the feedback button on. */
     readonly enabled = signal(false);
+    /** The admin turned it on for admin pages too. */
+    readonly adminPages = signal(false);
     /** The signed-in person's record (the `arccms_uid` claim), or null. */
     readonly userDocId = signal<string | null>(null);
     readonly available = computed(() => this.browser && this.enabled() && !!this.userDocId());
@@ -97,8 +99,10 @@ export class FeedbackService {
             const snap = await runInInjectionContext(this.injector, () =>
                 getDoc(doc(this.injector.get(Firestore), 'Settings', FEEDBACK_SETTINGS)));
             this.enabled.set(snap.data()?.['enabled'] === true);
+            this.adminPages.set(snap.data()?.['adminPages'] === true);
         } catch {
             this.enabled.set(false);
+            this.adminPages.set(false);
         }
     }
 

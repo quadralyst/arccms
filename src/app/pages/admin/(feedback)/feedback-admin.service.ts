@@ -6,7 +6,7 @@ import {
 import { deleteObject, getDownloadURL, ref } from '@angular/fire/storage';
 import { ArcStorage } from '../../../core/config/arc-storage';
 import { withStoragePrefix } from '../../../core/config/arc-config';
-import { FEEDBACK_COLLECTION, FEEDBACK_SETTINGS } from '../../../core/feedback/feedback.service';
+import { FEEDBACK_COLLECTION, FEEDBACK_SETTINGS, FeedbackService } from '../../../core/feedback/feedback.service';
 
 export type FeedbackStatus = 'new' | 'done';
 export type FeedbackFilter = FeedbackStatus | 'all';
@@ -113,11 +113,14 @@ export class FeedbackAdminService {
     private firestore = inject(Firestore);
     private arcStorage = inject(ArcStorage);
     private injector = inject(Injector);
+    private button = inject(FeedbackService);
 
     readonly items = signal<FeedbackItem[]>([]);
     readonly loading = signal(false);
     readonly hasMore = signal(false);
     readonly enabled = signal(false);
+    /** The button shows on admin pages too, while it is on. */
+    readonly adminPages = signal(false);
     private last: QueryDocumentSnapshot | null = null;
 
     private run<T>(fn: () => T): T {
@@ -163,11 +166,25 @@ export class FeedbackAdminService {
     async loadSetting(): Promise<void> {
         const snap = await this.run(() => getDoc(doc(this.firestore, 'Settings', FEEDBACK_SETTINGS)));
         this.enabled.set(snap.data()?.['enabled'] === true);
+        this.adminPages.set(snap.data()?.['adminPages'] === true);
     }
 
     async setEnabled(enabled: boolean): Promise<void> {
-        await this.run(() => setDoc(doc(this.firestore, 'Settings', FEEDBACK_SETTINGS), { enabled }, { merge: true }));
+        await this.save({ enabled });
         this.enabled.set(enabled);
+        // This tab's own button follows at once; everyone else's on their next page load.
+        this.button.enabled.set(enabled);
+    }
+
+    async setAdminPages(adminPages: boolean): Promise<void> {
+        await this.save({ adminPages });
+        this.adminPages.set(adminPages);
+        this.button.adminPages.set(adminPages);
+    }
+
+    /** Writes only the fields given, so one switch never changes another. */
+    private async save(fields: Record<string, boolean>): Promise<void> {
+        await this.run(() => setDoc(doc(this.firestore, 'Settings', FEEDBACK_SETTINGS), fields, { merge: true }));
     }
 
     private async withLinks(item: FeedbackItem): Promise<FeedbackItem> {

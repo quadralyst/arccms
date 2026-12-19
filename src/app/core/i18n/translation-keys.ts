@@ -1455,6 +1455,8 @@ export type TranslationKey =
     | 'admin.email_logs.title'
     | 'admin.email_logs.unmapped_tags'
     | 'admin.email_logs.used_tags'
+    | 'admin.feedback.admin_pages'
+    | 'admin.feedback.admin_pages_hint'
     | 'admin.feedback.button_off'
     | 'admin.feedback.button_on'
     | 'admin.feedback.delete_confirm'
@@ -1469,8 +1471,11 @@ export type TranslationKey =
     | 'admin.feedback.load_more'
     | 'admin.feedback.mark_done'
     | 'admin.feedback.mark_new'
+    | 'admin.feedback.needs_button'
     | 'admin.feedback.off_hint'
     | 'admin.feedback.open_screenshot'
+    | 'admin.feedback.options'
+    | 'admin.feedback.setting_failed'
     | 'admin.feedback.someone'
     | 'admin.feedback.status_failed'
     | 'admin.feedback.subtitle'
@@ -3579,10 +3584,16 @@ export type TranslationKey =
     | 'admin.titles.edit_list_page'
     | 'admin.titles.edit_on_page'
     | 'admin.titles.edit_static_page'
+    | 'admin.titles.edit_tag'
     | 'admin.titles.entries'
+    | 'admin.titles.form'
+    | 'admin.titles.form_emails'
+    | 'admin.titles.form_sign_ups'
+    | 'admin.titles.form_tags'
     | 'admin.titles.list'
     | 'admin.titles.new_content_type'
     | 'admin.titles.new_entry'
+    | 'admin.titles.new_tag'
     | 'admin.titles.new_user'
     | 'admin.titles.preview'
     | 'admin.transactions.col_amount'
@@ -6186,6 +6197,8 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.email_logs.title',
     'admin.email_logs.unmapped_tags',
     'admin.email_logs.used_tags',
+    'admin.feedback.admin_pages',
+    'admin.feedback.admin_pages_hint',
     'admin.feedback.button_off',
     'admin.feedback.button_on',
     'admin.feedback.delete_confirm',
@@ -6200,8 +6213,11 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.feedback.load_more',
     'admin.feedback.mark_done',
     'admin.feedback.mark_new',
+    'admin.feedback.needs_button',
     'admin.feedback.off_hint',
     'admin.feedback.open_screenshot',
+    'admin.feedback.options',
+    'admin.feedback.setting_failed',
     'admin.feedback.someone',
     'admin.feedback.status_failed',
     'admin.feedback.subtitle',
@@ -8310,10 +8326,16 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.titles.edit_list_page',
     'admin.titles.edit_on_page',
     'admin.titles.edit_static_page',
+    'admin.titles.edit_tag',
     'admin.titles.entries',
+    'admin.titles.form',
+    'admin.titles.form_emails',
+    'admin.titles.form_sign_ups',
+    'admin.titles.form_tags',
     'admin.titles.list',
     'admin.titles.new_content_type',
     'admin.titles.new_entry',
+    'admin.titles.new_tag',
     'admin.titles.new_user',
     'admin.titles.preview',
     'admin.transactions.col_amount',

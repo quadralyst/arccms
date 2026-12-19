@@ -4,7 +4,7 @@ import { ChangeDetectorRef, Component, computed, signal } from '@angular/core';
 import { provideRouter, Router, type Routes } from '@angular/router';
 import { translocoTestingModule } from '../../../test/transloco-test-providers';
 import { FeedbackService } from '../../../app/core/feedback/feedback.service';
-import { clock, FeedbackComponent, routeHidesFeedback } from './feedback.component';
+import { clock, FEEDBACK_ROOM_CLASS, FeedbackComponent, routeHidesFeedback } from './feedback.component';
 import { FullScreenService } from '../../../app/core/layout/full-screen.service';
 
 // A recorder whose microphone starts when the test says so (the permission prompt).
@@ -37,10 +37,12 @@ describe('routeHidesFeedback and clock', () => {
 
 describe('FeedbackComponent', () => {
     const available = signal(true);
+    const adminPages = signal(false);
     const panelOpen = signal(false);
     const service = {
         start: vi.fn(),
         available: computed(() => available()),
+        adminPages,
         panelOpen,
         capturing: signal(false),
         screenshot: signal<Blob | null>(null),
@@ -77,6 +79,7 @@ describe('FeedbackComponent', () => {
         TestBed.resetTestingModule();
         vi.clearAllMocks();
         available.set(true);
+        adminPages.set(false);
         panelOpen.set(false);
         service.screenshot.set(null);
     });
@@ -144,6 +147,61 @@ describe('FeedbackComponent', () => {
         await TestBed.inject(Router).navigateByUrl('/home');
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.fb-button')).not.toBeNull();
+    });
+
+    it('shows the button on an admin page once its switch is on, and marks the host there either way', async () => {
+        const fixture = await render({ navigateTo: '/admin/contacts' });
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.classList.contains('fb-on-admin')).toBe(true);
+        expect(host.querySelector('.fb-button')).toBeNull();
+        adminPages.set(true);
+        fixture.detectChanges();
+        expect(host.querySelector('.fb-button')).not.toBeNull();
+
+        await TestBed.inject(Router).navigateByUrl('/home');
+        fixture.detectChanges();
+        expect(host.classList.contains('fb-on-admin')).toBe(false);
+        expect(host.querySelector('.fb-button')).not.toBeNull();
+    });
+
+    it('still hides the button on an admin page that says so, and on a full-screen one', async () => {
+        adminPages.set(true);
+        const routes: Routes = [
+            { path: 'admin/quiet', component: BlankPage, data: { feedbackButton: false } },
+            { path: 'admin/edit', component: BlankPage, data: { fullScreen: true } },
+            { path: '**', component: BlankPage },
+        ];
+        const fixture = await render({ routes, navigateTo: '/admin/quiet' });
+        expect(fixture.nativeElement.querySelector('.fb-button')).toBeNull();
+        await TestBed.inject(Router).navigateByUrl('/admin/edit');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.fb-button')).toBeNull();
+    });
+
+    it('takes an address that only begins like /admin for an ordinary page, with the button as before', async () => {
+        const fixture = await render({ navigateTo: '/administration' });
+        expect(fixture.nativeElement.classList.contains('fb-on-admin')).toBe(false);
+        expect(fixture.nativeElement.querySelector('.fb-button')).toBeNull();
+    });
+
+    it('keeps room under an admin page while the button is drawn, and gives it back', async () => {
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 1, right: 101, top: 700, bottom: 740, width: 100, height: 40 } as DOMRect);
+        document.elementsFromPoint = () => [];
+        adminPages.set(true);
+        const room = () => document.documentElement.classList.contains(FEEDBACK_ROOM_CLASS);
+        const fixture = await render({ navigateTo: '/admin/contacts' });
+        expect(room()).toBe(true);
+        adminPages.set(false);
+        fixture.detectChanges();
+        expect(room()).toBe(false);
+        adminPages.set(true);
+        fixture.detectChanges();
+        expect(room()).toBe(true);
+        await TestBed.inject(Router).navigateByUrl('/home');
+        fixture.detectChanges();
+        expect(room()).toBe(false);
+        fixture.destroy();
+        vi.restoreAllMocks();
     });
 
     it('opens the panel, sends the message, and thanks', async () => {

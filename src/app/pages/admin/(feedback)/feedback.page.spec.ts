@@ -16,9 +16,9 @@ const ITEM = { id: 'f1', text: 'The button is hidden', status: 'new' } as unknow
 describe('FeedbackInboxPage delete', () => {
     let fixture: ComponentFixture<FeedbackInboxPage>;
     const service = {
-        items: signal<FeedbackItem[]>([]), loading: signal(false), hasMore: signal(false), enabled: signal(true),
+        items: signal<FeedbackItem[]>([]), loading: signal(false), hasMore: signal(false), enabled: signal(true), adminPages: signal(false),
         load: vi.fn(async () => undefined), loadSetting: vi.fn(async () => undefined),
-        setEnabled: vi.fn(async () => undefined), setStatus: vi.fn(async () => undefined), remove: vi.fn(async () => undefined),
+        setEnabled: vi.fn(async () => undefined), setAdminPages: vi.fn(async () => undefined), setStatus: vi.fn(async () => undefined), remove: vi.fn(async () => undefined),
     };
     const confirmDialog = { ask: vi.fn(async () => true) };
     const notify = { error: vi.fn(), success: vi.fn() };
@@ -87,6 +87,33 @@ describe('FeedbackInboxPage delete', () => {
         service.setStatus.mockRejectedValueOnce(new Error('denied'));
         await fixture.componentInstance.mark(ITEM, 'done');
         expect(notify.error).toHaveBeenCalledWith('admin.feedback.status_failed');
+    });
+
+    const option = (index: number) => fixture.nativeElement.querySelectorAll('.fb-option button[role=switch]')[index] as HTMLButtonElement;
+
+    it('turns the button on for admin pages, and puts the switch back when that does not save', async () => {
+        fixture.detectChanges(); // the setting is in
+        expect(option(0).getAttribute('aria-checked')).toBe('false');
+        option(0).click();
+        await fixture.whenStable();
+        expect(service.setAdminPages).toHaveBeenCalledWith(true);
+
+        option(0).click(); // off again: the mock keeps no state
+        await fixture.whenStable();
+        service.setAdminPages.mockRejectedValueOnce(new Error('denied'));
+        option(0).click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(notify.error).toHaveBeenCalledWith('admin.feedback.setting_failed');
+        expect(option(0).getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('waits for the feedback button itself to be on', async () => {
+        service.enabled.set(false);
+        fixture.detectChanges();
+        expect(option(0).disabled).toBe(true);
+        expect(fixture.nativeElement.querySelector('.fb-option').textContent).toContain('Turn on the feedback button first');
+        service.enabled.set(true);
     });
 
     it('clears the previous filter when the next one fails, and Retry after a failed Load more asks for the next page', async () => {

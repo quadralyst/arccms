@@ -242,6 +242,16 @@ describe('admin tab titles', () => {
         }
     });
 
+    it('names the screen itself on the pages of a group, since feedback records the title', () => {
+        const of = (path: string) => titled.find((t) => t.path === path)?.title;
+        expect(of('/admin/data//import-files')).toBe('Import files');
+        expect(of('/admin/waitlists/users/:waitlistId')).toBe('Form sign-ups');
+        expect(of('/admin/contents/content-types/tags/edit/:tagId')).toBe('Edit tag');
+        // Every page with a component of its own, at the first level, has a title.
+        const untitled = (admin.children ?? []).filter((r) => r.loadComponent && typeof r.title !== 'string').map((r) => r.path);
+        expect(untitled).toEqual([]);
+    });
+
     it('says Forms, Media and Entries, never the old words', () => {
         const titles = titled.map((t) => t.title);
         expect(titles).toEqual(expect.arrayContaining(['Forms', 'Media', 'Entries', 'New entry', 'Tags']));

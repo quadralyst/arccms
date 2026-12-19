@@ -70,6 +70,14 @@ import { useProductCodesUpkeep } from './admin/(products)/product-codes-upkeep';
             height: 100%;
         }
 
+        /* Room under the page while the feedback button shows (feedback.component.ts), so the
+           last row and a table's pages can always be scrolled clear of it. */
+        :host-context(html.arc-feedback-room) mat-drawer-content::after {
+            content: '';
+            display: block;
+            height: 4.5rem;
+        }
+
         /* On a phone the menu bar stays at the top while the page scrolls; the page's own
            sticky bars sit below it (--arc-admin-sticky-top, src/styles.css). */
         .arc-admin.is-phone {

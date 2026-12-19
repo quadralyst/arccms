@@ -279,21 +279,29 @@ export const routes: Routes = [
               { path: '', redirectTo: 'export-data', pathMatch: 'full' },
               {
                 path: 'export-data',
+                title: 'Export data',
+                data: { titleKey: 'admin.nav.export_data' },
                 loadComponent: () =>
                   import('./pages/admin/(data)/export-data/export-data.page').then((m) => m.default),
               },
               {
                 path: 'import-data',
+                title: 'Import data',
+                data: { titleKey: 'admin.nav.import_data' },
                 loadComponent: () =>
                   import('./pages/admin/(data)/import-data/import-data.page').then((m) => m.default),
               },
               {
                 path: 'export-files',
+                title: 'Export files',
+                data: { titleKey: 'admin.nav.export_files' },
                 loadComponent: () =>
                   import('./pages/admin/(data)/export-files/export-files.page').then((m) => m.default),
               },
               {
                 path: 'import-files',
+                title: 'Import files',
+                data: { titleKey: 'admin.nav.import_files' },
                 loadComponent: () =>
                   import('./pages/admin/(data)/import-files/import-files.page').then((m) => m.default),
               },
@@ -315,21 +323,29 @@ export const routes: Routes = [
           },
           {
             path: 'dashboard/:waitlistId',
+            title: 'Form',
+            data: { titleKey: 'admin.titles.form' },
             loadComponent: () =>
               import('./pages/admin/(waitlists)/dashboard/waitlist-dashboard.component').then((m) => m.default),
           },
           {
             path: 'templates/:waitlistId',
+            title: 'Form emails',
+            data: { titleKey: 'admin.titles.form_emails' },
             loadComponent: () =>
               import('./pages/admin/(waitlists)/templates/templates.page').then((m) => m.default),
           },
           {
             path: 'users/:waitlistId',
+            title: 'Form sign-ups',
+            data: { titleKey: 'admin.titles.form_sign_ups' },
             loadComponent: () =>
               import('./pages/admin/(waitlists)/joined-users/joined-users.page').then((m) => m.default),
           },
           {
             path: 'tags',
+            title: 'Form tags',
+            data: { titleKey: 'admin.titles.form_tags' },
             loadComponent: () =>
               import('./pages/admin/(waitlists)/tags/tags.page').then((m) => m.default),
           },
@@ -402,15 +418,17 @@ export const routes: Routes = [
       },
       {
         path: 'contents/content-types/tags/add',
+        title: 'New tag',
         canActivate: [roleGuard],
-        data: { allowedRoles: ['admin'] },
+        data: { titleKey: 'admin.titles.new_tag', allowedRoles: ['admin'] },
         loadComponent: () =>
           import('./pages/admin/contents/content-types/tags/(add-tag)/add.page').then((m) => m.default),
       },
       {
         path: 'contents/content-types/tags/edit/:tagId',
+        title: 'Edit tag',
         canActivate: [roleGuard],
-        data: { allowedRoles: ['admin'] },
+        data: { titleKey: 'admin.titles.edit_tag', allowedRoles: ['admin'] },
         loadComponent: () =>
           import('./pages/admin/contents/content-types/tags/(edit-tag)/edit.[tagId].page').then((m) => m.default),
       },

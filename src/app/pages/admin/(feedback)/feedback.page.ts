@@ -1,12 +1,13 @@
 /**
  * Admin, Feedback: what people sent with the feedback button (docs/features/feedback.html),
- * newest first. The switch at the top turns the button on or off for everyone.
+ * newest first. The switch at the top turns the button on or off for everyone; the
+ * options under it are off until an admin turns them on.
  */
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { ArcTimePipe } from '../../../core/time/arc-time.pipe';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { injectT } from '../../../core/i18n/inject-t';
@@ -29,6 +30,16 @@ import { isSitePath } from '../../../../shared/utils/site-path';
                     {{ (inbox.enabled() ? 'admin.feedback.button_on' : 'admin.feedback.button_off') | transloco }}
                 </mat-slide-toggle>
             </arc-page-header>
+
+            <section class="fb-options" [attr.aria-label]="'admin.feedback.options' | transloco">
+                <div class="fb-option">
+                    <mat-slide-toggle [checked]="inbox.adminPages()" (change)="setAdminPages($event)"
+                        [disabled]="saving() || !settingLoaded() || !inbox.enabled()" aria-describedby="fb-admin-pages-hint">
+                        {{ 'admin.feedback.admin_pages' | transloco }}
+                    </mat-slide-toggle>
+                    <p id="fb-admin-pages-hint">{{ (settingLoaded() && !inbox.enabled() ? 'admin.feedback.needs_button' : 'admin.feedback.admin_pages_hint') | transloco }}</p>
+                </div>
+            </section>
 
             <mat-button-toggle-group class="mb-3" [value]="filter()" (change)="setFilter($event.value)"
                 [attr.aria-label]="'admin.feedback.filter' | transloco">
@@ -119,6 +130,17 @@ import { isSitePath } from '../../../../shared/utils/site-path';
         </div>
     `,
     styles: [`
+        .fb-options {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+            padding: 1rem;
+            border: 1px solid var(--bs-border-color, light-dark(#dee2e6, #33383c));
+            border-radius: 12px;
+            background: var(--bs-body-bg, light-dark(#fff, #1e2124));
+        }
+        .fb-option p { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .fb-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .fb-empty i { font-size: 2rem; margin-bottom: 0.75rem; }
         .fb-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
@@ -157,13 +179,17 @@ export default class FeedbackInboxPage implements OnInit {
 
     readonly filter = signal<FeedbackFilter>('new');
     readonly saving = signal(false);
+    /** The switches were read: until then they wait, so a press cannot act on a guess. */
+    readonly settingLoaded = signal(false);
     /** The list did not load: the page says so with Retry, not "no feedback". */
     readonly loadError = signal(false);
     /** Whether the read that failed was a Load more, so Retry asks for the same page. */
     private retryMore = false;
 
     ngOnInit(): void {
-        void this.inbox.loadSetting().catch((err) => console.error('Feedback setting:', err));
+        void this.inbox.loadSetting()
+            .then(() => this.settingLoaded.set(true))
+            .catch((err) => console.error('Feedback setting:', err));
         void this.load();
     }
 
@@ -201,6 +227,24 @@ export default class FeedbackInboxPage implements OnInit {
         } catch (err) {
             console.error('Turning the feedback button on or off failed:', err);
             this.notify.error('admin.feedback.toggle_failed');
+        } finally {
+            this.saving.set(false);
+        }
+    }
+
+    async setAdminPages(change: MatSlideToggleChange): Promise<void> {
+        await this.saveOption(change, () => this.inbox.setAdminPages(change.checked));
+    }
+
+    /** Saves an option; if it does not save, the switch goes back to what is stored and the page says so. */
+    private async saveOption(change: MatSlideToggleChange, save: () => Promise<void>): Promise<void> {
+        this.saving.set(true);
+        try {
+            await save();
+        } catch (err) {
+            console.error('Saving a feedback setting failed:', err);
+            change.source.checked = !change.checked;
+            this.notify.error('admin.feedback.setting_failed');
         } finally {
             this.saving.set(false);
         }

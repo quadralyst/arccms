@@ -3398,7 +3398,12 @@
       "load_more": "Load more",
       "delete_failed": "Could not delete the feedback. Try again.",
       "toggle_failed": "The feedback button did not change. Try again.",
-      "status_failed": "That did not save. Try again."
+      "status_failed": "That did not save. Try again.",
+      "options": "Feedback settings",
+      "admin_pages": "Show the feedback button on admin pages",
+      "admin_pages_hint": "Admins can send feedback from any admin screen, the same way members do.",
+      "needs_button": "Turn on the feedback button first.",
+      "setting_failed": "That setting did not save. Try again."
     },
     "messages": {
       "title": "Messages",
@@ -4153,7 +4158,13 @@
       "edit_on_page": "Visual Editor",
       "edit_home_page": "Home page",
       "edit_static_page": "Edit page",
-      "edit_list_page": "List page"
+      "edit_list_page": "List page",
+      "form": "Form",
+      "form_emails": "Form emails",
+      "form_sign_ups": "Form sign-ups",
+      "form_tags": "Form tags",
+      "new_tag": "New tag",
+      "edit_tag": "Edit tag"
     },
     "preview": {
       "strip": "Draft preview, updating live",

@@ -58,6 +58,18 @@ describe('FeedbackService', () => {
         expect(service.available()).toBe(true);
     });
 
+    it('shows the button on admin pages only when an admin turned that on, so an update changes nothing', async () => {
+        const service = setup();
+        await service.loadSetting();
+        expect(service.adminPages()).toBe(false); // the field is missing
+        fs.getDoc.mockResolvedValueOnce({ data: () => ({ enabled: true, adminPages: true }) } as never);
+        await service.loadSetting();
+        expect(service.adminPages()).toBe(true);
+        fs.getDoc.mockRejectedValueOnce(new Error('offline'));
+        await service.loadSetting();
+        expect(service.adminPages()).toBe(false);
+    });
+
     it('uploads the files to the sender\'s own folder, then saves the feedback', async () => {
         const service = setup();
         await service.send({

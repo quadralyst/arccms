@@ -81,7 +81,7 @@ describe('App Component', () => {
                 { provide: Firestore, useValue: {} },
                 {
                     provide: FeedbackService,
-                    useValue: { start: vi.fn(), available: signal(false), panelOpen: signal(false), capturing: signal(false), screenshot: signal(null) },
+                    useValue: { start: vi.fn(), available: signal(false), adminPages: signal(false), panelOpen: signal(false), capturing: signal(false), screenshot: signal(null) },
                 },
             ],
         }).compileComponents();

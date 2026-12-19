@@ -16,11 +16,20 @@
     <h2>What it is</h2>
     <p>The button sits in the bottom right corner. Pressing it opens a panel and takes a screenshot behind it (the panel is not in the picture). The person types what happened or records a voice note, can remove the screenshot, and presses <strong>Send</strong>.</p>
     <p>Sent with it, without asking: the page path (not the full address, which can carry codes) and title, the browser and system, screen and window size, whether the app is installed, and the language. The sender's name, email and phone are added on the server from their record.</p>
-    <p>The button shows only to signed-in people with an Arc CMS record, and never on admin pages.</p>
+    <p>The button shows only to signed-in people with an Arc CMS record. It stays off admin pages unless an admin turns it on there too (<a href="#admin-pages">On admin pages</a>).</p>
 
     <h2>Turn it on or off</h2>
     <p>The feedback button is core and belongs to no switchable feature. It has its own switch: Admin, <strong>Feedback</strong>, the switch at the top. It is <strong>off</strong> by default. A change takes effect on each person's next page load, with no deploy. The button and its panel load once the page is idle (<code>@defer</code> in <code>src/app/app.ts</code>), and Firebase Storage only when a screenshot or voice note is sent, so neither is in the script every page loads first.</p>
     <p>When it is off, the button is hidden and the security rules refuse new feedback too, so a script cannot keep sending it. The inbox and what was already sent stay.</p>
+
+    <h3 id="admin-pages">On admin pages</h3>
+    <p>Under that switch, <strong>Show the feedback button on admin pages</strong> puts the same button on every admin page, an app's own pages under <code>/admin</code> included, so admins can comment on any screen the way members do. It is <strong>off</strong> by default, and works only while the feedback button itself is on. It takes effect at once in the tab that changed it and on everyone else's next page load.</p>
+    <ul>
+      <li>A route with <code>data: { feedbackButton: false }</code>, a full-screen page and the Visual Editor still hide it.</li>
+      <li>It keeps clear of what is on the screen. It is hidden while a side panel is open where it sits, stays under the dialog layer, and moves up above a bar that stays at the bottom of the screen, such as a Save bar or the cookie notice. It finds these by looking at the page as drawn, four times a second, so this works on an app's pages too, with their content in Shadow DOM or not. A panel in a closed shadow root or a frame is the exception: hide the button on that route instead.</li>
+      <li>The admin shell keeps 4.5rem of room under the page while the button shows, so the last row and a table's page buttons can always be scrolled clear of it.</li>
+      <li>The item records the admin page's path and its tab title, so give an app's admin routes a <code>title</code> that names the screen.</li>
+    </ul>
 
     <h2>Set it up</h2>
     <ol class="steps">
@@ -43,7 +52,7 @@
     </table>
 
     <h3>The screenshot</h3>
-    <p>It is drawn from the page itself, since a browser cannot capture the real screen without asking each time. It shows the visible part of the page, taken a moment after the tap, as a JPEG. Images still loading are left out, and so is any image or font that takes more than 2 seconds. If it cannot be made, the feedback is sent without it.</p>
+    <p>It is drawn from the page itself, since a browser cannot capture the real screen without asking each time. It shows the visible part of the page, taken a moment after the tap, as a JPEG. Images still loading are left out, and so is any image or font that takes more than 2 seconds. Content in open Shadow DOM is drawn like the rest, with its own styles. A part of the page that scrolls by itself, as an admin page does, is drawn from about where it is scrolled to. It takes up to a second or two on a long page, behind the panel, so nobody waits for it. If it cannot be made, the feedback is sent without it.</p>
     <div class="trap"><p>A game canvas (Phaser, WebGL) comes out blank unless the game keeps its drawing: set <code>preserveDrawingBuffer: true</code> in the renderer settings (in Phaser, <code>render: { preserveDrawingBuffer: true }</code>).</p></div>
 
     <h3>The inbox</h3>
@@ -64,6 +73,11 @@
 inject(FeedbackService).openPanel();</code></pre>
         <p><code>FeedbackService</code> is in <code>src/app/core/feedback/feedback.service.ts</code>; the import above is from a file one folder inside <code>src/custom/</code>. Check <code>available()</code> first: it is true only when the button is on and the person is signed in with an Arc CMS record.</p>
       </li>
+      <li>
+        <p><strong>Style or hide the button on admin pages, or on the others.</strong> While the open page is an admin page (<code>/admin</code> or anything below it), the <code>arc-feedback</code> element has the class <code>fb-on-admin</code>, whether or not the button shows. The button itself has the class <code>fb-button</code>. For example, an app whose members use a button of its own keeps Arc CMS's on admin pages only, in <code>src/custom/styles.css</code>:</p>
+        <pre><code>arc-feedback:not(.fb-on-admin) .fb-button { display: none; }</code></pre>
+        <p>Name <code>.fb-button</code> rather than the whole element: the panel is inside it too, and <code>openPanel()</code> still needs it. Hidden on admin pages this way, the button leaves no room under the page.</p>
+      </li>
       <li><p><strong>Keep something private out of screenshots:</strong> give the element the attribute <code>data-feedback-ignore</code>.</p></li>
     </ul>
 
@@ -73,7 +87,7 @@ inject(FeedbackService).openPanel();</code></pre>
       <tbody>
         <tr><td><code>Feedback/{id}</code></td><td><code>uid</code>, <code>userDocId</code>, <code>message</code> (up to 5,000 characters), <code>screenshotPath</code>, <code>voicePath</code>, <code>voiceSeconds</code>, <code>page</code>, <code>device</code>, <code>version</code> (the build's <code>text</code> and <code>commit</code>, only from an app with a version), <code>status</code> (<code>new</code> or <code>done</code>), <code>createdAt</code>, and <code>sender</code> (name, email, phone), which only the server adds.</td></tr>
         <tr><td>Storage <code>users/{userDocId}/feedback/{id}/</code></td><td><code>screenshot.jpg</code> (JPEG, under 5 MB) and <code>voice.mp4</code>, <code>voice.webm</code> or <code>voice.ogg</code> (audio, under 10 MB), in the sender's own folder, under the install's upload folder if it has one.</td></tr>
-        <tr><td><code>Settings/feedback</code></td><td><code>{ enabled }</code>: the switch.</td></tr>
+        <tr><td><code>Settings/feedback</code></td><td><code>enabled</code>: the switch. <code>adminPages</code>: the button shows on admin pages too; missing means off.</td></tr>
       </tbody>
     </table>
     <p>Cloud Function: <code>onFeedbackCreated</code> runs on each new <code>Feedback</code> document. It adds <code>sender</code> from the sender's record and notifies the admins. See <a href="../reference/cloud-functions.html">Cloud Functions</a>.</p>
@@ -87,7 +101,7 @@ inject(FeedbackService).openPanel();</code></pre>
         <tr><td>Upload the screenshot and voice note</td><td>The sender, into their own folder, as new files only (never over an existing file).</td></tr>
         <tr><td>Read, mark done, delete feedback</td><td>Admins</td></tr>
         <tr><td>Read the files</td><td>The sender and admins</td></tr>
-        <tr><td>Turn the button on or off</td><td>Admins. Anyone can read <code>Settings/feedback</code>.</td></tr>
+        <tr><td>Turn the button on or off, for the site or on admin pages</td><td>Admins. Anyone can read <code>Settings/feedback</code>.</td></tr>
       </tbody>
     </table>
     <p>The inbox links only to pages on this site, and opens or deletes only the item's own files, whatever the stored paths say.</p>
@@ -96,7 +110,8 @@ inject(FeedbackService).openPanel();</code></pre>
     <table>
       <thead><tr><th>Symptom</th><th>Cause and fix</th></tr></thead>
       <tbody>
-        <tr><td>No button anywhere</td><td>The switch is off, the person is not signed in, or it is an admin page. After turning it on, reload the page.</td></tr>
+        <tr><td>No button anywhere</td><td>The switch is off, the person is not signed in, or it is an admin page and <strong>Show the feedback button on admin pages</strong> is off. After turning it on, reload the page.</td></tr>
+        <tr><td>No button while a panel is open on an admin page</td><td>Meant: it hides so it never covers the panel. It is back when the panel closes.</td></tr>
         <tr><td>No button for one signed-in person</td><td>Their token has no <code>arccms_uid</code> claim, such as another app's user with no Arc CMS record. Signing out and in again refreshes the claim for a person who has a record.</td></tr>
         <tr><td>No record button</td><td>The page is not on <code>https</code>, or the browser cannot record.</td></tr>
         <tr><td>"Could not send."</td><td>The connection dropped, or the switch was turned off after the page loaded.</td></tr>

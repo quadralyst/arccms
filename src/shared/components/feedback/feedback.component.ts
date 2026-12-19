@@ -1,12 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, DOCUMENT, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter } from 'rxjs';
 import { FeedbackService, MAX_MESSAGE_LENGTH } from '../../../app/core/feedback/feedback.service';
+import { isAdminUrl } from '../../../app/core/i18n/member-languages';
 import { FullScreenService } from '../../../app/core/layout/full-screen.service';
 import { APP_VERSION } from '../../../app/core/version/app-version';
 import { canRecordVoice, MAX_VOICE_SECONDS, VoiceRecorder, type VoiceNote } from '../../../app/core/feedback/voice-recorder';
+import { placeButton, type Placement } from './button-placement';
 
 type Stage = 'compose' | 'sending' | 'sent';
 
@@ -18,6 +20,22 @@ export function routeHidesFeedback(snapshot: ActivatedRouteSnapshot | null): boo
     return false;
 }
 
+/** What the open page means for the button. */
+interface Here {
+    /** Its route says `feedbackButton: false`. */
+    hides: boolean;
+    /** An admin page: /admin or anything below it. */
+    admin: boolean;
+    /** Any address that starts with /admin, where the button needs the admin pages switch. */
+    needsAdminSwitch: boolean;
+}
+
+/** On <html> while the button shows on an admin page: the admin shell keeps room for it under the page (admin.page.ts). */
+export const FEEDBACK_ROOM_CLASS = 'arc-feedback-room';
+/** How often the button looks at what is under it on an admin page, in milliseconds. */
+const LOOK_EVERY = 250;
+const IN_PLACE: Placement = { covered: false, lift: 0 };
+
 /** m:ss */
 export function clock(seconds: number): string {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -26,8 +44,10 @@ export function clock(seconds: number): string {
 /**
  * The feedback button and its panel (docs/features/feedback.html), placed once in the app
  * root. The button shows to signed-in people when an admin turned it on, except
- * on admin pages, pages that hide it (`data: { feedbackButton: false }`) and
- * full-screen pages (`data: { fullScreen: true }`).
+ * on pages that hide it (`data: { feedbackButton: false }`) and full-screen pages
+ * (`data: { fullScreen: true }`), and on admin pages only with their own switch
+ * (Settings/feedback, `adminPages`). There the host has the class `fb-on-admin`, for an
+ * app's styles, and the button keeps clear of panels and bars (button-placement.ts).
  * The panel opens from the button, or from an app's own button through
  * FeedbackService.openPanel().
  */
@@ -36,10 +56,11 @@ export function clock(seconds: number): string {
     standalone: true,
     imports: [TranslocoPipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { 'data-feedback-ignore': '' },
+    host: { 'data-feedback-ignore': '', '[class.fb-on-admin]': 'onAdmin()' },
     template: `
         @if (showButton()) {
-            <button type="button" class="fb-button" (click)="feedback.openPanel()"
+            <button #button type="button" class="fb-button" [class.fb-covered]="placement().covered"
+                [style.--fb-lift.px]="placement().lift || null" (click)="feedback.openPanel()"
                 [attr.aria-label]="'common.feedback.title' | transloco">
                 <i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
                 <span class="fb-button-label">{{ 'common.feedback.button' | transloco }}</span>
@@ -130,7 +151,7 @@ export function clock(seconds: number): string {
         .fb-button {
             position: fixed;
             right: 1rem;
-            bottom: max(1rem, env(safe-area-inset-bottom));
+            bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--fb-lift, 0px));
             z-index: 1070;
             display: inline-flex;
             align-items: center;
@@ -165,6 +186,10 @@ export function clock(seconds: number): string {
             .fb-button { padding: 0.625rem 0.75rem; }
             .fb-button-label { display: none; }
         }
+        /* On an admin page, under the dialog layer (1000) and gone while a side panel is open.
+           The edge keeps it apart from the dark look's cards. */
+        :host(.fb-on-admin) .fb-button { z-index: 900; border: 1px solid light-dark(transparent, #6b7280); }
+        .fb-button.fb-covered { visibility: hidden; }
         .fb-backdrop {
             position: fixed;
             inset: 0;
@@ -221,6 +246,9 @@ export class FeedbackComponent {
     readonly feedback = inject(FeedbackService);
     private router = inject(Router);
     private fullScreen = inject(FullScreenService);
+    private document = inject(DOCUMENT);
+    private host: HTMLElement = inject(ElementRef).nativeElement;
+    private button = viewChild<ElementRef<HTMLElement>>('button');
 
     readonly maxLength = MAX_MESSAGE_LENGTH;
     readonly maxVoice = MAX_VOICE_SECONDS;
@@ -235,8 +263,16 @@ export class FeedbackComponent {
      * a moment. This component loads when the page is idle, which can be after that
      * navigation, so it then reads the page it opened on at once.
      */
-    private readonly hiddenHere = signal(this.router.navigated ? this.hiddenOnThisPage() : true);
-    readonly showButton = computed(() => this.feedback.available() && !this.hiddenHere() && !this.fullScreen.active());
+    private readonly here = signal<Here | null>(this.router.navigated ? this.readPage() : null);
+    /** The open page is an admin page, whether or not the button shows there. */
+    readonly onAdmin = computed(() => this.here()?.admin === true);
+    readonly showButton = computed(() => {
+        const here = this.here();
+        return this.feedback.available() && !!here && !here.hides && !this.fullScreen.active()
+            && (!here.needsAdminSwitch || this.feedback.adminPages());
+    });
+    /** Where the button goes on an admin page, so it is never over a panel or a bar. */
+    readonly placement = signal<Placement>(IN_PLACE);
 
     readonly stage = signal<Stage>('compose');
     readonly message = signal('');
@@ -262,7 +298,7 @@ export class FeedbackComponent {
     constructor() {
         this.feedback.start();
         this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
-            this.hiddenHere.set(this.hiddenOnThisPage());
+            this.here.set(this.readPage());
         });
         // A preview of the screenshot, freed when it changes.
         effect((onCleanup) => {
@@ -276,6 +312,19 @@ export class FeedbackComponent {
             const url = note ? URL.createObjectURL(note.blob) : null;
             this.voiceUrl.set(url);
             onCleanup(() => url && URL.revokeObjectURL(url));
+        });
+        // On an admin page the button watches what is under it. It looks on a timer, since a
+        // panel can open from anything, and one drawn in Shadow DOM tells the page nothing.
+        effect((onCleanup) => {
+            if (!this.button() || !this.onAdmin()) return;
+            const look = () => untracked(() => this.look());
+            look();
+            const timer = setInterval(look, LOOK_EVERY);
+            onCleanup(() => {
+                clearInterval(timer);
+                this.placement.set(IN_PLACE);
+                this.keepRoom(false);
+            });
         });
         inject(DestroyRef).onDestroy(() => this.reset());
     }
@@ -349,9 +398,34 @@ export class FeedbackComponent {
         this.feedback.closePanel();
     }
 
-    /** Admin pages and pages whose route says `feedbackButton: false`. */
-    private hiddenOnThisPage(): boolean {
-        return this.router.url.startsWith('/admin') || routeHidesFeedback(this.router.routerState.snapshot.root);
+    private readPage(): Here {
+        const url = this.router.url;
+        // The Visual Editor's frame is a preview of the page being edited, not a screen of its own.
+        const inEditor = window.self !== window.top && /^\/admin\/preview(-page)?\//.test(url);
+        return {
+            hides: inEditor || routeHidesFeedback(this.router.routerState.snapshot.root),
+            admin: isAdminUrl(url),
+            needsAdminSwitch: url.startsWith('/admin'),
+        };
+    }
+
+    /** Moves or hides the button for what is under it now, and keeps room for it under the page. */
+    private look(): void {
+        const button = this.button()?.nativeElement;
+        const box = button?.getBoundingClientRect();
+        // An app's stylesheet can hide the button here: then there is nothing to place or keep room for.
+        const drawn = !!box && box.width > 0;
+        this.keepRoom(drawn);
+        if (!drawn) return;
+        const now = this.placement();
+        const usual = { left: box.left, right: box.right, top: box.top + now.lift, bottom: box.bottom + now.lift };
+        const next = placeButton(this.document, usual, window.innerHeight,
+            (el) => this.host.contains(el) || !!el.closest('.cdk-overlay-container'));
+        if (next.covered !== now.covered || next.lift !== now.lift) this.placement.set(next);
+    }
+
+    private keepRoom(on: boolean): void {
+        this.document.documentElement.classList.toggle(FEEDBACK_ROOM_CLASS, on);
     }
 
     private recorded(note: VoiceNote | null): void {
