@@ -21,6 +21,7 @@ vi.mock('../custom/email-templates.js', (actual) => starter('functions/src/custo
 vi.mock('../custom/ai.js', (actual) => starter('functions/src/custom/ai.ts', actual));
 vi.mock('../custom/fresh-code-purposes.js', (actual) => starter('functions/src/custom/fresh-code-purposes.ts', actual));
 vi.mock('../custom/payments.js', (actual) => starter('functions/src/custom/payments.ts', actual));
+vi.mock('../custom/plans.js', (actual) => starter('functions/src/custom/plans.ts', actual));
 vi.mock('../custom/tasks.js', (actual) => starter('functions/src/custom/tasks.ts', actual));
 
 /**
@@ -33,10 +34,17 @@ vi.mock('../custom/tasks.js', (actual) => starter('functions/src/custom/tasks.ts
  * chooses in src/custom/sign-in.ts. A spec about the simple rule mocks
  * '../sign-in-choice.js' itself.
  */
-vi.mock('../sign-in.gen.js', () => ({ SIGN_IN_STRENGTH: 'strict', SIGN_IN_PIN_STRENGTH: 'strict', SIGN_IN_FIXED: { emailSignIn: null, newDeviceCode: null }, SIGN_IN_USERNAMES: { mode: 'off', reserved: [] } }));
+vi.mock('../sign-in.gen.js', () => ({ SIGN_IN_STRENGTH: 'strict', SIGN_IN_PIN_STRENGTH: 'strict', SIGN_IN_FIXED: { emailSignIn: null, newDeviceCode: null }, SIGN_IN_USERNAMES: { mode: 'off', reserved: [] }, SIGN_IN_NEW_ACCOUNTS: 'any' }));
 
 /** Core function specs run with everything allowed on a person's own account; a spec about a choice mocks '../own-account-choice.js'. */
 vi.mock('../own-account.gen.js', () => ({ OWN_ACCOUNT: { selfDelete: true, moveIdentifiers: true } }));
+
+/** Core function specs run with no text messages of an app's own; an app's specs see its real ones, for captureAppSms. A core spec about them mocks '../sms-texts-choice.js'. */
+vi.mock('../sms-texts.gen.js', async (actual) => {
+  // @ts-expect-error: plain ESM script without type declarations
+  const { isAppSpec } = await import('../../../scripts/custom-starters.mjs');
+  return isAppSpec(expect.getState().testPath) ? actual() : { APP_SMS_TEXTS: [] };
+});
 
 vi.mock('../enabled-features.gen.js', () => ({
   ENABLED_FEATURES: ['content', 'search', 'seo', 'forms', 'audience', 'email-marketing', 'sms', 'payments', 'data', 'pwa', 'ai', 'merchant-payments'],

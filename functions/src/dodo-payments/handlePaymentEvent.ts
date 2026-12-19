@@ -2,7 +2,7 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { db } from '../init.js';
-import { findUserRef, grantEntitlement, revokeEntitlement, markPastDue, currentEntitlement } from './entitlements.js';
+import { findUserRef, grantEntitlement, revokeEntitlement, markPastDue, currentEntitlement, setCancelAtEnd } from './entitlements.js';
 import { grantCredits, refundCredits, refundableCreditAmount } from './credits.js';
 import { sendPaymentEmail } from './paymentEmailHelper.js';
 import { upsertContact, ensureSystemLists, SYSTEM_LISTS } from '../email-core/contacts.js';
@@ -14,6 +14,7 @@ import { toMajorUnits } from './money.js';
 import { DodoWebhookPayload, DodoWebhookData, ProductDoc, TransactionDoc, TransactionStatus, PAYMENT_PROVIDER, providerProductId } from './types.js';
 import type { DocumentReference } from 'firebase-admin/firestore';
 import { isAdminTestCheckout } from './testCheckouts.js';
+import { planRefFor } from './memberPlans.js';
 import { getDodoClient } from './dodoClient.js';
 import { arcDocument } from '../arc-config.js';
 
@@ -112,11 +113,20 @@ async function processEvent(payload: DodoWebhookPayload): Promise<void> {
       break;
 
     case 'subscription.cancelled':
+      // Set to stop at the next billing date but still running: what was paid for stays.
+      if (data.cancel_at_next_billing_date === true && data.status === 'active') {
+        await handleUpdated(data, at);
+        break;
+      }
       await handleEnd(data, 'cancelled', at);
       break;
 
     case 'subscription.expired':
       await handleEnd(data, 'expired', at);
+      break;
+
+    case 'subscription.updated':
+      await handleUpdated(data, at);
       break;
 
     case 'refund.succeeded':
@@ -288,6 +298,7 @@ async function recordTransaction(
     type: product?.type || (data.subscription_id ? 'subscription' : 'one_time'),
     tierApplied: data.metadata?.tierLabel || '',
     discountCode: data.metadata?.discountCode || '',
+    ...(data.metadata?.planFor ? { planFor: data.metadata.planFor } : {}),
     eventType,
     idempotencyKey,
     // Omitted rather than written false, so real transactions stay unchanged.
@@ -446,6 +457,8 @@ async function alertProductMismatch(
 async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?: Date): Promise<void> {
   const named = await loadProduct(data);
   const userRef = await findUserRef(data);
+  // The plan goes to the person the checkout named, when it named one; credits stay the account's.
+  const planRef = userRef ? planRefFor(userRef, data) : null;
   const userId = data.metadata?.userId || '';
 
   // What was paid for must be the Product the metadata names, or nothing is granted:
@@ -454,7 +467,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
   // so the Transaction, and with it the receipt, is never written by an attempt
   // that then fails.
   const paid = named ? await paidProductIdsOf(data, eventType) : [];
-  const decision = named ? await decideSuccessProduct(named, paid, data, eventType, userRef) : null;
+  const decision = named ? await decideSuccessProduct(named, paid, data, eventType, planRef) : null;
   const product = decision?.product ?? named;
   const check = decision?.check ?? null;
   const mismatch = check === 'mismatch';
@@ -486,9 +499,10 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
     await countBuyerOnce(product, data, eventType);
   }
 
-  if (userRef && product && check === 'paid') {
+  if (userRef && planRef && product && check === 'paid') {
+    if (planRef !== userRef && eventType === 'subscription.active' && created) await alertSecondSubscription(planRef, data);
     const isTrial = (data.trial_period_days ?? 0) > 0 && eventType === 'subscription.active';
-    await grantEntitlement(userRef, product, {
+    await grantEntitlement(planRef, product, {
       subscriptionId: data.subscription_id,
       customerId: data.customer?.customer_id,
       rawStatus: data.status,
@@ -498,6 +512,8 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
       tierLabel: data.metadata?.tierLabel,
       discountCode: data.metadata?.discountCode,
       paymentId: data.payment_id,
+      cancelAtEnd: data.cancel_at_next_billing_date,
+      ...(planRef === userRef ? {} : { planFor: { id: planRef.id, uid: userId } }),
     });
 
     // Prepaid credits: grant the allowance once per charge (initial + each renewal).
@@ -578,7 +594,8 @@ async function handleFailure(eventType: string, data: DodoWebhookData, eventAt?:
 
   if (eventType === 'subscription.failed') {
     const userRef = await findUserRef(data);
-    if (userRef) await markPastDue(userRef, data.subscription_id, eventAt);
+    const planRef = userRef ? planRefFor(userRef, data) : null;
+    if (planRef) await markPastDue(planRef, data.subscription_id, eventAt);
     // Not a second copy of the failure receipt — a dunning notice about the
     // subscription itself. The charge failure is reported by payment.failed.
     await sendPaymentEmail('subscription_lifecycle_email', recipient, { status: 'past_due', plan: product?.premiumType }, idempotencyKey);
@@ -603,7 +620,8 @@ async function handleFailure(eventType: string, data: DodoWebhookData, eventAt?:
 
 async function handleOnHold(data: DodoWebhookData, eventAt?: Date): Promise<void> {
   const userRef = await findUserRef(data);
-  if (userRef) await markPastDue(userRef, data.subscription_id, eventAt);
+  const planRef = userRef ? planRefFor(userRef, data) : null;
+  if (planRef) await markPastDue(planRef, data.subscription_id, eventAt);
   await sendPaymentEmail(
     'subscription_lifecycle_email',
     { email: data.customer?.email || '', name: data.customer?.name },
@@ -614,7 +632,8 @@ async function handleOnHold(data: DodoWebhookData, eventAt?: Date): Promise<void
 
 async function handleEnd(data: DodoWebhookData, finalStatus: 'cancelled' | 'expired', eventAt?: Date): Promise<void> {
   const userRef = await findUserRef(data);
-  if (userRef) await revokeEntitlement(userRef, data.subscription_id, finalStatus, eventAt);
+  const planRef = userRef ? planRefFor(userRef, data) : null;
+  if (planRef) await revokeEntitlement(planRef, data.subscription_id, finalStatus, eventAt);
   await sendPaymentEmail(
     'subscription_lifecycle_email',
     { email: data.customer?.email || '', name: data.customer?.name },
@@ -624,13 +643,41 @@ async function handleEnd(data: DodoWebhookData, finalStatus: 'cancelled' | 'expi
 }
 
 /**
+ * The subscription was set to end at its next billing date, or to renew again, here or in
+ * the gateway's own customer portal. Only a note on the plan: access does not change.
+ */
+async function handleUpdated(data: DodoWebhookData, eventAt?: Date): Promise<void> {
+  if (typeof data.cancel_at_next_billing_date !== 'boolean' || !data.subscription_id) return;
+  const userRef = await findUserRef(data);
+  const planRef = userRef ? planRefFor(userRef, data) : null;
+  if (planRef) await setCancelAtEnd(planRef, data.subscription_id, data.cancel_at_next_billing_date, eventAt);
+}
+
+/**
+ * Someone paid twice for the same person, from two checkouts opened side by side (checkout
+ * refuses a second one once the first is paid). Both renew, so an admin has to end one.
+ */
+async function alertSecondSubscription(planRef: DocumentReference, data: DodoWebhookData): Promise<void> {
+  const current = await currentEntitlement(planRef);
+  const held = current['providerSubscriptionId'];
+  if (current['isPro'] !== true || typeof held !== 'string' || !held || held === data.subscription_id) return;
+  logger.warn('Two subscriptions for one person', { held, started: data.subscription_id });
+  await notifyAdmins('admin_payment_check', {
+    title: 'Payment to check',
+    body: `${data.customer?.email || 'A customer'} now has two subscriptions for the same person. End one of them in Dodo.`,
+    link: '/admin/transactions',
+  });
+}
+
+/**
  * The plan of a subscription was changed in the gateway: the member now holds the
  * Product linked to the new gateway product. Only for the subscription the member
  * holds, and only when exactly one Product is linked to it; anything else is left
  * as it is and reported to the admins. No money moved, so no Transaction or email.
  */
 async function handlePlanChanged(data: DodoWebhookData, eventAt?: Date): Promise<void> {
-  const userRef = await findUserRef(data);
+  const account = await findUserRef(data);
+  const userRef = account ? planRefFor(account, data) : null;
   const gatewayProductId = paidProductIds(data)[0] ?? '';
   const product = await productByProviderId(gatewayProductId);
   const current = userRef ? await currentEntitlement(userRef) : {};
@@ -702,11 +749,14 @@ async function handleRefund(data: DodoWebhookData, eventAt?: Date): Promise<void
     const charge = await refundedCharge(data.payment_id);
     const subscriptionId = data.subscription_id || charge?.providerSubscriptionId;
     const owner = charge?.userId || userId;
-    const userRef = await findUserRef({ ...data, metadata: { ...(data.metadata ?? {}), userId: owner } });
+    const planFor = charge ? charge.planFor : data.metadata?.planFor;
+    const metadata: Record<string, string> = { ...(data.metadata ?? {}), userId: owner, planFor: planFor ?? '' };
+    const userRef = await findUserRef({ ...data, metadata });
     if (userRef) {
-      const current = await currentEntitlement(userRef);
-      if (refundEndsAccess(current, { paymentId: data.payment_id, subscriptionId }, charge)) {
-        await revokeEntitlement(userRef, subscriptionId, 'expired', eventAt);
+      const planRef = planRefFor(userRef, { ...data, metadata });
+      const current = planRef ? await currentEntitlement(planRef) : {};
+      if (planRef && refundEndsAccess(current, { paymentId: data.payment_id, subscriptionId }, charge)) {
+        await revokeEntitlement(planRef, subscriptionId, 'expired', eventAt);
       } else {
         logger.info('Refund leaves access alone: it is not the payment that gives the member access', {
           paymentId: data.payment_id, subscriptionId,

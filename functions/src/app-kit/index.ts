@@ -50,6 +50,12 @@ export type { AppEmailEvent } from '../email-core/appEmailOutcome.js';
 export type { AppEmailTemplate, AccountEmailLanguages, EmailLanguageVersion } from '../email-core/emailLanguages.js';
 export type { AppTagValue } from '../email-core/queueEmail.js';
 
+// Sending the app's own text messages: the ones it declared in src/custom/sms-texts.ts, with
+// their blanks filled, and a capture for its unit tests (docs/app/app-sms.html)
+export { sendAppSms, captureAppSms } from '../sms/appSms.js';
+export type { SendAppSmsInput, SendAppSmsResult, AppSmsRefusal, CapturedAppSms } from '../sms/appSms.js';
+export { MAX_SMS_BLANK } from '../shared/sms-texts.js';
+
 // Asking a language model: the app's purposes (functions/src/custom/ai.ts), text, pictures and
 // PDFs in, text or checked data out, with models, keys, limits and records set in Settings, AI,
 // and a capture for its unit tests (specs/ai-spec.md, docs/app/ai.html)
@@ -86,6 +92,11 @@ export { capturePaymentHooks } from '../merchant-payments/alerts.js';
 export { pretendPayment } from '../merchant-payments/pretendControl.js';
 export type { PretendInput, PretendOutcome } from '../merchant-payments/pretendControl.js';
 export type { ConnectPaymentAccountInput, PaymentAlert, PaymentAlertType, PaymentConnectorInfo, PaymentFailure, PaymentFailureReason, PaymentField, PaymentHooks, PaymentMode, PaymentResult, PaymentResultStatus, PaymentStatus, PaymentView, PublicPaymentAccount, StartedPayment, StartPaymentInput } from '../merchant-payments/types.js';
+
+// Who an account may buy a plan for, answered in functions/src/custom/plans.ts, and where
+// such a plan is kept (docs/features/entitlements.html#member-plans)
+export { MEMBER_PLANS, memberPlanRef, holdsLivePlan } from '../dodo-payments/memberPlans.js';
+export type { PlanForRequest, PlanHooks } from '../dodo-payments/memberPlans.js';
 
 // The private Storage folder, closed to every browser: short-lived links to read or upload a
 // file, the file itself on the server, and a folder's cleanup (specs/private-files-spec.md, F55)

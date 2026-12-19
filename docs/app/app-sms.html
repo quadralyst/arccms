@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Send text messages from your app | Arc CMS docs</title>
+  <meta name="description" content="Send your app's own registered text messages from your Cloud Functions with sendAppSms: declare the wording, enter the template ids, send once per key, and capture texts in unit tests.">
+  <meta name="docs:sources" content="src/custom/sms-texts.ts, src/shared/utils/sms-texts.ts, src/app/core/settings/sms-texts.ts, functions/src/shared/sms-texts.ts, functions/src/sms-texts-choice.ts, functions/src/sms/appSms.ts, functions/src/sms/smsSendOnce.ts, functions/src/sms/sendSms.ts, functions/src/sms/providers.ts, functions/src/sms/smsDailyLimit.ts, functions/src/app-kit/index.ts">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="app/app-sms.html">
+  <main>
+    <h1>Send text messages from your app</h1>
+    <p class="lead">Your own Cloud Functions can send text messages, such as "your free time ends in 2 days", with <code>sendAppSms</code> from the app kit. In India a text reaches a phone only when it matches a template registered beforehand, so you declare each text's exact wording in your code, an admin enters the provider's template id for it, and your function fills in only the blanks.</p>
+    <p>It needs the <code>sms</code> feature, and the provider set up in Settings, Text messages (<a href="../features/sms.html">SMS</a>).</p>
+
+    <h2 id="declare">Declare your texts</h2>
+    <p><code>src/custom/sms-texts.ts</code> ships empty. List each text as it is registered, with its blanks in braces:</p>
+    <pre><code>import type { AppSmsText } from '../shared/utils/sms-texts';
+
+export const CUSTOM_SMS_TEXTS: readonly AppSmsText[] = [
+  {
+    id: 'trial-ending',
+    name: 'Free time ends soon',
+    text: 'Hi {name}, your free time ends in {days} days. Open the app to continue.',
+    samples: { name: 'Asha', days: '2' },
+  },
+];</code></pre>
+    <table>
+      <thead><tr><th>Field</th><th>What it is</th></tr></thead>
+      <tbody>
+        <tr><td><code>id</code></td><td>Its name in your code: lowercase letters, digits and single hyphens, up to 40 characters. The template id is saved under it, so renaming it means entering that again.</td></tr>
+        <tr><td><code>name</code></td><td>What admins see in Settings, Text messages.</td></tr>
+        <tr><td><code>text</code></td><td>The exact wording. A blank is a name in braces: letters, digits and <code>_</code>, starting with a letter. <code>{mobiles}</code> is not allowed, since MSG91 uses that name for the number.</td></tr>
+        <tr><td><code>samples</code></td><td>A sample for every blank, one line of at most 30 characters. Admins see them, and a test send uses them.</td></tr>
+      </tbody>
+    </table>
+    <p>The list is checked when the build starts: a repeated id, a blank with no sample, a sample with no blank or a stray brace stops it and says what to fix. The functions read a copy that <code>scripts/arc-features.mjs</code> writes to <code>functions/src/sms-texts.gen.ts</code>, so deploy the functions as well as the website after a change.</p>
+
+    <h2 id="template-ids">Register them and enter the template ids</h2>
+    <ol class="steps">
+      <li><p>Register each text with your SMS provider, word for word. In MSG91, name each variable exactly as your blank, capitals included: <code>{name}</code> is <code>##name##</code> there.</p></li>
+      <li><p>Open Admin, Settings, Text messages. Under <strong>App messages</strong>, each of your texts shows its wording and a <strong>Template ID</strong> box. Enter the template id the provider shows and save. With MSG91 chosen, a text with no id is marked, and cannot be sent.</p></li>
+      <li><p>Under <strong>Send a test SMS</strong>, choose the text as the <strong>Message</strong>, enter your number and click <strong>Send test</strong>. It goes with your samples.</p></li>
+    </ol>
+    <p>The ids are kept in <code>Settings/sms</code>, as <code>textTemplateIds</code>, by text id. A change works at once, with no deploy.</p>
+
+    <h2 id="send">Send one</h2>
+    <pre><code>import { sendAppSms } from '../app-kit/index.js';
+
+const result = await sendAppSms({
+  to: parent.phone,                                     // '+919876543210', '98765 43210'
+  text: 'trial-ending',
+  values: { name: parent.name, days: 2 },
+  dedupeKey: `trial-ending-${parent.uid}-${endDate}`,   // the same key never sends twice
+});
+if (result.status === 'failed') console.warn('Reminder not sent:', result.error);</code></pre>
+    <table>
+      <thead><tr><th>Field</th><th>What it is</th></tr></thead>
+      <tbody>
+        <tr><td><code>to</code></td><td>One number, in any usual shape. Without a country code it is in the site's default country. Numbers outside the countries in Settings, Text messages are refused.</td></tr>
+        <tr><td><code>text</code></td><td>The id of one of your texts.</td></tr>
+        <tr><td><code>values</code></td><td>Text or a number for every blank, and nothing else. Each becomes one trimmed line, cut at 30 characters (<code>MAX_SMS_BLANK</code>), because a longer value can make the networks drop the text.</td></tr>
+        <tr><td><code>dedupeKey</code></td><td>Optional, up to 300 characters. See <a href="#once">Send once</a>.</td></tr>
+      </tbody>
+    </table>
+    <p>It throws only for a mistake in your code, saying what to fix: a text you did not declare, a blank with no value, or a value for a blank the text does not have. Everything else comes back as the result, so one bad number never stops a loop over many people:</p>
+    <table>
+      <thead><tr><th><code>status</code></th><th>Means</th></tr></thead>
+      <tbody>
+        <tr><td><code>sent</code></td><td>The provider took it. Whether the phone got it is in the provider's own reports.</td></tr>
+        <tr><td><code>logged</code></td><td>The Test provider: nothing was sent, and the full text is in SMS logs.</td></tr>
+        <tr><td><code>duplicate</code></td><td>This <code>dedupeKey</code> was used before, or another run is sending it now.</td></tr>
+        <tr><td><code>limited</code></td><td>App messages have stopped for today. See <a href="#limit">Sign-in codes come first</a>.</td></tr>
+        <tr><td><code>failed</code></td><td>The provider did not take it, or it has no template id; <code>error</code> says why. With <code>maybeSent: true</code> the provider gave no clear answer, so the text may still arrive.</td></tr>
+        <tr><td><code>refused</code></td><td>Not tried. <code>reason</code> is <code>bad-number</code>, <code>country-not-allowed</code> or <code>empty-value</code> (a value with nothing but spaces).</td></tr>
+        <tr><td><code>off</code></td><td>The app has the <code>sms</code> feature off.</td></tr>
+      </tbody>
+    </table>
+    <p><code>logId</code> is the text's record in <code>SmsLogs</code>, or <code>null</code> when there is none: <code>duplicate</code>, <code>refused</code> and <code>off</code> write no record. Admins see these texts in Email + SMS, SMS logs, with the type <strong>App message</strong> and the values filled in.</p>
+
+    <h2 id="once">Send once</h2>
+    <p>A scheduled task or a trigger can run twice, so give every reminder a <code>dedupeKey</code> that names the person and the occasion. The same key never sends twice, also when two runs overlap, and whatever the number or the values: a key such as <code>trial-ending</code> alone would text only the first person.</p>
+    <ul>
+      <li>A text that surely did not go (<code>limited</code>, <code>refused</code>, or <code>failed</code> without <code>maybeSent</code>) leaves the key free, so the next run tries again.</li>
+      <li>A text that went, or may have, uses the key for good. So does a function that stopped half way through a send: one text missed is better than the same text twice.</li>
+      <li>With the Test provider a recorded text uses the key too, so you can check this before you go live.</li>
+    </ul>
+    <p>The keys are kept, hashed and without the number, in <code>_sms_sends</code>, which only Cloud Functions can read.</p>
+
+    <h2 id="limit">Sign-in codes come first</h2>
+    <p>Every text counts towards <strong>Texts a day</strong> (<a href="../features/sms.html#daily-limit">SMS</a>). Your app's own texts stop for the day once 80% of it is used, by codes or by app texts: with 300 a day, at 240. Codes may use all of it, so your reminders can never stop people signing in. A text held back is in SMS logs as <strong>Daily limit</strong>; the admins get no email for it, so raise the limit before you send many.</p>
+
+    <h2 id="test-it">Test it</h2>
+    <p><strong>On a dev project</strong>, keep the Test provider in Settings, Text messages: nothing is sent, and SMS logs shows each text as it would have gone.</p>
+    <p><strong>In your unit tests</strong>, <code>captureAppSms</code> records what would be sent, without Firestore or a provider. <code>sendAppSms</code> still checks its input as for real, and a <code>dedupeKey</code> already captured answers <code>duplicate</code>:</p>
+    <pre><code>import { captureAppSms } from '../app-kit/index.js';
+
+it('reminds the parent two days before', async () =&gt; {
+  const sms = captureAppSms();
+  try {
+    await remindParents();
+  } finally {
+    sms.stop();
+  }
+  expect(sms.texts).toHaveLength(1);
+  expect(sms.texts[0]).toMatchObject({ to: '+919876543210', text: 'trial-ending', values: { days: '2' } });
+});</code></pre>
+    <p>Each captured text has <code>to</code>, <code>text</code> (its id), <code>message</code> (the filled wording), <code>values</code> and <code>dedupeKey</code>. Numbers are Indian unless you pass <code>captureAppSms({ defaultCountryCode, allowedCountryCodes })</code>.</p>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

@@ -7,6 +7,9 @@
  * the day's count reaches the limit nothing more is sent until the next day, and the
  * admins are told once that day (notifyAdmins, `admin_sms_limit`). Only a provider that
  * really sends counts: the Test provider sends nothing.
+ *
+ * Sign-in codes come first: an app's own texts (sendAppSms) stop for the day once
+ * APP_SMS_SHARE of the limit is used, by any text, so reminders never stop people signing in.
  */
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -19,6 +22,14 @@ export const SMS_DAILY = '_sms_daily';
 export const DEFAULT_SMS_DAILY_LIMIT = 300;
 /** The highest limit the settings take. */
 export const MAX_SMS_DAILY_LIMIT = 100_000;
+
+/** The part of the day's limit after which an app's own texts stop; codes may use all of it. */
+export const APP_SMS_SHARE = 0.8;
+
+/** How many texts the site may have sent today for an app's own text still to go. */
+export function appSmsLimit(limit: number): number {
+    return Math.floor(limit * APP_SMS_SHARE);
+}
 
 /** The site's date at `now`, `YYYY-MM-DD`, in its time zone. */
 export function siteDate(now: Date, timeZone: string): string {
@@ -41,13 +52,17 @@ async function today(now: Date): Promise<string> {
 /** One text counted (`release` gives it back), or the day's limit reached. */
 export type DailySms = { ok: true; release: () => Promise<void> } | { ok: false };
 
-/** Count one text against today's limit. The first refusal of the day tells the admins. */
-export async function countDailySms(limit: number, now = new Date()): Promise<DailySms> {
+/**
+ * Count one text against today's limit. The first refusal of the day tells the admins.
+ * An app's own text (`appText`) stops at its share, quietly: codes still go out then.
+ */
+export async function countDailySms(limit: number, now = new Date(), appText = false): Promise<DailySms> {
     const day = await today(now);
     const ref = db.collection(SMS_DAILY).doc(day);
     const outcome = await db.runTransaction(async (tx) => {
         const data = (await tx.get(ref)).data() ?? {};
         const count = Number(data['count'] ?? 0);
+        if (appText && count >= appSmsLimit(limit)) return 'over';
         if (count >= limit) {
             if (data['alerted'] === true) return 'over';
             tx.set(ref, { alerted: true }, { merge: true });

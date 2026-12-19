@@ -138,6 +138,8 @@ export interface TransactionDoc {
    * Absent on genuine customer transactions.
    */
   isTest?: boolean;
+  /** Who the plan is for, when it was bought for someone the account looks after (memberPlans.ts). */
+  planFor?: string;
   /**
    * Set when the gateway's record of what was bought does not match the Product the
    * checkout metadata names: the charge is real and recorded, but nothing was granted
@@ -188,6 +190,8 @@ export interface DodoWebhookData {
   currency?: string;
   status?: string;
   next_billing_date?: string;
+  /** Subscriptions: set to end at the next billing date, and not to renew. */
+  cancel_at_next_billing_date?: boolean;
   /** Start of the current billing period — used to key a renewal when next_billing_date is absent. */
   previous_billing_date?: string;
   trial_period_days?: number;
@@ -241,6 +245,8 @@ export interface UserEntitlement {
    * `cancelled`). Null when no ordered event has been applied yet.
    */
   premiumEventAt?: Timestamp | null;
+  /** Subscriptions: it stops at `premiumExpiresAt` instead of renewing (setPlanRenewal.ts). */
+  premiumCancelAtEnd?: boolean;
   /**
    * One-time purchases only: the end of the included free-updates window
    * (purchase date + product.updatesYears/updatesDays). Access is lifetime; this

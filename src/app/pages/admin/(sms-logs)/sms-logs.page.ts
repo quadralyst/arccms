@@ -101,7 +101,7 @@ export default class SmsLogsComponent implements OnInit {
                 key: 'purpose',
                 header: 'admin.sms_logs.col_purpose',
                 type: 'text',
-                transformFn: (row: ISmsLog) => (row.purpose === 'test' ? this.t('admin.sms_logs.purpose_test') : this.t('admin.sms_logs.purpose_otp')),
+                transformFn: (row: ISmsLog) => this.purposeLabel(row.purpose),
             },
             {
                 key: 'status',
@@ -118,6 +118,12 @@ export default class SmsLogsComponent implements OnInit {
             },
         ];
         this.fetch();
+    }
+
+    private purposeLabel(purpose: string): string {
+        if (purpose === 'test') return this.t('admin.sms_logs.purpose_test');
+        if (purpose === 'app') return this.t('admin.sms_logs.purpose_app');
+        return this.t('admin.sms_logs.purpose_otp');
     }
 
     private statusLabel(status: string): string {

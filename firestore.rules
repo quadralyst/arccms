@@ -475,6 +475,13 @@ service cloud.firestore {
               && request.resource.data.diff(resource.data).affectedKeys().hasAny(['name', 'photo', 'emailVerified']))));
       allow delete: if false;
 
+      // Plans this account holds for the people it looks after (functions/src/dodo-payments/
+      // memberPlans.ts): written by the payment webhook only, so nobody can grant one.
+      match /memberPlans/{planFor} {
+        allow read: if isAdmin() || ownsUserRecord(userId);
+        allow write: if false;
+      }
+
       // The visit that led to the sign-up (specs/visit-details-spec.md, VD-D14): written
       // once by the sign-up callables, read by admins in the user's View panel. The owner
       // does not read it, and no browser writes it.
@@ -748,7 +755,8 @@ service cloud.firestore {
     // and a spec checks every collection the functions use is named in this file):
     // a form's sign-up codes (waitlists/formOtp.ts), the buyers already counted for a
     // product's tiers (dodo-payments/handlePaymentEvent.ts), the day's count of texts
-    // (sms/smsDailyLimit.ts) and each app member's email consent (app-audience/state.ts).
+    // (sms/smsDailyLimit.ts), the app's texts already sent, by their key
+    // (sms/smsSendOnce.ts), and each app member's email consent (app-audience/state.ts).
     match /form_otps/{id} {
       allow read, write: if false;
     }
@@ -756,6 +764,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /_sms_daily/{day} {
+      allow read, write: if false;
+    }
+    match /_sms_sends/{id} {
       allow read, write: if false;
     }
     match /AppAudience/{id} {

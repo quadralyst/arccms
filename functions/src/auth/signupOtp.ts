@@ -15,6 +15,7 @@ import { callerKey, consumeRateLimits, releaseRateLimit, requireOwnRecord } from
 import { newOtpTicket, ticketMatches } from './otpTicket.js';
 import { isWarmUp, WARM } from './warmUp.js';
 import { refuse } from './refusal.js';
+import { phoneOnlyAccounts, phoneOnlyRefusal } from './phoneOnlyAccounts.js';
 import { codeAskedAgain, codeSealKey, refuseWithinWait, reusableCode, sealCode } from './codeSeal.js';
 import { beforeCodeCheck, countWrongCode } from './codeGuesses.js';
 import { emailForLog } from './logSafe.js';
@@ -105,6 +106,8 @@ export const requestSignupOtp = onCall(async (request) => {
   if (!email || !email.includes('@')) {
     throw refuse('invalid-argument', 'invalid-email', 'Enter a valid email address.');
   }
+  // Whether or not the address has an account: the answer says nothing about it.
+  if (phoneOnlyAccounts()) throw phoneOnlyRefusal();
   return sendSignupCode(request, email, { name: requestedName(request.data), language: requestedLanguage(request.data) });
 });
 

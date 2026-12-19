@@ -39,6 +39,14 @@ describe('the tab\'s parts', () => {
         expect(pageTitleOf(chain({}))).toEqual({});
     });
 
+    it('takes what a title resolver answered', () => {
+        const route = { routeConfig: { title: () => 'Lesson 3' }, title: 'Lesson 3', firstChild: null } as unknown as ActivatedRouteSnapshot;
+        expect(pageTitleOf(route)).toEqual({ title: 'Lesson 3', titleKey: undefined });
+        // One that answered nothing leaves the title of the route above.
+        const silent = { routeConfig: { title: () => '' }, title: '', firstChild: null } as unknown as ActivatedRouteSnapshot;
+        expect(pageTitleOf({ routeConfig: { title: 'Lessons' }, firstChild: silent } as unknown as ActivatedRouteSnapshot).title).toBe('Lessons');
+    });
+
     it('puts the site\'s name after the page\'s, either alone when the other is missing', () => {
         expect(tabTitle('Users', 'Acme Studio')).toBe('Users | Acme Studio');
         expect(tabTitle('Users', '')).toBe('Users');

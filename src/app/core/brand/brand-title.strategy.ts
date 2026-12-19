@@ -4,7 +4,7 @@
  *
  * The page's name is the app's own title for that path (CUSTOM_BRAND.titles), else the
  * route's `titleKey` in the reader's language (the pages members see), else the route's
- * English `title`. The site's name (core/brand/site-brand.ts) follows once Settings, About
+ * `title`: English text, or what its title resolver answered for this visit. The site's name (core/brand/site-brand.ts) follows once Settings, About
  * is in; until then the page's name stands alone, so Arc CMS's never shows. A route with
  * no title shows the site's name alone. A page that sets its own title afterwards (a
  * content page, say) keeps it: the tab is only rewritten while it still says what this
@@ -28,7 +28,9 @@ export function pageTitleOf(root: ActivatedRouteSnapshot): PageTitle {
     let found: PageTitle = {};
     for (let route: ActivatedRouteSnapshot | null = root; route; route = route.firstChild) {
         const config = route.routeConfig;
-        const title = typeof config?.title === 'string' ? config.title : undefined;
+        // A title the route works out itself (Angular's title resolver) is on the snapshot.
+        const worked = typeof config?.title === 'function' ? route.title : config?.title;
+        const title = typeof worked === 'string' && worked ? worked : undefined;
         const titleKey = typeof config?.data?.['titleKey'] === 'string' ? (config.data['titleKey'] as string) : undefined;
         if (title || titleKey) found = { title, titleKey };
     }

@@ -3510,7 +3510,13 @@ export type TranslationKey =
     | 'admin.settings.sms.test_phone'
     | 'admin.settings.sms.test_send'
     | 'admin.settings.sms.test_sent'
+    | 'admin.settings.sms.test_text_limited'
     | 'admin.settings.sms.test_title'
+    | 'admin.settings.sms.test_what'
+    | 'admin.settings.sms.texts_intro'
+    | 'admin.settings.sms.texts_template'
+    | 'admin.settings.sms.texts_template_missing'
+    | 'admin.settings.sms.texts_title'
     | 'admin.settings.sms.title'
     | 'admin.settings.test_connection.check_folders'
     | 'admin.settings.test_connection.default_message'
@@ -3540,6 +3546,11 @@ export type TranslationKey =
     | 'admin.settings.user.enable_signups_hint'
     | 'admin.settings.user.google_sign_in'
     | 'admin.settings.user.google_sign_in_hint'
+    | 'admin.settings.user.new_accounts'
+    | 'admin.settings.user.new_accounts_hint'
+    | 'admin.settings.user.new_accounts_phone'
+    | 'admin.settings.user.new_accounts_phone_off'
+    | 'admin.settings.user.new_accounts_sms_off'
     | 'admin.settings.user.new_device_code'
     | 'admin.settings.user.new_device_code_hint'
     | 'admin.settings.user.phone_check_failed'
@@ -3578,6 +3589,7 @@ export type TranslationKey =
     | 'admin.sms_logs.empty_description'
     | 'admin.sms_logs.empty_title'
     | 'admin.sms_logs.provider_test'
+    | 'admin.sms_logs.purpose_app'
     | 'admin.sms_logs.purpose_otp'
     | 'admin.sms_logs.purpose_test'
     | 'admin.sms_logs.refresh'
@@ -4193,6 +4205,7 @@ export type TranslationKey =
     | 'member.auth.hide_pin'
     | 'member.auth.identifier_error.email'
     | 'member.auth.identifier_error.empty_email'
+    | 'member.auth.identifier_error.empty_mobile'
     | 'member.auth.identifier_error.empty_phone'
     | 'member.auth.identifier_error.not_email'
     | 'member.auth.identifier_error.not_phone_or_email'
@@ -4206,10 +4219,13 @@ export type TranslationKey =
     | 'member.auth.identifier_error.username'
     | 'member.auth.identifier_label_email'
     | 'member.auth.identifier_label_email_username'
+    | 'member.auth.identifier_label_mobile'
     | 'member.auth.identifier_label_phone'
     | 'member.auth.identifier_label_phone_username'
     | 'member.auth.identifier_placeholder_email'
     | 'member.auth.identifier_placeholder_email_username'
+    | 'member.auth.identifier_placeholder_mobile'
+    | 'member.auth.identifier_placeholder_mobile_any'
     | 'member.auth.identifier_placeholder_phone'
     | 'member.auth.identifier_placeholder_phone_any'
     | 'member.auth.identifier_placeholder_phone_username'
@@ -4308,6 +4324,7 @@ export type TranslationKey =
     | 'member.auth.server_error.sign_in_not_ready'
     | 'member.auth.server_error.signup_again'
     | 'member.auth.server_error.signup_closed'
+    | 'member.auth.server_error.signup_phone_only'
     | 'member.auth.server_error.sms_failed'
     | 'member.auth.server_error.sms_limit'
     | 'member.auth.server_error.terms_changed'
@@ -4343,6 +4360,7 @@ export type TranslationKey =
     | 'member.auth.step_desc_sign_in'
     | 'member.auth.step_desc_start_email'
     | 'member.auth.step_desc_start_email_username'
+    | 'member.auth.step_desc_start_mobile'
     | 'member.auth.step_desc_start_phone'
     | 'member.auth.step_desc_start_phone_username'
     | 'member.auth.step_title_almost_done'
@@ -4379,6 +4397,7 @@ export type TranslationKey =
     | 'member.auth.username_taken'
     | 'member.auth.username_taken_try'
     | 'member.auth.username_unknown'
+    | 'member.auth.username_unknown_phone'
     | 'member.auth.verify'
     | 'member.auth.welcome_back_greeting'
     | 'member.auth.your_new_pin'
@@ -8262,7 +8281,13 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.sms.test_phone',
     'admin.settings.sms.test_send',
     'admin.settings.sms.test_sent',
+    'admin.settings.sms.test_text_limited',
     'admin.settings.sms.test_title',
+    'admin.settings.sms.test_what',
+    'admin.settings.sms.texts_intro',
+    'admin.settings.sms.texts_template',
+    'admin.settings.sms.texts_template_missing',
+    'admin.settings.sms.texts_title',
     'admin.settings.sms.title',
     'admin.settings.test_connection.check_folders',
     'admin.settings.test_connection.default_message',
@@ -8292,6 +8317,11 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.user.enable_signups_hint',
     'admin.settings.user.google_sign_in',
     'admin.settings.user.google_sign_in_hint',
+    'admin.settings.user.new_accounts',
+    'admin.settings.user.new_accounts_hint',
+    'admin.settings.user.new_accounts_phone',
+    'admin.settings.user.new_accounts_phone_off',
+    'admin.settings.user.new_accounts_sms_off',
     'admin.settings.user.new_device_code',
     'admin.settings.user.new_device_code_hint',
     'admin.settings.user.phone_check_failed',
@@ -8330,6 +8360,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.sms_logs.empty_description',
     'admin.sms_logs.empty_title',
     'admin.sms_logs.provider_test',
+    'admin.sms_logs.purpose_app',
     'admin.sms_logs.purpose_otp',
     'admin.sms_logs.purpose_test',
     'admin.sms_logs.refresh',
@@ -8945,6 +8976,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.hide_pin',
     'member.auth.identifier_error.email',
     'member.auth.identifier_error.empty_email',
+    'member.auth.identifier_error.empty_mobile',
     'member.auth.identifier_error.empty_phone',
     'member.auth.identifier_error.not_email',
     'member.auth.identifier_error.not_phone_or_email',
@@ -8958,10 +8990,13 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.identifier_error.username',
     'member.auth.identifier_label_email',
     'member.auth.identifier_label_email_username',
+    'member.auth.identifier_label_mobile',
     'member.auth.identifier_label_phone',
     'member.auth.identifier_label_phone_username',
     'member.auth.identifier_placeholder_email',
     'member.auth.identifier_placeholder_email_username',
+    'member.auth.identifier_placeholder_mobile',
+    'member.auth.identifier_placeholder_mobile_any',
     'member.auth.identifier_placeholder_phone',
     'member.auth.identifier_placeholder_phone_any',
     'member.auth.identifier_placeholder_phone_username',
@@ -9060,6 +9095,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.server_error.sign_in_not_ready',
     'member.auth.server_error.signup_again',
     'member.auth.server_error.signup_closed',
+    'member.auth.server_error.signup_phone_only',
     'member.auth.server_error.sms_failed',
     'member.auth.server_error.sms_limit',
     'member.auth.server_error.terms_changed',
@@ -9095,6 +9131,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.step_desc_sign_in',
     'member.auth.step_desc_start_email',
     'member.auth.step_desc_start_email_username',
+    'member.auth.step_desc_start_mobile',
     'member.auth.step_desc_start_phone',
     'member.auth.step_desc_start_phone_username',
     'member.auth.step_title_almost_done',
@@ -9131,6 +9168,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.username_taken',
     'member.auth.username_taken_try',
     'member.auth.username_unknown',
+    'member.auth.username_unknown_phone',
     'member.auth.verify',
     'member.auth.welcome_back_greeting',
     'member.auth.your_new_pin',

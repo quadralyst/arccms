@@ -46,6 +46,30 @@
                 </div>
             </div>
 
+            <!-- New accounts by mobile number only: the app's choice (src/custom/sign-in.ts) -->
+            @if (phoneOnly) {
+            <div class="setting-row new-accounts-setting">
+                <div class="setting-info">
+                    <div class="setting-label">
+                        <i class="fa-solid fa-mobile-screen me-2"></i>
+                        {{ 'admin.settings.user.new_accounts' | transloco }}
+                    </div>
+                    <div class="setting-description">
+                        {{ 'admin.settings.user.new_accounts_hint' | transloco }}
+                        <strong class="d-block mt-1">{{ 'admin.settings.user.set_by_app' | transloco }}</strong>
+                    </div>
+                </div>
+                <div class="setting-control">
+                    <span class="fw-semibold">{{ 'admin.settings.user.new_accounts_phone' | transloco }}</span>
+                </div>
+            </div>
+            @if (nobodyCanSignUp()) {
+            <div class="alert alert-warning phone-setup nobody-can-sign-up" role="alert">
+                <i class="fa-solid fa-triangle-exclamation me-2"></i>{{ (smsOn ? 'admin.settings.user.new_accounts_phone_off' : 'admin.settings.user.new_accounts_sms_off') | transloco }}
+            </div>
+            }
+            }
+
             <!-- Default Role Selection (only visible when signups enabled) -->
             @if (isUserSettingEnabled()) {
             <div class="setting-row role-setting">

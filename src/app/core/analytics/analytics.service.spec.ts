@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Component, PLATFORM_ID, signal } from '@angular/core';
+import { Location } from '@angular/common';
 import { ActivationEnd, Router, provideRouter } from '@angular/router';
 
 vi.mock('@angular/fire/app', () => ({ FirebaseApp: class FirebaseApp {} }));
@@ -33,6 +34,7 @@ function fakeModule() {
         setUserId: vi.fn(),
         setUserProperties: vi.fn(),
         setAnalyticsCollectionEnabled: vi.fn(),
+        setDefaultEventParameters: vi.fn(),
     };
 }
 
@@ -48,6 +50,7 @@ describe('AnalyticsService (docs/features/analytics.html)', () => {
                 provideRouter([
                     { path: '', component: Page },
                     { path: 'lessons', component: Page },
+                    { path: 'child/:id', component: Page },
                     { path: 'kids', component: Page, data: { analytics: false } },
                     { path: 'family', data: { analytics: false }, children: [{ path: 'child', component: Page }] },
                 ]),
@@ -255,6 +258,37 @@ describe('AnalyticsService (docs/features/analytics.html)', () => {
             await settle();
             expect(fns.initializeAnalytics).not.toHaveBeenCalled();
             expect(fns.logEvent).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('analyticsIds none', () => {
+        const RECORD = 'aB3dE6gH9jK2mN5pQ8sT';
+
+        it('sends no account id, and no record id in any address', async () => {
+            const service = await setup({ mode: 'always', ids: 'none' });
+            await settle();
+            auth.listener = null;
+            service.setUserId('u-1');
+            await TestBed.inject(Router).navigateByUrl(`/child/${RECORD}?child=${RECORD}&n=3`);
+            await settle();
+
+            expect(fns.setUserId).not.toHaveBeenCalled();
+            expect(auth.listener).toBeNull();
+            const sent = JSON.stringify([fns.initializeAnalytics.mock.calls, fns.setDefaultEventParameters.mock.calls, fns.logEvent.mock.calls]);
+            expect(sent).not.toContain(RECORD);
+            expect(fns.setDefaultEventParameters).toHaveBeenLastCalledWith(expect.objectContaining({
+                page_location: `${location.origin}/child/:id?child=:id&n=3`, page_referrer: `${location.origin}/`,
+            }));
+        });
+
+        it('has the clean address in place before the address bar changes', async () => {
+            await setup({ mode: 'always', ids: 'none' });
+            await settle();
+            const router = TestBed.inject(Router);
+            const seen: string[] = [];
+            fns.setDefaultEventParameters.mockImplementation(() => { seen.push(TestBed.inject(Location).path()); });
+            await router.navigateByUrl(`/child/${RECORD}`);
+            expect(seen[0]).toBe('');
         });
     });
 });

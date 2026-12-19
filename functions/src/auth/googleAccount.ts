@@ -14,6 +14,7 @@ import { applyNewAccountClaims, findUserByEmail, findUserByUid, readSignInSettin
 import { isWarmUp, WARM } from './warmUp.js';
 import { refuseOtherSignIn } from './appAccountLock.js';
 import { refuse } from './refusal.js';
+import { phoneOnlyAccounts, phoneOnlyRefusal } from './phoneOnlyAccounts.js';
 import { recordSignupVisit } from './visit-details.js';
 
 /**
@@ -53,6 +54,7 @@ export const ensureGoogleAccount = onCall(async (request) => {
     if (await findUserByEmail(email)) {
         throw refuse('already-exists', 'google-email-taken', 'An account with this email already exists. Sign in with your password.');
     }
+    if (phoneOnlyAccounts()) throw phoneOnlyRefusal();
 
     const account = await owner.getUser(uid);
     const ref = db.collection('users').doc();

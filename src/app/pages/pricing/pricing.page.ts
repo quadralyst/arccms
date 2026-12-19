@@ -15,6 +15,8 @@ import { buildOrganization, organizationId, setJsonLd } from '../../../shared/ut
 import { buildProductNodes } from '../../../shared/utils/product-jsonld';
 import { arcCallable } from '../../core/config/arc-functions';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { CUSTOM_PRICING } from '../../../custom/pricing';
+import { buyPage } from './pricing-choices';
 
 @Component({
     standalone: true,
@@ -427,6 +429,13 @@ export default class PricingPageComponent implements OnInit, OnDestroy {
     }
 
     async buy(product: IProduct): Promise<void> {
+        // The app sells from a page of its own (src/custom/pricing.ts).
+        const own = buyPage(CUSTOM_PRICING);
+        if (own) {
+            void this.router.navigate([own], { queryParams: { product: product.id } });
+            return;
+        }
+
         // Gate on the actual signed-in user, NOT authState.isAuthenticated():
         // that signal is false for plain `user`-role accounts (see auth.store).
         if (!this.authState.currentUser()) {

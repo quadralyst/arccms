@@ -12,9 +12,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { roleGuard } from '../../../../guards/role.guard';
 import { BaseComponent } from '../../../../../shared/components/base/base.component';
 import { UserSettingService } from './user-setting.service';
-import { AVAILABLE_ROLES, emailPinOn, IUserSettings, newDeviceCodeOn } from './user-setting.model';
+import { AVAILABLE_ROLES, emailPinOn, IUserSettings, newDeviceCodeOn, phoneSignInOn } from './user-setting.model';
 import { roleLabel } from '../../users/user.model';
-import { SIGN_IN_FIXED } from '../../../../core/sign-in/sign-in-strength';
+import { SIGN_IN_FIXED, SIGN_IN_NEW_ACCOUNTS } from '../../../../core/sign-in/sign-in-strength';
 import { EmailConfigStatusService } from '../../../../../shared/services/email-config-status.service';
 import { PhoneSignInCheck, PhoneSignInCheckService } from './phone-sign-in-check.service';
 import { isOn } from '../../../../core/features/features';
@@ -51,6 +51,8 @@ export default class UserSettingPageComponent extends BaseComponent implements O
     private fb = inject(FormBuilder);
     /** The sign-in choices the app fixed in src/custom/sign-in.ts: shown, not changeable here. */
     readonly fixed = SIGN_IN_FIXED;
+    /** The app takes new accounts by mobile number only (src/custom/sign-in.ts): shown, not changeable here. */
+    readonly phoneOnly: boolean = SIGN_IN_NEW_ACCOUNTS === 'phone';
     /** Email PIN sign-in sends its codes by email: without email set up it cannot work. */
     readonly emailConfigured = this.emailStatus.isEmailConfigured;
     /** What the email sign-in select shows: back to Password when turning PIN on is refused. */
@@ -111,6 +113,7 @@ export default class UserSettingPageComponent extends BaseComponent implements O
         try {
             const updatedSettings = { ...this.userSettingsForm.value, isSignupEnabled: enabled };
             await this.userSettingService.saveSettings(updatedSettings);
+            this.userSettings = { ...(this.userSettings ?? this.userSettingsForm.value), isSignupEnabled: enabled };
             this.notify.success(enabled ? 'admin.settings.user.signups_on' : 'admin.settings.user.signups_off');
         } catch (error) {
             console.error('Failed to update signup setting:', error);
@@ -192,6 +195,11 @@ export default class UserSettingPageComponent extends BaseComponent implements O
         }
         if (!check) this.toastService.openCustomSnackbar(this.t('admin.settings.user.phone_check_failed'), 'warning', 'warning');
         await this.toggleMethod('phoneSignIn', true);
+    }
+
+    /** Sign-ups are on, yet nobody can make an account: only a number does, and phone sign-in is off. */
+    nobodyCanSignUp(): boolean {
+        return this.phoneOnly && this.userSettings?.isSignupEnabled !== false && !phoneSignInOn(this.userSettings, this.smsOn);
     }
 
     /** Whether email accounts sign in with a PIN: the app's choice, else this page's. */

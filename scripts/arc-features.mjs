@@ -11,11 +11,14 @@
  *                                           features are all on, by the same naming
  *                                           (specs/scheduled-tasks-spec.md)
  *   functions/src/sign-in.gen.ts            the password and PIN strength, the rule for new
- *                                           PINs (weakPins), and the sign-in choices the app
- *                                           fixed, in src/custom/sign-in.ts
+ *                                           PINs (weakPins), the sign-in choices the app
+ *                                           fixed, usernames and who may make a new
+ *                                           account, in src/custom/sign-in.ts
  *                                           (specs/sign-in-strength-spec.md)
  *   functions/src/own-account.gen.ts        what a person may do to their own account, in
  *                                           src/custom/own-account.ts
+ *   functions/src/sms-texts.gen.ts          the app's own text messages, in
+ *                                           src/custom/sms-texts.ts
  *
  * The functions cannot import src/custom/features.ts (they compile only
  * functions/src), so this runs before every functions build (the `prebuild`
@@ -41,6 +44,9 @@ const SIGN_IN_OUT = resolve(FUNCTIONS_SRC, 'sign-in.gen.ts');
 const OWN_ACCOUNT = resolve(ROOT, 'src/custom/own-account.ts');
 const OWN_ACCOUNT_RULE = resolve(ROOT, 'src/shared/utils/own-account.ts');
 const OWN_ACCOUNT_OUT = resolve(FUNCTIONS_SRC, 'own-account.gen.ts');
+const SMS_TEXTS = resolve(ROOT, 'src/custom/sms-texts.ts');
+const SMS_TEXTS_RULE = resolve(ROOT, 'src/shared/utils/sms-texts.ts');
+const SMS_TEXTS_OUT = resolve(FUNCTIONS_SRC, 'sms-texts.gen.ts');
 
 const HEADER = '// Generated from src/custom/features.ts by scripts/arc-features.mjs. Do not edit.\n';
 
@@ -65,14 +71,15 @@ export function renderFeatureFiles(enabled, files = filesIn('features'), taskFil
     return { enabledFile, exportsFile, tasksFile };
 }
 
-/** The sign-in file's content: the strength, the rule for new PINs, and the choices the app fixed (null: the admin's). */
-export function renderSignInFile(strength, fixed = { emailSignIn: null, newDeviceCode: null }, pinStrength = strength, usernames = { mode: 'off', reserved: [] }) {
+/** The sign-in file's content: the strength, the rule for new PINs, the choices the app fixed (null: the admin's), usernames, and how new accounts are made. */
+export function renderSignInFile(strength, fixed = { emailSignIn: null, newDeviceCode: null }, pinStrength = strength, usernames = { mode: 'off', reserved: [] }, newAccounts = 'any') {
     return '// Generated from src/custom/sign-in.ts by scripts/arc-features.mjs. Do not edit.\n'
-        + "import type { FixedSignIn, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
+        + "import type { FixedSignIn, NewAccounts, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
         + `export const SIGN_IN_STRENGTH: SignInStrength = ${JSON.stringify(strength)};\n`
         + `export const SIGN_IN_PIN_STRENGTH: SignInStrength = ${JSON.stringify(pinStrength)};\n`
         + `export const SIGN_IN_FIXED: FixedSignIn = ${JSON.stringify({ emailSignIn: fixed.emailSignIn, newDeviceCode: fixed.newDeviceCode })};\n`
-        + `export const SIGN_IN_USERNAMES: UsernameChoice = ${JSON.stringify({ mode: usernames.mode, reserved: usernames.reserved })};\n`;
+        + `export const SIGN_IN_USERNAMES: UsernameChoice = ${JSON.stringify({ mode: usernames.mode, reserved: usernames.reserved })};\n`
+        + `export const SIGN_IN_NEW_ACCOUNTS: NewAccounts = ${JSON.stringify(newAccounts)};\n`;
 }
 
 /** The app's sign-in choice from src/custom/sign-in.ts, and the rule that reads it; null without the file (an older app). */
@@ -119,10 +126,36 @@ export async function ownAccount({ rulePath = OWN_ACCOUNT_RULE, customPath = OWN
     return rule.resolveOwnAccount(custom.CUSTOM_OWN_ACCOUNT);
 }
 
+/** The text messages file's content: the app's texts, checked. */
+export function renderSmsTextsFile(texts = []) {
+    return '// Generated from src/custom/sms-texts.ts by scripts/arc-features.mjs. Do not edit.\n'
+        + "import type { AppSmsText } from './shared/sms-texts.js';\n\n"
+        + `export const APP_SMS_TEXTS: readonly AppSmsText[] = ${JSON.stringify(texts, null, 4)};\n`;
+}
+
+/** The app's own text messages, from src/custom/sms-texts.ts; none without the file. A mistake throws. */
+export async function smsTexts({ rulePath = SMS_TEXTS_RULE, customPath = SMS_TEXTS } = {}) {
+    if (!existsSync(customPath)) return [];
+    let rule, custom;
+    try {
+        rule = await import(pathToFileURL(rulePath).href);
+        custom = await import(pathToFileURL(customPath).href);
+    } catch (error) {
+        throw new Error(`arc-features: could not load src/custom/sms-texts.ts (Node 22.18 or later is needed): ${error.message}`);
+    }
+    return rule.resolveSmsTexts(custom.CUSTOM_SMS_TEXTS);
+}
+
 /** This app's usernames: off without the file. A wrong value throws. */
 export async function usernameChoice({ strengthPath = STRENGTH, customPath = SIGN_IN } = {}) {
     const loaded = await loadSignInChoice({ strengthPath, customPath });
     return loaded ? loaded.rule.resolveUsernames(loaded.choice) : { mode: 'off', reserved: [] };
+}
+
+/** How people may make a new account in this app: any method without the file. A wrong value throws. */
+export async function newAccountsChoice({ strengthPath = STRENGTH, customPath = SIGN_IN } = {}) {
+    const loaded = await loadSignInChoice({ strengthPath, customPath });
+    return loaded ? loaded.rule.resolveNewAccounts(loaded.choice) : 'any';
 }
 
 /** The sign-in choices this app fixed (email PIN sign-in, the new-device code); none without the file. A wrong value throws. */
@@ -153,7 +186,7 @@ async function main() {
     // Only the functions folder is uploaded on deploy; if a build ever runs there,
     // keep the files generated locally.
     if (!existsSync(CUSTOM) || !existsSync(REGISTRY)) {
-        if ([ENABLED_OUT, EXPORTS_OUT, TASKS_OUT, SIGN_IN_OUT, OWN_ACCOUNT_OUT].every((path) => existsSync(path))) return;
+        if ([ENABLED_OUT, EXPORTS_OUT, TASKS_OUT, SIGN_IN_OUT, OWN_ACCOUNT_OUT, SMS_TEXTS_OUT].every((path) => existsSync(path))) return;
         throw new Error(`arc-features: ${CUSTOM} not found, and no generated files to keep.`);
     }
 
@@ -162,10 +195,11 @@ async function main() {
     const changed = [writeIfChanged(ENABLED_OUT, enabledFile), writeIfChanged(EXPORTS_OUT, exportsFile), writeIfChanged(TASKS_OUT, tasksFile)].some(Boolean);
     if (changed) console.log(`arc-features: functions build with ${[...enabled].join(', ') || 'no optional features'}`);
     const [strength, pins] = [await signInStrength(), await pinStrength()];
-    if (writeIfChanged(SIGN_IN_OUT, renderSignInFile(strength, await fixedSignIn(), pins, await usernameChoice()))) {
+    if (writeIfChanged(SIGN_IN_OUT, renderSignInFile(strength, await fixedSignIn(), pins, await usernameChoice(), await newAccountsChoice()))) {
         console.log(`arc-features: ${strength === pins ? `${strength} passwords and PINs` : `${strength} passwords, ${pins} PINs`}`);
     }
     writeIfChanged(OWN_ACCOUNT_OUT, renderOwnAccountFile(await ownAccount()));
+    writeIfChanged(SMS_TEXTS_OUT, renderSmsTextsFile(await smsTexts()));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

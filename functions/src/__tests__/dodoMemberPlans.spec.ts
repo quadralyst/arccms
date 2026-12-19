@@ -1,0 +1,265 @@
+/**
+ * Plans for the people an account looks after (functions/src/dodo-payments/memberPlans.ts):
+ * the checkout that buys one, and every payment event on it, against the real
+ * entitlement code over a small in-memory Firestore that has subcollections.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const fake = vi.hoisted(() => {
+  class FakeTimestamp {
+    constructor(public ms: number) {}
+    toDate() { return new Date(this.ms); }
+    toMillis() { return this.ms; }
+    static fromDate(d: Date) { return new FakeTimestamp(d.getTime()); }
+    static now() { return new FakeTimestamp(Date.now()); }
+  }
+  const DELETE = { op: 'delete' };
+  const store = new Map<string, Record<string, unknown>>();
+  let added = 0;
+  const write = (path: string, data: Record<string, unknown>, merge: boolean) => {
+    const next: Record<string, unknown> = merge ? { ...(store.get(path) ?? {}) } : {};
+    for (const [k, v] of Object.entries(data)) {
+      if (v === DELETE) delete next[k];
+      else if (v && typeof v === 'object' && 'inc' in v) next[k] = Number(next[k] ?? 0) + Number((v as { inc: number }).inc);
+      else next[k] = v;
+    }
+    store.set(path, next);
+  };
+  const doc = (path: string): any => ({
+    id: path.split('/').pop(), path,
+    get: async () => ({ exists: store.has(path), id: path.split('/').pop(), data: () => store.get(path), ref: doc(path) }),
+    set: async (data: Record<string, unknown>, o?: { merge?: boolean }) => write(path, data, !!o?.merge),
+    update: async (data: Record<string, unknown>) => write(path, data, true),
+    create: async (data: Record<string, unknown>) => {
+      if (store.has(path)) throw new Error('ALREADY_EXISTS');
+      write(path, data, false);
+    },
+    collection: (name: string) => collection(`${path}/${name}`),
+  });
+  const field = (data: Record<string, unknown>, name: string) => name.split('.').reduce<any>((v, k) => v?.[k], data);
+  const query = (path: string, filters: [string, unknown][]): any => ({
+    where: (name: string, _op: string, value: unknown) => query(path, [...filters, [name, value]]),
+    limit: () => query(path, filters),
+    get: async () => {
+      const docs = [...store.entries()]
+        .filter(([p, d]) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes('/') && filters.every(([f, v]) => field(d, f) === v))
+        .map(([p, d]) => ({ id: p.split('/').pop(), ref: doc(p), data: () => d }));
+      return { docs, empty: !docs.length, size: docs.length };
+    },
+  });
+  const collection = (path: string): any => ({
+    ...query(path, []),
+    doc: (id: string) => doc(`${path}/${id}`),
+    add: async (data: Record<string, unknown>) => { const id = `auto${++added}`; write(`${path}/${id}`, data, false); return doc(`${path}/${id}`); },
+  });
+  const db = {
+    collection,
+    runTransaction: async (fn: (tx: unknown) => unknown) => fn({
+      get: (ref: any) => ref.get(),
+      set: (ref: any, data: Record<string, unknown>, o?: { merge?: boolean }) => write(ref.path, data, !!o?.merge),
+    }),
+  };
+  return { FakeTimestamp, DELETE, store, db };
+});
+const createSession = vi.hoisted(() => vi.fn());
+const updateSubscription = vi.hoisted(() => vi.fn());
+const notifyAdmins = vi.hoisted(() => vi.fn());
+const hooks = vi.hoisted(() => ({ PLAN_HOOKS: {} as { mayBuyFor?: (r: unknown) => unknown } }));
+const getUser = vi.hoisted(() => vi.fn());
+
+vi.mock('firebase-admin/firestore', () => ({
+  Timestamp: fake.FakeTimestamp,
+  FieldValue: { delete: () => fake.DELETE, increment: (inc: number) => ({ inc }) },
+}));
+vi.mock('firebase-functions/v2', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock('firebase-functions/v2/firestore', () => ({ onDocumentCreated: (_p: unknown, handler: unknown) => handler }));
+vi.mock('firebase-functions/v2/https', () => ({
+  onCall: (handler: unknown) => handler,
+  HttpsError: class extends Error { constructor(public code: string, message: string) { super(message); } },
+}));
+vi.mock('../init', () => ({ db: fake.db, owner: { getUser } }));
+vi.mock('../custom/plans.js', () => hooks);
+vi.mock('../email-core/adminAlerts', () => ({ notifyAdmins }));
+vi.mock('../email-core/notifications', () => ({ createNotification: vi.fn() }));
+vi.mock('../email-core/appEvents', () => ({ emitAppEvent: vi.fn() }));
+vi.mock('../email-core/contacts', () => ({ upsertContact: vi.fn(), ensureSystemLists: vi.fn(), SYSTEM_LISTS: {} }));
+vi.mock('../dodo-payments/paymentEmailHelper', () => ({ sendPaymentEmail: vi.fn() }));
+vi.mock('../dodo-payments/credits', () => ({ grantCredits: vi.fn(), refundCredits: vi.fn(), refundableCreditAmount: vi.fn() }));
+vi.mock('../dodo-payments/dodoClient', () => ({
+  getDodoClient: async () => ({
+    client: { checkoutSessions: { create: createSession }, subscriptions: { update: updateSubscription } },
+    settings: { successUrl: 'https://site.test/checkout/success', cancelUrl: 'https://site.test/checkout/cancel' },
+  }),
+}));
+
+import { cleanReturnPath, createCheckoutSession, siteUrl } from '../dodo-payments/createCheckoutSession.js';
+import { handlePaymentEvent } from '../dodo-payments/handlePaymentEvent.js';
+import { setPlanRenewal } from '../dodo-payments/setPlanRenewal.js';
+
+const { store } = fake;
+const MONTH = { name: 'Monthly', active: true, type: 'subscription', interval: 'month', premiumType: 'child', tierRank: 1, tiers: [], purchaseCount: 0, providerProductIds: { dodo: 'prod_m' } };
+const auth = { uid: 'uid1', token: { arccms_uid: 'rec1' } };
+const call = (fn: unknown, data: unknown, who: unknown = auth) => (fn as (r: unknown) => Promise<any>)({ data, auth: who });
+const planOf = (id: string) => store.get(`users/rec1/memberPlans/${id}`);
+
+let clock = Date.parse('2027-01-01T00:00:00Z');
+async function event(type: string, data: Record<string, unknown>, planFor?: string) {
+  clock += 60_000;
+  const payload = {
+    type, timestamp: new Date(clock).toISOString(),
+    data: { product_id: 'prod_m', customer: { email: 'p@site.test' }, metadata: { userId: 'uid1', productId: 'month', ...(planFor === undefined ? {} : { planFor }) }, ...data },
+  };
+  const update = vi.fn();
+  await (handlePaymentEvent as any)({ params: { eventId: 'e' }, data: { data: () => ({ rawPayload: payload }), ref: { update, get: async () => ({ data: () => ({}) }) } } });
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({ processed: true }));
+}
+const active = (sub: string, next = '2027-02-01T00:00:00Z') => ({ subscription_id: sub, status: 'active', next_billing_date: next });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  store.clear();
+  store.set('users/rec1', { uid: 'uid1', name: 'Parent' });
+  store.set('Products/month', { ...MONTH });
+  hooks.PLAN_HOOKS = { mayBuyFor: ({ planFor }: any) => planFor === 'kid1' || planFor === 'kid2' };
+  createSession.mockResolvedValue({ checkout_url: 'https://pay.test/c', session_id: 's' });
+  updateSubscription.mockResolvedValue({});
+  getUser.mockResolvedValue({ uid: 'uid1' });
+});
+
+describe('the checkout for someone else', () => {
+  it('names the person, and opens for an account with no email', async () => {
+    const result = await call(createCheckoutSession, { productId: 'month', planFor: 'kid1', returnPath: '/app/paid?for=kid1' });
+    expect(result.checkoutUrl).toBe('https://pay.test/c');
+    const sent = createSession.mock.calls[0][0];
+    expect(sent.metadata).toMatchObject({ userId: 'uid1', planFor: 'kid1' });
+    expect(sent).not.toHaveProperty('customer');
+    expect(sent.return_url).toBe('https://site.test/app/paid?for=kid1');
+    expect(sent.cancel_url).toBe('https://site.test/app/paid?for=kid1');
+  });
+
+  it('sends the email when there is one, and leaves the account checkout as it was', async () => {
+    getUser.mockResolvedValue({ uid: 'uid1', email: 'p@site.test' });
+    await call(createCheckoutSession, { productId: 'month' });
+    const sent = createSession.mock.calls[0][0];
+    expect(sent.customer).toEqual({ email: 'p@site.test' });
+    expect(sent.metadata).not.toHaveProperty('planFor');
+    expect(sent.return_url).toBe('https://site.test/checkout/success');
+    expect(sent.cancel_url).toBe('https://site.test/checkout/cancel');
+  });
+
+  it('is refused when the app says no, or says nothing', async () => {
+    await expect(call(createCheckoutSession, { productId: 'month', planFor: 'stranger' })).rejects.toMatchObject({ code: 'permission-denied' });
+    hooks.PLAN_HOOKS = {};
+    await expect(call(createCheckoutSession, { productId: 'month', planFor: 'kid1' })).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it('is refused for a bad id, and for an account whose sign-in names no record', async () => {
+    for (const planFor of ['', 'a/b', '../x', 5, 'x'.repeat(200)]) {
+      await expect(call(createCheckoutSession, { productId: 'month', planFor })).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    await expect(call(createCheckoutSession, { productId: 'month', planFor: 'kid1' }, { uid: 'uid1', token: {} })).rejects.toMatchObject({ code: 'failed-precondition' });
+  });
+
+  it('is refused while the person holds a running plan, and opens again once it ended', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await expect(call(createCheckoutSession, { productId: 'month', planFor: 'kid1' })).rejects.toMatchObject({ code: 'already-exists' });
+    await expect(call(createCheckoutSession, { productId: 'month', planFor: 'kid2' })).resolves.toBeTruthy();
+    await event('subscription.cancelled', { subscription_id: 's1', status: 'cancelled' }, 'kid1');
+    await expect(call(createCheckoutSession, { productId: 'month', planFor: 'kid1' })).resolves.toBeTruthy();
+  });
+
+  it('never returns the buyer to another site', async () => {
+    for (const path of ['//evil.test', '/\\evil.test', 'https://evil.test', 'app', '/a b', '/\tx', '', 4]) expect(cleanReturnPath(path)).toBeNull();
+    expect(cleanReturnPath('/app/paid?x=1')).toBe('/app/paid?x=1');
+    expect(siteUrl('/app', undefined)).toBeUndefined();
+    expect(siteUrl('/app', 'not a url')).toBe('not a url');
+    await expect(call(createCheckoutSession, { productId: 'month', returnPath: '//evil.test' })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+});
+
+describe('payment events on a plan for someone', () => {
+  it('gives each person their own plan and leaves the account and the others alone', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await event('payment.succeeded', { payment_id: 'pay1', subscription_id: 's1', product_id: undefined }, 'kid1');
+    await event('subscription.active', active('s2', '2028-01-01T00:00:00Z'), 'kid2');
+
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumType: 'child', providerSubscriptionId: 's1', planFor: 'kid1', uid: 'uid1' });
+    expect((planOf('kid1')!['premiumExpiresAt'] as any).toDate().toISOString()).toBe('2027-02-01T00:00:00.000Z');
+    expect(planOf('kid2')).toMatchObject({ isPro: true, providerSubscriptionId: 's2' });
+    expect(store.get('users/rec1')).not.toHaveProperty('isPro');
+    const charges = [...store.entries()].filter(([p]) => p.startsWith('Transactions/')).map(([, d]) => d['planFor']);
+    expect(charges).toEqual(['kid1', 'kid1', 'kid2']);
+    expect(notifyAdmins).not.toHaveBeenCalledWith('admin_payment_check', expect.anything());
+  });
+
+  it('renews, fails and ends only the person it is about', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await event('subscription.active', active('s2'), 'kid2');
+    await event('subscription.renewed', active('s1', '2027-03-01T00:00:00Z'), 'kid1');
+    expect((planOf('kid1')!['premiumExpiresAt'] as any).toDate().toISOString()).toBe('2027-03-01T00:00:00.000Z');
+    await event('subscription.on_hold', { subscription_id: 's1', status: 'on_hold' }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumStatus: 'past_due' });
+    await event('subscription.expired', { subscription_id: 's1' }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: false, premiumStatus: 'expired' });
+    expect(planOf('kid2')).toMatchObject({ isPro: true, premiumStatus: 'active' });
+  });
+
+  it('a full refund ends the plan of the person the charge was for, whatever the refund says', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await event('subscription.active', active('s2'), 'kid2');
+    await event('payment.succeeded', { payment_id: 'pay1', subscription_id: 's1', product_id: undefined }, 'kid1');
+    await event('refund.succeeded', { refund_id: 'r1', payment_id: 'pay1', amount: 100 });
+    expect(planOf('kid1')).toMatchObject({ isPro: false, premiumStatus: 'expired' });
+    expect(planOf('kid2')).toMatchObject({ isPro: true });
+  });
+
+  it('never puts a plan bought for a person on the account when the name is no good', async () => {
+    await event('subscription.active', active('s1'), '../rec2');
+    expect(store.get('users/rec1')).not.toHaveProperty('isPro');
+    expect([...store.keys()].some((k) => k.includes('memberPlans'))).toBe(false);
+  });
+
+  it('tells the admins when one person ends up with two subscriptions', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await event('subscription.active', active('s1b'), 'kid1');
+    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('two subscriptions') }));
+  });
+});
+
+describe('stopping and restarting renewal', () => {
+  it('changes the gateway, then the note, and keeps access', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await expect(call(setPlanRenewal, { planFor: 'kid1', renews: false })).resolves.toEqual({ renews: false });
+    expect(updateSubscription).toHaveBeenCalledWith('s1', { cancel_at_next_billing_date: true });
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumCancelAtEnd: true });
+    await call(setPlanRenewal, { planFor: 'kid1', renews: true });
+    expect(planOf('kid1')).toMatchObject({ premiumCancelAtEnd: false });
+  });
+
+  it('says nothing was changed when the gateway refuses', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    updateSubscription.mockRejectedValueOnce(new Error('down'));
+    await expect(call(setPlanRenewal, { planFor: 'kid1', renews: false })).rejects.toMatchObject({ code: 'unavailable' });
+    expect(planOf('kid1')).not.toHaveProperty('premiumCancelAtEnd');
+  });
+
+  it('needs a sign-in, a running subscription and a yes or no', async () => {
+    await expect(call(setPlanRenewal, { renews: false }, null)).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(call(setPlanRenewal, { planFor: 'kid1', renews: false })).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(call(setPlanRenewal, { planFor: 'kid1' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(call(setPlanRenewal, { planFor: 'a/b', renews: true })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('follows a change made in the gateway, and a cancel that only takes effect later', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await event('subscription.updated', { ...active('s1'), cancel_at_next_billing_date: true }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumCancelAtEnd: true });
+    await event('subscription.cancelled', { ...active('s1'), cancel_at_next_billing_date: true }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumStatus: 'active' });
+    await event('subscription.cancelled', { subscription_id: 's1', status: 'cancelled', cancel_at_next_billing_date: true }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: false, premiumStatus: 'cancelled' });
+    // Until when it was paid stays on the record, for an app that keeps it open until then.
+    expect((planOf('kid1')!['premiumExpiresAt'] as any).toDate().toISOString()).toBe('2027-02-01T00:00:00.000Z');
+  });
+});

@@ -282,6 +282,8 @@ describe('the app kit\'s exports', () => {
         'pinTooEasy', 'signInStrength',
         'sendAppEmail', 'captureAppEmails', 'escapeEmailHtml', 'MAX_APP_EMAIL_RECIPIENTS', 'MAX_ATTACHMENTS', 'MAX_ATTACHMENT_BYTES',
         'APP_EMAIL_EVENTS',
+        'sendAppSms', 'captureAppSms', 'MAX_SMS_BLANK',
+        'MEMBER_PLANS', 'memberPlanRef', 'holdsLivePlan',
         'connectPaymentAccount', 'switchPaymentMode', 'disconnectPaymentAccount', 'readPaymentAccount', 'paymentConnectors',
         'startPayment', 'readPayment', 'endPayment', 'refundPayment', 'settleRefund', 'resolveHeldPayment', 'capturePaymentHooks', 'pretendPayment',
         'askAi', 'captureAiAsks', 'aiUsage', 'allowanceUsed', 'aiBudget', 'setAiBudget', 'aiMonthReport', 'aiAllowanceReached', 'aiAllowances', 'aiTestFailure', 'AI_FAILURE_REASONS', 'AI_TIERS',

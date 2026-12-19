@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockGet, mockStartAfter, mockBatchSet, mockBatchCommit, FakeTimestamp } = vi.hoisted(() => {
+const { mockSource, mockGet, mockStartAfter, mockBatchSet, mockBatchCommit, FakeTimestamp } = vi.hoisted(() => {
   class FakeTimestamp {
     constructor(public ms: number) {}
     static fromDate(d: Date) {
@@ -17,6 +17,7 @@ const { mockGet, mockStartAfter, mockBatchSet, mockBatchCommit, FakeTimestamp } 
     }
   }
   return {
+    mockSource: vi.fn(),
     mockGet: vi.fn(),
     mockStartAfter: vi.fn(),
     mockBatchSet: vi.fn(),
@@ -42,7 +43,8 @@ const query: any = {
 
 vi.mock('../init', () => ({
   db: {
-    collection: () => query,
+    collection: (name: string) => { mockSource(name); return query; },
+    collectionGroup: (name: string) => { mockSource(`group:${name}`); return query; },
     batch: () => ({ set: mockBatchSet, commit: mockBatchCommit }),
   },
 }));
@@ -76,6 +78,11 @@ beforeEach(() => {
 });
 
 describe('scanExpiredEntitlements', () => {
+  it('looks at the accounts\' own plans and those they hold for others', async () => {
+    await (scanExpiredEntitlements as any)();
+    expect(mockSource.mock.calls.flat()).toEqual(['users', 'group:memberPlans']);
+  });
+
   it('force-expires a subscription past the grace window', async () => {
     const sub = userDoc({ providerSubscriptionId: 'sub1', premiumStatus: 'active', premiumExpiresAt: lapsed });
     mockGet.mockResolvedValueOnce(page([sub])); // first status query returns it
@@ -123,8 +130,8 @@ describe('scanExpiredEntitlements', () => {
 
   it('queries all three active statuses', async () => {
     await (scanExpiredEntitlements as any)();
-    // active + trialing + past_due
-    expect(mockGet).toHaveBeenCalledTimes(3);
+    // active + trialing + past_due, for the accounts and for the plans they hold for others
+    expect(mockGet).toHaveBeenCalledTimes(6);
   });
 });
 
@@ -161,6 +168,6 @@ describe('scanExpiredEntitlements — paging', () => {
     await (scanExpiredEntitlements as any)();
 
     expect(mockStartAfter).not.toHaveBeenCalled();
-    expect(mockGet).toHaveBeenCalledTimes(3); // one short page per status
+    expect(mockGet).toHaveBeenCalledTimes(6); // one short page per status, in both places
   });
 });

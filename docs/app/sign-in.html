@@ -31,7 +31,7 @@
       <li><p><strong>For email codes:</strong> keep the Debug provider (log only) under Settings, Email sending while you build: no email is sent, and the sign-up page shows the sign-up code, so an automated test can sign up without an inbox. Forgot password emails a reset code, which is then in Email logs; to have the sign-in page show it, turn on <strong>Show password reset codes on screen</strong> beside the provider, and turn it off again when you are done. Switch to a real provider before launch. See <a href="../features/email.html">Email engine</a>.</p></li>
       <li><p><strong>For phone:</strong> in the admin, open Settings, Text messages. Keep the Test provider while you build: no SMS is sent, and the sign-up page shows the code. To test a PIN reset, turn on <strong>Show PIN reset codes on screen</strong> on the same page, and turn it off again when you are done. Switch to a real provider before launch. See <a href="../features/sms.html">SMS</a>.</p></li>
       <li><p><strong>Turn the methods on:</strong> Settings, Sign-up and roles, under Sign-in methods, switch on Phone number and Google as you want them, choose what email accounts sign in with (Password or 6-digit PIN), and whether a PIN needs a code on a new device. The Phone number switch only appears while the <code>sms</code> feature is on.</p></li>
-      <li><p><strong>Decide on sign-ups:</strong> "Let people sign up" on the same page lets people create their own accounts. Turn it off for an invite-only app: admins then add people under Users, Add User.</p></li>
+      <li><p><strong>Decide on sign-ups:</strong> "Let people sign up" on the same page lets people create their own accounts. Turn it off for an invite-only app: admins then add people under Users, Add User. To take new accounts by mobile number only, see <a href="#new-accounts">New accounts by mobile number only</a>.</p></li>
     </ol>
     <div class="trap"><p>Phone sign-in needs one Google Cloud permission on the functions' service account, or every phone sign-in fails after the code is accepted. See the trap in <a href="../features/sign-in.html#set-it-up">Sign-in methods</a>.</p></div>
 
@@ -76,6 +76,25 @@ export const CUSTOM_SIGN_IN: SignInChoice = {
     <p>Like the strength, it is read at build time by the website and the functions (<code>functions/src/sign-in.gen.ts</code>), and a value that is not one stops the build with what to write. After changing it, deploy the website and the sign-in functions. How each works in detail, and what the page shows for each kind of account, is in <a href="../features/sign-in.html#email-pin">Email with a PIN</a> and <a href="../features/sign-in.html#new-device-code">A code on a new device</a>. For actions a PIN is not enough for, see <a href="fresh-code.html">Ask for a fresh code</a>.</p>
     <div class="trap"><p>Updating Arc CMS changes nothing until one of these is chosen. When it is, nobody is locked out: the page asks each account for what it has, and devices people already sign in on are remembered, so they get no code there.</p></div>
 
+    <h2 id="new-accounts">New accounts by mobile number only</h2>
+    <p>An app can make every new account with a mobile number, while everyone who already signs in with an email or Google carries on as before, site admins included. Choose it in <code>src/custom/sign-in.ts</code>:</p>
+    <pre><code>export const CUSTOM_SIGN_IN: SignInChoice = {
+    newAccounts: 'phone',   // or 'any', the same as leaving it out: every method the site has on
+};</code></pre>
+    <table>
+      <thead><tr><th>What</th><th>With <code>newAccounts: 'phone'</code></th></tr></thead>
+      <tbody>
+        <tr><td>The first field</td><td>Asks for a mobile number. An email typed there still signs in the account it has, with its password or PIN, and Forgot password and Forgot PIN work as before</td></tr>
+        <tr><td>An email with no account</td><td>"New accounts use a mobile number. Please enter yours.", and the person stays on the first step. No code is emailed</td></tr>
+        <tr><td>Google</td><td>Signs in the accounts it is connected to. A first-timer gets the same message and no account</td></tr>
+        <tr><td>Accounts an admin adds under Users, accounts your app makes (<code>createAppAccount</code>), and the first admin in the setup wizard</td><td>Made as before, by email too</td></tr>
+        <tr><td>A signed-in person's profile</td><td>Unchanged: an account made with a number can add an email or Google later</td></tr>
+      </tbody>
+    </table>
+    <p>The server decides, not the page: <code>requestSignupOtp</code>, <code>createAccountRecord</code>, <code>completeEmailSignup</code> and <code>ensureGoogleAccount</code> refuse a new account with the reason <code>signup-phone-only</code>. Firebase itself lets anyone make a bare email login with the project's public key; such a login gets no <code>users</code> record and no claims, so it has no access to your app.</p>
+    <p>Settings, Sign-up and roles shows the choice as set by the app. Like the strength, it is read at build time by the website and the functions, and a value that is not one stops the build with what to write. After changing it, deploy the website and the sign-in functions.</p>
+    <div class="trap"><p>Phone sign-in must be on (Settings, Sign-up and roles), with an SMS provider that sends. While it is off nobody can sign up: new people see that sign-ups are closed, existing people still sign in with their email, and the settings page warns admins.</p></div>
+
     <h2 id="usernames">Usernames</h2>
     <p>An app can let people sign in with a username as well as their email. Turn it on in <code>src/custom/sign-in.ts</code>:</p>
     <pre><code>export const CUSTOM_SIGN_IN: SignInChoice = {
@@ -93,7 +112,7 @@ export const CUSTOM_SIGN_IN: SignInChoice = {
     <ul>
       <li><strong>A username</strong> is 3 to 20 letters, digits or underscores, with at least one letter (a name of digits alone would read as a phone number). It is unique without regard to case and shown as typed. Arc CMS reserves names such as <code>admin</code>, <code>support</code> and <code>staff</code>; <code>reservedUsernames</code> adds yours.</li>
       <li><strong>The box checks as it is typed</strong>: the form at once ("Use 3 to 20 letters, numbers or underscores."), then after a pause "Checking…", "That username is taken. Try …" with a free suggestion, or "… is available". A taken or badly formed name stops the step. The box is <code>&lt;arc-username-input&gt;</code> (<code>src/shared/components/username-input/</code>), which your own screens can use too.</li>
-      <li><strong>Signing in with one</strong> goes to the password step, which shows the username and <strong>Change username</strong>. An unknown name says "We couldn't find that username. Check it, or sign up with your email." A new account always starts with an email.</li>
+      <li><strong>Signing in with one</strong> goes to the password step, which shows the username and <strong>Change username</strong>. An unknown name says "We couldn't find that username. Check it, or sign up with your email." A new account starts with an email or a number, never with a username.</li>
       <li><strong>Forgot password</strong> after a username sends the code to the address on file, shown partly hidden (<code>a•••@example.com</code>).</li>
       <li><strong>The profile</strong> has a Username row, with the same check, 3 changes a day. Admins see and change it under Users (View, Edit, Add user). Deleting an account frees its name.</li>
       <li><strong>Admins sign in with their email.</strong> The setup wizard never asks for a username, in any mode: the first admin is created without one (the server allows that only while the site has no admin yet, through <code>createAccountRecord</code> with <code>firstAdmin</code>). No admin is sent to "Choose a username", though one may add a name on the profile.</li>
@@ -190,7 +209,7 @@ export const CUSTOM_HOME: HomePages = {
       <thead><tr><th>Method</th><th>Steps</th></tr></thead>
       <tbody>
         <tr><td>Email</td><td>Firebase <code>signInWithEmailAndPassword</code>. If the token has no <code>arccms_uid</code>, call <code>arccms-refreshMyClaims</code> with <code>{}</code> and refresh the token.</td></tr>
-        <tr><td>Google</td><td>Firebase Google sign-in, then <code>arccms-ensureGoogleAccount</code> with <code>{}</code> (it creates the record on a first sign-in, when Google sign-in is on and sign-ups are open), then refresh the token. If the token still has no <code>arccms_uid</code>, call <code>arccms-refreshMyClaims</code> as for email.</td></tr>
+        <tr><td>Google</td><td>Firebase Google sign-in, then <code>arccms-ensureGoogleAccount</code> with <code>{}</code> (it creates the record on a first sign-in, when Google sign-in is on, sign-ups are open and new accounts are not <a href="#new-accounts">by mobile number only</a>), then refresh the token. If the token still has no <code>arccms_uid</code>, call <code>arccms-refreshMyClaims</code> as for email.</td></tr>
         <tr><td>Phone</td><td><code>arccms-signInWithPin</code> with <code>{ phone, pin }</code> returns <code>{ token }</code>; sign in with Firebase <code>signInWithCustomToken</code>.</td></tr>
       </tbody>
     </table>
@@ -216,7 +235,7 @@ if (!claims['arccms_uid']) {
       <li><p><code>arccms-createAccountRecord</code> with <code>{ name, ticket }</code> creates the record with the site's default role and sets the claims. It returns <code>{ id, created }</code>. Refresh the token.</p></li>
     </ol>
     <p>Send the ticket back from the same client that entered the code: it is what marks the address as verified on the record. New phone accounts go through <code>arccms-requestPhoneOtp</code>, <code>arccms-verifyPhoneOtp</code> and <code>arccms-completePhoneSignup</code> in the same way; the browser code in <code>src/app/pages/(auth)/sign-in.service.ts</code> shows every call and its input.</p>
-    <div class="note"><p>Every sign-up path refuses new accounts while "Let people sign up" is off. An outside app then only signs in people who already have an account, such as those an admin adds under Users.</p></div>
+    <div class="note"><p>Every sign-up path refuses new accounts while "Let people sign up" is off. An outside app then only signs in people who already have an account, such as those an admin adds under Users. While the app takes <a href="#new-accounts">new accounts by mobile number only</a>, the email and Google paths refuse them with <code>signup-phone-only</code>, and <code>arccms-checkEmailAccount</code> answers <code>newAccounts: 'phone'</code> for an address with no account.</p></div>
   </main>
   <script src="../assets/nav.js"></script>
   <script src="../assets/search-index.js"></script>

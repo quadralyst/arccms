@@ -42,7 +42,18 @@ export interface SignInChoice {
     usernames?: UsernameMode;
     /** Usernames nobody may take, beside Arc CMS's own list; any case. */
     reservedUsernames?: readonly string[];
+    /**
+     * Who may make a new account (docs/app/sign-in.html#new-accounts): `any` (or left out),
+     * every method the site has on; `phone`, a mobile number only: no new account by email
+     * or Google. Accounts there are already sign in as before.
+     */
+    newAccounts?: NewAccounts;
 }
+
+/** How people may make a new account themselves: any method the site has on, or a mobile number only. */
+export const NEW_ACCOUNTS = ['any', 'phone'] as const;
+
+export type NewAccounts = (typeof NEW_ACCOUNTS)[number];
 
 /** Whether people have usernames, and sign in with them. */
 export const USERNAME_MODES = ['off', 'optional', 'required'] as const;
@@ -85,6 +96,17 @@ export function resolvePinStrength(choice: SignInChoice | undefined): SignInStre
         );
     }
     return weakPins === 'refuse' ? 'strict' : resolveSignInStrength(choice);
+}
+
+/** How people may make a new account; a value that is not one stops the build with what to write. */
+export function resolveNewAccounts(choice: SignInChoice | undefined): NewAccounts {
+    const newAccounts = choice?.newAccounts;
+    if (newAccounts === undefined) return 'any';
+    if ((NEW_ACCOUNTS as readonly unknown[]).includes(newAccounts)) return newAccounts;
+    throw new Error(
+        `src/custom/sign-in.ts: newAccounts is ${JSON.stringify(newAccounts)}. Write newAccounts: 'phone' for new accounts ` +
+            `by mobile number only, or leave it out (or write 'any') for every sign-in method the site has on.`,
+    );
 }
 
 /** The sign-in choices an app fixed; a value that is not one stops the build with what to write. */

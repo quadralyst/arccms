@@ -61,6 +61,11 @@ describe('arc-configure', () => {
             expect(configure.validateConfig(configure.normalizeConfig({ analyticsConsent: 'never' })))
                 .toContain('analytics-consent must be one of always, required, not "never".');
             expect(configure.updateFunctionsEnv('', configure.normalizeConfig({ analyticsConsent: 'required' }))).not.toMatch(/ANALYTICS/i);
+            expect(configure.parseFlags(['--analytics-ids=none']).updates).toEqual({ analyticsIds: 'none' });
+            expect(configure.appValues(configure.normalizeConfig({ analyticsIds: 'user' }))).toBeNull();
+            expect(configure.appValues(configure.normalizeConfig({ analyticsIds: 'none' }))).toEqual({ analyticsIds: 'none' });
+            expect(configure.validateConfig(configure.normalizeConfig({ analyticsIds: 'some' })))
+                .toContain('analytics-ids must be one of user, none, not "some".');
         });
 
         it('generates no Firebase config, so the committed firebase.json is used', () => {

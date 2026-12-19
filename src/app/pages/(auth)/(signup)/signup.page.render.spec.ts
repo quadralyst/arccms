@@ -1636,3 +1636,98 @@ describe('SignupComponent: the resend countdown by the clock (RF6, 6.11)', () =>
         expect(page.resendCountdown()).toBe(0);
     });
 });
+
+describe("SignupComponent: new accounts by mobile number only (src/custom/sign-in.ts, newAccounts: 'phone')", () => {
+    const field = () => fixture.nativeElement.querySelector('#identifier') as HTMLInputElement;
+    const label = () => (fixture.nativeElement.querySelector('label[for=identifier]') as HTMLElement).textContent!.trim();
+    const NEED_NUMBER = 'member.auth.server_error.signup_phone_only';
+
+    async function open(settings: Partial<IUserSettings> = {}, phoneOnly = true): Promise<void> {
+        settingsRead.resolve({ ...OPEN, ...settings });
+        fixture = TestBed.createComponent(SignupComponent);
+        page = fixture.componentInstance;
+        (page as unknown as { phoneOnly: boolean }).phoneOnly = phoneOnly;
+        fixture.detectChanges();
+        await flush();
+        fixture.detectChanges();
+    }
+
+    async function send(value: string): Promise<void> {
+        typed(value);
+        page.handleSubmit();
+        await flush();
+        fixture.detectChanges();
+    }
+
+    it('is off as Arc CMS ships it: the first field asks for a number or an email', async () => {
+        settingsRead.resolve(OPEN);
+        render();
+        await flush();
+        fixture.detectChanges();
+        expect(page.phoneOnly).toBe(false);
+        expect(label()).toBe(english('member.auth.identifier_label_phone'));
+    });
+
+    it('asks for a mobile number: the label, the example, the line above and the empty error', async () => {
+        await open();
+        expect(label()).toBe(english('member.auth.identifier_label_mobile'));
+        expect(field().placeholder).toBe(english('member.auth.identifier_placeholder_mobile'));
+        expect(shown()).toContain(english('member.auth.step_desc_start_mobile'));
+        await send('');
+        expect(shown()).toContain(english('member.auth.identifier_error.empty_mobile'));
+    });
+
+    it('a number signs up as before', async () => {
+        await open();
+        await send('98765 43210');
+        expect(page.currentStep()).toBe('verify');
+        expect(page.channel()).toBe('phone');
+    });
+
+    it('an email with an account still signs in: its password, or its PIN', async () => {
+        await open();
+        signIn['checkEmail'].mockResolvedValue({ status: 'registered', signupOpen: true, signInWith: 'password' });
+        await send('admin@example.com');
+        expect(page.currentStep()).toBe('login');
+        page.changeIdentifier();
+        signIn['checkEmail'].mockResolvedValue({ status: 'registered', signupOpen: true, signInWith: 'pin' });
+        await send('asha@example.com');
+        expect(page.currentStep()).toBe('pin');
+    });
+
+    it('an email with no account is asked for a number, on the first step, whatever an older server says about it', async () => {
+        await open();
+        for (const status of ['new', 'no-access', 'unfinished']) {
+            signIn['checkEmail'].mockResolvedValue({ status, signupOpen: true });
+            await send('new@person.com');
+            expect(page.currentStep(), status).toBe('request');
+            expect(page.errorMessage(), status).toBe(english(NEED_NUMBER));
+            expect(shown()).toContain(english(NEED_NUMBER));
+        }
+        expect(signIn['requestSignupCode']).not.toHaveBeenCalled();
+    });
+
+    it('with phone sign-in off, a new person sees that sign-ups are closed, and the field asks for an email', async () => {
+        await open({ phoneSignIn: false });
+        expect(label()).toBe(english('member.auth.identifier_label_email'));
+        await send('new@person.com');
+        expect(page.currentStep()).toBe('disabled');
+        expect(shown()).toContain(english('member.auth.closed_body'));
+    });
+
+    it('a first Google sign-in the server refused is asked for a number, or told sign-ups are closed', async () => {
+        const refused = { code: 'functions/failed-precondition', message: 'x', details: { reason: 'signup-phone-only' } };
+        const logout = vi.fn(() => of(undefined));
+        await open({ googleSignIn: true });
+        Object.assign(page.authStore, { logout });
+        signIn['signInWithGoogle'] = vi.fn().mockRejectedValue(refused);
+        await page.continueWithGoogle();
+        expect(logout).toHaveBeenCalled();
+        expect(page.currentStep()).toBe('request');
+        expect(page.errorMessage()).toBe(english(NEED_NUMBER));
+
+        page.phoneEnabled.set(false);
+        await page.continueWithGoogle();
+        expect(page.currentStep()).toBe('disabled');
+    });
+});

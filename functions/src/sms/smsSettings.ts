@@ -27,6 +27,8 @@ export interface SmsSettings {
      * since anyone who knows a number could then reset its PIN (Settings, SMS warns).
      */
     showResetCodes: boolean;
+    /** The provider's template id for each of the app's own texts (src/custom/sms-texts.ts), by text id. */
+    textTemplateIds: Record<string, string>;
     /** Texts the site may send in a day (smsDailyLimit.ts); 300 unless an admin changes it. */
     dailyLimit: number;
 }
@@ -38,6 +40,7 @@ export const DEFAULT_SMS_SETTINGS: SmsSettings = {
     msg91AuthKey: '',
     msg91OtpTemplateId: '',
     showResetCodes: false,
+    textTemplateIds: {},
     dailyLimit: DEFAULT_SMS_DAILY_LIMIT,
 };
 
@@ -49,6 +52,14 @@ export function readDailyLimit(value: unknown): number {
 
 function digits(value: unknown): string {
     return String(value ?? '').replace(/\D/g, '');
+}
+
+/** The saved template ids, trimmed, without the empty ones. */
+function readTemplateIds(value: unknown): Record<string, string> {
+    if (typeof value !== 'object' || value === null) return {};
+    return Object.fromEntries(Object.entries(value)
+        .map(([id, template]) => [id, typeof template === 'string' ? template.trim() : ''])
+        .filter(([, template]) => template));
 }
 
 /** Stored settings with every gap filled from the defaults. */
@@ -70,6 +81,7 @@ export function resolveSmsSettings(raw: Record<string, unknown> | undefined): Sm
         msg91AuthKey: typeof data['msg91AuthKey'] === 'string' ? data['msg91AuthKey'].trim() : '',
         msg91OtpTemplateId: typeof data['msg91OtpTemplateId'] === 'string' ? data['msg91OtpTemplateId'].trim() : '',
         showResetCodes: data['showResetCodes'] === true,
+        textTemplateIds: readTemplateIds(data['textTemplateIds']),
         dailyLimit: readDailyLimit(data['dailyLimit']),
     };
 }

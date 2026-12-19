@@ -34,6 +34,14 @@ export type OfflineCacheMode = (typeof OFFLINE_CACHE_MODES)[number];
 export const ANALYTICS_CONSENT_MODES = ['always', 'required'] as const;
 export type AnalyticsConsentMode = (typeof ANALYTICS_CONSENT_MODES)[number];
 
+/**
+ * What Google Analytics is told about who is signed in (docs/features/analytics.html#ids):
+ * `user`, their account id, as Arc CMS always did, or `none`, neither that nor the id of any
+ * record in a page's address.
+ */
+export const ANALYTICS_ID_MODES = ['user', 'none'] as const;
+export type AnalyticsIdMode = (typeof ANALYTICS_ID_MODES)[number];
+
 /** One project's entry in `arc-install.ts`, as written by `arc:configure`. */
 export interface ArcInstallConfig {
     /** Firestore database id. Default `(default)`. */
@@ -67,6 +75,11 @@ export interface ArcInstallConfig {
      * Default `always`.
      */
     analyticsConsent?: AnalyticsConsentMode;
+    /**
+     * Whether analytics gets account and record ids. Set by `arc:configure --analytics-ids`.
+     * Default `user`.
+     */
+    analyticsIds?: AnalyticsIdMode;
 }
 
 export interface ResolvedArcConfig {
@@ -83,6 +96,8 @@ export interface ResolvedArcConfig {
     offlineCache: OfflineCacheMode;
     /** `always` unless the install asks for consent first. */
     analyticsConsent: AnalyticsConsentMode;
+    /** `user` unless the install keeps ids out of its analytics. */
+    analyticsIds: AnalyticsIdMode;
 }
 
 /** Fills in the defaults and normalises what was given. */
@@ -102,6 +117,7 @@ export function resolveArcConfig(raw: ArcInstallConfig | undefined): ResolvedArc
             : 'off',
         // Only the exact word turns consent on; anything else keeps today's tracking.
         analyticsConsent: raw?.analyticsConsent === 'required' ? 'required' : 'always',
+        analyticsIds: raw?.analyticsIds === 'none' ? 'none' : 'user',
     };
 }
 

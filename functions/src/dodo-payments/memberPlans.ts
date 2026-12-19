@@ -1,0 +1,72 @@
+/**
+ * Plans for the people an account looks after (docs/features/entitlements.html#member-plans):
+ * a parent paying for each child, a manager for each seat. One account can hold many.
+ *
+ * Checkout takes `planFor`, an id of the app's own, and the plan is written to
+ * `users/{record}/memberPlans/{planFor}` with the fields an account's own plan has
+ * (types.ts UserEntitlement) instead of onto the account. The account's own plan is
+ * untouched, so both kinds can be sold side by side.
+ *
+ * Whether an account may buy for that id is the app's to say (functions/src/custom/plans.ts);
+ * until it does, nobody can.
+ */
+import type { DocumentReference } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions/v2';
+import type { DodoWebhookData } from './types.js';
+
+export const MEMBER_PLANS = 'memberPlans';
+
+/** What the app is asked before a checkout for someone opens. */
+export interface PlanForRequest {
+  /** The buyer's `users` record id (the `arccms_uid` claim). */
+  userId: string;
+  /** The app's own id for the person the plan is for. */
+  planFor: string;
+  /** The product (Products document id) they chose. */
+  productId: string;
+}
+
+/** What an app puts in functions/src/custom/plans.ts. */
+export interface PlanHooks {
+  /**
+   * Whether this account may buy this product for this person. Asked on the server each
+   * time; without it, or on anything but `true`, the checkout is refused.
+   */
+  mayBuyFor?(request: PlanForRequest): boolean | Promise<boolean>;
+}
+
+const PLAN_FOR = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** The id when it can name a document, else null. */
+export function cleanPlanFor(value: unknown): string | null {
+  return typeof value === 'string' && PLAN_FOR.test(value) ? value : null;
+}
+
+/** Where one person's plan is kept. */
+export function memberPlanRef(userRef: DocumentReference, planFor: string): DocumentReference {
+  return userRef.collection(MEMBER_PLANS).doc(planFor);
+}
+
+/**
+ * The document a payment event's plan belongs on: the person the checkout named, else
+ * the account itself. Null when the event names someone who cannot be: the metadata of a
+ * gateway payment link is the buyer's to write, and a plan bought for a person must
+ * never land on the account instead.
+ */
+export function planRefFor(userRef: DocumentReference, data: DodoWebhookData): DocumentReference | null {
+  const named = data.metadata?.planFor;
+  if (named === undefined || named === '') return userRef;
+  const planFor = cleanPlanFor(named);
+  if (!planFor) {
+    logger.warn('Payment event names a person that cannot hold a plan; nothing is granted', { paymentId: data.payment_id, subscriptionId: data.subscription_id });
+    return null;
+  }
+  return memberPlanRef(userRef, planFor);
+}
+
+const ENDED = new Set(['cancelled', 'expired']);
+
+/** Whether a plan document still has a subscription that renews or is paid for. */
+export function holdsLivePlan(plan: Record<string, unknown> | undefined): boolean {
+  return plan?.['isPro'] === true && !ENDED.has(String(plan['premiumStatus'] ?? ''));
+}

@@ -244,6 +244,8 @@ describe('every callable that reads the caller\'s own record has been reviewed f
         'users/accountCallables.ts': 'guarded: deleteMyAccount; refreshMyClaims must work for every account',
         'users/syncUserRole.ts': 'guarded: claimFirstAdmin; syncAllUserRoles is admin only',
         'dodo-payments/consumeCredits.ts': 'spends credits the app gave; not a change to the account',
+        'dodo-payments/createCheckoutSession.ts': 'opens a checkout, whose payment buys a plan; not a change to the account',
+        'dodo-payments/setPlanRenewal.ts': 'ends or keeps a subscription the caller pays for; not a change to the account',
         'email-core/notificationPrefs.ts': 'email preferences; an app account has no email, so there is nothing to change',
         'pwa/trackPwaEvent.ts': 'counts an install; not a change to the account',
         'users/adminCreateUser.ts': 'admin only',

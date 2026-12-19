@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { resolveFixedSignIn, resolvePinStrength, resolveSignInStrength } from './sign-in-strength';
+import { resolveFixedSignIn, resolveNewAccounts, resolvePinStrength, resolveSignInStrength } from './sign-in-strength';
 import * as server from '../../../functions/src/shared/sign-in-strength';
 import { CUSTOM_SIGN_IN } from '../../custom/sign-in';
 
@@ -67,5 +67,24 @@ describe("resolvePinStrength (F44: weakPins: 'refuse')", () => {
     it('stops the build on anything else, saying what to write', () => {
         expect(() => resolvePinStrength({ weakPins: 'allow' } as never)).toThrow(/weakPins: 'refuse'/);
         expect(() => server.resolvePinStrength({ weakPins: true } as never)).toThrow(/weakPins: 'refuse'/);
+    });
+});
+
+describe("resolveNewAccounts (newAccounts: 'phone')", () => {
+    it('is any method when the app said nothing, as Arc CMS ships it', () => {
+        expect(resolveNewAccounts(undefined)).toBe('any');
+        expect(resolveNewAccounts(CUSTOM_SIGN_IN)).toBe('any');
+        expect(resolveNewAccounts({ newAccounts: 'any' })).toBe('any');
+    });
+
+    it('takes a mobile number only, on both sides', () => {
+        expect(resolveNewAccounts({ newAccounts: 'phone' })).toBe('phone');
+        expect(server.resolveNewAccounts({ newAccounts: 'phone' })).toBe('phone');
+    });
+
+    it('stops the build on anything else, saying what to write', () => {
+        for (const newAccounts of ['mobile', 'email', '', null, true]) {
+            expect(() => resolveNewAccounts({ newAccounts } as never)).toThrow(/src\/custom\/sign-in\.ts.*newAccounts: 'phone'/);
+        }
     });
 });

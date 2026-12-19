@@ -12,6 +12,9 @@
  * - `required`: nothing of Google Analytics loads until the visitor accepts the site
  *   usage banner. Rejecting later stops collection and deletes Google's cookies.
  *
+ * With `analyticsIds` `none`, no account id is sent, and the ids of records are taken out
+ * of every address before Google reads it (address-ids.ts).
+ *
  * With the `analytics` feature off, or no `measurementId`, nothing is loaded or sent.
  */
 import { Injectable, InjectionToken, Injector, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -22,10 +25,11 @@ import { NavigationCancel, NavigationEnd, NavigationError, Router, RoutesRecogni
 import { FirebaseApp } from '@angular/fire/app';
 import { Auth, onAuthStateChanged } from '@angular/fire/auth';
 import { environment } from '../../../environments/environment';
-import { arcConfig, type AnalyticsConsentMode } from '../config/arc-config';
+import { arcConfig, type AnalyticsConsentMode, type AnalyticsIdMode } from '../config/arc-config';
 import { isOn } from '../features/features';
 import { SiteUsageService } from '../../pages/admin/(settings)/site-usage/site-usage.service';
 import { routeAllowsAnalytics } from './analytics-route';
+import { withoutRecordIds } from './address-ids';
 import { SCREEN_VIEW_EVENT, ScreenViewSequence, screenOf } from './screen-view';
 
 type AnalyticsModule = typeof import('firebase/analytics');
@@ -43,6 +47,7 @@ export interface AnalyticsOptions {
     mode: AnalyticsConsentMode;
     featureOn: boolean;
     measurementId: string;
+    ids: AnalyticsIdMode;
     load: () => Promise<AnalyticsModule>;
 }
 export const ANALYTICS_OPTIONS = new InjectionToken<Partial<AnalyticsOptions>>('ArcAnalyticsOptions');
@@ -59,6 +64,8 @@ export class AnalyticsService {
     readonly featureOn: boolean = this.options.featureOn ?? isOn('analytics');
     readonly measurementId: string = this.options.measurementId
         ?? (environment.firebaseConfig as { measurementId?: string })?.measurementId ?? '';
+    /** Neither account ids nor the ids of records go to Google. */
+    private readonly noIds = (this.options.ids ?? arcConfig.analyticsIds) === 'none';
     private readonly load = this.options.load ?? loadAnalyticsModule;
 
     private readonly routeOk = signal(true);
@@ -79,6 +86,8 @@ export class AnalyticsService {
         if (!this.browser || !this.featureOn) return;
 
         this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+            // Before the address bar changes: Google reads the address the moment it does.
+            if (event instanceof RoutesRecognized) this.hideIds(event.urlAfterRedirects);
             // Off as soon as the page is known, before anything is sent for it.
             if (event instanceof RoutesRecognized && !routeAllowsAnalytics(event.state.root)) {
                 this.routeOk.set(false);
@@ -106,7 +115,9 @@ export class AnalyticsService {
         this.call((fns, analytics) => fns.setUserProperties(analytics, properties));
     }
 
+    /** Nothing is sent when the install keeps ids out of its analytics. */
     setUserId(id: string | null): void {
+        if (this.noIds) return;
         this.call((fns, analytics) => fns.setUserId(analytics, id));
     }
 
@@ -147,9 +158,12 @@ export class AnalyticsService {
             if (!(await fns.isSupported())) return;
             const app = this.injector.get(FirebaseApp);
             // Google's own page view for this first page is sent as it starts.
-            this.instance = fns.initializeAnalytics(app);
+            this.instance = this.noIds
+                ? fns.initializeAnalytics(app, { config: this.address(this.router.url) })
+                : fns.initializeAnalytics(app);
             this.fns = fns;
-            this.trackUser();
+            if (this.noIds) this.hideIds(this.router.url);
+            else this.trackUser();
             // The first page's screen view. Before the first navigation ends, NavigationEnd sends it.
             if (this.router.navigated) this.sendScreenView();
         } catch (error) {
@@ -162,6 +176,24 @@ export class AnalyticsService {
         this.queue = [];
         if (!this.allowed()) return;
         for (const fn of pending) this.call(fn);
+    }
+
+    private lastAddress = '';
+
+    /** The full address of a page on this site, and of the one before it, with no record ids. */
+    private address(url: string): { page_location: string; page_referrer: string } {
+        return {
+            page_location: withoutRecordIds(`${location.origin}${url}`),
+            page_referrer: this.lastAddress || withoutRecordIds(document.referrer),
+        };
+    }
+
+    /** Every event from here on, Google's own page views included, carries the clean address. */
+    private hideIds(url: string): void {
+        if (!this.noIds) return;
+        const params = this.address(url);
+        this.fns?.setDefaultEventParameters(params);
+        this.lastAddress = params.page_location;
     }
 
     /** What AngularFire's UserTrackingService did. */
@@ -179,7 +211,7 @@ export class AnalyticsService {
         const root = this.router.routerState.snapshot.root;
         const path = this.router.parseUrl(this.router.url).root.children['primary']?.toString() ?? '';
         const title = this.injector.get(Title, null)?.getTitle() ?? '';
-        const params = this.screens.next(screenOf(root, `/${path}`, title));
+        const params = this.screens.next(screenOf(root, this.noIds ? withoutRecordIds(`/${path}`) : `/${path}`, title));
         // A plain name: Firebase's typings for 'screen_view' want a narrower parameter shape than AngularFire sends.
         if (params) this.fns.logEvent(this.instance, SCREEN_VIEW_EVENT as string, params);
     }

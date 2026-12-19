@@ -1,6 +1,7 @@
 import { logger } from 'firebase-functions/v2';
-import { Timestamp, QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { Timestamp, QueryDocumentSnapshot, type Query } from 'firebase-admin/firestore';
 import { db } from '../init.js';
+import { MEMBER_PLANS } from './memberPlans.js';
 
 /** Days past `premiumExpiresAt` before we force-expire — absorbs renewal-webhook lag. */
 const GRACE_DAYS = 3;
@@ -21,10 +22,18 @@ const ACTIVE_STATUSES = ['active', 'trialing', 'past_due'] as const;
  * (so they never match the range query) and no `providerSubscriptionId` (a second
  * guard). Their `updatesUntil` is informational and never revokes access.
  *
- * Reuses the existing users composite index (premiumStatus + premiumExpiresAt).
+ * Runs over the accounts' own plans and the plans they hold for other people
+ * (memberPlans.ts), each with its composite index (premiumStatus + premiumExpiresAt).
  * Reads and writes are paged so the scan does not grow unbounded with the user base.
  */
 export async function scanExpiredEntitlements(): Promise<void> {
+  const own = await expireIn(db.collection('users'));
+  const forOthers = await expireIn(db.collectionGroup(MEMBER_PLANS));
+  logger.info(`Entitlement expiry scan complete: ${own + forOthers} subscription(s) force-expired (grace ${GRACE_DAYS}d).`);
+}
+
+/** End every overdue subscription among these plan documents; how many it ended. */
+async function expireIn(plans: Query): Promise<number> {
   const cutoff = Timestamp.fromDate(new Date(Date.now() - GRACE_DAYS * 24 * 60 * 60 * 1000));
   let expired = 0;
 
@@ -32,8 +41,7 @@ export async function scanExpiredEntitlements(): Promise<void> {
     let cursor: QueryDocumentSnapshot | undefined;
 
     for (;;) {
-      let query = db
-        .collection('users')
+      let query = plans
         .where('premiumStatus', '==', status)
         .where('premiumExpiresAt', '<=', cutoff)
         // Explicit sort on the inequality field gives a stable cursor. Paging
@@ -85,5 +93,5 @@ export async function scanExpiredEntitlements(): Promise<void> {
     }
   }
 
-  logger.info(`Entitlement expiry scan complete: ${expired} subscription(s) force-expired (grace ${GRACE_DAYS}d).`);
+  return expired;
 }

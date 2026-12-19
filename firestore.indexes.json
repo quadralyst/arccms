@@ -113,6 +113,20 @@
       ]
     },
     {
+      "collectionGroup": "memberPlans",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "premiumStatus",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "premiumExpiresAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "EmailLogs",
       "queryScope": "COLLECTION",
       "fields": [

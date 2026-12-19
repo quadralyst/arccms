@@ -7,6 +7,7 @@ import { inject, Injectable, Injector, runInInjectionContext } from '@angular/co
 import {
     Auth,
     GoogleAuthProvider,
+    getAdditionalUserInfo,
     linkWithCredential,
     linkWithPopup,
     signInWithCustomToken,
@@ -42,6 +43,8 @@ export type EmailSignInWith = 'password' | 'pin' | 'code' | 'blocked';
 export interface EmailAccount extends CheckedCode {
     status: 'registered' | 'new' | 'no-access' | 'unfinished';
     signupOpen: boolean;
+    /** `phone`: a new address cannot sign up, new accounts use a mobile number only (src/custom/sign-in.ts). */
+    newAccounts?: 'phone';
     /** A registered address: what to ask for. Missing from a server deployed before email PINs: the password. */
     signInWith?: EmailSignInWith;
     deviceCode?: boolean;
@@ -561,10 +564,20 @@ export class SignInService {
 
     // --- Google --------------------------------------------------------------
 
-    /** Google popup, then make sure the person has a record, and a token carrying its claims. */
+    /**
+     * Google popup, then make sure the person has a record, and a token carrying its claims.
+     * Refused because new accounts use a mobile number only: the Google sign-in this popup
+     * itself made is deleted, so it can be connected to the account they make with a number.
+     */
     async signInWithGoogle(): Promise<boolean> {
-        await runInInjectionContext(this.injector, () => signInWithPopup(this.auth, new GoogleAuthProvider()));
-        const { created } = await this.call<{ created?: boolean }>('ensureGoogleAccount', await this.visit());
+        const result = await runInInjectionContext(this.injector, () => signInWithPopup(this.auth, new GoogleAuthProvider()));
+        const { created } = await this.call<{ created?: boolean }>('ensureGoogleAccount', await this.visit()).catch(async (err) => {
+            // Only one Firebase says is new: an older one may be another app's user.
+            if (readSignInError(err).reason === 'signup-phone-only' && getAdditionalUserInfo(result)?.isNewUser) {
+                await result.user.delete().catch(() => undefined);
+            }
+            throw err;
+        });
         await this.auth.currentUser?.getIdToken(true);
         return created === true;
     }

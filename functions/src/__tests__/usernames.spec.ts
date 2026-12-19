@@ -27,6 +27,7 @@ vi.mock('firebase-functions/v2', () => ({ logger: { info: vi.fn(), warn: vi.fn()
 vi.mock('../sign-in-choice', () => ({
     signInStrength: () => 'strict', pinStrength: () => 'strict', fixedSignIn: () => ({ emailSignIn: null, newDeviceCode: null }),
     usernameChoice: () => ({ mode: mode.value, reserved: mode.reserved }),
+    newAccounts: () => 'any',
 }));
 vi.mock('firebase-functions/v2/https', () => ({
     onCall: vi.fn((handler: unknown) => handler),

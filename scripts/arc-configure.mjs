@@ -32,6 +32,8 @@
  *                     offline (docs/app/offline.html; default off)
  *   --analytics-consent=always|required   track every visitor, or only those who accepted
  *                     the site usage banner (docs/features/analytics.html; default always)
+ *   --analytics-ids=user|none   send Google Analytics the account id (default), or no
+ *                     account or record ids at all
  *   --web-config=fetch|<file>   the project's Firebase web settings: fetched with the
  *                     Firebase CLI, or read from a JSON file, the console's snippet or an
  *                     environment file (a committed firebase-web.<id>.ts, as CI does);
@@ -97,6 +99,7 @@ const FLAG_KEYS = {
     'app-users': 'appUsers',
     'offline-cache': 'offlineCache',
     'analytics-consent': 'analyticsConsent',
+    'analytics-ids': 'analyticsIds',
     production: 'production',
     'build-mode': 'buildMode',
     'artifact-cleanup-days': 'artifactCleanupDays',
@@ -116,6 +119,9 @@ export function buildModeOf(config) {
 
 /** When Google Analytics tracks a visitor (docs/features/analytics.html). */
 export const ANALYTICS_CONSENT_MODES = ['always', 'required'];
+
+/** Whether Google Analytics gets account and record ids (docs/features/analytics.html#ids). */
+export const ANALYTICS_ID_MODES = ['user', 'none'];
 
 /** Firestore's offline cache in the browser (docs/app/offline.html). */
 export const OFFLINE_CACHE_MODES = ['off', 'single-tab', 'multi-tab'];
@@ -277,6 +283,9 @@ export function validateConfig(config, projectId = '') {
     if (config.analyticsConsent && !ANALYTICS_CONSENT_MODES.includes(config.analyticsConsent)) {
         errors.push(`analytics-consent must be one of ${ANALYTICS_CONSENT_MODES.join(', ')}, not "${config.analyticsConsent}".`);
     }
+    if (config.analyticsIds && !ANALYTICS_ID_MODES.includes(config.analyticsIds)) {
+        errors.push(`analytics-ids must be one of ${ANALYTICS_ID_MODES.join(', ')}, not "${config.analyticsIds}".`);
+    }
     if (config.adminOnlySignIn && !['yes', 'no'].includes(config.adminOnlySignIn)) {
         errors.push(`admin-only-sign-in must be yes or no, not "${config.adminOnlySignIn}".`);
     }
@@ -349,6 +358,7 @@ export function appValues(config) {
     if (config.offlineCache && config.offlineCache !== 'off') values.offlineCache = config.offlineCache;
     // Browser only, like the cache: the functions do not track anyone.
     if (config.analyticsConsent === 'required') values.analyticsConsent = 'required';
+    if (config.analyticsIds === 'none') values.analyticsIds = 'none';
     return Object.keys(values).length ? values : null;
 }
 

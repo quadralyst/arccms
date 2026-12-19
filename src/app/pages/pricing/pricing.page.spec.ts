@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
 import { Functions } from '@angular/fire/functions';
@@ -13,6 +13,8 @@ import { SiteBrandService } from '../../core/brand/site-brand';
 import { translocoTestingModule } from '../../../test/transloco-test-providers';
 
 const { callable } = vi.hoisted(() => ({ callable: vi.fn() }));
+const { pricing } = vi.hoisted(() => ({ pricing: { CUSTOM_PRICING: {} as { buyAt?: string } } }));
+vi.mock('../../../custom/pricing', () => pricing);
 vi.mock('../../core/config/arc-functions', () => ({ arcCallable: () => callable }));
 
 const plan = {
@@ -66,5 +68,16 @@ describe('PricingPageComponent', () => {
         const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
         expect(alert.textContent).toContain('Checkout could not open. Try again.');
         expect(fixture.componentInstance.buyingId()).toBeNull();
+    });
+
+    it('sends the buyer to the app\'s own page when it sells from there', async () => {
+        pricing.CUSTOM_PRICING = { buyAt: '/app/buy' };
+        callable.mockClear();
+        const fixture = await render('en', null);
+        const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        await fixture.componentInstance.buy(plan as never);
+        expect(go).toHaveBeenCalledWith(['/app/buy'], { queryParams: { product: 'p1' } });
+        expect(callable).not.toHaveBeenCalled();
+        pricing.CUSTOM_PRICING = {};
     });
 });

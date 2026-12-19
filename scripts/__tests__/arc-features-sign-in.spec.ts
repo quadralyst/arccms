@@ -19,7 +19,7 @@ const OWN_ACCOUNT_RULE = resolve(__dirname, '../../src/shared/utils/own-account.
  * signInStrength() as a build runs it, in Node itself: it loads the TypeScript files
  * directly, which Vitest's loader does not do for files outside the project.
  */
-async function run(fn: 'signInStrength' | 'pinStrength' | 'fixedSignIn' | 'ownAccount', paths: Record<string, string>): Promise<string> {
+async function run(fn: 'signInStrength' | 'pinStrength' | 'fixedSignIn' | 'newAccountsChoice' | 'ownAccount', paths: Record<string, string>): Promise<string> {
     const code = `const m = await import(${JSON.stringify('file://' + SCRIPT)});
         try { const r = await m.${fn}(${JSON.stringify(paths)}); process.stdout.write(typeof r === 'string' ? r : JSON.stringify(r)); }
         catch (e) { process.stdout.write('ERROR ' + e.message); }`;
@@ -29,6 +29,7 @@ async function run(fn: 'signInStrength' | 'pinStrength' | 'fixedSignIn' | 'ownAc
 }
 const signInStrength = (paths: { strengthPath: string; customPath: string }) => run('signInStrength', paths);
 const fixedSignIn = async (paths: { strengthPath: string; customPath: string }) => JSON.parse(await run('fixedSignIn', paths));
+const newAccounts = (paths: { strengthPath: string; customPath: string }) => run('newAccountsChoice', paths);
 const pinStrength = (paths: { strengthPath: string; customPath: string }) => run('pinStrength', paths);
 const ownAccount = async (paths: { rulePath: string; customPath: string }) => JSON.parse(await run('ownAccount', paths));
 let dir = '';
@@ -49,11 +50,12 @@ describe('the sign-in strength for the functions', () => {
     it('writes the strength, and the choices the app fixed, as typed constants', () => {
         expect(renderSignInFile('simple')).toBe(
             '// Generated from src/custom/sign-in.ts by scripts/arc-features.mjs. Do not edit.\n'
-                + "import type { FixedSignIn, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
+                + "import type { FixedSignIn, NewAccounts, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
                 + 'export const SIGN_IN_STRENGTH: SignInStrength = "simple";\n'
                 + 'export const SIGN_IN_PIN_STRENGTH: SignInStrength = "simple";\n'
                 + 'export const SIGN_IN_FIXED: FixedSignIn = {"emailSignIn":null,"newDeviceCode":null};\n'
-                + 'export const SIGN_IN_USERNAMES: UsernameChoice = {"mode":"off","reserved":[]};\n',
+                + 'export const SIGN_IN_USERNAMES: UsernameChoice = {"mode":"off","reserved":[]};\n'
+                + 'export const SIGN_IN_NEW_ACCOUNTS: NewAccounts = "any";\n',
         );
         expect(renderSignInFile('strict', undefined, 'strict', { mode: 'required', reserved: ['acme'] })).toContain(
             'export const SIGN_IN_USERNAMES: UsernameChoice = {"mode":"required","reserved":["acme"]};\n',
@@ -78,6 +80,15 @@ describe('the sign-in strength for the functions', () => {
         expect(await fixedSignIn({ strengthPath: STRENGTH, customPath: customFile(fixed) })).toEqual({ emailSignIn: 'pin', newDeviceCode: false });
         expect(await fixedSignIn({ strengthPath: STRENGTH, customPath: customFile('export const CUSTOM_SIGN_IN = {};\n') })).toEqual({ emailSignIn: null, newDeviceCode: null });
         expect(await fixedSignIn({ strengthPath: STRENGTH, customPath: join(tmpdir(), 'no-such-dir', 'sign-in.ts') })).toEqual({ emailSignIn: null, newDeviceCode: null });
+    });
+
+    it("reads who may make a new account: any method, or a mobile number only with newAccounts: 'phone'", async () => {
+        const choice = (body: string) => ({ strengthPath: STRENGTH, customPath: customFile(`export const CUSTOM_SIGN_IN = ${body};\n`) });
+        expect(await newAccounts(choice("{ newAccounts: 'phone' }"))).toBe('phone');
+        expect(await newAccounts(choice('{}'))).toBe('any');
+        expect(await newAccounts({ strengthPath: STRENGTH, customPath: join(tmpdir(), 'no-such-dir', 'sign-in.ts') })).toBe('any');
+        await expect(newAccounts(choice("{ newAccounts: 'mobile' }"))).rejects.toThrow(/newAccounts: 'phone'/);
+        expect(renderSignInFile('strict', undefined, 'strict', undefined, 'phone')).toContain('export const SIGN_IN_NEW_ACCOUNTS: NewAccounts = "phone";\n');
     });
 
     it('stops the build on an email sign-in or new-device choice that is not one', async () => {

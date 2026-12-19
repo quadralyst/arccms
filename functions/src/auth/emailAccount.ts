@@ -31,6 +31,7 @@ import type { UserRecord } from 'firebase-admin/auth';
 import { isWarmUp, WARM } from './warmUp.js';
 import { refuseOtherSignIn } from './appAccountLock.js';
 import { codeOrRefusal, refuse } from './refusal.js';
+import { phoneOnlyAccounts, phoneOnlyRefusal } from './phoneOnlyAccounts.js';
 import { emailPinStatus, sendEmailPinCode } from './emailPin.js';
 import { checkedUsername, claimUsernameInTx, usernamesOn, usernamesRequired } from './usernames.js';
 import { cleanUsername } from '../shared/username-rule.js';
@@ -67,6 +68,10 @@ export function isUnfinishedSignup(creationTime: string | undefined, now = Date.
  * whether to offer a PIN after the password (`offerPin`), from the account itself and
  * the site's email PIN setting (specs/sign-in-pin-spec.md); with `sendCode` it sends
  * the `device` or `pin-reset` code that comes next, the same way.
+ *
+ * In an app whose new accounts use a mobile number only (phoneOnlyAccounts.ts), every address
+ * with no record here is `new` with `newAccounts: 'phone'`, and is sent nothing: an unfinished
+ * email sign-up can no longer be finished, and a login with no record is told the same.
  */
 export const checkEmailAccount = onCall(async (request) => {
     if (isWarmUp(request)) return WARM;
@@ -91,6 +96,8 @@ export const checkEmailAccount = onCall(async (request) => {
         if (request.data?.sendCode !== true || !codePurpose) return reply;
         const name = typeof record.data['name'] === 'string' ? record.data['name'] : undefined;
         return { ...reply, ...(await codeOrRefusal(() => sendEmailPinCode(request, email, codePurpose, name))) };
+    } else if (phoneOnlyAccounts()) {
+        return { status, signupOpen, newAccounts: 'phone' as const };
     } else {
         const account = await owner.getUserByEmail(email).catch(() => null);
         if (account) {
@@ -121,6 +128,9 @@ export const checkEmailAccount = onCall(async (request) => {
  * PIN sign-in, where the code is the only proof), a record needs the ticket from
  * this browser's own code check: a sign-in account made straight through Firebase,
  * with no code, gets no record. The page then removes that sign-in and asks again.
+ * In an app whose new accounts use a mobile number only, only the setup wizard's first admin
+ * gets a record here (`firstAdmin`, while the site has no admin); anyone else is refused
+ * (phoneOnlyAccounts.ts).
  * A call with no ticket at all for a sign-in this site's sign-up made (see
  * removeUnfinishedSignup) removes that sign-in here and answers `signup-again`:
  * after a reload the page has lost the ticket, and the address must not stay blocked.
@@ -144,6 +154,10 @@ export const createAccountRecord = onCall(async (request) => {
     if (!settings.signupOpen) {
         throw new HttpsError('failed-precondition', "New accounts can't be created on this site right now.", { reason: 'signup-closed' });
     }
+    // The setup wizard's account, only while the site has no admin yet: anyone may become
+    // that admin then, so what it skips below opens nothing more.
+    const settingUp = request.data?.firstAdmin === true && !(await siteHasAdmin());
+    if (phoneOnlyAccounts() && !settingUp) throw phoneOnlyRefusal();
     if (await findUserByEmail(email)) {
         throw refuse('already-exists', 'email-has-account', 'You already have an account with this email. Enter your password to sign in.');
     }
@@ -154,15 +168,13 @@ export const createAccountRecord = onCall(async (request) => {
     // The setup wizard's first admin never has one, whatever the app chooses: they sign in
     // with their email. Only while the site has no admin yet, so no later sign-up skips it.
     const wantedUsername = usernamesOn() ? cleanUsername(request.data?.username) : '';
-    if (!wantedUsername && usernamesRequired() && !(request.data?.firstAdmin === true && !(await siteHasAdmin()))) {
+    if (!wantedUsername && usernamesRequired() && !settingUp) {
         throw refuse('invalid-argument', 'username-required', 'Choose a username.');
     }
     const username = wantedUsername ? checkedUsername(wantedUsername) : '';
     const account = await owner.getUser(uid);
-    // The setup wizard's first admin finishes their own earlier try at any age, while the
-    // site has no admin: anyone may become that admin then, so it opens nothing more.
-    const firstAdminFinishing = request.data?.firstAdmin === true && !(await siteHasAdmin());
-    if (request.data?.finish === true && !isUnfinishedSignup(account.metadata?.creationTime) && !firstAdminFinishing) {
+    // The first admin finishes their own earlier try at any age.
+    if (request.data?.finish === true && !isUnfinishedSignup(account.metadata?.creationTime) && !settingUp) {
         throw new HttpsError('permission-denied', "This account doesn't have access to this site.", { reason: 'no-access' });
     }
     // Verified only with the ticket from this browser's own code check. Checked here and

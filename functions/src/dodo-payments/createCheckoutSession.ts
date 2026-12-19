@@ -5,6 +5,9 @@ import { getDodoClient } from './dodoClient.js';
 import { resolveTier } from './tiers.js';
 import { loadProductCodes, tierDiscountCode } from './productCodes.js';
 import { ProductDoc, providerProductId } from './types.js';
+import { cleanPlanFor, holdsLivePlan, memberPlanRef } from './memberPlans.js';
+import { USER_RECORD_CLAIM } from '../users/claims.js';
+import { PLAN_HOOKS } from '../custom/plans.js';
 
 /**
  * Callable: create a Dodo hosted-checkout session for the authenticated user.
@@ -13,6 +16,9 @@ import { ProductDoc, providerProductId } from './types.js';
  * count, apply that tier's discount code (from the admin-only ProductCodes
  * document, see productCodes.ts), attach the buyer's identity in metadata, and
  * return the Dodo checkout URL for the client to redirect to.
+ *
+ * `planFor` buys the plan for someone the account looks after (memberPlans.ts), and
+ * `returnPath` brings the buyer back to a page of the app's own on this site.
  *
  * Note: we read `purchaseCount` for tier selection but do NOT reserve a slot
  * here — the count is only incremented on a confirmed payment. The authoritative
@@ -27,6 +33,17 @@ export const createCheckoutSession = onCall(async (request) => {
   const productId = request.data?.productId;
   if (!productId || typeof productId !== 'string') {
     throw new HttpsError('invalid-argument', 'productId is required.');
+  }
+
+  const forPerson = request.data?.planFor !== undefined && request.data?.planFor !== null;
+  const planFor = forPerson ? cleanPlanFor(request.data.planFor) : null;
+  if (forPerson && !planFor) {
+    throw new HttpsError('invalid-argument', 'planFor is not a valid id.');
+  }
+  const wantedPath = request.data?.returnPath;
+  const returnPath = wantedPath === undefined || wantedPath === null ? null : cleanReturnPath(wantedPath);
+  if (wantedPath !== undefined && wantedPath !== null && !returnPath) {
+    throw new HttpsError('invalid-argument', 'returnPath must be a path on this site.');
   }
 
   // Load product and a consistent purchaseCount snapshot in a transaction.
@@ -47,10 +64,13 @@ export const createCheckoutSession = onCall(async (request) => {
     throw new HttpsError('failed-precondition', 'Product is not linked to a Dodo product.');
   }
 
+  if (planFor) await requirePlanFor(request.auth.token?.[USER_RECORD_CLAIM], planFor, product.id);
+
   const tier = resolveTier(product.tiers, product.purchaseCount ?? 0);
   const discountCode = tier ? tierDiscountCode(product.tiers, tier, await loadProductCodes(product.id)) : '';
 
-  // Resolve the buyer's email from Firebase Auth.
+  // Resolve the buyer's email from Firebase Auth. An account made with a phone number has
+  // none: the gateway's own checkout page then asks the buyer for it.
   let email: string | undefined = request.auth.token?.email as string | undefined;
   let name: string | undefined = request.auth.token?.name as string | undefined;
   if (!email) {
@@ -62,17 +82,13 @@ export const createCheckoutSession = onCall(async (request) => {
       logger.error('Failed to resolve user email for checkout', e);
     }
   }
-  if (!email) {
-    throw new HttpsError('failed-precondition', 'Your account has no email address.');
-  }
-
   try {
     const { client, settings } = await getDodoClient();
 
     const checkoutParams: Record<string, unknown> = {
       product_cart: [{ product_id: dodoProductId, quantity: 1 }],
-      customer: { email, ...(name ? { name } : {}) },
-      return_url: settings.successUrl,
+      ...(email ? { customer: { email, ...(name ? { name } : {}) } } : {}),
+      return_url: returnPath ? siteUrl(returnPath, settings.successUrl) : settings.successUrl,
       metadata: {
         userId: uid,
         productId: product.id,
@@ -81,11 +97,12 @@ export const createCheckoutSession = onCall(async (request) => {
         tierLabel: tier?.label ?? '',
         // Snapshot the applied discount code so the webhook can record the locked-in deal.
         discountCode,
+        ...(planFor ? { planFor } : {}),
       },
     };
 
     if (settings.cancelUrl) {
-      checkoutParams['cancel_url'] = settings.cancelUrl;
+      checkoutParams['cancel_url'] = returnPath ? siteUrl(returnPath, settings.cancelUrl) : settings.cancelUrl;
     }
     if (discountCode) {
       checkoutParams['discount_codes'] = [discountCode];
@@ -107,3 +124,36 @@ export const createCheckoutSession = onCall(async (request) => {
     throw new HttpsError('internal', 'Failed to create checkout session.');
   }
 });
+
+/** A path on this site, or null: never another site's address, however it is written. */
+export function cleanReturnPath(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 500 || !/^\/(?![/\\])/.test(value) || /[\u0000-\u0020\\]/.test(value)) return null;
+  return value;
+}
+
+/** The path on the site that the admin's own return address names, else that address. */
+export function siteUrl(path: string, configured: string | undefined): string | undefined {
+  if (!configured) return undefined;
+  try {
+    const base = new URL(configured);
+    const url = new URL(path, base.origin);
+    return url.origin === base.origin ? url.toString() : configured;
+  } catch {
+    return configured;
+  }
+}
+
+/** The app allows this account to buy for this person, who holds no plan that still runs. */
+async function requirePlanFor(userId: unknown, planFor: string, productId: string): Promise<void> {
+  if (typeof userId !== 'string' || !userId) {
+    throw new HttpsError('failed-precondition', 'Sign in again to buy this plan.');
+  }
+  if (!PLAN_HOOKS.mayBuyFor || (await PLAN_HOOKS.mayBuyFor({ userId, planFor, productId })) !== true) {
+    throw new HttpsError('permission-denied', 'You cannot buy a plan for this person.');
+  }
+  const held = await memberPlanRef(db.collection('users').doc(userId), planFor).get();
+  if (holdsLivePlan(held.data())) {
+    // A second subscription would charge twice for the same person.
+    throw new HttpsError('already-exists', 'This person already has a plan.');
+  }
+}

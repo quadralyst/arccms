@@ -32,6 +32,8 @@ export interface SmsSettingsForm {
     msg91OtpTemplateId: string;
     /** Test provider only: the sign-in page also shows PIN reset codes. */
     showResetCodes: boolean;
+    /** The provider's template id for each of the app's own texts, by text id (src/custom/sms-texts.ts). */
+    textTemplateIds: Record<string, string>;
     /** Texts the site may send in a day; sending stops for the day at this many (functions/src/sms/smsDailyLimit.ts). */
     dailyLimit: number;
 }
@@ -53,6 +55,7 @@ export const DEFAULT_SMS_FORM: SmsSettingsForm = {
     msg91AuthKey: '',
     msg91OtpTemplateId: '',
     showResetCodes: false,
+    textTemplateIds: {},
     dailyLimit: DEFAULT_SMS_DAILY_LIMIT,
 };
 
@@ -78,6 +81,9 @@ export function smsSettingsData(form: SmsSettingsForm): Record<string, unknown> 
         showResetCodes: form.provider === 'log' && form.showResetCodes,
         dailyLimit: validDailyLimit(form.dailyLimit),
     };
+    // Left out when there are none: an empty map would replace the saved ids.
+    const templateIds = Object.entries(form.textTemplateIds).map(([id, template]) => [id, template.trim()]);
+    if (templateIds.length) data['textTemplateIds'] = Object.fromEntries(templateIds);
     if (form.msg91AuthKey.trim()) data['msg91AuthKey'] = form.msg91AuthKey.trim();
     return data;
 }
@@ -138,6 +144,9 @@ export class SmsSettingsService {
                 msg91AuthKey: '',
                 msg91OtpTemplateId: String(data['msg91OtpTemplateId'] ?? ''),
                 showResetCodes: data['showResetCodes'] === true,
+                textTemplateIds: Object.fromEntries(
+                    Object.entries((data['textTemplateIds'] ?? {}) as Record<string, unknown>).map(([id, template]) => [id, String(template ?? '')]),
+                ),
                 dailyLimit: validDailyLimit(data['dailyLimit']),
             },
             hasAuthKey: !!data['msg91AuthKey'],
@@ -156,9 +165,12 @@ export class SmsSettingsService {
         });
     }
 
-    /** `limited`: not sent, the day's limit of texts is reached (functions/src/sms/sendTestSms.ts). */
-    async sendTest(phone: string): Promise<SendTestSmsResult> {
-        const result = await this.inCtx(() => arcCallable(this.functions, 'sendTestSms')({ phone }));
+    /**
+     * A made-up code, or with `text` one of the app's own texts with its samples. `limited`: not
+     * sent, the day's limit of texts is reached (functions/src/sms/sendTestSms.ts).
+     */
+    async sendTest(phone: string, text?: string): Promise<SendTestSmsResult> {
+        const result = await this.inCtx(() => arcCallable(this.functions, 'sendTestSms')(text ? { phone, text } : { phone }));
         return result.data as SendTestSmsResult;
     }
 }

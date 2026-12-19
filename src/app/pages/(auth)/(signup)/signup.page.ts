@@ -9,6 +9,8 @@
  *    has (specs/sign-in-pin-spec.md). With "Ask for a code on a new device" on, a PIN on
  *    a device not proved yet comes after a code (verify, purpose `device`).
  * 3. New: a code by email or SMS (verify), then name and a password or PIN (signup)
+ *    With `newAccounts: 'phone'` (src/custom/sign-in.ts) only a number makes a new account:
+ *    the first field asks for a mobile number, and an email still signs in an account it has.
  * Forgot PIN (or an account with no PIN yet): a code by SMS or email (verify), then a new PIN (newPin).
  */
 
@@ -54,7 +56,7 @@ import { CodeInputComponent } from '../../../../shared/components/code-input/cod
 import { NewPinInputComponent } from '../../../../shared/components/new-pin-input/new-pin-input.component';
 import { newPasswordValidator, passwordProblemOf } from '../../../../shared/utils/password-validator';
 import { minPasswordLength } from '../../../../shared/utils/password-rule';
-import { SIGN_IN_STRENGTH, SIGN_IN_USERNAMES } from '../../../core/sign-in/sign-in-strength';
+import { SIGN_IN_NEW_ACCOUNTS, SIGN_IN_STRENGTH, SIGN_IN_USERNAMES } from '../../../core/sign-in/sign-in-strength';
 import { cleanUsername, looksLikeUsername, usernameProblem } from '../../../../shared/utils/username-rule';
 import { UsernameInputComponent } from '../../../../shared/components/username-input/username-input.component';
 import { needsUsername, needsSignUpTerms } from '../../../core/sign-in/continue-step';
@@ -281,6 +283,11 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   channel = signal<Channel>('email');
   /** Usernames are on (src/custom/sign-in.ts): the first field takes one too. */
   readonly usernamesOn = SIGN_IN_USERNAMES.mode !== 'off';
+  /**
+   * New accounts use a mobile number only (src/custom/sign-in.ts): the first field asks for
+   * one, and an email there signs in an account it has, but never starts a sign-up.
+   */
+  readonly phoneOnly: boolean = SIGN_IN_NEW_ACCOUNTS === 'phone';
   /** A password step reached with a username rather than an email (specs/usernames-terms-dark-spec.md). */
   readonly signInBy = signal<'email' | 'username'>('email');
   /** The username the password step signs in with, as typed. */
@@ -699,6 +706,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   identifierErrorKey(): string {
     const problem: IdentifierProblem = this.registrationForm.get('identifier')?.errors?.['identifier'] ?? 'empty';
     if (problem === 'empty') {
+      if (this.phoneOnly && this.phoneEnabled()) return 'member.auth.identifier_error.empty_mobile';
       return this.phoneEnabled() ? 'member.auth.identifier_error.empty_phone' : 'member.auth.identifier_error.empty_email';
     }
     // With several countries, an Indian-looking mistake may be a number from another one.
@@ -741,6 +749,23 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     return this.signInBy() === 'username' ? this.username() : this.email;
   }
 
+  /** The first field's label: what it asks for, from the methods that are on. */
+  identifierLabelKey(): TranslationKey {
+    const phone = this.phoneEnabled();
+    if (this.phoneOnly && phone) return 'member.auth.identifier_label_mobile';
+    if (this.usernamesOn) return phone ? 'member.auth.identifier_label_phone_username' : 'member.auth.identifier_label_email_username';
+    return phone ? 'member.auth.identifier_label_phone' : 'member.auth.identifier_label_email';
+  }
+
+  /** The first field's example, for the same. */
+  identifierPlaceholderKey(): TranslationKey {
+    if (!this.phoneEnabled()) return this.usernamesOn ? 'member.auth.identifier_placeholder_email_username' : 'member.auth.identifier_placeholder_email';
+    const india = this.countryCode() === '91';
+    if (this.phoneOnly) return india ? 'member.auth.identifier_placeholder_mobile' : 'member.auth.identifier_placeholder_mobile_any';
+    if (this.usernamesOn) return 'member.auth.identifier_placeholder_phone_username';
+    return india ? 'member.auth.identifier_placeholder_phone' : 'member.auth.identifier_placeholder_phone_any';
+  }
+
   getStepTitle(): string {
     const titles: Record<SignupStep, TranslationKey> = {
       request: 'member.auth.step_title_welcome',
@@ -768,7 +793,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
   getStepDescription(): string {
     const titles: Record<SignupStep, TranslationKey> = {
-      request: this.usernamesOn
+      request: this.phoneOnly && this.phoneEnabled() ? 'member.auth.step_desc_start_mobile' : this.usernamesOn
         ? (this.phoneEnabled() ? 'member.auth.step_desc_start_phone_username' : 'member.auth.step_desc_start_email_username')
         : (this.phoneEnabled() ? 'member.auth.step_desc_start_phone' : 'member.auth.step_desc_start_email'),
       login: 'member.auth.step_desc_sign_in',
@@ -1035,7 +1060,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     try {
       const account = await this.signIn.checkUsernameAccount(name);
       if (account.status !== 'registered') {
-        this.errorMessage.set(() => this.t('member.auth.username_unknown'));
+        this.errorMessage.set(() => this.t(this.phoneOnly ? 'member.auth.username_unknown_phone' : 'member.auth.username_unknown'));
       } else if (account.signInWith === 'blocked') {
         this.errorMessage.set(() => this.t(BLOCKED_KEY));
       } else if (account.signInWith !== 'password') {
@@ -1074,7 +1099,8 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
       // `unfinished`: a recent sign-up whose last step never answered; the
       // password step finishes it (auth.store login).
-      if (status === 'registered' || status === 'unfinished') {
+      // New accounts by mobile number only: nothing to finish, and no access reads as new.
+      if (status === 'registered' || (status === 'unfinished' && !this.phoneOnly)) {
         // What this account has, from the server (specs/sign-in-pin-spec.md): a server
         // deployed before email PINs says nothing, which is the password.
         const how = account?.signInWith ?? 'password';
@@ -1096,7 +1122,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
         } else {
           this.goToStep('login');
         }
-      } else if (status === 'no-access') {
+      } else if (status === 'no-access' && !this.phoneOnly) {
         this.errorMessage.set(() => this.t(NO_ACCESS_KEY));
       } else {
         const settings = this.settings();
@@ -1107,6 +1133,10 @@ export default class SignupComponent extends BaseComponent implements OnInit {
         }
         if (!settings.isSignupEnabled) {
           this.goToStep('disabled');
+          return;
+        }
+        if (this.phoneOnly) {
+          this.askForNumber();
           return;
         }
 
@@ -1128,6 +1158,16 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     } finally {
       this.isLoading.set(false);
     }
+  }
+
+  /**
+   * A new person who gave an email, or Google, where new accounts use a mobile number only:
+   * told so on the first step. With phone sign-in off nobody can sign up, so they see what
+   * the site shows while sign-ups are closed.
+   */
+  private askForNumber(): void {
+    if (this.phoneEnabled()) this.errorMessage.set(() => this.t('member.auth.server_error.signup_phone_only'));
+    else this.goToStep('disabled');
   }
 
   /**
@@ -1705,6 +1745,10 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     await firstValueFrom(this.authStore.logout()).catch(() => undefined);
     if (error.reason === 'signup-closed') {
       this.goToStep('disabled');
+      return;
+    }
+    if (error.reason === 'signup-phone-only') {
+      this.askForNumber();
       return;
     }
     if (error.reason === 'offline') this.errorMessage.set(error.say);

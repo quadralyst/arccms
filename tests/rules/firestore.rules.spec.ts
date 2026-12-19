@@ -215,6 +215,32 @@ describe('users: visit details (specs/visit-details-spec.md, VD-D14)', () => {
     });
 });
 
+describe('users: plans held for other people (docs/features/entitlements.html#member-plans)', () => {
+    // The account's own sign-in carries its record id (functions/src/users/claims.ts).
+    const owner = () => env.authenticatedContext(ALICE, { arccms_uid: 'alice-doc' }).firestore();
+    const plan = (db: ReturnType<typeof alice>) => doc(db, 'users', 'alice-doc', 'memberPlans', 'kid1');
+
+    beforeEach(() => env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(doc(ctx.firestore(), 'users', 'alice-doc', 'memberPlans', 'kid1'), { isPro: false, premiumStatus: 'expired' });
+    }));
+
+    it('are read by the account they belong to and by admins, nobody else', async () => {
+        await assertSucceeds(getDoc(plan(owner())));
+        await assertSucceeds(getDoc(plan(admin())));
+        await assertFails(getDoc(plan(env.authenticatedContext(BOB, { arccms_uid: 'bob-doc' }).firestore())));
+        await assertFails(getDoc(plan(editor())));
+        await assertFails(getDoc(plan(anon())));
+    });
+
+    it('are written by no browser, so nobody can give themselves one', async () => {
+        for (const db of [owner(), admin()]) {
+            await assertFails(setDoc(plan(db), { isPro: true, premiumStatus: 'active' }));
+            await assertFails(updateDoc(plan(db), { isPro: true }));
+            await assertFails(deleteDoc(plan(db)));
+        }
+    });
+});
+
 describe('visit details scope (Settings/site-usage.visitScope, docs/features/visit-details.html#scope)', () => {
     it('lets only an admin choose it, and every visitor read it, as published pages must', async () => {
         await assertSucceeds(setDoc(doc(admin(), 'Settings', 'site-usage'), { visitScope: 'support', visitGroups: ['device'] }, { merge: true }));

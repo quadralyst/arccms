@@ -70,6 +70,11 @@ describe('SMS settings', () => {
         }
     });
 
+    it("saves the template ids of the app's own texts, and leaves the saved ones alone when there are none", () => {
+        expect(smsSettingsData(DEFAULT_SMS_FORM)).not.toHaveProperty('textTemplateIds');
+        expect(smsSettingsData({ ...DEFAULT_SMS_FORM, textTemplateIds: { ending: ' T1 ', ended: '' } })['textTemplateIds']).toEqual({ ending: 'T1', ended: '' });
+    });
+
     it('keeps the saved MSG91 key when the field is left empty', () => {
         expect(smsSettingsData(DEFAULT_SMS_FORM)).not.toHaveProperty('msg91AuthKey');
         expect(smsSettingsData({ ...DEFAULT_SMS_FORM, msg91AuthKey: ' k ' })['msg91AuthKey']).toBe('k');
@@ -107,6 +112,12 @@ describe('SmsSettingsService: the sign-in page\'s copy of the countries', () => 
         fs.docs['users'] = { phoneSignIn: true, phoneCountryCode: '971', phoneCountries: ['AE'] };
         await service.load();
         expect(fs.writes).toEqual([['users', { phoneCountry: 'AE', phoneCountryCode: '971', phoneCountries: ['AE', 'IN'] }]]);
+    });
+
+    it('reads the saved template ids', async () => {
+        expect((await service.load()).form.textTemplateIds).toEqual({});
+        fs.docs['sms'] = { textTemplateIds: { ending: 'T1', ended: null } };
+        expect((await service.load()).form.textTemplateIds).toEqual({ ending: 'T1', ended: '' });
     });
 
     it('leaves a copy that is in step, and a site with no SMS settings, alone', async () => {

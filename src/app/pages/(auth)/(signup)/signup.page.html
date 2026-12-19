@@ -67,7 +67,7 @@
                                 <div class="mb-4 mt-4 text-start">
                                     <!-- Room kept, nothing said, until the settings say email or phone (F22) -->
                                     <label for="identifier" class="form-label" [class.methods-pending]="!methodsKnown()">
-                                        {{ (usernamesOn ? (phoneEnabled() ? 'member.auth.identifier_label_phone_username' : 'member.auth.identifier_label_email_username') : phoneEnabled() ? 'member.auth.identifier_label_phone' : 'member.auth.identifier_label_email') | transloco }}
+                                        {{ identifierLabelKey() | transloco }}
                                     </label>
                                     <!-- A number gets its country beside it, so it is never a guess (specs/phone-country-spec.md). -->
                                     <div class="input-group has-validation identifier-group">
@@ -77,7 +77,7 @@
                                         }
                                         <input type="text" formControlName="identifier" class="form-control" id="identifier"
                                             autocomplete="username" autocapitalize="off" spellcheck="false"
-                                            [placeholder]="methodsKnown() ? ((!phoneEnabled() ? (usernamesOn ? 'member.auth.identifier_placeholder_email_username' : 'member.auth.identifier_placeholder_email') : usernamesOn ? 'member.auth.identifier_placeholder_phone_username' : countryCode() === '91' ? 'member.auth.identifier_placeholder_phone' : 'member.auth.identifier_placeholder_phone_any') | transloco) : ''"
+                                            [placeholder]="methodsKnown() ? (identifierPlaceholderKey() | transloco) : ''"
                                             [readonly]="busy()" (paste)="cleanIdentifier()" (blur)="identifierBlur($event)"
                                             (input)="identifierInput($event)"
                                             [attr.aria-invalid]="isFieldInvalid('identifier')"

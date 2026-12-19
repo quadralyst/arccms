@@ -70,6 +70,10 @@ export async function grantEntitlement(
     discountCode?: string;
     /** One-time purchases: the payment that grants this entitlement (refunds match on it). */
     paymentId?: string;
+    /** Whether the gateway says the subscription ends at its next billing date. */
+    cancelAtEnd?: boolean;
+    /** A plan for someone the account looks after: who, and the buyer's uid (memberPlans.ts). */
+    planFor?: { id: string; uid: string };
   },
 ): Promise<void> {
   await db.runTransaction(async (tx) => {
@@ -121,6 +125,8 @@ export async function grantEntitlement(
         ...expiresAtPatch(product, current, opts),
         ...updatesUntilPatch(product, current, opts.eventAt),
         ...eventAtPatch(current, opts.eventAt),
+        ...(opts.cancelAtEnd === undefined ? {} : { premiumCancelAtEnd: opts.cancelAtEnd }),
+        ...(opts.planFor ? { planFor: opts.planFor.id, uid: opts.planFor.uid } : {}),
         modifiedAt: Timestamp.now(),
       },
       { merge: true },
@@ -223,8 +229,8 @@ function updatesUntilPatch(
 
 /**
  * Revoke a user's entitlement when a subscription is cancelled/expired.
- * Only clears if the ending subscription is the one currently granting access
- * (single-active-tier model). Concurrent/stacked subscriptions are out of scope.
+ * Only clears if the ending subscription is the one currently granting access: one plan
+ * at a time on each document. Plans for other people are documents of their own (memberPlans.ts).
  */
 export async function revokeEntitlement(
   userRef: DocumentReference,
@@ -261,6 +267,7 @@ export async function revokeEntitlement(
         providerSubscriptionId: FieldValue.delete(),
         premiumProductId: FieldValue.delete(),
         premiumPaymentId: FieldValue.delete(),
+        premiumCancelAtEnd: FieldValue.delete(),
         ...eventAtPatch(current, eventAt),
         modifiedAt: Timestamp.now(),
       },
@@ -301,6 +308,23 @@ export async function markPastDue(
       { premiumStatus: 'past_due', ...eventAtPatch(current, eventAt), modifiedAt: Timestamp.now() },
       { merge: true },
     );
+  });
+}
+
+/**
+ * Note on a plan whether its subscription ends at the next billing date instead of
+ * renewing. Only for the subscription that gives the plan; access does not change.
+ */
+export async function setCancelAtEnd(
+  planRef: DocumentReference,
+  subscriptionId: string,
+  cancelAtEnd: boolean,
+  eventAt?: Date,
+): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const current = (await tx.get(planRef)).data() ?? {};
+    if (current['providerSubscriptionId'] !== subscriptionId || isStaleEvent(current, eventAt)) return;
+    tx.set(planRef, { premiumCancelAtEnd: cancelAtEnd, modifiedAt: Timestamp.now() }, { merge: true });
   });
 }
 

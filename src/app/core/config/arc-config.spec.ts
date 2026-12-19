@@ -15,6 +15,7 @@ describe('arc-config (frontend)', () => {
                 hostingSite: '',
                 offlineCache: 'off',
                 analyticsConsent: 'always',
+                analyticsIds: 'user',
             });
             expect(resolveArcConfig({})).toEqual(resolveArcConfig(undefined));
             expect(DEFAULT_DATABASE_ID).toBe('(default)');
@@ -44,6 +45,7 @@ describe('arc-config (frontend)', () => {
                 hostingSite: '',
                 offlineCache: 'off',
                 analyticsConsent: 'always',
+                analyticsIds: 'user',
             });
             expect(resolveArcConfig({ adminOnlySignIn: true }).adminOnlySignIn).toBe(true);
             expect(resolveArcConfig({ functionsRegion: ' asia-south1 ' }).functionsRegion).toBe('asia-south1');
@@ -55,6 +57,8 @@ describe('arc-config (frontend)', () => {
             expect(resolveArcConfig({ analyticsConsent: 'always' }).analyticsConsent).toBe('always');
             expect(resolveArcConfig({ analyticsConsent: 'Required' as never }).analyticsConsent).toBe('always');
             expect(resolveArcConfig({}).analyticsConsent).toBe('always');
+            expect(resolveArcConfig({ analyticsIds: 'none' }).analyticsIds).toBe('none');
+            expect(resolveArcConfig({ analyticsIds: 'None' as never }).analyticsIds).toBe('user');
         });
 
         it('turns the offline cache on only for a known mode (docs/app/offline.html)', () => {

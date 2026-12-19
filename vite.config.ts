@@ -13,10 +13,12 @@ import { resolveAdminLanguages } from './src/app/core/i18n/admin-languages';
 import { CUSTOM_ADMIN_LANGUAGES } from './src/custom/admin-languages';
 import { CUSTOM_FEATURES } from './src/custom/features';
 import { THEME_START_SCRIPT } from './src/app/core/theme/theme';
-import { resolveFixedSignIn, resolvePinStrength, resolveSignInStrength } from './src/shared/utils/sign-in-strength';
+import { resolveFixedSignIn, resolveNewAccounts, resolvePinStrength, resolveSignInStrength } from './src/shared/utils/sign-in-strength';
 import { CUSTOM_SIGN_IN } from './src/custom/sign-in';
 import { resolveOwnAccount } from './src/shared/utils/own-account';
 import { CUSTOM_OWN_ACCOUNT } from './src/custom/own-account';
+import { resolveSmsTexts } from './src/shared/utils/sms-texts';
+import { CUSTOM_SMS_TEXTS } from './src/custom/sms-texts';
 import { resolveClock } from './src/app/core/time/clock-config';
 import { CUSTOM_CLOCK } from './src/custom/clock';
 import { resolveVisitDetailsLock } from './src/app/core/visit/visit-scope';
@@ -43,8 +45,11 @@ const features = resolveFeatures(CUSTOM_FEATURES);
 resolveSignInStrength(CUSTOM_SIGN_IN);
 resolvePinStrength(CUSTOM_SIGN_IN);
 resolveFixedSignIn(CUSTOM_SIGN_IN);
+resolveNewAccounts(CUSTOM_SIGN_IN);
 // The same for what a person may do to their own account (src/custom/own-account.ts).
 resolveOwnAccount(CUSTOM_OWN_ACCOUNT);
+// The same for the app's own text messages (src/custom/sms-texts.ts).
+resolveSmsTexts(CUSTOM_SMS_TEXTS);
 // The same for the clock's skew threshold (src/custom/clock.ts).
 resolveClock(CUSTOM_CLOCK);
 // The same for the app's lock on the visit details scope (src/custom/visit-details.ts).

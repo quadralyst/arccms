@@ -47,6 +47,7 @@ import { dropPasswordForPin, hasPassword, HOST_ACCOUNT, pinEligible } from './em
 import { authOwnerFor } from './googleAccount.js';
 import { isWarmUp, WARM } from './warmUp.js';
 import { refuse } from './refusal.js';
+import { phoneOnlyAccounts, phoneOnlyRefusal } from './phoneOnlyAccounts.js';
 import { APP_MANAGED, isLockedAppAccount } from '../users/lockedAppAccount.js';
 import { emailForLog } from './logSafe.js';
 import { recordSignupVisit } from './visit-details.js';
@@ -190,6 +191,7 @@ export const completeEmailSignup = onCall(async (request) => {
     const settings = await readSignInSettings();
     if (!settings.emailPin) throw refuse('failed-precondition', 'pin-sign-in-off', 'Sign in with your password.');
     if (!settings.signupOpen) throw refuse('failed-precondition', 'signup-closed', "New accounts can't be created on this site right now.");
+    if (phoneOnlyAccounts()) throw phoneOnlyRefusal();
     const taken = () => refuse('already-exists', 'email-has-account', 'You already have an account with this email. Enter your password to sign in.');
     if (await findUserByEmail(email)) throw taken();
     if (await owner.getUserByEmail(email).catch(() => null)) throw taken();

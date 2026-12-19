@@ -9,6 +9,7 @@ import { UserSettingService } from './user-setting.service';
 import { Firestore } from '@angular/fire/firestore';
 import { PhoneSignInCheckService } from './phone-sign-in-check.service';
 import { signal } from '@angular/core';
+import { english } from '../../../../../test/english';
 import { EmailConfigStatusService } from '../../../../../shared/services/email-config-status.service';
 
 const SA = '449144539409-compute@developer.gserviceaccount.com';
@@ -287,5 +288,46 @@ describe('UserSettingPageComponent', () => {
             expect(component.newDeviceCode()).toBe(true);
         });
     });
-});
 
+    describe("new accounts by mobile number only (src/custom/sign-in.ts, newAccounts: 'phone')", () => {
+        /** The page again, in an app that chose it, with phone sign-in on or off. */
+        function open(settings: Record<string, unknown>, smsOn = true): HTMLElement {
+            mockUserSettingService.getSettings.mockReturnValue(of({ isSignupEnabled: true, defaultRole: 'user', ...settings }));
+            fixture = TestBed.createComponent(UserSettingPageComponent);
+            component = fixture.componentInstance;
+            Object.assign(component, { phoneOnly: true, smsOn });
+            fixture.detectChanges();
+            return fixture.nativeElement as HTMLElement;
+        }
+        const warning = (el: HTMLElement) => el.querySelector('.nobody-can-sign-up')?.textContent?.trim();
+
+        it('says nothing as Arc CMS ships it', () => {
+            expect(component.phoneOnly).toBe(false);
+            expect(fixture.nativeElement.querySelector('.new-accounts-setting')).toBeNull();
+            expect(component.nobodyCanSignUp()).toBe(false);
+        });
+
+        it('shows it as set by the app, with no warning while phone sign-in is on', () => {
+            const el = open({ phoneSignIn: true });
+            const row = el.querySelector('.new-accounts-setting')!;
+            expect(row.textContent).toContain(english('admin.settings.user.new_accounts_phone'));
+            expect(row.textContent).toContain(english('admin.settings.user.set_by_app'));
+            expect(warning(el)).toBeUndefined();
+        });
+
+        it('warns that nobody can sign up while phone sign-in is off, and says where to turn it on', () => {
+            expect(warning(open({ phoneSignIn: false }))).toBe(english('admin.settings.user.new_accounts_phone_off'));
+            expect(warning(open({ phoneSignIn: true }, false))).toBe(english('admin.settings.user.new_accounts_sms_off'));
+        });
+
+        it('drops the warning when sign-ups are turned off, or phone sign-in on', async () => {
+            open({ phoneSignIn: false });
+            await component.toggleSignup(false);
+            expect(component.nobodyCanSignUp()).toBe(false);
+            await component.toggleSignup(true);
+            expect(component.nobodyCanSignUp()).toBe(true);
+            await component.toggleMethod('phoneSignIn', true);
+            expect(component.nobodyCanSignUp()).toBe(false);
+        });
+    });
+});

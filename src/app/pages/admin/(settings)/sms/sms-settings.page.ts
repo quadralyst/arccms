@@ -3,7 +3,8 @@
  * test send. With the default Test provider nothing is sent: every message is
  * in Email + SMS, SMS Logs, and the sign-in page shows sign-up codes. Reset codes
  * are shown only when the admin turns that on here, since anyone could then reset
- * any PIN; link codes never are (they would let anyone move a number).
+ * any PIN; link codes never are (they would let anyone move a number). The app's own
+ * texts (src/custom/sms-texts.ts) are listed with a box for each one's template id.
  */
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -14,7 +15,9 @@ import { injectT } from '../../../../core/i18n/inject-t';
 import { CountryPickerComponent } from '../../../../../shared/components/country-picker/country-picker.component';
 import { PhoneCountryComponent } from '../../../../../shared/components/phone-country/phone-country.component';
 import { countryByIso, countryName, defaultFirst, flagUrl } from '../../../../../shared/data/countries';
+import { SMS_TEXTS } from '../../../../core/settings/sms-texts';
 import { normalizePhone, withoutTrunk } from '../../../../../shared/utils/identifier.util';
+import { fillSmsText } from '../../../../../shared/utils/sms-texts';
 import { DEFAULT_SMS_FORM, MAX_SMS_DAILY_LIMIT, SmsSettingsForm, SmsSettingsService, validDailyLimit } from './sms-settings.service';
 
 @Component({
@@ -105,6 +108,27 @@ import { DEFAULT_SMS_FORM, MAX_SMS_DAILY_LIMIT, SmsSettingsForm, SmsSettingsServ
                 </div>
             }
 
+            <!-- The app's own texts: worded in its code, registered with the provider by the admin. -->
+            @if (texts.length) {
+                <div class="app-texts mb-4">
+                    <h4>{{ 'admin.settings.sms.texts_title' | transloco }}</h4>
+                    <p class="text-muted small">{{ 'admin.settings.sms.texts_intro' | transloco }}</p>
+                    @for (text of texts; track text.id) {
+                        <div class="app-text border rounded p-3 mb-3">
+                            <strong [id]="'smsText-' + text.id">{{ text.name }}</strong>
+                            <p class="wording my-2">{{ text.text }}</p>
+                            <label class="form-label" [for]="'smsTemplate-' + text.id">{{ 'admin.settings.sms.texts_template' | transloco }}</label>
+                            <input type="text" class="form-control" autocomplete="off" [id]="'smsTemplate-' + text.id"
+                                [attr.aria-describedby]="'smsText-' + text.id"
+                                [ngModel]="form().textTemplateIds[text.id] ?? ''" (ngModelChange)="setTemplateId(text.id, $event)" />
+                            @if (form().provider !== 'log' && !form().textTemplateIds[text.id]?.trim()) {
+                                <small class="text-danger d-block mt-1">{{ 'admin.settings.sms.texts_template_missing' | transloco }}</small>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
             <button class="btn btn-primary" (click)="save()" [disabled]="saving()">
                 @if (saving()) { <i class="fas fa-spinner fa-spin me-1"></i> {{ 'common.actions.saving' | transloco }} }
                 @else { <i class="fas fa-save me-1"></i> {{ 'admin.settings.sms.save' | transloco }} }
@@ -114,6 +138,16 @@ import { DEFAULT_SMS_FORM, MAX_SMS_DAILY_LIMIT, SmsSettingsForm, SmsSettingsServ
             <hr class="my-4" />
 
             <h4>{{ 'admin.settings.sms.test_title' | transloco }}</h4>
+            @if (texts.length) {
+                <div class="mb-2 test-what">
+                    <label class="form-label" for="smsTestText">{{ 'admin.settings.sms.test_what' | transloco }}</label>
+                    <select id="smsTestText" class="form-select" [ngModel]="testText()" (ngModelChange)="testText.set($event)">
+                        <option value="">{{ 'admin.sms_logs.purpose_otp' | transloco }}</option>
+                        @for (text of texts; track text.id) { <option [value]="text.id">{{ text.name }}</option> }
+                    </select>
+                    @if (testSample()) { <small class="text-muted d-block mt-1 wording">{{ testSample() }}</small> }
+                </div>
+            }
             <div class="d-flex gap-2 align-items-start test-row">
                 <div class="input-group flex-nowrap">
                     <arc-phone-country [countries]="testCountries()" [value]="testCountryShown()"
@@ -142,7 +176,8 @@ import { DEFAULT_SMS_FORM, MAX_SMS_DAILY_LIMIT, SmsSettingsForm, SmsSettingsServ
         .settings-section { max-width: 760px; }
         h3 { font-size: 1.25rem; font-weight: 600; color: light-dark(#212529, #c5c9cd); }
         h4 { font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; }
-        .test-row { max-width: 420px; }
+        .test-row, .test-what { max-width: 420px; }
+        .wording { white-space: pre-line; overflow-wrap: anywhere; }
         .daily-limit input { max-width: 160px; }
         .default-country .input-group { max-width: 360px; }
         .default-country img { border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1); }
@@ -160,6 +195,16 @@ export class SmsSettingsPage implements OnInit {
     readonly phoneSignIn = signal(false);
     readonly saving = signal(false);
     readonly saveMessage = signal('');
+
+    /** The app's own texts; none, and the page says nothing about them. */
+    readonly texts = SMS_TEXTS;
+    /** What the test sends: one of the app's texts by id, or a sign-in code when empty. */
+    readonly testText = signal('');
+    /** The chosen text as the test sends it, its blanks filled with the samples. */
+    readonly testSample = computed(() => {
+        const text = this.texts.find((t) => t.id === this.testText());
+        return text ? fillSmsText(text.text, text.samples ?? {}) : '';
+    });
 
     readonly testPhone = signal('');
     /** The test number's country: the one chosen beside it, else the default. */
@@ -182,6 +227,10 @@ export class SmsSettingsPage implements OnInit {
     update<K extends keyof SmsSettingsForm>(key: K, value: SmsSettingsForm[K]): void {
         this.form.update((f) => ({ ...f, [key]: value }));
         this.saveMessage.set('');
+    }
+
+    setTemplateId(textId: string, templateId: string): void {
+        this.update('textTemplateIds', { ...this.form().textTemplateIds, [textId]: templateId });
     }
 
     /** The allowed countries; a default that was taken off becomes the first one left. */
@@ -231,13 +280,14 @@ export class SmsSettingsPage implements OnInit {
         this.testing.set(true);
         this.testMessage.set('');
         try {
-            const result = await this.service.sendTest(this.testNumber());
+            const text = this.testText();
+            const result = await (text ? this.service.sendTest(this.testNumber(), text) : this.service.sendTest(this.testNumber()));
             this.testFailed.set(result.status === 'failed' || result.status === 'limited');
             // The provider's own reply stays in the console; the admin reads what to check.
             if (result.status === 'failed') console.warn('SMS test not sent:', result.error);
             this.testMessage.set(
                 result.status === 'failed' ? this.t('admin.settings.sms.test_failed')
-                    : result.status === 'limited' ? this.t('admin.settings.sms.test_limited')
+                    : result.status === 'limited' ? this.t(text ? 'admin.settings.sms.test_text_limited' : 'admin.settings.sms.test_limited')
                         : result.status === 'logged' ? this.t('admin.settings.sms.test_logged')
                             : this.t('admin.settings.sms.test_sent'),
             );

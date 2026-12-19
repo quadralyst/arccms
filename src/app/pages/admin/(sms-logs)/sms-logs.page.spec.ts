@@ -45,6 +45,12 @@ describe('SmsLogsComponent', () => {
         expect(source).toContain('<mat-option value="limited">{{ \'admin.settings.sms.status_limited\' | transloco }}</mat-option>');
     });
 
+    it("names a sign-in code, a test and the app's own text", () => {
+        const c: Record<string, any> = { t: (key: string) => key };
+        const label = (purpose: string) => (proto as any)['purposeLabel'].call(c, purpose);
+        expect(['otp', 'test', 'app'].map(label)).toEqual(['purpose_otp', 'purpose_test', 'purpose_app'].map((k) => `admin.sms_logs.${k}`));
+    });
+
     it('passes its load error to the table, with Retry, and says when the filter finds nothing', () => {
         const source = readFileSync(resolve(__dirname, 'sms-logs.page.ts'), 'utf8');
         expect(source).toContain('[error]="store.error() ? true : null" (retry)="refresh()"');

@@ -8,23 +8,26 @@
  *
  * A real provider sends only while the day's limit allows (smsDailyLimit.ts): past
  * it the text is logged as `limited` and not sent. One the provider refuses is given
- * back to the day's count.
+ * back to the day's count. An app's own text (`appText`, sendAppSms) stops earlier in the
+ * day than a code does.
  */
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '../init.js';
 import { maskPhone } from '../auth/phoneNumber.js';
-import { SMS_PROVIDER_REGISTRY, type SmsMessage } from './providers.js';
+import { SMS_PROVIDER_REGISTRY, SmsSendError, type SmsMessage } from './providers.js';
 import { readSmsSettings, type SmsSettings } from './smsSettings.js';
-import { countDailySms } from './smsDailyLimit.js';
+import { appSmsLimit, countDailySms } from './smsDailyLimit.js';
 
 export const SMS_LOGS_COLLECTION = 'SmsLogs';
 
 export interface SmsResult {
-    /** `limited`: not sent, the day's limit of texts is reached. */
+    /** `limited`: not sent, the day's limit of texts (for an app's own text, its share of it) is reached. */
     status: 'logged' | 'sent' | 'failed' | 'limited';
     logId: string;
     error?: string;
+    /** With `failed`: the provider never clearly refused the text, so it may still arrive. */
+    maybeSent?: boolean;
 }
 
 /** The text as stored in the log. */
@@ -40,32 +43,44 @@ export async function sendSms(message: SmsMessage, settings?: SmsSettings): Prom
 
     let status: SmsResult['status'] = provider.delivers ? 'sent' : 'logged';
     let error: string | undefined;
+    let maybeSent = false;
     let providerMessageId: string | undefined;
-    const counted = provider.delivers ? await countDailySms(resolved.dailyLimit) : null;
+    const counted = provider.delivers ? await countDailySms(resolved.dailyLimit, new Date(), !!message.appText) : null;
     if (counted && !counted.ok) {
         status = 'limited';
-        error = `The daily limit of ${resolved.dailyLimit} texts is reached.`;
+        error = message.appText
+            ? `App messages stop at ${appSmsLimit(resolved.dailyLimit)} of the day's ${resolved.dailyLimit} texts, so sign-in codes still go out.`
+            : `The daily limit of ${resolved.dailyLimit} texts is reached.`;
     } else {
         try {
             ({ providerMessageId } = await provider.send(message, resolved));
         } catch (err) {
             status = 'failed';
             error = err instanceof Error ? err.message : String(err);
+            maybeSent = err instanceof SmsSendError && err.maybeSent;
             logger.error(`sendSms: ${provider.id} failed for ${maskPhone(message.to)}: ${error}`);
             if (counted?.ok) await counted.release();
         }
     }
 
-    await ref.set({
+    const record = {
         to: message.to,
         purpose: message.purpose,
+        ...(message.appText ? { textId: message.appText.id } : {}),
         provider: provider.id,
         text: loggedText(message, !provider.delivers),
         status,
         ...(error ? { error } : {}),
         ...(providerMessageId ? { providerMessageId } : {}),
         createdAt: Timestamp.now(),
-    });
+    };
+    try {
+        await ref.set(record);
+    } catch (err) {
+        // A text that went out is never reported as failed because its record was not written.
+        if (status !== 'sent' && !maybeSent) throw err;
+        logger.error(`sendSms: a text to ${maskPhone(message.to)} has no SMS log`, err);
+    }
 
-    return { status, logId: ref.id, ...(error ? { error } : {}) };
+    return { status, logId: ref.id, ...(error ? { error } : {}), ...(maybeSent ? { maybeSent } : {}) };
 }

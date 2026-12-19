@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@angular/fire/functions', () => ({ Functions: class {}, httpsCallable: vi.fn() }));
+const google = vi.hoisted(() => ({ signInWithPopup: vi.fn(), getAdditionalUserInfo: vi.fn() }));
+vi.mock('@angular/fire/auth', async (actual) => ({ ...(await actual<object>()), ...google }));
 
+import { EnvironmentInjector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { inMemberLanguage, readSignInError, refusal, translateRefusal, SIGN_IN_FUNCTIONS, SignInService, WARM_UP_EVERY_MS } from './sign-in.service';
 import { deviceKey } from '../../core/sign-in/device-key';
 import { english } from '../../../test/english';
@@ -432,5 +436,29 @@ describe('a code the check sends (specs/sign-in-speed-spec.md, SP-D5 to SP-D9)',
         const code = { sent: true, testMode: true, testCode: '482913' };
         const c = page({ status: 'new', signupOpen: true, code });
         await expect(proto['checkEmail'].call(c, 'a@example.com', { sendCode: true })).resolves.toEqual({ status: 'new', signupOpen: true, code });
+    });
+});
+
+describe('a first Google sign-in where new accounts use a mobile number only', () => {
+    const run = async (reason: string, isNewUser: boolean) => {
+        const user = { delete: vi.fn(async () => undefined) };
+        google.signInWithPopup.mockResolvedValue({ user });
+        google.getAdditionalUserInfo.mockReturnValue({ isNewUser });
+        const refused = { code: 'functions/failed-precondition', message: 'no', details: { reason } };
+        const c = {
+            injector: TestBed.inject(EnvironmentInjector), auth: {}, visit: async () => ({}),
+            call: vi.fn(async () => { throw refused; }),
+        };
+        await expect(SignInService.prototype.signInWithGoogle.call(c as never)).rejects.toBe(refused);
+        return user.delete;
+    };
+
+    it('deletes the Google sign-in the window just made, so it can be connected later', async () => {
+        expect(await run('signup-phone-only', true)).toHaveBeenCalled();
+    });
+
+    it('never deletes one that was there before, nor for another refusal', async () => {
+        expect(await run('signup-phone-only', false)).not.toHaveBeenCalled();
+        expect(await run('signup-closed', true)).not.toHaveBeenCalled();
     });
 });

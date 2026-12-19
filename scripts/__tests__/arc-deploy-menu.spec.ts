@@ -169,6 +169,11 @@ describe('only the functions changed since the last deploy', () => {
             ['own-account-choice.ts', "import { OWN_ACCOUNT } from './own-account.gen.js';\nexport function ownAccount() {}"],
             ['users/accountCallables.ts', "import { ownAccount } from '../own-account-choice.js';\nexport const deleteMyAccount = onCall(async () => {});"],
         ]);
+        const withTexts = functionsGraph([
+            ['sms-texts-choice.ts', "import { APP_SMS_TEXTS } from './sms-texts.gen.js';\nexport function smsTexts() {}"],
+            ['sms/sendTestSms.ts', "import { smsTexts } from '../sms-texts-choice.js';\nexport const sendTestSms = onCall(async () => {});"],
+        ]);
+        expect(affectedFunctions({ graph: withTexts, changed: ['src/custom/sms-texts.ts'], deployable: ['sendTestSms'], previous: ['sendTestSms'] }).names).toEqual(['sendTestSms']);
         const all = ['setPin', 'search', 'deleteMyAccount'];
         expect(affectedFunctions({ graph: withGen, changed: ['src/custom/sign-in.ts'], deployable: all, previous: all }).names).toEqual(['setPin']);
         expect(affectedFunctions({ graph: withGen, changed: ['src/custom/own-account.ts'], deployable: all, previous: all }).names).toEqual(['deleteMyAccount']);
