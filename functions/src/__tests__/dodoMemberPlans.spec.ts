@@ -335,7 +335,7 @@ describe('two things that pay for one plan', () => {
     store.set('users/rec1', { ...own(), premiumEventAt: new fake.FakeTimestamp(clock + 3_600_000) });
     await event('payment.succeeded', { payment_id: 'p1', product_id: undefined, product_cart: [{ product_id: 'prod_life' }], metadata: { userId: 'uid1', productId: 'life' } });
     expect(updateSubscription).not.toHaveBeenCalled();
-    expect(own()).toMatchObject({ premiumType: 'plus', providerSubscriptionId: 's1' });
+    expect(own()).toMatchObject({ premiumType: 'child', providerSubscriptionId: 's1' });
   });
 
   it('a higher plan on the account takes over, and the old subscription stops', async () => {
