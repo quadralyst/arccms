@@ -489,6 +489,19 @@ globalThis.setInterval = (fn, ms, ...rest) => real(fn, Math.min(ms, 50), ...rest
             expect(channel.config).toEqual({ ...committed, hosting: { ...committed.hosting, redirects: [...REDIRECTS, ...committed.hosting.redirects] } });
         }, 60_000);
 
+        it('--dry-run builds the website and uploads, releases and records nothing', () => {
+            write('.firebaserc', JSON.stringify({ projects: { staging: PROJECT } }));
+            const deploy = ci('arc-deploy.mjs', '--only', 'firestore,hosting', '--project', 'staging', '--non-interactive', '--dry-run');
+            expect(deploy.status, deploy.output).toBe(0);
+            expect(deploy.output).toContain('not uploaded or released');
+            expect(calls().some((c) => c.cmd === 'npm' && c.args.join(' ').startsWith('run build'))).toBe(true);
+            expect(calls().find((c) => c.cmd === 'firebase' && c.args[0] === 'deploy').args).toContain('--dry-run');
+            expect(channelCall()).toBeUndefined();
+            expect(calls().some((c) => c.cmd === 'fetch' && c.method === 'POST' && c.url.includes('/releases'))).toBe(false);
+            const state = join(root, '.arc-deploy-state.json');
+            expect(existsSync(state) ? JSON.parse(readFileSync(state, 'utf8')).deployed : undefined).toBeUndefined();
+        }, 60_000);
+
         it('without the file, the channel deploy uses the project\'s config as it is', () => {
             write('.firebaserc', JSON.stringify({ projects: { staging: PROJECT } }));
             const deploy = ci('arc-deploy.mjs', '--only', 'hosting', '--project', 'staging', '--non-interactive');

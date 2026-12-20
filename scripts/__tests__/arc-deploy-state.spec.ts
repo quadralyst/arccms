@@ -15,6 +15,19 @@ describe('deploy records', () => {
         expect(deployedParts('hosting')).toEqual(['website']);
     });
 
+    it('does not count a part --except names any of', () => {
+        expect(deployedParts(null, 'functions')).toEqual(['rules', 'storage', 'website']);
+        expect(deployedParts(null, 'functions:arccms:arccms.search,hosting')).toEqual(['rules', 'storage']);
+    });
+
+    it('records what the commit does not say: files deployed uncommitted, and what each part read from ignored ones', () => {
+        const record = { commit: 'c', at: 't', dirty: ['src/a.ts'], local: { functions: { 'functions/.env.a': 'h' } } };
+        const { a } = recordDeploy({}, 'a', ['functions', 'rules'], record).deployed;
+        expect(a.functions).toEqual({ commit: 'c', at: 't', dirty: ['src/a.ts'], local: { 'functions/.env.a': 'h' } });
+        expect(a.rules).toEqual({ commit: 'c', at: 't', dirty: ['src/a.ts'] });
+        expect(recordDeploy({}, 'a', ['rules'], { commit: 'c', at: 't', dirty: [], local: {} }).deployed.a.rules).toEqual({ commit: 'c', at: 't' });
+    });
+
     it('records per project and keeps the other projects and parts', () => {
         const start = { lastProject: 'a', deployed: { a: { rules: { commit: 'old', at: 't0' } }, b: { storage: { commit: 'b1', at: 't0' } } } };
         const next = recordDeploy(start, 'a', ['functions'], { commit: 'new', at: 't1', names: ['search'] });

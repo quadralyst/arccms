@@ -26,9 +26,9 @@ import {
     checkFunctionsRegion, cliActiveProject, generatedConfigPath, runDeploy,
 } from './arc-deploy.mjs';
 import { DEFAULT_FUNCTIONS_REGION } from './arc-region.mjs';
-import { deployedParts, gitHead, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
+import { deployedParts, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
 import {
-    TARGET_PATHS, buildAndReadFunctions, changedFilesSince, functionsChange, readFunctionsGraph,
+    TARGET_PATHS, buildAndReadFunctions, changedFilesSince, deployRecord, functionsChange, partChanges, readFunctionsGraph,
 } from './arc-deploy-changes.mjs';
 import {
     APP_USERS_OWN, APP_USERS_UNCONFIGURED, HOSTING_OFF, OWN_USERS_PATH, PATHS,
@@ -356,8 +356,9 @@ async function menu(rl) {
 
     // 3. What to deploy.
     const history = state.deployed?.[projectId] ?? {};
-    const head = gitHead();
-    const sinceFunctions = changedFilesSince(history.functions?.commit);
+    const made = deployRecord(projectId);
+    const changesOf = (part) => partChanges({ part, recorded: history[part], filesSince: changedFilesSince, local: made.local });
+    const sinceFunctions = changesOf('functions');
     console.log('\nBuilding the functions to see what changed...');
     const build = await buildAndReadFunctions();
     if (build.error) {
@@ -368,19 +369,19 @@ async function menu(rl) {
     let changed = null;
     if (sinceFunctions) {
         const change = functionsChange({
-            files: sinceFunctions, graph: readFunctionsGraph(), deployable, map: build.map, previous: history.functions?.names,
+            files: sinceFunctions.files, graph: readFunctionsGraph(), deployable, map: build.map, previous: history.functions?.names,
         });
         changed = change.all ? null : { names: change.names, targets: change.targets };
         if (change.all) console.log(`A change affects every function (${change.because}), so "All functions" is the one to pick.`);
         else if (!change.names.length) console.log('No function changed since the last deploy from this checkout.');
+        for (const path of sinceFunctions.unseen) console.log(`${path} is not in git, and no deploy from this checkout has recorded what it held. If you changed it, pick "All functions".`);
         if (change.removed.length) console.log(`Removed from the code since then: ${change.removed.join(', ')}. "All functions" deletes them from the project.`);
     } else {
         console.log('No earlier functions deploy from this checkout to compare with, so the changed-functions choice is not offered.');
     }
     const dirty = {};
     for (const [key, patterns] of Object.entries(TARGET_PATHS)) {
-        const since = changedFilesSince(history[key]?.commit);
-        dirty[key] = !!since && since.some((path) => patterns.some((re) => re.test(path)));
+        dirty[key] = !!changesOf(key)?.files.some((path) => patterns.some((re) => re.test(path)));
     }
     const websiteOn = config.hostingSite !== HOSTING_OFF;
     const storageOn = !sharesDefaultBucket(config);
@@ -437,11 +438,10 @@ async function menu(rl) {
 
     // 6. Remember.
     if (result.status === 0) {
-        const record = { commit: head, at: new Date().toISOString() };
         const parts = choice.key === 'changed' ? ['functions'] : deployedParts(choice.only.join(','));
         // Read again: the region check may have remembered things since the start.
         const latest = readState();
-        const next = recordDeploy(latest, projectId, parts, parts.includes('functions') ? { ...record, names: deployable } : record);
+        const next = recordDeploy(latest, projectId, parts, { ...made, names: deployable });
         writeState({ ...next, lastProject: projectId, choice: { ...latest.choice, [projectId]: choice.key } });
         console.log(`\nDone: ${choice.label} on ${projectId}.`);
     }

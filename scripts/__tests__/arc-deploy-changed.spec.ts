@@ -3,12 +3,15 @@
  * `npm run deploy -- --changed` (scripts/arc-deploy.mjs, runChanged), which must pick the same
  * functions as the guided deploy's "Only the functions changed since the last deploy".
  */
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    NEW_FUNCTION, affectedFunctions, changedPlan, deployableNames, functionsChange, functionsGraph, planText, removedFunctions,
+    NEW_FUNCTION, TARGET_PATHS, affectedFunctions, changedPlan, deployableNames, functionsChange, functionsGraph, localHashes, planText, removedFunctions,
 } from '../arc-deploy-changes.mjs';
 import { deployChoices } from '../arc-deploy-menu.mjs';
-import { changedFlagsProblem, runChanged, splitChangedFlags } from '../arc-deploy.mjs';
+import { changedFlagsProblem, runChanged, runDeploy, splitChangedFlags } from '../arc-deploy.mjs';
 import { gitHead } from '../arc-deploy-state.mjs';
 
 // An app shaped like a real one: eight functions of its own over six files, and one core function.
@@ -82,6 +85,57 @@ describe("the app's own functions, one by one", () => {
     });
 });
 
+describe('what git does not show, or shows another way', () => {
+    it('follows imports in double quotes, bare ones and ones read later', () => {
+        const styles = functionsGraph([
+            ['custom/a.ts', 'import { x } from "./lib/x.js";\nexport const fa = onCall(async () => {});'],
+            ['custom/b.ts', "import './lib/x.js';\nexport const fb = onCall(async () => {});"],
+            ['custom/c.ts', 'export const fc = onCall(async () => { await import("./lib/x.js"); });'],
+            ['custom/d.ts', "import { y } from './lib/y.js';\nexport const fd = onCall(async () => {});"],
+            ['custom/lib/x.ts', 'export const x = 1;'], ['custom/lib/y.ts', 'export const y = 1;'],
+        ]);
+        const all = ['custom.fa', 'custom.fb', 'custom.fc', 'custom.fd'];
+        expect(affectedFunctions({ graph: styles, changed: ['functions/src/custom/lib/x.ts'], deployable: all, previous: all }).names).toEqual(all.slice(0, 3));
+    });
+
+    it('the website list covers every script its build imports, and the files that set it up', () => {
+        const root = resolve(__dirname, '../..');
+        const covered = (path: string) => TARGET_PATHS.website.some((re) => re.test(path));
+        const seen = new Set<string>();
+        const walk = (path: string) => {
+            for (const [, , name] of readFileSync(join(root, path), 'utf8').matchAll(/(?:from|import)\s*\(?(['"])(\.{1,2}\/[^'"]+)\1/g)) {
+                const base = join(dirname(path), name);
+                const file = [base, `${base}.ts`, `${base}.mjs`].find((p) => /\.\w+$/.test(p) && existsSync(join(root, p)));
+                if (!file?.startsWith('scripts/') || seen.has(file)) continue;
+                seen.add(file);
+                walk(file);
+            }
+        };
+        walk('vite.config.ts');
+        expect(seen.size).toBeGreaterThan(8);
+        expect([...seen].filter((path) => !covered(path))).toEqual([]);
+        for (const path of ['firebase.json', 'tsconfig.app.json', 'arccms.config.json', 'scripts/arc-website-build.mjs']) expect(covered(path), path).toBe(true);
+        // Every website build counts itself here: listing it would deploy the website every time.
+        expect(covered('custom/package.json')).toBe(false);
+        for (const part of ['rules', 'storage'] as const) expect(TARGET_PATHS[part].some((re) => re.test('scripts/arc-rules-build.mjs'))).toBe(true);
+    });
+
+    it('hashes the ignored files as they are now, and an absent one as nothing', () => {
+        const root = mkdtempSync(join(tmpdir(), 'arc-local-'));
+        try {
+            mkdirSync(join(root, 'functions'));
+            writeFileSync(join(root, 'functions/.env.acme-dev'), 'ARC_KEEP_WARM=1');
+            const first = localHashes('acme-dev', root);
+            expect(first.functions['functions/.env.acme-dev']).toMatch(/^[0-9a-f]{64}$/);
+            expect(first.website).toEqual({ 'arccms.config.json': '', 'src/environments/firebase-web.acme-dev.ts': '' });
+            writeFileSync(join(root, 'functions/.env.acme-dev'), 'ARC_KEEP_WARM=2');
+            expect(localHashes('acme-dev', root).functions).not.toEqual(first.functions);
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
+    });
+});
+
 describe('npm run deploy -- --changed', () => {
     const logs: string[] = [];
     beforeEach(() => {
@@ -108,7 +162,7 @@ describe('npm run deploy -- --changed', () => {
             deploy, writeState, seed,
             options: {
                 seed,
-                readFunctions: async () => ({ deployable, map: null }), graph, config: {}, uncommitted: new Set(['src/app/page.ts']),
+                readFunctions: async () => ({ deployable, map: null }), graph, config: {}, uncommitted: new Set(['src/app/page.ts']), local: {},
                 filesSince: (commit: string) => (commit === 'base1' || commit === 'abc123' ? files : null),
                 readState: () => state, writeState, deploy, ...extra,
             },
@@ -148,6 +202,64 @@ describe('npm run deploy -- --changed', () => {
         const saved = writeState.mock.calls[0][0].deployed['acme-dev'];
         expect(saved.functions).toMatchObject({ commit: gitHead(), names: deployable });
         for (const part of ['rules', 'storage', 'website']) expect(saved[part].commit).toBe(gitHead());
+    });
+
+    const ENV = 'functions/.env.acme-dev';
+    const withEnv = (hash: string) => {
+        const state = recorded() as any;
+        state.deployed['acme-dev'].functions.local = { [ENV]: hash };
+        return state;
+    };
+
+    it('deploys every function when the project\'s ignored .env file holds something else than at the last deploy', async () => {
+        const extra = { filesSince: () => [], local: { functions: { [ENV]: 'new' } } };
+        const { deploy, writeState, options } = deps(withEnv('old'), extra);
+        await runChanged(['--changed', '--project', 'acme-dev'], options);
+        expect(onlyOf(deploy.mock.calls[0][0])).toEqual(['functions:arccms']);
+        expect(logs.join('\n')).toContain(`(${ENV})`);
+        expect(writeState.mock.calls[0][0].deployed['acme-dev'].functions.local).toBeTruthy();
+
+        const same = deps(withEnv('new'), extra);
+        await runChanged(['--changed', '--project', 'acme-dev'], same.options);
+        expect(same.deploy).not.toHaveBeenCalled();
+        expect(logs.join('\n')).toContain('Nothing to deploy');
+    });
+
+    it('says when it cannot tell, as no deploy recorded what the file held', async () => {
+        const { deploy, options } = deps(recorded(), { filesSince: () => [], local: { functions: { [ENV]: 'new' } } });
+        await runChanged(['--changed', '--project', 'acme-dev'], options);
+        expect(deploy).not.toHaveBeenCalled();
+        expect(logs.join('\n')).toContain(`Not compared: ${ENV}.`);
+    });
+
+    it('looks again at files the last deploy sent uncommitted, which may have been put back', async () => {
+        const state = recorded() as any;
+        state.deployed['acme-dev'].website.dirty = ['src/app/tried.ts'];
+        const { deploy, options } = deps(state, { filesSince: () => [] });
+        await runChanged(['--changed', '--project', 'acme-dev'], options);
+        expect(onlyOf(deploy.mock.calls[0][0])).toEqual(['hosting']);
+    });
+
+    it('--since never marks a part as up to date that was last recorded before it and not deployed whole', async () => {
+        // The rules changed since abc123 and deploy whole; storage and the functions did not, or not all.
+        const { writeState, options } = deps(recorded(), { filesSince: () => [...changed, 'firestore.rules'], isAncestor: () => false });
+        await runChanged(['--changed', '--since', 'abc123', '--project', 'acme-dev'], options);
+        const saved = writeState.mock.calls[0][0].deployed['acme-dev'];
+        expect(saved.rules.commit).toBe(gitHead());
+        for (const part of ['functions', 'storage', 'website']) expect(saved[part].commit, part).toBe('base1');
+        expect(logs.join('\n')).toContain('Not recorded as up to date: functions.');
+        // Recorded at that commit or later: everything in between was looked at.
+        const later = deps(recorded(), { isAncestor: () => true });
+        await runChanged(['--changed', '--since', 'abc123', '--project', 'acme-dev'], later.options);
+        expect(later.writeState.mock.calls[0][0].deployed['acme-dev'].storage.commit).toBe(gitHead());
+    });
+
+    it('a dry run records nothing and publishes no page', async () => {
+        const { deploy, writeState, seed, options } = deps(recorded());
+        expect((await runChanged(['--changed', '--dry-run', '--project', 'acme-dev'], options)).status).toBe(0);
+        expect(deploy.mock.calls[0][0]).toContain('--dry-run');
+        expect(writeState).not.toHaveBeenCalled();
+        expect(seed).not.toHaveBeenCalled();
     });
 
     it('records nothing when the deploy fails', async () => {

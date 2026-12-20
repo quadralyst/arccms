@@ -90,14 +90,15 @@ import { pathToFileURL } from 'node:url';
 import {
     DEFAULT_DATABASE_ID, ROOT, configForProject, isMarkedProduction, readArcInstallConfig, readFirebaseAliases, resolveProjectId,
 } from './arc-install-config.mjs';
-import { deployedParts, gitHead, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
+import { deployedParts, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
 import { builtArccms, callableNames, isCloudFunction, largerFunctionIds, triggerIds } from './arc-built-functions.mjs';
 import { accessProblem, callablesToCheck, checkAndGrant, targetNames } from './arc-callable-access.mjs';
 import {
     HOSTING_OFF, main as configure, normalizeConfig, refreshFirebaseConfig, sharesDefaultBucket, updateFunctionsEnv,
 } from './arc-configure.mjs';
 import {
-    buildAndReadFunctions, changedFilesSince, changedPlan, deployableNames, planText, readFunctionsGraph, uncommittedFiles,
+    PART_TARGETS, buildAndReadFunctions, changedFilesSince, changedPlan, deployRecord, deployableNames, isAncestor, localHashes, planText,
+    readFunctionsGraph, uncommittedFiles,
 } from './arc-deploy-changes.mjs';
 import { checkSignInSetup, smsBuilt } from './arc-sign-in-setup.mjs';
 import {
@@ -914,6 +915,9 @@ export async function runDeploy(allArgs, options = {}) {
             return { status: 1, created: [] };
         }
     }
+    const dryRun = args.includes('--dry-run');
+    // What this deploy is recorded with, read before it builds anything.
+    const made = projectId && !dryRun && options.record !== false ? deployRecord(projectId) : null;
     const mainArgs = website ? withoutHosting(args) : args;
     const firebaseArgs = mainArgs ? deployArgs(mainArgs, generated, projectId) : null;
     const builds = buildsFor({ website, functions: deploysFunctions(args), functionsBuilt: !!options.built });
@@ -1043,7 +1047,8 @@ export async function runDeploy(allArgs, options = {}) {
     }
 
     const websiteConfigPath = generated ? generatedConfigPath(projectId) : null;
-    if (website && status === 0) status = await deployWebsite(projectId, websiteConfigPath, firebaseConfig, redirects, headers);
+    if (website && dryRun) console.log('--dry-run: the website was built, and not uploaded or released.');
+    else if (website && status === 0) status = await (options.deployWebsite ?? deployWebsite)(projectId, websiteConfigPath, firebaseConfig, redirects, headers);
     else if (website && websiteDespiteFunctions({
         missing, mainStatus: deploy.status, mainOutput: deploy.output, explained: retry.explained, deleteFailed,
     })) {
@@ -1059,22 +1064,27 @@ export async function runDeploy(allArgs, options = {}) {
             readBuild: options.builtArccms ?? builtArccms, checkAccess: options.checkAccess ?? checkAndGrant,
         });
     }
-    if (status === 0 && options.record !== false) {
-        const i = args.findIndex((a) => a === '--only' || a.startsWith('--only='));
-        const only = i === -1 ? null : args[i].startsWith('--only=') ? args[i].slice('--only='.length) : args[i + 1] || '';
-        const parts = deployedParts(only);
+    if (status === 0 && made) {
+        const parts = deployedParts(flagValue(args, '--only'), flagValue(args, '--except'));
         if (parts.length) {
             try {
-                const record = { commit: gitHead(), at: new Date().toISOString() };
+                const record = { ...made };
                 // With the function names, so the next --changed sees new and removed functions.
                 if (parts.includes('functions')) {
                     try { record.names = deployableNames(await (options.builtArccms ?? builtArccms)()); } catch { /* the commit alone still counts */ }
                 }
-                writeState(recordDeploy(readState(), projectId, parts, record));
+                (options.writeState ?? writeState)(recordDeploy((options.readState ?? readState)(), projectId, parts, record));
             } catch { /* a record is a convenience; never fail a deploy over it */ }
         }
     }
     return { status, created: [...created].sort() };
+}
+
+/** A flag's value, as `--flag value` or `--flag=value`; null without the flag. */
+function flagValue(args, flag) {
+    const i = args.findIndex((a) => a === flag || a.startsWith(`${flag}=`));
+    if (i === -1) return null;
+    return args[i] === flag ? args[i + 1] || '' : args[i].slice(flag.length + 1);
 }
 
 /**
@@ -1115,11 +1125,12 @@ export function changedFlagsProblem({ changed, plan, since, rest }) {
  * deploys those targets through runDeploy; `--plan` stops after the list. With nothing to
  * compare with, or a function removed (a targeted deploy never deletes), nothing is deployed.
  * After a deploy that worked, every part it compared is recorded at the current commit, the
- * functions with their names. After the website, the static pages are published again,
- * as the guided deploy's Website choice does.
+ * functions with their names. With `--since`, a part last recorded before that commit is only
+ * recorded when all of it was deployed: nothing looked at the changes in between. After the
+ * website, the static pages are published again, as the guided deploy's Website choice does.
  *
  * `options` replaces, in tests: `readFunctions` (the build), `filesSince`, `graph`,
- * `uncommitted`, `readState`, `writeState`, `config`, `deploy` (runDeploy) and `seed`.
+ * `uncommitted`, `local`, `isAncestor`, `readState`, `writeState`, `config`, `deploy` (runDeploy) and `seed`.
  */
 export async function runChanged(allArgs, options = {}) {
     const flags = splitChangedFlags(allArgs);
@@ -1143,14 +1154,17 @@ export async function runChanged(allArgs, options = {}) {
         return { status: 1, created: [] };
     }
     const read = options.readState ?? readState;
+    const history = read().deployed?.[projectId] ?? {};
+    const made = deployRecord(projectId);
     const plan = changedPlan({
-        history: read().deployed?.[projectId] ?? {},
+        history,
         since,
         filesSince: options.filesSince ?? changedFilesSince,
         functions: { graph: options.graph ?? readFunctionsGraph(), deployable: build.deployable, map: build.map },
         websiteOn: config.hostingSite !== HOSTING_OFF,
         storageOn: !sharesDefaultBucket(config),
         uncommitted: options.uncommitted ?? uncommittedFiles(),
+        local: options.local ?? localHashes(projectId),
     });
     console.log('');
     for (const line of planText(plan, { projectId, since })) console.log(line);
@@ -1163,20 +1177,23 @@ export async function runChanged(allArgs, options = {}) {
         return { status: 0, created: [] };
     }
     if (!plan.targets.length) return { status: 0, created: [] };
-    const head = gitHead();
     const deployArgsList = [...rest, ...(projectArg(rest) ? [] : ['--project', projectId]), '--only', plan.targets.join(',')];
     const result = await (options.deploy ?? runDeploy)(deployArgsList, { ...options, built: true, record: false });
     // As the guided deploy's Website choice: publish the static pages again after the website.
+    if (rest.includes('--dry-run')) return result;
     if (result.status === 0 && plan.targets.includes('hosting')) {
         (options.seed ?? ((id) => spawnSync('node', [resolve(ROOT, 'functions/scripts/call-seed.cjs'), id], { stdio: 'inherit' })))(projectId);
     }
     if (result.status === 0) {
         try {
-            const record = { commit: head, at: new Date().toISOString() };
-            const write = options.writeState ?? writeState;
-            let state = recordDeploy(read(), projectId, plan.parts.filter((part) => part !== 'functions'), record);
-            if (plan.parts.includes('functions')) state = recordDeploy(state, projectId, ['functions'], { ...record, names: build.deployable });
-            write(state);
+            const behind = since ? plan.parts.filter((part) => history[part]?.commit
+                && !plan.targets.includes(PART_TARGETS[part])
+                && !(options.isAncestor ?? isAncestor)(since, history[part].commit)) : [];
+            const parts = plan.parts.filter((part) => !behind.includes(part));
+            (options.writeState ?? writeState)(recordDeploy(read(), projectId, parts, { ...made, names: build.deployable }));
+            for (const part of behind) {
+                console.log(`Not recorded as up to date: ${part}. This checkout last recorded it at ${history[part].commit.slice(0, 8)}, before ${since}, and the changes in between were not looked at.`);
+            }
         } catch { /* a record is a convenience; never fail a deploy over it */ }
     }
     return result;

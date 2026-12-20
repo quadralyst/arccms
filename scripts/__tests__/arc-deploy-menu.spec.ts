@@ -174,6 +174,12 @@ describe('only the functions changed since the last deploy', () => {
             ['sms/sendTestSms.ts', "import { smsTexts } from '../sms-texts-choice.js';\nexport const sendTestSms = onCall(async () => {});"],
         ]);
         expect(affectedFunctions({ graph: withTexts, changed: ['src/custom/sms-texts.ts'], deployable: ['sendTestSms'], previous: ['sendTestSms'] }).names).toEqual(['sendTestSms']);
+        const withDefaults = functionsGraph([
+            ['content/publish.ts', "import { DEFAULT_TEMPLATES } from '../site-defaults.gen.js';\nexport const publish = onCall(async () => {});"],
+        ]);
+        for (const site of ['public/_site', 'src/custom/site']) {
+            expect(affectedFunctions({ graph: withDefaults, changed: [`${site}/templates/default/detail.html`], deployable: ['publish'], previous: ['publish'] }).names, site).toEqual(['publish']);
+        }
         const all = ['setPin', 'search', 'deleteMyAccount'];
         expect(affectedFunctions({ graph: withGen, changed: ['src/custom/sign-in.ts'], deployable: all, previous: all }).names).toEqual(['setPin']);
         expect(affectedFunctions({ graph: withGen, changed: ['src/custom/own-account.ts'], deployable: all, previous: all }).names).toEqual(['deleteMyAccount']);
@@ -195,12 +201,14 @@ describe('only the functions changed since the last deploy', () => {
     it('lists committed and uncommitted changes, and nothing to compare with an unknown commit', () => {
         const run = (args: string[]) => {
             if (args[0] === 'cat-file') return args[2].startsWith('abc') ? '' : null;
+            // A moved file must count in both places.
+            if (args[0] === 'diff' || args[0] === 'status') expect(args).toContain('--no-renames');
             if (args[0] === 'diff') return 'functions/src/a.ts\nsrc/app/x.ts\n';
-            if (args[0] === 'status') return ' M functions/src/b.ts\n?? functions/src/new.ts\nR  old.ts -> functions/src/moved.ts\n';
+            if (args[0] === 'status') return ' M functions/src/b.ts\n?? functions/src/new.ts\nD  old.ts\nA  functions/src/moved.ts\n';
             return null;
         };
         expect(changedFilesSince('abc123', run)?.sort()).toEqual([
-            'functions/src/a.ts', 'functions/src/b.ts', 'functions/src/moved.ts', 'functions/src/new.ts', 'src/app/x.ts',
+            'functions/src/a.ts', 'functions/src/b.ts', 'functions/src/moved.ts', 'functions/src/new.ts', 'old.ts', 'src/app/x.ts',
         ]);
         expect(changedFilesSince('zzz', run)).toBeNull();
         expect(changedFilesSince(undefined, run)).toBeNull();
