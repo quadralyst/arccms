@@ -91,6 +91,14 @@ service firebase.storage {
       return name == 'private';
     }
 
+    // The media library's own folders. Only admins list them: with "Private media per
+    // user" on, an editor must not find other people's files by walking the folder, and
+    // a list cannot look at each file's owner. Nothing in Arc CMS lists them from a
+    // browser: the library reads its items from Firestore.
+    function isMediaFolder(name) {
+      return name in ['mediaImages', 'mediaFiles'];
+    }
+
     // Everything the admin tools write: the media library (mediaImages/...),
     // imported files, and any other path. Staff only: this was "any signed-in
     // user", and sign-up is open, so anyone could upload to the bucket or
@@ -110,18 +118,20 @@ service firebase.storage {
       allow delete: if isEditor();
       allow create, update: if isEditor() && isStaffFileType();
     }
-    // Listing a folder: admins anywhere but the private folder, editors outside the folders above, at the
+    // Listing a folder: admins anywhere but the private folder, editors outside the folders above
+    // and the media library's, at the
     // bucket root or under one upload folder (`arccms/users/...` is as closed as
     // `users/...`). A list is checked against the folder plus one name, so listing
     // `mediaImages/` meets `/{first}/{name}`, and `arccms/users/` meets the match below.
     match /{first}/{name} {
-      allow list: if !isPrivateFolder(first) && (isAdmin() || (isEditor() && !isOwnFolder(first)));
+      allow list: if !isPrivateFolder(first) && (isAdmin() || (isEditor() && !isOwnFolder(first) && !isMediaFolder(first)));
     }
     match /{first}/{second}/{rest=**} {
       allow get: if !isPrivateFolder(first) && !isPrivateFolder(second)
         && !isOwnFolder(first) && !isOwnFolder(second);
       allow list: if !isPrivateFolder(first) && !isPrivateFolder(second)
-        && (isAdmin() || (isEditor() && !isOwnFolder(first) && !isOwnFolder(second)));
+        && (isAdmin() || (isEditor() && !isOwnFolder(first) && !isOwnFolder(second)
+          && !isMediaFolder(first) && !isMediaFolder(second)));
       // Library files (mediaFiles) and member photos (avatars) have their own rules
       // below. Without these exclusions a staff write there would pass here whatever
       // its type, since a request is allowed when any rule allows it. Email log and AI
@@ -232,14 +242,14 @@ service firebase.storage {
     }
     match /mediaFiles/{fileName} {
       allow get: if true;
-      allow list: if isEditor();
+      allow list: if isAdmin();
       allow create: if isEditor() && isLibraryFile(fileName) && mayUploadOwned();
       allow update: if isEditor() && isLibraryFile(fileName) && mayChangeStoredFile() && keepsOwnerMark();
       allow delete: if isEditor() && mayChangeStoredFile();
     }
     match /{prefix}/mediaFiles/{fileName} {
       allow get: if !isOwnFolder(prefix) && !isPrivateFolder(prefix);
-      allow list: if isEditor() && !isOwnFolder(prefix) && !isPrivateFolder(prefix);
+      allow list: if isAdmin() && !isOwnFolder(prefix) && !isPrivateFolder(prefix);
       allow create: if isEditor() && isLibraryFile(fileName) && !isPrivateFolder(prefix) && mayUploadOwned();
       allow update: if isEditor() && isLibraryFile(fileName) && !isPrivateFolder(prefix)
         && mayChangeStoredFile() && keepsOwnerMark();

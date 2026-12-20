@@ -112,7 +112,10 @@ describe('listing the bucket', () => {
             await assertSucceeds(list(ref(admin(), folder), { maxResults: 10 }));
         }
         await assertSucceeds(listAll(ref(admin(), 'mediaImages')));
-        await assertSucceeds(list(ref(editor(), 'mediaImages'), { maxResults: 10 }));
+        // An editor lists other folders, never the library's: its files belong to their uploaders.
+        await assertSucceeds(list(ref(editor(), 'imports'), { maxResults: 10 }));
+        await assertFails(list(ref(editor(), 'mediaImages'), { maxResults: 10 }));
+        await assertFails(list(ref(editor(), 'mediaFiles'), { maxResults: 10 }));
         await assertFails(list(ref(editor(), 'users'), { maxResults: 10 }));
         await assertFails(list(ref(editor(), 'email-logs'), { maxResults: 10 }));
     });
@@ -128,7 +131,9 @@ describe('listing the bucket', () => {
             await assertSucceeds(list(ref(admin(), folder), { maxResults: 10 }));
         }
         await assertSucceeds(list(ref(editor(), 'arccms'), { maxResults: 10 }));
-        await assertSucceeds(list(ref(editor(), 'arccms/mediaImages'), { maxResults: 10 }));
+        await assertSucceeds(list(ref(editor(), 'arccms/imports'), { maxResults: 10 }));
+        await assertFails(list(ref(editor(), 'arccms/mediaImages'), { maxResults: 10 }));
+        await assertFails(list(ref(editor(), 'arccms/mediaFiles'), { maxResults: 10 }));
     });
 });
 
@@ -428,9 +433,10 @@ describe('the private folder (specs/private-files-spec.md, PF-D2, PF-D3)', () =>
         await assertSucceeds(getBytes(ref(admin(), 'users/rec-alice/photo.jpg')));
         await assertFails(getBytes(ref(anon(), 'users/rec-alice/photo.jpg')));
         // Staff list and write there, by type.
-        for (const folder of ['privates', 'my-private', 'arccms/privates', 'mediaFiles']) {
+        for (const folder of ['privates', 'my-private', 'arccms/privates']) {
             await assertSucceeds(list(ref(editor(), folder), { maxResults: 10 }));
         }
+        await assertSucceeds(list(ref(admin(), 'mediaFiles'), { maxResults: 10 }));
         await assertSucceeds(uploadBytes(ref(editor(), 'privates/b.png'), png, asImage));
         await assertSucceeds(uploadBytes(ref(admin(), 'my-private/b.png'), png, asImage));
         await assertSucceeds(uploadBytes(ref(admin(), 'private-notes.txt'), png, { contentType: 'text/plain' }));
@@ -522,10 +528,11 @@ describe('media library owners (PM)', () => {
                 await assertSucceeds(deleteObject(ref(admin(), path('theirs'))));
             });
 
-            it('keeps reads public and lists for staff, whatever the mark', async () => {
+            it('keeps reads public and lists for admins, whatever the mark', async () => {
                 await assertSucceeds(getBytes(ref(anon(), path('theirs'))));
                 await assertSucceeds(getBytes(ref(anon(), path('nobody'))));
-                await assertSucceeds(list(ref(editor(), place.folder), { maxResults: 10 }));
+                await assertSucceeds(list(ref(admin(), place.folder), { maxResults: 10 }));
+                await assertFails(list(ref(editor(), place.folder), { maxResults: 10 }));
             });
 
             it('still refuses members, visitors and a host app admin', async () => {

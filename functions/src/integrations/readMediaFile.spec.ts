@@ -5,7 +5,8 @@ const getMetadata = vi.fn();
 const download = vi.fn();
 const fileFn = vi.fn(() => ({ getMetadata, download }));
 const bucketFn = vi.fn(() => ({ file: fileFn }));
-const requireAdmin = vi.fn();
+const requireMediaStaff = vi.fn();
+const requireMediaItem = vi.fn();
 const collectionFn = vi.fn(() => ({ doc: vi.fn(() => ({ get: fileGet })) }));
 
 vi.mock('../init', () => ({
@@ -14,7 +15,7 @@ vi.mock('../init', () => ({
     owner: {},
 }));
 
-vi.mock('../search/auth', () => ({ requireAdmin }));
+vi.mock('./mediaAccess', () => ({ requireMediaStaff, requireMediaItem }));
 
 const mockOnCall = vi.fn();
 vi.mock('firebase-functions/v2/https', () => ({
@@ -45,7 +46,8 @@ describe('readMediaFile', () => {
         vi.clearAllMocks();
         delete process.env.ARC_STORAGE_PREFIX;
         delete process.env.ARC_STORAGE_BUCKET;
-        requireAdmin.mockResolvedValue(undefined);
+        requireMediaStaff.mockResolvedValue('admin');
+        requireMediaItem.mockReset().mockResolvedValue(undefined);
         const mod = await import('./readMediaFile.js');
         mediaFilePath = mod.mediaFilePath;
         handler = mockOnCall.mock.calls[mockOnCall.mock.calls.length - 1][0];
@@ -73,9 +75,19 @@ describe('readMediaFile', () => {
     });
 
     it('is for admins only', async () => {
-        requireAdmin.mockRejectedValue(Object.assign(new Error('Admin access required.'), { code: 'permission-denied' }));
+        requireMediaStaff.mockRejectedValue(Object.assign(new Error('Admin access required.'), { code: 'permission-denied' }));
         await expect(handler({ auth: { uid: 'm1', token: {} }, data: { fileId: 'f' } })).rejects.toMatchObject({ code: 'permission-denied' });
         expect(fileGet).not.toHaveBeenCalled();
+    });
+
+    it('gives nothing of a file the caller may not reach', async () => {
+        const item = { ownerUid: 'other', type: 'pdf', path: 'mediaFiles/a.pdf' };
+        fileGet.mockResolvedValue(fileDoc(item));
+        requireMediaItem.mockRejectedValue(Object.assign(new Error('Someone else\'s.'), { code: 'permission-denied' }));
+        const request = { ...admin, data: { fileId: 'f' } };
+        await expect(handler(request)).rejects.toMatchObject({ code: 'permission-denied' });
+        expect(requireMediaItem).toHaveBeenCalledWith(request, item);
+        expect(bucketFn).not.toHaveBeenCalled();
     });
 
     it('needs a file id and a part start', async () => {

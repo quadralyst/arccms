@@ -55,6 +55,8 @@ beforeEach(() => {
 describe('the first admin on a fresh install with usernames required', () => {
     it('creates the setup wizard\'s account with no username', async () => {
         const { id, created } = await call({ name: 'Site Owner', firstAdmin: true });
+        // Setup reads as started from the first write, so a wizard whose next call failed can go on after a reload.
+        expect(mem.read('Settings', 'onboarding_status')).toMatchObject({ completed: false, startedBy: expect.any(String) });
         expect(created).toBe(true);
         const record = mem.read('users', id)!;
         expect(record['email']).toBe('owner@example.com');

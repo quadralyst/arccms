@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, storage } from '../init.js';
 import { arcStorageBucket, arcStoragePrefix } from '../arc-config.js';
-import { requireAdmin } from '../search/auth.js';
+import { requireMediaItem, requireMediaStaff } from './mediaAccess.js';
 
 /** Larger than any XL file the uploader makes, and well inside a callable's 10 MB reply. */
 export const MAX_MEDIA_READ_BYTES = 7 * 1024 * 1024;
@@ -40,11 +40,11 @@ export function mediaSourcePath(data: Record<string, any> | undefined, prefix: s
  * Input:  { mediaId: string }
  * Output: { data: base64 string, contentType: string }
  *
- * Admins only, and only the media document's own file (never a path the
+ * Admins and editors, for an item they may reach (requireMediaItem), and only the media document's own file (never a path the
  * caller names). GIFs are refused: cropping would drop their animation.
  */
 export const readMediaImage = onCall(async (request) => {
-    await requireAdmin(request);
+    await requireMediaStaff(request);
 
     const mediaId = request.data?.mediaId;
     if (typeof mediaId !== 'string' || !mediaId || mediaId.includes('/')) {
@@ -55,6 +55,8 @@ export const readMediaImage = onCall(async (request) => {
     if (!snap.exists) {
         throw new HttpsError('not-found', 'That image is no longer in the media library.');
     }
+
+    await requireMediaItem(request, snap.data());
 
     const path = mediaSourcePath(snap.data());
     if (!path) {

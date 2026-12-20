@@ -107,6 +107,12 @@ describe('aiSettingsData', () => {
         expect(data['purposes']['cover']).toMatchObject({ cache: deleteField(), deleteAfterDays: deleteField() });
     });
 
+    it('writes the budget only when it was changed here, so one an app set meanwhile stays', () => {
+        expect(aiSettingsData({ ...loaded, mode: 'live' }, loaded)).not.toHaveProperty('budget');
+        expect(aiSettingsData({ ...loaded, monthlyUsd: 35 }, loaded)).toMatchObject({ budget: { monthlyUsd: 35 } });
+        expect(aiSettingsData({ ...loaded, monthlyUsd: 0 }, loaded)).toMatchObject({ budget: { monthlyUsd: 0 } });
+    });
+
     it('clears what the server noted about an older connection of the same id', () => {
         const added = { ...loaded, connections: [...loaded.connections, { ...loaded.connections[0], id: 'fresh', keyPreview: null }] };
         const data = aiSettingsData(added, loaded) as { connections: Record<string, Record<string, unknown>> };

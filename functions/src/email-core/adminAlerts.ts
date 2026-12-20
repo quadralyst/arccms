@@ -22,13 +22,13 @@ export interface AdminEmail {
  * In-app notifications are created for each admin; their email delivery is then
  * decided by onNotificationCreate (the admin_* types default to email on). With
  * `email`, each admin gets that email instead, whatever the type's Email switch says,
- * and the bell's own copy is not sent as well. The whole alert is gated by the
+ * and the bell's own copy is not sent as well; with `noEmail` there is none at all. The whole alert is gated by the
  * `adminAlerts` feature toggle. Best-effort and non-throwing so it never breaks the
  * originating flow.
  */
 export async function notifyAdmins(
   type: string,
-  payload: { title: string; body: string; link?: string; email?: AdminEmail },
+  payload: { title: string; body: string; link?: string; email?: AdminEmail; noEmail?: boolean },
 ): Promise<void> {
   try {
     const settings = await readEmailSettings();
@@ -44,7 +44,7 @@ export async function notifyAdmins(
           body: payload.body,
           link: payload.link,
           createdBy: 'system',
-          ...(payload.email ? { suppressEmail: true } : {}),
+          ...(payload.email || payload.noEmail ? { suppressEmail: true } : {}),
         }),
       ),
       ...(payload.email ? [sendToAdmins(type, payload.email, admins, settings)] : []),

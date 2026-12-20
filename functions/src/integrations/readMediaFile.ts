@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db, storage } from '../init.js';
 import { arcStorageBucket, arcStoragePrefix } from '../arc-config.js';
-import { requireAdmin } from '../search/auth.js';
+import { requireMediaItem, requireMediaStaff } from './mediaAccess.js';
 
 /** The largest library file (src/shared/utils/media-files.ts, MAX_FILE_BYTES). */
 export const MAX_MEDIA_FILE_BYTES = 20 * 1024 * 1024;
@@ -38,11 +38,11 @@ export function mediaFilePath(data: Record<string, any> | undefined, prefix: str
  * Input:  { fileId: string, offset?: number }
  * Output: { data: base64 string, offset: number, total: number }
  *
- * Admins only, PDFs only, and only the `mediaFiles` document's own file
+ * Admins and editors, for a file they may reach (requireMediaItem), PDFs only, and only the `mediaFiles` document's own file
  * (never a path the caller names).
  */
 export const readMediaFile = onCall(async (request) => {
-    await requireAdmin(request);
+    await requireMediaStaff(request);
 
     const fileId = request.data?.fileId;
     if (typeof fileId !== 'string' || !fileId || fileId.includes('/')) {
@@ -58,6 +58,7 @@ export const readMediaFile = onCall(async (request) => {
         throw new HttpsError('not-found', 'That file is no longer in the media library.');
     }
     const record = snap.data();
+    await requireMediaItem(request, record);
     const path = mediaFilePath(record);
     if (!path) {
         throw new HttpsError('failed-precondition', 'That file is not a media library file.');

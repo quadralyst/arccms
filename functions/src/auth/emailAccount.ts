@@ -214,7 +214,18 @@ export const createAccountRecord = onCall(async (request) => {
         // A sign-in another app made had its password set there, at a time unknown here.
         ...(hasPassword(account) && authOwner === AUTH_OWNER.ARCCMS ? passwordChangedFields(now) : {}),
     };
-    if (username) {
+    if (settingUp) {
+        // Setup has started, and this person may go on with it: without this, a wizard whose
+        // next call (claimFirstAdmin, which writes the same) failed would read as finished
+        // once reloaded, since the site has a member, and leave the site with no admin.
+        await db.runTransaction(async (tx) => {
+            const setup = db.collection('Settings').doc('onboarding_status');
+            const finished = (await tx.get(setup)).data()?.['completed'] === true;
+            const claimed = username ? await claimUsernameInTx(tx, username, ref.id, uid) : {};
+            tx.set(ref, { ...record, ...claimed });
+            if (!finished) tx.set(setup, { completed: false, startedAt: now, startedBy: uid });
+        });
+    } else if (username) {
         await db.runTransaction(async (tx) => {
             const claimed = await claimUsernameInTx(tx, username, ref.id, uid);
             tx.set(ref, { ...record, ...claimed });

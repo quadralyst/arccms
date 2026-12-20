@@ -144,6 +144,52 @@ describe('the switches', () => {
     });
 });
 
+describe('the share of a daily email limit', () => {
+    // Two admins and 40 emails a day: a quarter is 10 emails, so 5 items.
+    const LIMITED = { ...EMAIL, activeProvider: 'resend', providerRateLimits: { resend: { perDay: 40 } } };
+    const people = (n: number) => Array.from({ length: n }, (_, i) => `rec-p${i}`);
+
+    it('stops at a quarter whoever sends it, keeps the bell, and sends the rest in one email a day later', async () => {
+        mem.seed('Settings', 'email', LIMITED);
+        for (const [i, id] of people(9).entries()) {
+            mem.seed('users', id, { uid: id, name: `Person ${i}`, role: 'user' });
+            await create(`f${i}`, { userDocId: id });
+        }
+        expect(emails()).toHaveLength(10);
+        expect(bells()).toHaveLength(18);
+        expect(bells().every((bell) => bell['suppressEmail'] === true)).toBe(true);
+
+        vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+        await sendFeedbackSummaries();
+        expect(emails()).toHaveLength(10);
+        vi.setSystemTime(Date.now() + 23 * 60 * 60 * 1000);
+        await sendFeedbackSummaries();
+        const [summary, ...more] = emails().slice(10);
+        expect(more).toHaveLength(1);
+        expect(summary['title']).toBe('4 more feedback items');
+        expect(summary['body']).toContain('1. note f5\nFrom: Person 5');
+        expect(mem.all('Feedback').some((f) => 'summaryDue' in f.data || 'summaryAll' in f.data)).toBe(false);
+    });
+
+    it("a person's own summary waits for that email when there is no room for it", async () => {
+        mem.seed('Settings', 'email', LIMITED);
+        for (let i = 0; i < FEEDBACK_ALERTS_PER_HOUR + 2; i++) await create(`f${String(i).padStart(2, '0')}`);
+        expect(emails()).toHaveLength(10);
+        vi.setSystemTime(Date.now() + 63 * 60 * 1000);
+        await sendFeedbackSummaries();
+        expect(emails()).toHaveLength(10);
+        vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+        await sendFeedbackSummaries();
+        expect(emails().slice(10).map((e) => e['title'])).toEqual(Array(2).fill(`${FEEDBACK_ALERTS_PER_HOUR + 2 - 5} more feedback items`));
+    });
+
+    it('holds nothing back without a daily limit', async () => {
+        mem.seed('Settings', 'email', { ...EMAIL, activeProvider: 'smtp' });
+        for (const id of people(30)) await create(`f-${id}`, { userDocId: id });
+        expect(emails()).toHaveLength(60);
+    });
+});
+
 describe('past the hourly cap', () => {
     const sendMany = async (n: number) => {
         for (let i = 0; i < n; i++) {

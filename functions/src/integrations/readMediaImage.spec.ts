@@ -5,7 +5,8 @@ const getMetadata = vi.fn();
 const download = vi.fn();
 const fileFn = vi.fn(() => ({ getMetadata, download }));
 const bucketFn = vi.fn(() => ({ file: fileFn }));
-const requireAdmin = vi.fn();
+const requireMediaStaff = vi.fn();
+const requireMediaItem = vi.fn();
 
 vi.mock('../init', () => ({
     db: { collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: mediaGet })) })) },
@@ -13,7 +14,7 @@ vi.mock('../init', () => ({
     owner: {},
 }));
 
-vi.mock('../search/auth', () => ({ requireAdmin }));
+vi.mock('./mediaAccess', () => ({ requireMediaStaff, requireMediaItem }));
 
 const mockOnCall = vi.fn();
 vi.mock('firebase-functions/v2/https', () => ({
@@ -43,7 +44,8 @@ describe('readMediaImage', () => {
         vi.clearAllMocks();
         delete process.env.ARC_STORAGE_PREFIX;
         delete process.env.ARC_STORAGE_BUCKET;
-        requireAdmin.mockResolvedValue(undefined);
+        requireMediaStaff.mockResolvedValue('admin');
+        requireMediaItem.mockReset().mockResolvedValue(undefined);
         const mod = await import('./readMediaImage.js');
         mediaSourcePath = mod.mediaSourcePath;
         handler = mockOnCall.mock.calls[mockOnCall.mock.calls.length - 1][0];
@@ -76,9 +78,19 @@ describe('readMediaImage', () => {
 
     it('is for admins only', async () => {
         const denied = Object.assign(new Error('Admin access required.'), { code: 'permission-denied' });
-        requireAdmin.mockRejectedValue(denied);
+        requireMediaStaff.mockRejectedValue(denied);
         await expect(handler({ auth: { uid: 'm1', token: {} }, data: { mediaId: 'm' } })).rejects.toMatchObject({ code: 'permission-denied' });
         expect(mediaGet).not.toHaveBeenCalled();
+    });
+
+    it('gives nothing of an item the caller may not reach', async () => {
+        const item = { ownerUid: 'other', variants: { xl: { path: 'mediaImages/a-xl.webp' } } };
+        mediaGet.mockResolvedValue(mediaDoc(item));
+        requireMediaItem.mockRejectedValue(Object.assign(new Error('Someone else\'s.'), { code: 'permission-denied' }));
+        const request = { ...admin, data: { mediaId: 'm' } };
+        await expect(handler(request)).rejects.toMatchObject({ code: 'permission-denied' });
+        expect(requireMediaItem).toHaveBeenCalledWith(request, item);
+        expect(bucketFn).not.toHaveBeenCalled();
     });
 
     it('needs a media id', async () => {

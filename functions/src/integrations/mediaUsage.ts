@@ -28,7 +28,7 @@
  */
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { db } from '../init.js';
-import { requireAdmin } from '../search/auth.js';
+import { requireMediaItem, requireMediaStaff } from './mediaAccess.js';
 import { getDraftCollectionName, getPublishedCollectionName } from '../draftContent/collectionHelpers.js';
 
 /** How many entry titles the reply names. */
@@ -137,7 +137,7 @@ function summarise(used: Map<string, string>, more: boolean): MediaUsageResult {
 }
 
 export const mediaUsage = onCall({ memory: '512MiB', timeoutSeconds: 60 }, async (request): Promise<MediaUsageResult> => {
-    await requireAdmin(request);
+    await requireMediaStaff(request);
     const mediaId = typeof request.data?.mediaId === 'string' ? request.data.mediaId.trim() : '';
     const fileId = typeof request.data?.fileId === 'string' ? request.data.fileId.trim() : '';
     const id = mediaId || fileId;
@@ -146,6 +146,7 @@ export const mediaUsage = onCall({ memory: '512MiB', timeoutSeconds: 60 }, async
     }
 
     const snap = await db.collection(mediaId ? 'media' : 'mediaFiles').doc(id).get();
+    await requireMediaItem(request, snap.data());
     const needles = usageNeedles(mediaPaths(snap.data()));
     if (!snap.exists || needles.length === 0) return { count: 0, titles: [], more: false };
 

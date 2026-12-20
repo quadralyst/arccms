@@ -3,8 +3,9 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { requireAdmin, store, selects, reads } = vi.hoisted(() => ({
-    requireAdmin: vi.fn(),
+const { requireMediaStaff, requireMediaItem, store, selects, reads } = vi.hoisted(() => ({
+    requireMediaStaff: vi.fn(),
+    requireMediaItem: vi.fn(),
     /** collection name: { id: data } */
     store: {} as Record<string, Record<string, Record<string, unknown>>>,
     selects: [] as string[][],
@@ -49,7 +50,7 @@ vi.mock('../init', () => ({
         }),
     },
 }));
-vi.mock('../search/auth', () => ({ requireAdmin }));
+vi.mock('./mediaAccess', () => ({ requireMediaStaff, requireMediaItem }));
 vi.mock('firebase-functions/v2/https', () => ({
     onCall: (options: unknown, handler?: Function) => handler ?? options,
     HttpsError: class HttpsError extends Error {
@@ -77,7 +78,8 @@ describe('mediaUsage', () => {
         selects.length = 0;
         Object.assign(reads, { docs: 0, queries: 0, largestPage: 0 });
         for (const key of Object.keys(store)) delete store[key];
-        requireAdmin.mockResolvedValue(undefined);
+        requireMediaStaff.mockResolvedValue('admin');
+        requireMediaItem.mockReset().mockResolvedValue(undefined);
         store['media'] = { p1: photo };
         store['ContentTypes'] = { blog: { slug: 'blog' }, info: { slug: 'info' } };
     });
@@ -130,10 +132,15 @@ describe('mediaUsage', () => {
     });
 
     it('is for admins only, and needs an id', async () => {
-        requireAdmin.mockRejectedValueOnce(new Error('Admin access required.'));
+        requireMediaStaff.mockRejectedValueOnce(new Error('Admin access required.'));
         await expect(call({ mediaId: 'p1' })).rejects.toThrow('Admin access required.');
         await expect(call({})).rejects.toMatchObject({ code: 'invalid-argument' });
         await expect(call({ mediaId: 'a/b' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    });
+
+    it('says nothing about an item the caller may not reach', async () => {
+        requireMediaItem.mockRejectedValueOnce(new Error('This file belongs to someone else.'));
+        await expect(call({ mediaId: 'p1' })).rejects.toThrow('belongs to someone else');
     });
 
     describe('cost on a large site (review M5)', () => {

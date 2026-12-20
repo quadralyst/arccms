@@ -10,7 +10,8 @@
  *     FEEDBACK_ALERTS_PER_HOUR items an hour from one sender (review F): past
  *     that the feedback is still saved, but a script sending thousands of items
  *     cannot flood every admin's bell and inbox. The emails then end with one
- *     summary of the rest (feedbackEmail.ts).
+ *     summary of the rest (feedbackEmail.ts). All feedback emails together use at most
+ *     a quarter of the site's daily email limit: past that the bell rings with no email.
  */
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { db } from '../init.js';
@@ -18,8 +19,8 @@ import { arcDocument } from '../arc-config.js';
 import { notifyAdmins } from '../email-core/adminAlerts.js';
 import { consumeRateLimit } from '../auth/accounts.js';
 import {
-    emailsAdmins, FEEDBACK, FEEDBACK_ALERTS_PER_HOUR, FEEDBACK_NOTIFICATION, FEEDBACK_WINDOW_MS, feedbackLimitKey, INBOX, itemEmail,
-    markForSummary, senderName,
+    emailRoom, emailsAdmins, FEEDBACK, FEEDBACK_ALERTS_PER_HOUR, FEEDBACK_NOTIFICATION, FEEDBACK_WINDOW_MS, feedbackLimitKey, INBOX, itemEmail,
+    markForDaySummary, markForSummary, senderName,
 } from './feedbackEmail.js';
 
 export { FEEDBACK, FEEDBACK_ALERTS_PER_HOUR };
@@ -55,10 +56,12 @@ export const onFeedbackCreated = onDocumentCreated(arcDocument(`${FEEDBACK}/{id}
         return;
     }
 
+    const room = await emailRoom();
+    if (!room && emailAdmins) await markForDaySummary([snap.id]);
     await notifyAdmins(FEEDBACK_NOTIFICATION, {
         title: 'New feedback',
         body: feedbackSummary(senderName(sender), data['message'], typeof data['voicePath'] === 'string'),
         link: INBOX,
-        ...(emailAdmins ? { email: itemEmail(snap.id, data, sender) } : {}),
+        ...(!room ? { noEmail: true } : emailAdmins ? { email: itemEmail(snap.id, data, sender) } : {}),
     });
 });

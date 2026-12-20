@@ -454,7 +454,10 @@ export function aiSettingsData(form: AiSettingsForm, loaded: AiSettingsForm): Re
         };
     }
     for (const key of Object.keys(loaded.models)) if (!(key in form.models)) models[key] = deleteField();
-    return { mode: form.mode, connections, tiers: form.tiers, lists: form.lists, purposes, models, budget: { monthlyUsd: form.monthlyUsd } };
+    return { mode: form.mode, connections, tiers: form.tiers, lists: form.lists, purposes, models,
+        // Only when it was changed here: an app can set it too (setAiBudget), after this page was opened.
+        ...(form.monthlyUsd !== loaded.monthlyUsd ? { budget: { monthlyUsd: form.monthlyUsd } } : {}),
+    };
 }
 
 /**
