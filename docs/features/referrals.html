@@ -35,7 +35,7 @@
         <tr><td><strong>People can invite others</strong></td><td>The switch for everyone</td></tr>
         <tr><td><strong>Ask for a code at sign-up</strong></td><td>An optional box on the sign-up page, only for people who came without a link. On by default</td></tr>
         <tr><td><strong>Days to add a forgotten code after sign-up</strong></td><td>7 by default, 90 at most. It works where your app has a box for it</td></tr>
-        <tr><td><strong>A friend counts when</strong></td><td>What the app asks of a new person, if it asks anything, or at sign-up. Counting at sign-up is easier to abuse with made-up accounts</td></tr>
+        <tr><td><strong>A friend counts when</strong></td><td>What the app asks of a new person, if it asks anything, or at sign-up. Counting at sign-up is easier to abuse with made-up accounts. The page says so when people can sign up with an email address nobody checked, with a link to the setting that asks for a code</td></tr>
       </tbody>
     </table>
 
@@ -52,12 +52,12 @@
     <p>This list shows only when there is something in it: rewards to send, and rewards the app could not give, with the reason. Those are tried again by themselves for about a day and a half, and the admins get a notification after the third try. <strong>Try again</strong> does it at once.</p>
 
     <h3 id="people">Who invited whom</h3>
-    <p>The list has everyone who invited at least one person, most friends first, with how many joined and how many count. Open a name to see their friends and their rewards. People themselves see only numbers, never who joined.</p>
+    <p>The list has everyone who invited at least one person, most friends first, with how many joined and how many count. Open a name to see their friends and their rewards, newest first, 50 at a time (<strong>Load more</strong>). People themselves see only numbers, never who joined.</p>
     <h3 id="cancel">Cancel a false referral</h3>
     <p>Open the person, find the friend, and press <strong>Cancel referral</strong>. The friend stops counting and can never count again. Rewards not given yet are cancelled with it, including one at a number of friends the person no longer has. <strong>Rewards already given stay</strong>: take those back in the app itself if you must.</p>
 
     <h3 id="limits">What is not allowed</h3>
-    <p>Nobody can use their own code, change who invited them, or use a code once they are past the days you set. A phone number or an email is new only once, also after its account is deleted. Someone with two phone numbers can still invite themselves: asking for something real before a friend counts makes that less worth doing.</p>
+    <p>Nobody can use their own code, change who invited them, or use a code once they are past the days you set. A phone number or an email is new only once, also after its account is deleted or moves to another one. Numbers and emails people gave up before the feature was on are not known. Someone with two phone numbers can still invite themselves: asking for something real before a friend counts makes that less worth doing.</p>
 
     <h2>Extend it</h2>
     <p>An app registers its own rewards, such as free days or shop credit, and says when a friend counts, in <code>functions/src/custom/referrals.ts</code>: <a href="../app/referrals.html">Reward people for inviting others</a>.</p>

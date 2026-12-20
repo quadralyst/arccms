@@ -59,7 +59,8 @@
 
     <h3>How the plan changes</h3>
     <ul>
-      <li><strong>One plan at a time.</strong> A purchase replaces the current plan only when its rank is the same or higher; buying a lower plan while holding a higher one leaves the higher one.</li>
+      <li><strong>One plan at a time.</strong> A purchase replaces the current plan only when its rank is the same or higher; buying a lower plan while holding a higher one leaves the higher one. <code>createCheckoutSession</code> refuses a checkout that would be paid for nothing: the subscription they already have, or one that ranks below a plan that still runs. Someone whose renewal failed may buy the same plan again.</li>
+      <li><strong>Two subscriptions on one account:</strong> when both were paid all the same, such as from two tabs, one gives the plan, the other is set to stop renewing, and the admins are told, as its payment may need a refund. A payment that arrives for an account that was deleted or joined to another stops its subscription and tells the admins too.</li>
       <li><strong>A failed renewal</strong> sets <code>premiumStatus</code> to <code>past_due</code> and keeps <code>isPro</code> <code>true</code>.</li>
       <li><strong>Cancelled, expired or fully refunded</strong> (a refund only of the payment or subscription that gives the plan): <code>isPro</code> becomes <code>false</code>, <code>premiumType</code> and <code>premiumTierRank</code> become <code>null</code>, and <code>premiumStatus</code> becomes <code>cancelled</code> or <code>expired</code> (a full refund sets <code>expired</code>, and stops the subscription from renewing; the admins are told if it could not be stopped).</li>
       <li><strong>A missed webhook:</strong> every morning a subscription whose <code>premiumExpiresAt</code> is more than 3 days past is set to <code>expired</code>.</li>
@@ -160,7 +161,7 @@ function isUnlocked(user, minRank) {
       <thead><tr><th>Symptom</th><th>Cause and fix</th></tr></thead>
       <tbody>
         <tr><td>Paid, but <code>isPro</code> is still false</td><td>The webhook has not been processed. See <a href="payments.html#troubleshooting">Payments troubleshooting</a>.</td></tr>
-        <tr><td>Bought a lower plan and nothing changed</td><td>A higher-ranked plan is still active; the higher one wins.</td></tr>
+        <tr><td>Bought a lower plan and nothing changed</td><td>A higher-ranked plan is still active; the higher one wins. The checkout of a lower subscription is refused for this, unless it brings credits.</td></tr>
         <tr><td>A page still shows locked content after purchase</td><td><code>EntitlementService</code> reads once. Call <code>load().subscribe()</code> again, or reopen the page.</td></tr>
         <tr><td>A plan is unknown to your app</td><td>Someone typed a different premium type on a product. Treat unknown types as the lowest rank and fix the product.</td></tr>
         <tr><td>Another app gets "permission denied" reading the record</td><td>It is reading a different record, or a different Firestore database. A person can read only their own record.</td></tr>

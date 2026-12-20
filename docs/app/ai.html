@@ -377,7 +377,7 @@ export const saveSpendingLimits = onCall(async (request) => {
     <ul>
       <li>It checks the caller is an admin, by the role on the token or on the account, and throws <code>unauthenticated</code> or <code>permission-denied</code> when not. An amount that is not a number of 0 or more throws <code>invalid-argument</code>. Both reach the page as they are.</li>
       <li>Each change adds an entry to <code>aiBudgetActivity</code> in the same write as the budget: <code>beforeUsd</code>, <code>afterUsd</code>, the admin's <code>uid</code> and <code>email</code>, and <code>at</code>. Admins can read it; no browser can write it. Saving the amount the budget already has records nothing and answers <code>changed: false</code>. If your app keeps its own record of admin changes, add <code>beforeUsd</code> and <code>afterUsd</code> to it too.</li>
-      <li>Changes made on Settings, AI are saved by that page and are not in <code>aiBudgetActivity</code>.</li>
+      <li>Changes made on Settings, AI are saved by that page and are not in <code>aiBudgetActivity</code>. That page saves the budget only when it was changed there, so a page left open does not put back an older amount.</li>
       <li>The new budget counts at once in the instance that set it, and within 15 seconds in every other.</li>
     </ul>
     <p><strong>For a "left today" line</strong>, <code>allowanceUsed(purpose, limitKey)</code> gives the units a key has used of a purpose's daily allowance today, 0 when none. The allowance itself is the purpose's <code>perKeyPerDay</code>, or the admin's number in its place: <code>aiAllowances()</code> gives it.</p>

@@ -346,7 +346,7 @@
     <table>
       <thead><tr><th>Function</th><th>Kind</th><th>Who or what starts it</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>createCheckoutSession</code></td><td>Callable</td><td>Signed in</td><td>Creates a checkout for a product at its current price tier and returns the checkout URL.</td></tr>
+        <tr><td><code>createCheckoutSession</code></td><td>Callable</td><td>Signed in</td><td>Creates a checkout for a product at its current price tier and returns the checkout URL. Refuses a subscription that would give the buyer nothing new.</td></tr>
         <tr><td><code>createTestCheckoutLink</code></td><td>Callable</td><td>Admin</td><td>Creates a test checkout URL for one tier (<code>{ productId, tierIndex }</code>), with the tier's code from <code>ProductCodes</code> and a test token kept in <code>TestCheckouts</code> (good for 7 days, removed when the checkout cannot be made).</td></tr>
         <tr><td><code>moveProductCodes</code></td><td>Callable</td><td>Admin</td><td>Moves tier discount codes older versions kept on the public <code>Products</code> into <code>ProductCodes</code>, one transaction per product, never dropping a stored code. Returns <code>{ moved }</code>. The admin calls it quietly once a session, and Products when it opens.</td></tr>
         <tr><td><code>dodoWebhook</code></td><td>HTTP</td><td>Dodo Payments, with a verified webhook signature</td><td>Saves the raw event to <code>WebhookEvents</code>, once per webhook id.</td></tr>
@@ -379,7 +379,7 @@
         <tr><td><code>myReferralCode</code></td><td>Callable</td><td>Signed in</td><td>The person's own code, made the first time.</td></tr>
         <tr><td><code>useReferralCode</code></td><td>Callable</td><td>Signed in</td><td>Records whose code a new person came with, once.</td></tr>
         <tr><td><code>checkReferralCode</code></td><td>Callable</td><td>Anyone</td><td>Whether a code is someone's, never whose. 100 an hour from one address.</td></tr>
-        <tr><td><code>referralSetup</code></td><td>Callable</td><td>Admin</td><td>The rewards the app can give, and when a friend counts.</td></tr>
+        <tr><td><code>referralSetup</code></td><td>Callable</td><td>Admin</td><td>The rewards the app can give, when a friend counts, and whether a new email account proves its address.</td></tr>
         <tr><td><code>saveReferralSettings</code></td><td>Callable</td><td>Admin</td><td>Checks and saves the switch, the settings and the rules.</td></tr>
         <tr><td><code>cancelReferral</code></td><td>Callable</td><td>Admin</td><td>A false referral stops counting, and its rewards not given yet are cancelled.</td></tr>
         <tr><td><code>settleReferralReward</code></td><td>Callable</td><td>Admin</td><td>Tries a reward again, or marks one sent by hand as sent.</td></tr>
@@ -424,9 +424,9 @@
       <thead><tr><th>Function</th><th>Kind</th><th>Who or what starts it</th><th>What it does</th></tr></thead>
       <tbody>
         <tr><td><code>searchUnsplash</code></td><td>Callable</td><td>Admin, from the media manager</td><td>Searches Unsplash images with the key kept on the server, a results page from 1 to 100.</td></tr>
-        <tr><td><code>mediaUsage</code></td><td>Callable</td><td>The media manager's <strong>Delete</strong>, admins only</td><td>Counts the content entries, drafts and published, that use a library image or file, with the first three titles. Reads in pages and stops at 20.</td></tr>
-        <tr><td><code>readMediaImage</code></td><td>Callable</td><td>The media manager's <strong>Save cropped copy</strong>, admins only</td><td>Returns an upload's XL file as bytes, so the browser can crop it whatever the bucket's CORS setup.</td></tr>
-        <tr><td><code>readMediaFile</code></td><td>Callable</td><td>The media manager's <strong>Take an image</strong> on a library PDF, admins only</td><td>Returns the PDF in 6 MB parts (base64, with the offset and total), so the browser can draw its pages whatever the bucket's CORS setup. PDFs up to 20 MB, from the <code>mediaFiles</code> document only.</td></tr>
+        <tr><td><code>mediaUsage</code></td><td>Callable</td><td>The media manager's <strong>Delete</strong>: admins, and editors for the items they may reach</td><td>Counts the content entries, drafts and published, that use a library image or file, with the first three titles. Reads in pages and stops at 20.</td></tr>
+        <tr><td><code>readMediaImage</code></td><td>Callable</td><td>The media manager's <strong>Save cropped copy</strong>: admins, and editors for the items they may reach</td><td>Returns an upload's XL file as bytes, so the browser can crop it whatever the bucket's CORS setup.</td></tr>
+        <tr><td><code>readMediaFile</code></td><td>Callable</td><td>The media manager's <strong>Take an image</strong> on a library PDF: admins, and editors for the files they may reach</td><td>Returns the PDF in 6 MB parts (base64, with the offset and total), so the browser can draw its pages whatever the bucket's CORS setup. PDFs up to 20 MB, from the <code>mediaFiles</code> document only.</td></tr>
         <tr><td><code>syncMediaOwnerMarks</code></td><td>Firestore trigger, <code>Settings/misc</code> written</td><td>A change of <strong>Private media per user</strong> (<code>mediaPrivatePerUser</code>)</td><td>Marks every library file in Storage owner-only when the setting goes on, and takes the mark off when it goes off, so the Storage rules follow the setting without reading Firestore. Pages of 500, the setting read again before each and after each pass (a pass follows it when it moved), one more pass two minutes after the change for late uploads; retried on failure for six hours.</td></tr>
       </tbody>
     </table>

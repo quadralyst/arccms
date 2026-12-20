@@ -66,7 +66,7 @@ npm run seed:dev</code></pre>
         <tr><td><code>firestore.rules</code> or the app's <code class="new">firestore.app.rules</code></td><td><code>firestore:rules</code></td></tr>
         <tr><td><code>firestore.indexes.json</code> or the app's <code class="new">firestore.app.indexes.json</code></td><td><code>firestore:indexes</code></td></tr>
         <tr><td><code>storage.rules</code> or the app's <code class="new">storage.app.rules</code></td><td><code>storage</code></td></tr>
-        <tr><td>Anything in <code>src/</code> or <code>public/</code>, <code>index.html</code>, <code>vite.config.ts</code>, <code>package.json</code></td><td>The website (build, <code>hosting</code>, then the static pages)</td></tr>
+        <tr><td>Anything in <code>src/</code> or <code>public/</code>, <code>index.html</code>, <code>vite.config.ts</code>, <code>package.json</code>, <code>firebase.json</code>, <code>arccms.config.json</code></td><td>The website (build, <code>hosting</code>, then the static pages)</td></tr>
       </tbody>
     </table>
     <p>When a change touches functions, rules and the website together, mind the order: see <a href="deploy.html#when-the-order-matters">When the order matters</a>.</p>
@@ -79,12 +79,13 @@ npm run deploy -- --changed --project staging --plan</code></pre>
     <ul>
       <li>It builds the functions, then prints each target with the changed file that brought it in, and only then deploys. A file you have not committed is marked "(not committed)": the deploy ships the working tree.</li>
       <li>The functions are picked one by one, the app's own included, as below. Database rules and indexes (<code>firestore</code>), storage rules (<code>storage</code>) and the website (<code>hosting</code>) are added when their files changed (the files are in the table above). Storage and the website are left out for a project that has none. After the website, it publishes the static pages again, as the guided deploy's "Website" choice does.</li>
+      <li>Files git does not track count too: <code>functions/.env.&lt;project&gt;</code>, <code>arccms.config.json</code> and the project's web settings. Each deploy records a fingerprint of them (never what they hold), and a different one means changed. When an older record has none, the deploy says it cannot tell.</li>
       <li><code>--plan</code> prints the list and deploys nothing.</li>
       <li><code>--since &lt;commit&gt;</code> compares with that commit instead of the record: for a checkout with no record of the project, or when the last deploy went out from another checkout or computer.</li>
       <li>With no record and no <code>--since</code>, it deploys nothing and says so. It never falls back to a full deploy on its own.</li>
       <li>When a change reaches every function (the list under <a href="#how-the-changed-functions-are-found">How the changed functions are found</a>), it deploys them all as <code>functions:arccms</code> and names the file. Like any deploy of all the functions, that deletes the ones the build no longer has, so off a terminal it needs <code>--yes</code>.</li>
       <li>When a function was removed from the code since the last deploy, it stops and names it: a targeted deploy never deletes, so the old function would stay live. Run a full functions deploy instead, which does (<code>npm run deploy -- --only functions:arccms --project &lt;alias&gt; --yes</code>).</li>
-      <li>After a deploy that worked, it records every part it compared at the current commit, so the next <code>--changed</code> starts from there.</li>
+      <li>After a deploy that worked, it records every part it compared at the current commit, so the next <code>--changed</code> starts from there. With <code>--since</code> newer than a part's record, that part keeps its old record unless it was deployed whole, so nothing between the two is missed. Files deployed without being committed are noted, so putting them back counts as a change.</li>
     </ul>
     <p>It cannot be combined with <code>--only</code> or <code>--except</code>. Every other option works as in any deploy, such as <code>--yes</code> and <code>--confirm-production=&lt;project id&gt;</code>.</p>
 

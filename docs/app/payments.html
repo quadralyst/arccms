@@ -29,7 +29,7 @@
       </li>
       <li><p><strong>Let people buy it.</strong> <code>/pricing</code> lists the active products and starts checkout; signed-out visitors are sent to sign in first and come back. That is the recommended path.</p></li>
     </ol>
-    <p><strong>Your own buy button:</strong> call the <code>createCheckoutSession</code> callable with <code>{ productId }</code> (the Products document id). It returns <code>{ checkoutUrl, sessionId, tierApplied }</code>; send the browser to <code>checkoutUrl</code>.</p>
+    <p><strong>Your own buy button:</strong> call the <code>createCheckoutSession</code> callable with <code>{ productId }</code> (the Products document id). It returns <code>{ checkoutUrl, sessionId, tierApplied }</code>; send the browser to <code>checkoutUrl</code>. It fails with <code>already-exists</code> when the payment would give nothing: <code>details.reason</code> is <code>same-plan</code> for the subscription they already have, or <code>higher-plan</code> for a lower one than they have. Say so on your page, as <code>/pricing</code> does.</p>
     <pre><code>import { inject } from '@angular/core';
 import { Functions } from '@angular/fire/functions';
 import { arcCallable } from '../../app/core/config/arc-functions';

@@ -241,7 +241,7 @@ gcloud iam service-accounts add-iam-policy-binding &lt;service-account&gt; --mem
     <p>When the email or number someone adds is already on another account, the page says so, and verifying the code moves it. The other account keeps all its data:</p>
     <ul>
       <li>If it still has a way to sign in, its owner gets an in-app notification that the email or number moved.</li>
-      <li>If it has none left, it is <strong>detached</strong>: kept, blocked from signing in, listed under Users, Detached accounts, and the admins are alerted. When that account is the site's only active admin, the move is refused (<code>last-admin</code>) before the code is used up: the site needs another admin first.</li>
+      <li>If it has none left, it is <strong>detached</strong>: kept, blocked from signing in, listed under Users, Detached accounts, and the admins are alerted. Its subscriptions are set to stop renewing, as nobody can sign in to them any more. When that account is the site's only active admin, the move is refused (<code>last-admin</code>) before the code is used up: the site needs another admin first.</li>
       <li>An email that moves is also freed on the old Firebase Auth account, together with its password and Google sign-in, so they cannot reopen the old account.</li>
       <li>Every move is recorded in <code>account_transfers</code>.</li>
       <li>A sign-in that belongs to another app sharing the Firebase project is never changed (see <a href="../concepts/shared-firebase-project.html">Sharing a Firebase project</a>).</li>

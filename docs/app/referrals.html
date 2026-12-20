@@ -64,6 +64,12 @@ export const REFERRAL_HOOKS: ReferralHooks = {
 
 await countReferral(userDocId);   // the new person, not whoever invited them</code></pre>
     <p>Call it for anyone, as often as you like. It counts a person once, and for someone nobody invited it costs one document read. It answers <code>counted</code>, <code>already</code>, <code>none</code> (nobody invited them), <code>cancelled</code> (an admin cancelled it), <code>gone</code> (the account is deleted or blocked) or <code>off</code> (the app does not have the feature). It throws only when the count was not saved: let your trigger run again then. A reward that fails never makes it throw.</p>
+    <p>Someone may do it before they add a forgotten code, and nothing would tell Arc CMS again. <code>alreadyCounts</code> in <code>REFERRAL_HOOKS</code> answers for them, once, when they add the code:</p>
+    <pre><code>export const REFERRAL_HOOKS: ReferralHooks = {
+    alreadyCounts: async (userDocId) =&gt;
+        (await db.doc(`users/${userDocId}/orders/first`).get()).exists,
+};</code></pre>
+    <p>Without it, they wait for your next <code>countReferral</code>. If it throws, the person is asked to try again, and the same code works.</p>
     <p><code>countsWhen</code> says the same to the admin, after the words "A friend counts when". Without it, the only choice is at sign-up, and Arc CMS counts the friend itself. With it, the admin can choose either.</p>
 
     <h2 id="rules">How the rules are applied</h2>
@@ -98,7 +104,7 @@ if (await box.ready()) await this.referrals.addCode(code());</code></pre>
         <tr><td><code>referral-unknown</code></td><td>Nobody has this code, or its person is deleted or blocked</td></tr>
         <tr><td><code>referral-own-code</code></td><td>It is the person's own</td></tr>
         <tr><td><code>referral-already</code></td><td>They came with another code. Whoever invited them never changes</td></tr>
-        <tr><td><code>referral-not-new</code></td><td>Their phone number or email was used by another account, also one that was deleted. An email counts as the same with other capitals, a <code>+tag</code>, or other dots in a Gmail address</td></tr>
+        <tr><td><code>referral-not-new</code></td><td>Another account has or had their phone number or email, also one that was deleted. An email counts as the same with other capitals, a <code>+tag</code>, or other dots in a Gmail address</td></tr>
         <tr><td><code>referral-too-late</code></td><td>The account is older than the admin's number of days. A day is always allowed, so a link used at sign-up works even at 0</td></tr>
         <tr><td><code>referral-newer</code></td><td>The inviter's account is newer than theirs, or they invited the inviter</td></tr>
         <tr><td><code>referral-no-contact</code></td><td>The account has neither a phone number nor an email, so nothing shows it is new</td></tr>
@@ -145,7 +151,7 @@ if (await box.ready()) await this.referrals.addCode(code());</code></pre>
         <tr><td><code>myReferralCode</code></td><td>Signed in</td><td>Nothing; <code>{ code }</code></td></tr>
         <tr><td><code>useReferralCode</code></td><td>Signed in</td><td><code>{ code }</code>; <code>{ accepted: true }</code></td></tr>
         <tr><td><code>checkReferralCode</code></td><td>Anyone, 100 an hour from one address</td><td><code>{ code }</code>; <code>{ found }</code></td></tr>
-        <tr><td><code>referralSetup</code></td><td>Admin</td><td>Nothing; <code>{ kinds, countsWhen }</code></td></tr>
+        <tr><td><code>referralSetup</code></td><td>Admin</td><td>Nothing; <code>{ kinds, countsWhen, emailProved }</code>. <code>emailProved</code> is false when someone can sign up with an email nobody checked</td></tr>
         <tr><td><code>saveReferralSettings</code></td><td>Admin</td><td>The whole settings; <code>{ settings }</code></td></tr>
         <tr><td><code>cancelReferral</code></td><td>Admin</td><td><code>{ referral }</code>, the new person's record id; <code>{ cancelled, kept }</code></td></tr>
         <tr><td><code>settleReferralReward</code></td><td>Admin</td><td><code>{ reward, action: 'retry' | 'sent' }</code>; <code>{ status }</code></td></tr>
@@ -162,7 +168,7 @@ if (await box.ready()) await this.referrals.addCode(code());</code></pre>
         <tr><td><code>referrals/{userDocId}</code></td><td>Who invited this new person. Named after the new person, so there can be only one</td><td>Admins</td></tr>
         <tr><td><code>referral_rewards/{id}</code></td><td>One reward and where it stands. The id is worked out from the rule and what earned it, so the same one cannot be written twice</td><td>Admins</td></tr>
         <tr><td><code>referral_codes/{CODE}</code></td><td>Whose code it is</td><td>Nobody</td></tr>
-        <tr><td><code>referral_seen/{hash}</code></td><td>A phone number or email that is no longer new, scrambled with the install's own secret</td><td>Nobody</td></tr>
+        <tr><td><code>referral_seen/{hash}</code></td><td>A phone number or email that is no longer new, as someone joined with it or changed to or from it, scrambled with the install's own secret</td><td>Nobody</td></tr>
       </tbody>
     </table>
     <p>Only the functions write any of it. <strong>When an account is deleted</strong>, its code, counts and rewards go. The people it invited keep theirs, and no longer point at anyone; they still count for their own rewards. In its inviter's list, a friend who already counted stays as "Deleted account" and keeps counting; one who had not counted is taken out. The scrambled number and email stay, so deleting and signing up again earns nothing. They cannot be turned back into a number or an address without the install's secret.</p>
