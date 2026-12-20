@@ -401,6 +401,15 @@ export async function productByProviderId(gatewayProductId: string): Promise<Loa
   return found.size === 1 ? [...found.values()][0] : null;
 }
 
+/** The Product a subscription gives its member now, or null when they do not hold it. */
+async function heldProduct(planRef: DocumentReference, subscriptionId: string | undefined): Promise<LoadedProduct | null> {
+  const current = await currentEntitlement(planRef);
+  const id = current['premiumProductId'];
+  if (!subscriptionId || current['providerSubscriptionId'] !== subscriptionId || typeof id !== 'string' || !id) return null;
+  const snap = await db.collection('Products').doc(id).get();
+  return snap.exists ? { ...(snap.data() as ProductDoc), id } : null;
+}
+
 /** Whether the member's current entitlement came from this Product. */
 function holdsProduct(current: Record<string, unknown>, product: LoadedProduct): boolean {
   const held = current['premiumProductId'];
@@ -474,8 +483,12 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
   // that then fails.
   const paid = named ? await paidProductIdsOf(data, eventType) : [];
   const decision = named ? await decideSuccessProduct(named, paid, data, eventType, planRef) : null;
-  const product = decision?.product ?? named;
   const check = decision?.check ?? null;
+  // A charge that names no product goes on the record as the plan its subscription gives now: the
+  // metadata names the one first bought, also after a change to another plan.
+  const product = check === 'subscription-charge' && planRef
+    ? (await heldProduct(planRef, data.subscription_id)) ?? named
+    : decision?.product ?? named;
   const mismatch = check === 'mismatch';
 
   const { created, idempotencyKey } = await recordTransaction(data, eventType, 'succeeded', product, userId, eventAt, false, mismatch);
@@ -785,6 +798,17 @@ async function handleRefund(data: DodoWebhookData, eventAt?: Date): Promise<void
       const current = planRef ? await currentEntitlement(planRef) : {};
       if (planRef && refundEndsAccess(current, { paymentId: data.payment_id, subscriptionId }, charge)) {
         await revokeEntitlement(planRef, subscriptionId, 'expired', eventAt);
+        // Their money is back and their access has ended, so the subscription must not charge again.
+        if (subscriptionId) {
+          await stopRenewal(subscriptionId).catch(async (error: unknown) => {
+            logger.error('A refunded subscription could not be stopped', { subscriptionId, error });
+            await notifyAdmins('admin_payment_check', {
+              title: 'Payment to check',
+              body: `${data.customer?.email || 'A customer'} was refunded in full, but their subscription ${subscriptionId} could still renew. End it in Dodo.`,
+              link: '/admin/transactions',
+            });
+          });
+        }
       } else {
         logger.info('Refund leaves access alone: it is not the payment that gives the member access', {
           paymentId: data.payment_id, subscriptionId,

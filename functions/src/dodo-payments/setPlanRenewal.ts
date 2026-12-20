@@ -41,14 +41,18 @@ export const setPlanRenewal = onCall(async (request) => {
   try {
     const { client } = await getDodoClient();
     // Stopped means nothing more is charged, so a plan waiting to start at the renewal goes too.
+    // One with no note (it was set, and the note failed) is asked about as well, but a refusal to
+    // take back what is probably not there never keeps anyone from stopping.
     if (!renews && plan?.['premiumNextProductId']) {
       await dropScheduledChange(client, subscriptionId);
       await setNextPlan(planRef, subscriptionId, null);
+    } else if (!renews) {
+      await dropScheduledChange(client, subscriptionId).catch((error: unknown) => logger.warn('A waiting plan change was not taken back', { subscriptionId, error }));
     }
     await client.subscriptions.update(subscriptionId, { cancel_at_next_billing_date: !renews });
   } catch (error) {
     logger.error('setPlanRenewal: the gateway refused the change', { subscriptionId, error });
-    throw new HttpsError('unavailable', 'The payment provider did not accept the change. Nothing was changed.');
+    throw new HttpsError('unavailable', 'The payment provider did not accept the change. Please try again.');
   }
   await setCancelAtEnd(planRef, subscriptionId, !renews);
   return { renews };

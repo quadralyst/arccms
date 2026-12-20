@@ -464,7 +464,7 @@ service cloud.firestore {
                        'username', 'usernameLower', 'termsAccepted', 'passwordChangedAt'])) ||
         (isOwnUserDoc()
          && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['role', 'uid', 'isActive', 'status', 'authOwner', 'by', 'selfService',
+              .hasAny(['role', 'uid', 'isActive', 'status', 'authOwner', 'by', 'selfService', 'createdAt',
                        'email', 'phone', 'phoneVerified', 'detachedAt', 'detachedReason',
                        'isPro', 'premiumType', 'premiumTierRank', 'premiumStatus',
                        'premiumExpiresAt', 'provider', 'providerSubscriptionId', 'providerCustomerId',

@@ -143,6 +143,10 @@ describe('users: update', () => {
         await assertSucceeds(updateDoc(doc(alice(), 'users', 'alice-doc'), { appearance: 'dark' }));
     });
 
+    it('keeps when an account was made out of its person\'s hands, as invitations go by it', async () => {
+        await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { createdAt: new Date('2001-01-01') }));
+    });
+
     it('lets the person note when their password changed, as the server\'s time only, and never an admin from the browser', async () => {
         await assertSucceeds(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: serverTimestamp() }));
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { passwordChangedAt: new Date('2020-01-01') }));

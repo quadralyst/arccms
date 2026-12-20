@@ -221,6 +221,23 @@ describe('payment events on a plan for someone', () => {
     expect(planOf('kid2')).toMatchObject({ isPro: true });
   });
 
+  it('a full refund stops the subscription too, and the admins hear of it when it cannot', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await event('payment.succeeded', { subscription_id: 's1', payment_id: 'pay1', total_amount: 90000, currency: 'INR' }, 'kid1');
+    await event('refund.succeeded', { payment_id: 'pay1', refund_id: 'r1', amount: 90000, currency: 'INR' });
+    expect(planOf('kid1')).toMatchObject({ isPro: false });
+    expect(updateSubscription).toHaveBeenCalledWith('s1', { cancel_at_next_billing_date: true });
+
+    await event('subscription.active', active('s2'), 'kid2');
+    await event('payment.succeeded', { subscription_id: 's2', payment_id: 'pay2', total_amount: 90000, currency: 'INR' }, 'kid2');
+    notifyAdmins.mockClear();
+    updateSubscription.mockRejectedValueOnce(new Error('down'));
+    retrieveSubscription.mockResolvedValueOnce({ status: 'active', cancel_at_next_billing_date: false });
+    await event('refund.succeeded', { payment_id: 'pay2', refund_id: 'r2', amount: 90000, currency: 'INR' });
+    expect(planOf('kid2')).toMatchObject({ isPro: false });
+    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('s2') }));
+  });
+
   it('never puts a plan bought for a person on the account when the name is no good', async () => {
     await event('subscription.active', active('s1'), '../rec2');
     expect(store.get('users/rec1')).not.toHaveProperty('isPro');
@@ -417,6 +434,23 @@ describe('changing the plan at the next renewal', () => {
     expect(planOf('kid1')).not.toHaveProperty('premiumNextProductId');
     cancelChangePlan.mockRejectedValueOnce(new Error('down'));
     await expect(stopRenewal('s1')).resolves.toBeUndefined();
+  });
+
+  it('goes when the renewal is stopped even if it was never noted, and a refusal then stops nobody', async () => {
+    cancelChangePlan.mockRejectedValueOnce(new Error('down'));
+    await expect(call(setPlanRenewal, { planFor: 'kid1', renews: false })).resolves.toEqual({ renews: false });
+    expect(cancelChangePlan).toHaveBeenCalledWith('s1');
+    expect(updateSubscription).toHaveBeenCalledWith('s1', { cancel_at_next_billing_date: true });
+  });
+
+  it('a later charge goes on the record as the plan it is for', async () => {
+    const charge = (payment_id: string) => event('payment.succeeded', { product_id: undefined, subscription_id: 's1', payment_id, total_amount: 1, currency: 'INR' }, 'kid1');
+    const recorded = (id: string) => [...store.values()].find((d) => d['providerPaymentId'] === id)?.['productId'];
+    await charge('p1');
+    await toYear();
+    await event('subscription.renewed', { ...active('s1', '2028-02-01T00:00:00Z'), product_id: 'prod_y' }, 'kid1');
+    await charge('p2');
+    expect([recorded('p1'), recorded('p2')]).toEqual(['month', 'year']);
   });
 
   it('is refused without a renewal to ride on, for the same plan, and for one that is not sold', async () => {
