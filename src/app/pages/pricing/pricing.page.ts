@@ -14,6 +14,7 @@ import { SiteIdentityService } from '../../core/services/site-identity.service';
 import { buildOrganization, organizationId, setJsonLd } from '../../../shared/utils/structured-data';
 import { buildProductNodes } from '../../../shared/utils/product-jsonld';
 import { arcCallable } from '../../core/config/arc-functions';
+import type { TranslationKey } from '../../core/i18n/translation-keys';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { CUSTOM_PRICING } from '../../../custom/pricing';
 import { buyPage } from './pricing-choices';
@@ -37,8 +38,8 @@ import { buyPage } from './pricing-choices';
                     <p class="text-muted">{{ 'member.pricing.empty' | transloco }}</p>
                 </div>
             } @else {
-                @if (checkoutFailed()) {
-                    <p class="checkout-error" role="alert">{{ 'member.pricing.checkout_failed' | transloco }}</p>
+                @if (checkoutProblem(); as problem) {
+                    <p class="checkout-error" role="alert">{{ problem | transloco }}</p>
                 }
                 <div class="plans-grid">
                     @for (p of products(); track p.id) {
@@ -369,8 +370,8 @@ export default class PricingPageComponent implements OnInit, OnDestroy {
     products = signal<IProduct[]>([]);
     isLoading = signal(true);
     buyingId = signal<string | null>(null);
-    /** Checkout did not open: said above the plans, so the person can try again. */
-    checkoutFailed = signal(false);
+    /** Why checkout did not open: said above the plans. */
+    checkoutProblem = signal<TranslationKey | null>(null);
 
     // Display-only pricing (authoritative tier/discount is resolved server-side at checkout).
     price(p: IProduct): number | null { return displayPrice(p); }
@@ -428,6 +429,14 @@ export default class PricingPageComponent implements OnInit, OnDestroy {
         for (let i = 0; i < PricingPageComponent.MAX_PRODUCT_NODES; i++) setJsonLd(this.document, `arc-ld-product-${i}`, null);
     }
 
+    /** What to say: the server refuses a plan the person would pay for and get nothing from. */
+    private problemOf(error: unknown): TranslationKey {
+        const reason = (error as { details?: { reason?: string } } | null)?.details?.reason;
+        if (reason === 'same-plan') return 'member.pricing.have_plan';
+        if (reason === 'higher-plan') return 'member.pricing.have_higher_plan';
+        return 'member.pricing.checkout_failed';
+    }
+
     async buy(product: IProduct): Promise<void> {
         // The app sells from a page of its own (src/custom/pricing.ts).
         const own = buyPage(CUSTOM_PRICING);
@@ -444,7 +453,7 @@ export default class PricingPageComponent implements OnInit, OnDestroy {
         }
 
         this.buyingId.set(product.id);
-        this.checkoutFailed.set(false);
+        this.checkoutProblem.set(null);
         try {
             const createSession = arcCallable(this.functions, 'createCheckoutSession');
             const result = await createSession({ productId: product.id });
@@ -453,12 +462,12 @@ export default class PricingPageComponent implements OnInit, OnDestroy {
                 window.location.href = data.checkoutUrl;
             } else {
                 this.buyingId.set(null);
-                this.checkoutFailed.set(true);
+                this.checkoutProblem.set('member.pricing.checkout_failed');
             }
         } catch (e) {
             console.error('Checkout failed', e);
             this.buyingId.set(null);
-            this.checkoutFailed.set(true);
+            this.checkoutProblem.set(this.problemOf(e));
         }
     }
 }

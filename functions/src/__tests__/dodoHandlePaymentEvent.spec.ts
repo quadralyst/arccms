@@ -82,7 +82,8 @@ vi.mock('../init', () => ({
   },
 }));
 
-vi.mock('../dodo-payments/entitlements', () => ({
+vi.mock('../dodo-payments/entitlements', async (original) => ({
+  ...(await original<typeof import('../dodo-payments/entitlements.js')>()),
   findUserRef: mockFindUserRef,
   grantEntitlement: mockGrant,
   revokeEntitlement: mockRevoke,

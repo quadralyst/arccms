@@ -8,7 +8,8 @@
  *
  * The other account keeps everything else (profiles, progress, purchases). If
  * the move leaves it no way to sign in it is detached: kept, blocked, and
- * shown to admins under Users, Detached, never deleted. Otherwise its owner
+ * shown to admins under Users, Detached, never deleted, and what it pays for
+ * stops renewing, as nobody could stop it any more. Otherwise its owner
  * is told. Every move is recorded in `account_transfers`.
  *
  * An account that already has a way in (a PIN, a password, an email or a number)
@@ -177,12 +178,40 @@ async function tellReplaced(kind: LinkKind, me: UserRecord, oldValue: string, ne
     for (const r of results) if (r.status === 'rejected') logger.error(`link${kind === 'email' ? 'Email' : 'Phone'}: could not tell the old ${label}`, r.reason);
 }
 
+/**
+ * A detached account cannot sign in to stop what it pays for, so its subscriptions, its own
+ * and those for the people it looks after, are set to end with the time already paid for.
+ */
+async function stopSubscriptionsOf(from: UserRecord): Promise<{ stopped: string[]; left: string[] }> {
+    const { stopRenewal, subscriptionsOf } = await import('../dodo-payments/stopRenewal.js');
+    const ids = await subscriptionsOf(from.ref.id, from.data);
+    const results = await Promise.allSettled(ids.map((id) => stopRenewal(id)));
+    results.forEach((r, i) => { if (r.status === 'rejected') logger.error(`A detached account's subscription ${ids[i]} could not be stopped`, r.reason); });
+    return { stopped: ids.filter((_, i) => results[i].status === 'fulfilled'), left: ids.filter((_, i) => results[i].status === 'rejected') };
+}
+
 /** Record the move and tell whoever needs to know. Best effort: the move itself already happened. */
 async function afterMove(kind: LinkKind, shown: string, from: UserRecord, to: UserRecord): Promise<void> {
     const detached = !hasSignInLeft(from.data, kind);
     const fromUid = String(from.data['uid'] ?? '');
     const label = kind === 'email' ? 'email address' : 'phone number';
+    const { stopped, left } = detached
+        ? await stopSubscriptionsOf(from).catch((err: unknown) => {
+            logger.error('The subscriptions of a detached account could not be read', err);
+            return { stopped: [], left: ['all of them (they could not be read)'] };
+        })
+        : { stopped: [], left: [] };
+    const paying = [
+        ...(stopped.length ? [`It will not renew what it pays for: ${stopped.join(', ')}.`] : []),
+        ...(left.length ? [`These subscriptions could still renew, end them in Dodo: ${left.join(', ')}.`] : []),
+    ].map((text) => ` ${text}`).join('');
     await Promise.allSettled([
+        ...(stopped.length ? [createNotification({
+            userId: String(to.data['uid'] ?? ''),
+            type: 'account_security',
+            title: 'Your other account will not renew its plans',
+            body: `The ${label} ${shown} came from another account, which can no longer sign in. Its paid plans stop renewing and end with the time already paid for. To go on, buy them here.`,
+        })] : []),
         db.collection(ACCOUNT_TRANSFERS).add({
             kind,
             shown,
@@ -196,7 +225,7 @@ async function afterMove(kind: LinkKind, shown: string, from: UserRecord, to: Us
         detached
             ? notifyAdmins('admin_account_detached', {
                 title: 'Account detached',
-                body: `${from.data['name'] || 'An account'} lost its only sign-in (${shown}) to another account. It is kept but cannot sign in.`,
+                body: `${from.data['name'] || 'An account'} lost its only sign-in (${shown}) to another account. It is kept but cannot sign in.${paying}`,
                 link: '/admin/users',
             })
             : createNotification({

@@ -28,15 +28,27 @@ export async function stopRenewal(subscriptionId: string): Promise<void> {
   }
 }
 
+const YEAR_AND_A_MONTH_MS = 400 * 24 * 60 * 60 * 1000;
+const isRecent = (payment: Record<string, unknown>) => {
+  const at = (payment['createdAt'] as { toMillis?: () => number } | undefined)?.toMillis?.();
+  return at === undefined || Date.now() - at < YEAR_AND_A_MONTH_MS;
+};
+
 /**
- * Every subscription an account being deleted still holds, its own and those for the people
- * it looks after. Read before its data goes: afterwards nobody could stop them in the app.
+ * Every subscription an account still holds, its own and those for the people it looks after:
+ * the ones its plans name, and any other it ever paid for, as one beside its plan (credits, or
+ * a second one nobody stopped) is named by its payments only. One with no payment for longer
+ * than a yearly plan goes between two is over. Read before an account's data goes: afterwards
+ * nobody could stop them in the app.
  */
 export async function subscriptionsOf(userDocId: string, record: Record<string, unknown>): Promise<string[]> {
   const plans = await db.collection('users').doc(userDocId).collection(MEMBER_PLANS).get();
-  const ids = [record, ...plans.docs.map((d) => d.data())]
-    .filter((plan) => plan['premiumCancelAtEnd'] !== true)
-    .map((plan) => plan['providerSubscriptionId'])
-    .filter((id): id is string => typeof id === 'string' && !!id);
+  const uid = record['uid'];
+  const paid = typeof uid === 'string' && uid ? (await db.collection('Transactions').where('userId', '==', uid).get()).docs.map((d) => d.data()).filter(isRecent) : [];
+  const held = [record, ...plans.docs.map((d) => d.data())];
+  const ending = new Set(held.filter((plan) => plan['premiumCancelAtEnd'] === true).map((plan) => plan['providerSubscriptionId']));
+  const ids = [...held, ...paid]
+    .map((from) => from['providerSubscriptionId'])
+    .filter((id): id is string => typeof id === 'string' && !!id && !ending.has(id));
   return [...new Set(ids)];
 }

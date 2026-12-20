@@ -70,6 +70,18 @@ describe('PricingPageComponent', () => {
         expect(fixture.componentInstance.buyingId()).toBeNull();
     });
 
+    it('says why when the server refuses a plan that would give the member nothing', async () => {
+        for (const [reason, words] of [['same-plan', 'You already have this plan.'], ['higher-plan', 'higher plan']]) {
+            callable.mockRejectedValueOnce(Object.assign(new Error('refused'), { details: { reason } }));
+            const fixture = await render();
+            await fixture.componentInstance.buy(plan as never);
+            fixture.detectChanges();
+            const text = fixture.nativeElement.querySelector('[role="alert"]')!.textContent as string;
+            expect(text).toContain(words);
+            expect(text).not.toContain('Try again');
+        }
+    });
+
     it('sends the buyer to the app\'s own page when it sells from there', async () => {
         pricing.CUSTOM_PRICING = { buyAt: '/app/buy' };
         callable.mockClear();

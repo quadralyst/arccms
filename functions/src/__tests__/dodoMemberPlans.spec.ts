@@ -291,6 +291,129 @@ describe('payment events on a plan for someone', () => {
   });
 });
 
+describe('two things that pay for one plan', () => {
+  const own = () => store.get('users/rec1')!;
+  const bought = (sub: string, productId: string, gateway: string) => ({ ...active(sub), product_id: gateway, metadata: { userId: 'uid1', productId } });
+  beforeEach(() => {
+    store.set('Products/top', { ...MONTH, name: 'Top', premiumType: 'top', tierRank: 5, providerProductIds: { dodo: 'prod_top' } });
+    store.set('Products/life', { ...MONTH, name: 'Life', type: 'one_time', premiumType: 'life', tierRank: 5, providerProductIds: { dodo: 'prod_life' } });
+    store.set('Products/credits', { ...MONTH, name: 'Credits', premiumType: 'credits', tierRank: 0, creditsGranted: 100, providerProductIds: { dodo: 'prod_credits' } });
+  });
+
+  it('checkout refuses what would charge the account and give it nothing', async () => {
+    await event('subscription.active', bought('s1', 'top', 'prod_top'));
+    await expect(call(createCheckoutSession, { productId: 'top' })).rejects.toMatchObject({ code: 'already-exists' });
+    await expect(call(createCheckoutSession, { productId: 'month' })).rejects.toMatchObject({ code: 'already-exists' });
+    expect(createSession).not.toHaveBeenCalled();
+    await call(createCheckoutSession, { productId: 'life' });
+    await call(createCheckoutSession, { productId: 'credits' });
+    expect(createSession).toHaveBeenCalledTimes(2);
+  });
+
+  it('checkout opens for a higher plan, for the same one once it is set to end, and after it ended', async () => {
+    await event('subscription.active', active('s1'));
+    await call(createCheckoutSession, { productId: 'top' });
+    store.set('users/rec1', { ...own(), premiumCancelAtEnd: true });
+    await call(createCheckoutSession, { productId: 'month' });
+    await event('subscription.expired', { subscription_id: 's1' });
+    await call(createCheckoutSession, { productId: 'month' });
+    expect(createSession).toHaveBeenCalledTimes(3);
+  });
+
+  it('checkout opens for the same plan after a failed renewal, and the one on hold stops once it is paid', async () => {
+    await event('subscription.active', active('s1'));
+    await event('subscription.on_hold', active('s1'));
+    expect(own()).toMatchObject({ isPro: true, premiumStatus: 'past_due' });
+    await call(createCheckoutSession, { productId: 'month' });
+    await event('subscription.active', active('s2'));
+    expect(updateSubscription.mock.calls).toEqual([['s1', { cancel_at_next_billing_date: true }]]);
+    expect(own()).toMatchObject({ isPro: true, premiumStatus: 'active', providerSubscriptionId: 's2' });
+  });
+
+  it('a payment made before the subscription, told late, stops nothing', async () => {
+    await event('subscription.active', active('s1'));
+    store.set('users/rec1', { ...own(), premiumEventAt: new fake.FakeTimestamp(clock + 3_600_000) });
+    await event('payment.succeeded', { payment_id: 'p1', product_id: undefined, product_cart: [{ product_id: 'prod_life' }], metadata: { userId: 'uid1', productId: 'life' } });
+    expect(updateSubscription).not.toHaveBeenCalled();
+    expect(own()).toMatchObject({ premiumType: 'plus', providerSubscriptionId: 's1' });
+  });
+
+  it('a higher plan on the account takes over, and the old subscription stops', async () => {
+    await event('subscription.active', active('s1'));
+    await event('subscription.active', bought('s2', 'top', 'prod_top'));
+    expect(updateSubscription.mock.calls).toEqual([['s1', { cancel_at_next_billing_date: true }]]);
+    expect(own()).toMatchObject({ isPro: true, premiumType: 'top', providerSubscriptionId: 's2' });
+    await event('subscription.expired', { subscription_id: 's1' });
+    expect(own()).toMatchObject({ isPro: true, premiumType: 'top' });
+  });
+
+  it('a plan bought once takes the place of a subscription, which stops', async () => {
+    await event('subscription.active', active('s1'));
+    await event('payment.succeeded', { payment_id: 'p1', product_id: undefined, product_cart: [{ product_id: 'prod_life' }], metadata: { userId: 'uid1', productId: 'life' } });
+    expect(updateSubscription.mock.calls).toEqual([['s1', { cancel_at_next_billing_date: true }]]);
+    expect(own()).toMatchObject({ isPro: true, premiumType: 'life', providerSubscriptionId: null });
+  });
+
+  it.each(['', 'kid1'])('a lower plan beside a higher one is the one that stops (%s)', async (planFor) => {
+    const forWhom = planFor ? { planFor } : {};
+    const of = (sub: string, productId: string, gateway: string) => ({ ...active(sub), product_id: gateway, metadata: { userId: 'uid1', productId, ...forWhom } });
+    await event('subscription.active', of('s1', 'top', 'prod_top'));
+    await event('subscription.active', of('s2', 'month', 'prod_m'));
+    expect(updateSubscription.mock.calls).toEqual([['s2', { cancel_at_next_billing_date: true }]]);
+    expect(planFor ? planOf(planFor) : own()).toMatchObject({ premiumType: 'top', providerSubscriptionId: 's1' });
+    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('The new subscription, s2, gives nothing and will not renew') }));
+  });
+
+  it('credits may run beside a plan: neither stops, whichever came first', async () => {
+    await event('subscription.active', active('s1'));
+    await event('subscription.active', bought('c1', 'credits', 'prod_credits'));
+    await event('subscription.renewed', bought('c1', 'credits', 'prod_credits'));
+    expect(notifyAdmins).not.toHaveBeenCalledWith('admin_payment_check', expect.anything());
+    store.set('users/rec1', { uid: 'uid1' });
+    await event('subscription.active', bought('c2', 'credits', 'prod_credits'));
+    await event('subscription.active', active('s3'));
+    expect(updateSubscription).not.toHaveBeenCalled();
+    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('both go on') }));
+  });
+
+  it('a renewal of the one not held stops nothing and asks the admins', async () => {
+    await event('subscription.active', active('s2'));
+    await event('subscription.renewed', active('s1'));
+    expect(updateSubscription).not.toHaveBeenCalled();
+    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('two subscriptions for the same plan, s2 and s1') }));
+  });
+
+  it('a payment for an account that is gone stops its subscription and tells the admins once', async () => {
+    store.delete('users/rec1');
+    await event('payment.succeeded', { payment_id: 'p1', subscription_id: 's1', product_id: undefined });
+    expect(updateSubscription).not.toHaveBeenCalled();
+    await event('subscription.active', active('s1'));
+    expect(updateSubscription.mock.calls).toEqual([['s1', { cancel_at_next_billing_date: true }]]);
+    const checks = notifyAdmins.mock.calls.filter(([type]) => type === 'admin_payment_check');
+    expect(checks).toHaveLength(1);
+    expect(checks[0][1].body).toContain('The subscription, s1, will not renew');
+  });
+
+  it('says so when the subscription of a gone account could not be stopped', async () => {
+    store.delete('users/rec1');
+    updateSubscription.mockRejectedValueOnce(new Error('down'));
+    retrieveSubscription.mockRejectedValueOnce(new Error('down'));
+    await event('subscription.active', active('s1'));
+    expect(notifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ body: expect.stringContaining('End the subscription, s1, in Dodo') }));
+  });
+
+  it('finds a subscription only its payments name, but not one long over or set to end', async () => {
+    const at = (days: number) => new fake.FakeTimestamp(Date.now() - days * 86_400_000);
+    store.set('users/rec1', { uid: 'uid1', providerSubscriptionId: 's1', premiumCancelAtEnd: true });
+    store.set('Transactions/a', { userId: 'uid1', providerSubscriptionId: 's1', createdAt: at(1) });
+    store.set('Transactions/b', { userId: 'uid1', providerSubscriptionId: 'c1', createdAt: at(300) });
+    store.set('Transactions/c', { userId: 'uid1', providerSubscriptionId: 'old', createdAt: at(500) });
+    store.set('Transactions/d', { userId: 'uid1', createdAt: at(1) });
+    store.set('Transactions/e', { userId: 'uid2', providerSubscriptionId: 'theirs', createdAt: at(1) });
+    expect(await subscriptionsOf('rec1', own())).toEqual(['c1']);
+  });
+});
+
 describe('stopping and restarting renewal', () => {
   it('changes the gateway, then the note, and keeps access', async () => {
     await event('subscription.active', active('s1'), 'kid1');

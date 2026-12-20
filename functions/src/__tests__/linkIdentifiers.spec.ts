@@ -52,6 +52,9 @@ vi.mock('../email-core/contacts', () => ({
     unlinkUserContact: mocks.unlinkUserContact,
 }));
 
+const subs = vi.hoisted(() => ({ subscriptionsOf: vi.fn(async () => [] as string[]), stopRenewal: vi.fn(async () => undefined) }));
+vi.mock('../dodo-payments/stopRenewal.js', () => subs);
+
 import { db } from '../init.js';
 import * as phone from '../auth/phoneAuth.js';
 import * as link from '../auth/linkIdentifiers.js';
@@ -152,11 +155,33 @@ describe('linkPhone', () => {
         expect(mocks.createNotification).not.toHaveBeenCalled();
     });
 
+    it('stops what a detached account pays for, as nobody can sign in to stop it, and says so', async () => {
+        subs.subscriptionsOf.mockResolvedValueOnce(['s1', 's2']);
+        subs.stopRenewal.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('down'));
+        await verifyPhoneForA();
+        await expect(linked(link.linkPhone, { phone: '9876543210', pin: '246810' }, 'uid-a')).resolves.toEqual({ linked: true, moved: true });
+
+        expect(subs.subscriptionsOf).toHaveBeenCalledWith('b-doc', expect.objectContaining({ uid: 'uid-b' }));
+        const { body } = mocks.notifyAdmins.mock.calls.find(([type]) => type === 'admin_account_detached')![1];
+        expect(body).toContain('It will not renew what it pays for: s1.');
+        expect(body).toContain('end them in Dodo: s2.');
+        expect(mocks.createNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: 'uid-a', title: 'Your other account will not renew its plans' }));
+    });
+
+    it('still moves the number when the subscriptions cannot be read, and the admins hear of it', async () => {
+        subs.subscriptionsOf.mockRejectedValueOnce(new Error('down'));
+        await verifyPhoneForA();
+        await expect(linked(link.linkPhone, { phone: '9876543210', pin: '246810' }, 'uid-a')).resolves.toEqual({ linked: true, moved: true });
+        expect(mocks.notifyAdmins).toHaveBeenCalledWith('admin_account_detached', expect.objectContaining({ body: expect.stringContaining('could still renew') }));
+    });
+
     it('leaves an account that still has an email active, and tells its owner', async () => {
         mem.seed('users', 'b-doc', { ...mem.read('users', 'b-doc'), email: 'old@example.com' });
+        subs.subscriptionsOf.mockClear();
         await verifyPhoneForA();
         await linked(link.linkPhone, { phone: '9876543210', pin: '246810' }, 'uid-a');
 
+        expect(subs.subscriptionsOf).not.toHaveBeenCalled();
         expect(mem.read('users', 'b-doc')).toMatchObject({ status: 'Active', isActive: true, email: 'old@example.com' });
         expect(mocks.createNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: 'uid-b', type: 'account_security' }));
         expect(mocks.notifyAdmins).not.toHaveBeenCalled();

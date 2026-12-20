@@ -2,7 +2,7 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { db } from '../init.js';
-import { findUserRef, grantEntitlement, revokeEntitlement, markPastDue, currentEntitlement, setCancelAtEnd } from './entitlements.js';
+import { findUserRef, grantEntitlement, revokeEntitlement, markPastDue, currentEntitlement, setCancelAtEnd, holdsProduct, outranks } from './entitlements.js';
 import { grantCredits, refundCredits, refundableCreditAmount } from './credits.js';
 import { sendPaymentEmail } from './paymentEmailHelper.js';
 import { upsertContact, ensureSystemLists, SYSTEM_LISTS } from '../email-core/contacts.js';
@@ -410,14 +410,6 @@ async function heldProduct(planRef: DocumentReference, subscriptionId: string | 
   return snap.exists ? { ...(snap.data() as ProductDoc), id } : null;
 }
 
-/** Whether the member's current entitlement came from this Product. */
-function holdsProduct(current: Record<string, unknown>, product: LoadedProduct): boolean {
-  const held = current['premiumProductId'];
-  if (typeof held === 'string' && held) return held === product.id;
-  // Granted before the Product was stored on the member: the plan name stands in.
-  return current['isPro'] === true && current['premiumType'] === product.premiumType;
-}
-
 /**
  * What a success event pays for, and whether it may grant.
  *
@@ -519,7 +511,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
   }
 
   if (userRef && planRef && product && check === 'paid') {
-    if (planRef !== userRef && SUBSCRIPTION_SUCCESS.has(eventType)) await settleSecondSubscription(planRef, data, eventType, eventAt, created);
+    await settleSecondSubscription(planRef, planRef === userRef, product, data, eventType, eventAt, created);
     const isTrial = (data.trial_period_days ?? 0) > 0 && eventType === 'subscription.active';
     await grantEntitlement(planRef, product, {
       subscriptionId: data.subscription_id,
@@ -547,6 +539,8 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
       });
     }
   }
+
+  if (!userRef && userId && product) await settleGoneAccount(data, eventType, created);
 
   // Mirror the buyer into the unified Contacts layer (source `customer`,
   // joins the `all-customers` system list). Idempotent — repeat charges no-op.
@@ -675,39 +669,88 @@ async function handleUpdated(data: DodoWebhookData, eventAt?: Date): Promise<voi
 }
 
 /**
- * One person, two subscriptions: two checkouts opened side by side (checkout refuses a
- * second one once the first is paid), or a new one bought while the old was on hold and
- * closed. The plan follows the newer, so the older must not charge again: it is set to
- * stop renewing. When both were paid for, the admins hear of it, as one may need a refund.
+ * One plan, two things that pay for it: two checkouts opened side by side, another plan bought
+ * on the pricing page while one runs, or a new one bought while the old was on hold. Only one
+ * gives the plan (grantEntitlement), and only that one is on the record for the person to stop,
+ * so the other must not charge again: it is set to stop renewing. Run before the grant.
+ *
+ * The newer one takes the plan, unless the plan it would replace ranks higher. When both were
+ * paid for the admins hear of it, as one may need a refund. On an account's own plan a product
+ * that brings credits may be meant to run beside it, so it is never stopped here.
  */
-async function settleSecondSubscription(planRef: DocumentReference, data: DodoWebhookData, eventType: string, eventAt: Date | undefined, tell: boolean): Promise<void> {
+async function settleSecondSubscription(
+  planRef: DocumentReference, own: boolean, product: LoadedProduct, data: DodoWebhookData, eventType: string, eventAt: Date | undefined, tell: boolean,
+): Promise<void> {
   const current = await currentEntitlement(planRef);
   const held = current['providerSubscriptionId'];
+  // None: a product bought once, which takes the place of a subscription just the same.
   const incoming = data.subscription_id;
-  if (typeof held !== 'string' || !held || !incoming || held === incoming) return;
+  if (typeof held !== 'string' || !held || held === incoming) return;
+  const lower = outranks(current, product);
   const heldAt = current['premiumEventAt'];
   const late = !!eventAt && heldAt instanceof Timestamp && heldAt.toMillis() > eventAt.getTime();
-  const older = late ? incoming : held;
-  // Only a start says which is newer; a renewal of the one not held is for a person to look at.
-  let stopped = false;
-  if (eventType === 'subscription.active') {
-    try {
-      await stopRenewal(older);
-      stopped = true;
-    } catch (error) {
-      logger.error('The older of two subscriptions could not be stopped', { older, error });
+  // Bought once, and it does not take the plan (grantEntitlement): nothing here charges twice.
+  if (!incoming && (lower || late)) return;
+
+  const sameProduct = holdsProduct(current, product);
+  const started = eventType !== 'subscription.renewed';
+  if (own && !sameProduct) {
+    const credits = (product.creditsGranted ?? 0) > 0;
+    if (lower && credits) return;
+    const before = credits ? null : await heldProduct(planRef, held);
+    if (credits || (before?.creditsGranted ?? 0) > 0) {
+      logger.warn('Two subscriptions on one account, one with credits; both go on', { held, incoming });
+      if (tell && started) await tellPaymentCheck(data, (who) => `${who} bought another plan while subscription ${held} was running. One of them brings credits, so both go on. End ${held} in Dodo if it was meant to be replaced.`);
+      return;
     }
   }
-  logger.warn('Two subscriptions for one person', { held, incoming, older, stopped });
+
+  const over = incoming && (lower || late) ? incoming : held;
+  // Only a start says which is newer; a renewal of the one not held is for a person to look at.
+  let stopped = false;
+  if (started) {
+    try {
+      await stopRenewal(over);
+      stopped = true;
+    } catch (error) {
+      logger.error('The second of two subscriptions could not be stopped', { over, error });
+    }
+  }
+  logger.warn('Two subscriptions for one plan', { held, incoming, over, stopped, lower });
   if (!tell || (stopped && current['isPro'] !== true)) return;
-  const who = data.customer?.email || 'A customer';
-  await notifyAdmins('admin_payment_check', {
-    title: 'Payment to check',
-    body: stopped
-      ? `${who} paid twice for the same person. The older subscription, ${older}, will not renew. Refund its payment in Dodo if it was a mistake.`
-      : `${who} has two subscriptions for the same person, ${held} and ${incoming}. End ${older} in Dodo, the older one.`,
-    link: '/admin/transactions',
+  await tellPaymentCheck(data, (who) => {
+    if (!started) return `${who} pays for two subscriptions for the same plan, ${held} and ${incoming}. End the one they do not need in Dodo.`;
+    const which = lower ? 'the new one, which gives nothing beside the higher plan' : 'the older one';
+    if (!stopped) return `${who} pays twice for the same plan. End ${over} in Dodo, ${which}.`;
+    return lower
+      ? `${who} bought a lower plan while a higher one was running. The new subscription, ${over}, gives nothing and will not renew. Refund its payment in Dodo.`
+      : `${who} bought a plan while another was running. The older subscription, ${over}, will not renew. Refund its payment in Dodo if it was a mistake.`;
   });
+}
+
+/** Asks the admins to look at a payment. */
+async function tellPaymentCheck(data: DodoWebhookData, body: (who: string) => string): Promise<void> {
+  await notifyAdmins('admin_payment_check', { title: 'Payment to check', body: body(data.customer?.email || 'A customer'), link: '/admin/transactions' });
+}
+
+/**
+ * Paid for an account that is not there, such as one deleted while its checkout was open. Nobody
+ * can be given the plan or stop it in the app, so the subscription is set to stop renewing, and
+ * the admins are told once. A subscription's own charge is left to its subscription event.
+ */
+async function settleGoneAccount(data: DodoWebhookData, eventType: string, tell: boolean): Promise<void> {
+  const id = data.subscription_id;
+  if (id && !SUBSCRIPTION_SUCCESS.has(eventType)) return;
+  let stopped = true;
+  if (id) {
+    await stopRenewal(id).catch((error: unknown) => {
+      stopped = false;
+      logger.error('The subscription of a deleted account could not be stopped', { subscriptionId: id, error });
+    });
+  }
+  if (!tell) return;
+  const then = !id ? '' : stopped ? ` The subscription, ${id}, will not renew.` : ` End the subscription, ${id}, in Dodo: it could still renew.`;
+  await tellPaymentCheck(data, (who) => `${who} paid, but their account is not here any more, so nothing was given.${then} Refund the payment in Dodo.`);
 }
 
 /**

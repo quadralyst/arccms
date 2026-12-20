@@ -6,6 +6,7 @@ import { resolveTier } from './tiers.js';
 import { loadProductCodes, tierDiscountCode } from './productCodes.js';
 import { ProductDoc, providerProductId } from './types.js';
 import { cleanPlanFor, holdsLivePlan, memberPlanRef } from './memberPlans.js';
+import { holdsProduct } from './entitlements.js';
 import { USER_RECORD_CLAIM } from '../users/claims.js';
 import { PLAN_HOOKS } from '../custom/plans.js';
 
@@ -65,6 +66,7 @@ export const createCheckoutSession = onCall(async (request) => {
   }
 
   if (planFor) await requirePlanFor(request.auth.token?.[USER_RECORD_CLAIM], planFor, product.id);
+  else await refusePaidForNothing(uid, product);
 
   const tier = resolveTier(product.tiers, product.purchaseCount ?? 0);
   const discountCode = tier ? tierDiscountCode(product.tiers, tier, await loadProductCodes(product.id)) : '';
@@ -140,6 +142,27 @@ export function siteUrl(path: string, configured: string | undefined): string | 
     return url.origin === base.origin ? url.toString() : configured;
   } catch {
     return configured;
+  }
+}
+
+/**
+ * Refuses a subscription that would charge the account and give it nothing: the plan it has
+ * already and will renew (`same-plan`; not after a failed renewal, where buying again is a way out), or a lower one beside a higher plan that still runs
+ * (`higher-plan`; changePlanAtRenewal moves down). A higher or equal plan may be bought: it
+ * takes over, and the old subscription is stopped when it is paid (handlePaymentEvent.ts).
+ */
+async function refusePaidForNothing(uid: string, product: ProductDoc & { id: string }): Promise<void> {
+  if (product.type !== 'subscription') return;
+  const found = await db.collection('users').where('uid', '==', uid).limit(1).get();
+  const plan = found.empty ? undefined : found.docs[0].data();
+  if (!plan || !holdsLivePlan(plan)) return;
+  if (plan['providerSubscriptionId'] && plan['premiumCancelAtEnd'] !== true && plan['premiumStatus'] !== 'past_due' && holdsProduct(plan, product)) {
+    throw new HttpsError('already-exists', 'You already have this plan.', { reason: 'same-plan' });
+  }
+  const rank = plan['premiumTierRank'];
+  // A lower one that brings credits is worth its price beside a plan.
+  if (typeof rank === 'number' && (product.tierRank ?? 0) < rank && !((product.creditsGranted ?? 0) > 0)) {
+    throw new HttpsError('already-exists', 'You already have a higher plan.', { reason: 'higher-plan' });
   }
 }
 

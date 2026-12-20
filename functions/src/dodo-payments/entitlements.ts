@@ -37,6 +37,20 @@ export async function currentEntitlement(userRef: DocumentReference): Promise<Re
   return snap.data() ?? {};
 }
 
+/** Whether a plan came from this Product. */
+export function holdsProduct(current: Record<string, unknown>, product: ProductDoc & { id: string }): boolean {
+  const held = current['premiumProductId'];
+  if (typeof held === 'string' && held) return held === product.id;
+  // Granted before the Product was stored on the member: the plan name stands in.
+  return current['isPro'] === true && current['premiumType'] === product.premiumType;
+}
+
+/** Whether a running plan ranks above this Product, which then gives the person nothing. */
+export function outranks(current: Record<string, unknown>, product: ProductDoc): boolean {
+  const rank = typeof current['premiumTierRank'] === 'number' ? current['premiumTierRank'] : -1;
+  return current['isPro'] === true && (product.tierRank ?? 0) < rank;
+}
+
 /** Map a Dodo subscription/payment status to our entitlement status. */
 function mapStatus(rawStatus?: string, isTrial?: boolean): UserEntitlement['premiumStatus'] {
   if (isTrial) return 'trialing';
@@ -91,16 +105,13 @@ export async function grantEntitlement(
       return;
     }
 
-    const currentRank: number = typeof current['premiumTierRank'] === 'number' ? current['premiumTierRank'] : -1;
-    const isCurrentlyPro = current['isPro'] === true;
-
     const newRank = product.tierRank ?? 0;
     // Don't downgrade an active higher tier from a lower-tier purchase. The same
     // subscription moved to a lower plan in the gateway is not a second purchase:
     // its new plan is what it now pays for.
     const sameSubscription = !!opts.subscriptionId && current['providerSubscriptionId'] === opts.subscriptionId;
-    if (isCurrentlyPro && newRank < currentRank && !sameSubscription) {
-      logger.info('Skipping entitlement grant — user holds a higher tier', { newRank, currentRank });
+    if (outranks(current, product) && !sameSubscription) {
+      logger.info('Skipping entitlement grant — user holds a higher tier', { newRank, currentRank: current['premiumTierRank'] });
       return;
     }
 
