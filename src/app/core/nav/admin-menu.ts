@@ -54,6 +54,7 @@ export function coreAdminItems(): MenuItem[] {
         },
         { id: 'feedback', icon: 'fa-solid fa-comment-dots', label: 'Feedback', labelKey: 'admin.nav.feedback', route: '/admin/feedback', allowRoles: [ADMIN] },
         { id: 'messages', icon: 'fa-solid fa-envelope', label: 'Messages', labelKey: 'admin.nav.messages', route: '/admin/messages', allowRoles: [ADMIN], feature: 'contact' },
+        { id: 'referrals', icon: 'fa-solid fa-gift', label: 'Referrals', labelKey: 'admin.nav.referrals', route: '/admin/referrals', allowRoles: [ADMIN], feature: 'referrals' },
         { id: 'products', icon: 'fa-solid fa-box-open', label: 'Products', labelKey: 'admin.nav.products', route: '/admin/products', allowRoles: [ADMIN], feature: 'payments' },
         { id: 'transactions', icon: 'fa-solid fa-receipt', label: 'Transactions', labelKey: 'admin.nav.transactions', route: '/admin/transactions', allowRoles: [ADMIN], feature: 'payments' },
         {

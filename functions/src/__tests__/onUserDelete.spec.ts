@@ -55,6 +55,8 @@ vi.mock('../init', () => ({
 const { mockSubscriptions, mockStop, mockAlert } = vi.hoisted(() => ({ mockSubscriptions: vi.fn(), mockStop: vi.fn(), mockAlert: vi.fn() }));
 vi.mock('../dodo-payments/stopRenewal.js', () => ({ subscriptionsOf: mockSubscriptions, stopRenewal: mockStop }));
 vi.mock('../email-core/adminAlerts.js', () => ({ notifyAdmins: mockAlert }));
+const { mockEraseReferrals } = vi.hoisted(() => ({ mockEraseReferrals: vi.fn() }));
+vi.mock('../referrals/erase.js', () => ({ eraseReferrals: mockEraseReferrals }));
 vi.mock('../email-core/appEvents', () => ({ emitAppEvent: mockEmitAppEvent }));
 
 vi.mock('firebase-functions/v2/firestore', () => ({
@@ -100,6 +102,13 @@ describe('onUserDelete Cloud Function', () => {
         mockSetClaims.mockImplementation(async (_uid: string, claims: Record<string, unknown>) => { storedClaims = claims; });
         mockRevoke.mockResolvedValue(undefined);
         mockEmitAppEvent.mockResolvedValue('event-1');
+    });
+
+    it('removes what referrals keep about the person, and tries again when that fails', async () => {
+        await HANDLER(makeEvent({ uid: 'u1', phone: '+919800000001' }));
+        expect(mockEraseReferrals).toHaveBeenCalledWith('doc-1', { uid: 'u1', phone: '+919800000001' });
+        mockEraseReferrals.mockRejectedValueOnce(new Error('busy'));
+        await expect(HANDLER(makeEvent({ uid: 'u1' }))).rejects.toThrow('referrals failed; will retry');
     });
 
     describe('the subscriptions of a deleted account', () => {

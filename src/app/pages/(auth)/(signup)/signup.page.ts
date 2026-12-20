@@ -59,6 +59,10 @@ import { minPasswordLength } from '../../../../shared/utils/password-rule';
 import { SIGN_IN_NEW_ACCOUNTS, SIGN_IN_STRENGTH, SIGN_IN_USERNAMES } from '../../../core/sign-in/sign-in-strength';
 import { cleanUsername, looksLikeUsername, usernameProblem } from '../../../../shared/utils/username-rule';
 import { UsernameInputComponent } from '../../../../shared/components/username-input/username-input.component';
+import { ReferralCodeInputComponent } from '../../../../shared/components/referral-code-input/referral-code-input.component';
+import { ReferralService } from '../../../core/referrals/referrals.service';
+import { forgetReferralCode, rememberedReferralCode } from '../../../core/referrals/referral-code';
+import { isOn } from '../../../core/features/features';
 import { needsUsername, needsSignUpTerms } from '../../../core/sign-in/continue-step';
 import {
   classifyIdentifier, formatPhone, hasCountryCode, identifierProblem, looksLikePhone, withoutTrunk, type IdentifierProblem,
@@ -149,7 +153,7 @@ export function instanceLabelFor(devServer: boolean, production: boolean, projec
 @Component({
   selector: 'arc-signup',
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, LegalNoticeComponent, CodeInputComponent, NewPinInputComponent, SignInPanelComponent, MemberLanguagePickerComponent, PhoneCountryComponent, WaitLineComponent, BusyLabelComponent, UsernameInputComponent],
+  imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, LegalNoticeComponent, CodeInputComponent, NewPinInputComponent, SignInPanelComponent, MemberLanguagePickerComponent, PhoneCountryComponent, WaitLineComponent, BusyLabelComponent, UsernameInputComponent, ReferralCodeInputComponent],
   templateUrl: './signup.page.html',
   styleUrls: ['./signup.page.scss'],
 })
@@ -301,6 +305,14 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   readonly continueNeedsTerms = signal(false);
   /** A Google sign-in on this page made a new account. */
   private googleCreated = false;
+  /** The continue step is a new person's: a new Google account, which no sign-up step asked anything. */
+  readonly continueIsNew = signal(false);
+  /** Referrals, when the app has them (docs/app/referrals.html). */
+  private readonly referrals = isOn('referrals') ? inject(ReferralService) : null;
+  /** A new person who came without an invitation link is asked for a code, if they have one. */
+  readonly asksForCode = signal(false);
+  readonly referralCode = signal('');
+  private referralBox = viewChild(ReferralCodeInputComponent);
   private signupUsername = viewChild<UsernameInputComponent>('signupUsername');
   private continueUsername = viewChild<UsernameInputComponent>('continueUsername');
   /** The number in E.164, as the server read it. */
@@ -454,6 +466,8 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     if (kept) this.applySettings(kept);
     void this.loadSettings();
 
+    this.readInvitation();
+
     // Debug mode: bypass onboarding redirect for deployment verification
     if (new URLSearchParams(window.location.search).has('debug')) {
       return;
@@ -484,6 +498,34 @@ export default class SignupComponent extends BaseComponent implements OnInit {
         () => this.stopOpening(),
       );
     });
+  }
+
+  /** The code of an invitation link (`?ref=`), else whether to ask for one. A setting that cannot be read asks for nothing. */
+  private readInvitation(): void {
+    if (!this.referrals) return;
+    this.referrals.remember(new URLSearchParams(window.location.search).get('ref'));
+    const kept = rememberedReferralCode();
+    if (kept && !kept.typed) return;
+    // Typed here before, in a sign-up that was not finished.
+    if (kept) this.referralCode.set(kept.code);
+    this.referrals.loadSettings().then(
+      (settings) => this.asksForCode.set(settings.enabled && settings.askAtSignUp),
+      () => undefined,
+    );
+  }
+
+  /** The code in the box, kept for the account about to be made. False when it is wrong, which the box says. */
+  private async referralCodeReady(): Promise<boolean> {
+    const box = this.referralBox();
+    if (!box) return true;
+    this.isLoading.set(true);
+    const ready = await box.ready();
+    this.isLoading.set(false);
+    if (!ready) return false;
+    const code = box.code();
+    if (code) this.referrals?.rememberTyped(code);
+    else forgetReferralCode();
+    return true;
   }
 
   /**
@@ -1471,6 +1513,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   private async registerWithUsername(): Promise<void> {
     const box = this.signupUsername();
     if (box && !(await box.ready())) return;
+    if (this.referralBox() && !(await this.referralCodeReady())) return;
     this.authStore.clearList(); // Clear previous error state
 
     const formData = {
@@ -1502,6 +1545,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     }
     const pin = this.readNewPin();
     if (!pin) return;
+    if (this.referralBox() && !(await this.referralCodeReady())) return;
     const failed = await this.finishPhoneSignIn(() => this.channel() === 'phone'
       ? this.signIn.completePhoneSignup(this.phone(), nameControl?.value, pin)
       : this.signIn.completeEmailSignup(this.email, nameControl?.value, pin));
@@ -1801,6 +1845,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       if (username || terms) {
         this.continueNeedsUsername.set(username);
         this.continueNeedsTerms.set(terms);
+        this.continueIsNew.set(this.googleCreated);
         this.stopLeaving();
         this.opening.set(false);
         this.openingSettled = true;
@@ -1909,6 +1954,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     if (this.working()) return;
     const box = this.continueUsername();
     if (this.continueNeedsUsername() && box && !(await box.ready())) return;
+    if (this.referralBox() && !(await this.referralCodeReady())) return;
     this.isLoading.set(true);
     this.errorMessage.set('');
     try {
@@ -1922,6 +1968,9 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     } finally {
       this.isLoading.set(false);
     }
+    // Their account exists already, so the code goes now; nothing waits for it.
+    const me = this.authStore.currentUser()?.id;
+    if (me) void this.referrals?.claimRemembered(me);
     this.googleCreated = false;
     this.handleLoginSuccess();
   }

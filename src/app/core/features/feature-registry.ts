@@ -24,6 +24,7 @@ export const FEATURE_IDS = [
     'merchant-payments',
     'dark-mode',
     'setup-panel',
+    'referrals',
 ] as const;
 
 export type FeatureId = (typeof FEATURE_IDS)[number];
@@ -64,6 +65,9 @@ export const FEATURE_INFO: Record<FeatureId, FeatureInfo> = {
     // The dashboard's "Finish setting up" panel (docs/features/setup-panel.html). On; an app
     // whose admins set nothing up themselves turns it off.
     'setup-panel': { label: 'Finish setting up panel', defaultOn: true, needs: [] },
+    // People invite people with a code or a link, and get rewards (docs/app/referrals.html).
+    // Off, as a site with nobody to reward should not ask new people for a code.
+    referrals: { label: 'Referrals', defaultOn: false, needs: [] },
 };
 
 /** What `src/custom/features.ts` exports. Empty: every feature on except the PWA and merchant payments. */

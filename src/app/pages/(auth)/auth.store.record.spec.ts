@@ -19,6 +19,14 @@ vi.mock('@angular/fire/auth', () => ({
     }),
 }));
 
+const on = vi.hoisted(() => ({ referrals: false }));
+vi.mock('../../core/features/features', async (original) => {
+    const real = await original<typeof import('../../core/features/features')>();
+    return { ...real, isOn: (id: Parameters<typeof real.isOn>[0]) => (id === 'referrals' ? on.referrals : real.isOn(id)) };
+});
+
+import { ReferralService } from '../../core/referrals/referrals.service';
+import { forgetReferralCode, rememberReferralCode } from '../../core/referrals/referral-code';
 import { AuthState, CACHED_VERDICT_WAIT_MS } from './auth.store';
 import { AuthService } from './auth.service';
 import { SignInService } from './sign-in.service';
@@ -40,12 +48,15 @@ describe('AuthState shared record (recordReady)', () => {
     };
     const signIn = { ensureRecordClaim: vi.fn(async () => false), rememberThisDevice: vi.fn(async () => ({ remembered: true })) };
     const router = { navigate: vi.fn(async () => true), createUrlTree: vi.fn((commands: unknown[]) => ({ urlTree: commands })), parseUrl: vi.fn() };
+    const referrals = { claimRemembered: vi.fn(async () => undefined) };
     const getIdToken = vi.fn(async () => 'token');
     const user = { uid: 'uid-1', getIdToken };
     const record = { id: 'doc-1', uid: 'uid-1', name: 'Anna', role: 'user', isActive: true };
 
     beforeEach(() => {
         vi.clearAllMocks();
+        on.referrals = false;
+        forgetReferralCode();
         localStorage.removeItem('arc-device-remembered:uid-1');
         read = new Subject<Answer>();
         TestBed.resetTestingModule();
@@ -58,6 +69,7 @@ describe('AuthState shared record (recordReady)', () => {
                 { provide: ToastService, useValue: { openCustomSnackbar: vi.fn() } },
                 { provide: Auth, useValue: { currentUser: user } },
                 { provide: SignInService, useValue: signIn },
+                { provide: ReferralService, useValue: referrals },
                 { provide: Router, useValue: router },
                 { provide: EntitlementService, useValue: { load: vi.fn(() => of({ isPro: true })) } },
             ],
@@ -133,6 +145,33 @@ describe('AuthState shared record (recordReady)', () => {
         read.next({ data: { ...record, by: 'app', selfService: true }, fromCache: false });
         await auth.recordReady();
         await vi.waitFor(() => expect(signIn.rememberThisDevice).toHaveBeenCalledTimes(1));
+    });
+
+    it('sends the remembered code of whoever invited them, once their record is in', async () => {
+        on.referrals = true;
+        rememberReferralCode('BCDF34');
+        const auth = store();
+        listener.fire(user);
+        read.next({ data: record, fromCache: false });
+        await auth.recordReady();
+        await vi.waitFor(() => expect(referrals.claimRemembered).toHaveBeenCalledWith('doc-1'));
+        forgetReferralCode();
+    });
+
+    it.each([
+        ['with the feature off', false, 'BCDF34', {}],
+        ['for a locked app account', true, 'BCDF34', { by: 'app' }],
+        ['with none remembered', true, '', {}],
+    ])('sends no code %s', async (_, feature, code, extra) => {
+        on.referrals = feature;
+        rememberReferralCode(code);
+        const auth = store();
+        listener.fire(user);
+        read.next({ data: { ...record, ...extra }, fromCache: false });
+        await auth.recordReady();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(referrals.claimRemembered).not.toHaveBeenCalled();
+        forgetReferralCode();
     });
 
     it('waits for the server on a first sign-in on this device (nothing cached)', async () => {

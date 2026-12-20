@@ -452,7 +452,8 @@
       "expand_menu": "Expand menu",
       "version": "Version {{ version }}",
       "sign_ups": "Sign-ups",
-      "more_pages": "More Pages"
+      "more_pages": "More Pages",
+      "referrals": "Referrals"
     },
     "settings": {
       "localization": {
@@ -4561,6 +4562,80 @@
       "email_valid": "Usual address",
       "support_only": "Support details only: kept at sign-up to help this person. Nothing of their visit was tracked.",
       "app_build": "App version"
+    },
+    "referrals": {
+      "title": "Referrals",
+      "subtitle": "People invite people with a code or a link, and get the rewards you set here.",
+      "attention": "Needs attention",
+      "settings": "Settings and rules",
+      "enabled": "People can invite others",
+      "enabled_hint": "Off stops new invitations. Friends who joined before still count, and rewards already earned are still given.",
+      "ask": "Ask for a code at sign-up",
+      "ask_hint": "An optional box on the sign-up page, only for people who came without an invitation link.",
+      "late_days": "Days to add a forgotten code after sign-up",
+      "late_days_hint": "From 0 to {{ max }}. With 0, a code can be used only while signing up.",
+      "counts": "A friend counts when",
+      "counts_sign_up": "they sign up",
+      "rules": "Rules",
+      "rules_hint": "A changed rule applies from then on. Rewards already earned are never taken back. A person gets a reward for a number of friends once from each rule.",
+      "no_rules": "No rules yet. People can invite others, but get nothing for it.",
+      "rule": "Rule {{ number }}",
+      "reward": "Reward",
+      "tell_admin": "Something you send yourself",
+      "kind_gone": "This reward is no longer available. Choose another, or remove the rule.",
+      "what_to_send": "What you send",
+      "what_to_send_hint": "People see this. You are told each time someone earns it.",
+      "amount": "How many ({{ unit }})",
+      "who": "Who gets it",
+      "who_inviter": "The person who invited",
+      "who_friend": "The new friend",
+      "who_both": "Both",
+      "when": "When",
+      "when_every": "For every friend who counts",
+      "when_at": "Once, at a number of friends",
+      "friends": "Friends",
+      "between": "A whole number from 1 to {{ max }}.",
+      "add_rule": "Add a rule",
+      "remove_rule": "Remove rule {{ number }}",
+      "not_saved": "Not saved yet.",
+      "check_rules": "Some values need a look. Nothing was saved.",
+      "people": "Who invited whom",
+      "no_people": "Nobody has invited anyone yet.",
+      "counts_line": "{{ joined }} joined, {{ counted }} counted",
+      "friends_title": "Friends who joined",
+      "joined_on": "Joined",
+      "rewards_title": "Rewards",
+      "no_rewards": "No rewards yet.",
+      "deleted_account": "Deleted account",
+      "friend_status": {
+        "joined": "Joined",
+        "counted": "Counted",
+        "cancelled": "Cancelled"
+      },
+      "reward_status": {
+        "pending": "On its way",
+        "to-send": "To send",
+        "given": "Given",
+        "failed": "Not given",
+        "cancelled": "Cancelled"
+      },
+      "for_being_invited": "For coming with a code",
+      "for_friends": "For {{ count }} friends",
+      "for_a_friend": "For a friend",
+      "tries_again": "It is tried again by itself.",
+      "tries_over": "It is not tried again by itself.",
+      "try_again": "Try again",
+      "mark_sent": "Mark as sent",
+      "cancel_button": "Cancel referral",
+      "cancel_title": "Cancel this referral?",
+      "cancel_confirm": "{{ name }} stops counting, and never counts again. Rewards not given yet are cancelled. Rewards already given stay.",
+      "cancelled_done": "Referral cancelled.",
+      "cancelled_rewards": "Referral cancelled, with the rewards not given yet.",
+      "cancelled_kept": "Referral cancelled. Rewards already given stay.",
+      "now_given": "Done: the reward is given.",
+      "still_failed": "That did not work. See the reason beside the reward.",
+      "status_changed": "This reward had already changed.",
+      "action_failed": "That did not work. Try again."
     }
   },
   "user": {
@@ -4884,7 +4959,15 @@
         "too_many_changes": "You changed your username too often today. Please try again tomorrow.",
         "terms_changed": "The terms changed while this page was open. Please read them again.",
         "no_username_account": "We couldn't find that username.",
-        "reset_email_off": "We can't send a reset code right now. Sign in with your email instead."
+        "reset_email_off": "We can't send a reset code right now. Sign in with your email instead.",
+        "referral_off": "Codes are not used here at the moment.",
+        "referral_unknown": "We can't find this code. Please check it.",
+        "referral_own_code": "This is your own code. Share it with a friend.",
+        "referral_already": "A code was already used for your account.",
+        "referral_not_new": "A code works only for people who are new here.",
+        "referral_too_late": "It is too late to add a code to this account.",
+        "referral_newer": "This code belongs to someone who joined after you.",
+        "referral_no_contact": "Add a phone number or an email to your account first."
       },
       "step_title_reset_password": "Reset your password",
       "step_title_new_password": "Choose a new password",
@@ -5233,6 +5316,15 @@
       "accept": "Accept and continue",
       "sign_out": "Sign out",
       "accept_failed": "We couldn't save that. Try again."
+    },
+    "referral": {
+      "code_label": "Friend's code (optional)",
+      "code_placeholder": "6 letters and digits",
+      "code_hint": "If a friend invited you, add their code.",
+      "code_format": "A code has {{ length }} letters and digits. Check it, or leave this empty.",
+      "code_checking": "Checking…",
+      "code_found": "Code found.",
+      "code_unknown": "We can't find this code. Check it, or leave this empty."
     }
   }
 }

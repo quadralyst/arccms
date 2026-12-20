@@ -30,6 +30,7 @@ import { TASKS as CONTENT } from '../feature-tasks/content.js';
 import { TASKS as EMAIL_MARKETING } from '../feature-tasks/email-marketing.js';
 import { TASKS as MERCHANT_PAYMENTS } from '../feature-tasks/merchant-payments.js';
 import { TASKS as PAYMENTS } from '../feature-tasks/payments.js';
+import { TASKS as REFERRALS } from '../feature-tasks/referrals.js';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const at = (hhmm: string) => new Date(`2026-11-13T${hhmm}:00.000Z`);
@@ -184,7 +185,7 @@ describe('the one scheduled function', () => {
 
 describe('the task list', () => {
     const FEATURES: Record<string, readonly ArcTask[]> = {
-        ai: AI, content: CONTENT, 'email-marketing': EMAIL_MARKETING, 'merchant-payments': MERCHANT_PAYMENTS, payments: PAYMENTS,
+        ai: AI, content: CONTENT, 'email-marketing': EMAIL_MARKETING, 'merchant-payments': MERCHANT_PAYMENTS, payments: PAYMENTS, referrals: REFERRALS,
     };
 
     it('keeps the timetable each scheduled function had (specs/scheduled-tasks-spec.md, section 2)', () => {
@@ -202,6 +203,7 @@ describe('the task list', () => {
             'email-marketing': { processScheduledBroadcasts: { every: 5 }, processDripQueue: { every: 15 } },
             'merchant-payments': { sweepMerchantPayments: { every: 2 }, checkMerchantAccounts: { daily: '06:00' } },
             payments: { scanExpiredEntitlements: { daily: '08:00' }, scanTrialEndings: { daily: '09:00' }, scanUpdatesEnding: { daily: '09:30' } },
+            referrals: { settleReferralRewards: { every: 15 } },
         });
         expect(() => checkTasks([...CORE_TASKS, ...Object.values(FEATURES).flat()])).not.toThrow();
     });

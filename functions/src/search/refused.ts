@@ -45,6 +45,11 @@ export const REFUSED_COLLECTIONS: Readonly<Record<string, string>> = {
     AppAudience: 'members\' contact details, read only by the functions',
     privateFileActivity: 'one document per private file opened',
     AiCache: 'one document per AI answer kept',
+    referral_people: 'one document per person\'s invitations',
+    referrals: 'one document per invited person',
+    referral_rewards: 'one document per reward',
+    referral_codes: 'referral codes, no text to search',
+    referral_seen: 'scrambled numbers, no text to search',
     AiPacing: 'AI providers\' pacing, no text to search',
 };
 

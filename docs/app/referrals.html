@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reward people for inviting others | Arc CMS docs</title>
+  <meta name="description" content="Give each person a code and a link to invite others, register the rewards your app can give, say when an invited person counts, and show it all on your own screens.">
+  <meta name="docs:sources" content="functions/src/referrals, functions/src/custom/referrals.ts, functions/src/features/referrals.ts, functions/src/feature-tasks/referrals.ts, functions/src/app-kit/index.ts, src/app/core/referrals, src/shared/components/referral-code-input, firestore.rules, firestore.indexes.json">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="app/referrals.html">
+  <main>
+    <h1>Reward people for inviting others</h1>
+    <p class="lead">Each person gets one short code, as a code or a link. A new person comes with it, does what your app asks, and then counts. The rules an admin sets decide who gets what. Your app says which rewards exist and how to give them; Arc CMS makes the codes, keeps who invited whom, and sees that every reward is given once.</p>
+    <p>What the admin sees is in <a href="../features/referrals.html">Referrals</a>.</p>
+
+    <h2 id="turn-on">Turn it on</h2>
+    <ol class="steps">
+      <li><p>Add the feature in <code>src/custom/features.ts</code>: <code>on: ['referrals']</code>.</p></li>
+      <li><p>Register your rewards in <code>functions/src/custom/referrals.ts</code> (below). Leave it empty to start with: the one reward is then something the admin sends by hand, and a friend counts at sign-up.</p></li>
+      <li><p>Deploy the Firestore rules and indexes, the functions and the website.</p></li>
+      <li><p>In Admin, <strong>Referrals</strong>, set the rules and turn on <strong>People can invite others</strong>.</p></li>
+      <li><p>Build a screen that shows people their code (<a href="#client">below</a>). Arc CMS has none of its own.</p></li>
+    </ol>
+
+    <h2 id="kinds">Register your rewards</h2>
+    <p>Arc CMS ships <code>functions/src/custom/referrals.ts</code> empty and never edits it again:</p>
+    <pre><code>import { db } from '../init.js';
+import type { ReferralHooks } from '../app-kit/index.js';
+
+export const REFERRAL_HOOKS: ReferralHooks = {
+    countsWhen: { en: 'they place their first order', hi: 'वे अपना पहला ऑर्डर दें' },
+    kinds: [{
+        id: 'shop-credit',
+        label: { en: 'Shop credit', hi: 'दुकान क्रेडिट' },
+        unit: { en: 'points', hi: 'अंक' },
+        maxAmount: 500,
+        async grant(reward, tx) {
+            const wallet = db.collection('Wallets').doc(reward.userDocId);
+            const had = (await tx.get(wallet)).data()?.['points'] ?? 0;
+            tx.set(wallet, { points: had + reward.amount }, { merge: true });
+        },
+    }],
+};</code></pre>
+    <table>
+      <thead><tr><th>Field</th><th>What it is</th></tr></thead>
+      <tbody>
+        <tr><td><code>id</code></td><td>Lower case letters, digits and <code>-</code>. Kept with every reward, so never change it</td></tr>
+        <tr><td><code>label</code></td><td>What the admin chooses in a rule: one text, or one for each <a href="admin-languages.html">admin language</a></td></tr>
+        <tr><td><code>unit</code></td><td>What the amount counts, such as <code>days</code>. Leave it out for a reward without an amount</td></tr>
+        <tr><td><code>maxAmount</code></td><td>The most one rule can give (1000 unless set)</td></tr>
+        <tr><td><code>grant(reward, tx)</code></td><td>Gives it. <code>reward</code> has <code>id</code>, <code>kind</code>, <code>userDocId</code> (who gets it), <code>side</code> (<code>inviter</code> or <code>friend</code>) and <code>amount</code></td></tr>
+      </tbody>
+    </table>
+    <h3 id="grant">Make grant safe to repeat</h3>
+    <p>What <code>grant</code> writes through <code>tx</code> is saved together with the mark that the reward was given: both or neither. So a write through <code>tx</code> happens exactly once, whatever fails. Read before you write, as in any Firestore transaction.</p>
+    <p>Anything done another way, such as a call to another service, can happen twice, because the transaction can run again. Pass <code>reward.id</code> as its idempotency key: it is the same on every try.</p>
+    <p>Throw to say it could not be given. The text of the error is shown to admins, so write it for them. The reward is tried again after 15 and 30 minutes, then 1, 2, 4, 8 and 16 hours; after the third failed try the admins are told. After the last one it waits for <strong>Try again</strong> on the Referrals page.</p>
+    <div class="trap"><p>Removing a kind that rules still use makes those rewards fail. Remove it from the rules first.</p></div>
+
+    <h2 id="counting">Say when a friend counts</h2>
+    <p>Call <code>countReferral</code> from the app kit when the new person has done what you ask, from any function of yours:</p>
+    <pre><code>import { countReferral } from '../app-kit/index.js';
+
+await countReferral(userDocId);   // the new person, not whoever invited them</code></pre>
+    <p>Call it for anyone, as often as you like. It counts a person once, and for someone nobody invited it costs one document read. It answers <code>counted</code>, <code>already</code>, <code>none</code> (nobody invited them), <code>cancelled</code> (an admin cancelled it), <code>gone</code> (the account is deleted or blocked) or <code>off</code> (the app does not have the feature). It throws only when the count was not saved: let your trigger run again then. A reward that fails never makes it throw.</p>
+    <p><code>countsWhen</code> says the same to the admin, after the words "A friend counts when". Without it, the only choice is at sign-up, and Arc CMS counts the friend itself. With it, the admin can choose either.</p>
+
+    <h2 id="rules">How the rules are applied</h2>
+    <ul>
+      <li>When a friend counts, one transaction adds one to the inviter's number and writes every reward the rules give at that moment. Two friends counting at once are taken one after the other, so a reward at five friends is neither missed nor given twice.</li>
+      <li>A reward <strong>at a number of friends</strong> is given once to each person for each rule, at the first friend who counts with at least that many. If an admin lowers the number, someone already past it gets the reward with their next friend.</li>
+      <li>A changed rule applies from then on, and keeps its id, so nobody gets the same one twice. Rewards already earned keep the amount they were earned with.</li>
+      <li>Switching referrals off stops new codes. Friends who joined before still count, and earned rewards are still given.</li>
+    </ul>
+
+    <h2 id="links">Links and codes</h2>
+    <p>A code has 6 letters and digits, without any that look alike and without vowels. It is made the first time its person asks, and never changes. Capitals, spaces and hyphens do not matter.</p>
+    <p>A link to <code>/signup?ref=CODE</code> works with nothing to build. For an address of your own, add a route in <code>src/custom/routes.ts</code>:</p>
+    <pre><code>import { inviteGuard } from '../app/core/referrals/referrals.service';
+
+{ path: 'invite/:code', canActivate: [inviteGuard()], children: [] }</code></pre>
+    <p><code>inviteGuard('/welcome')</code> opens another page of yours instead of the sign-up page. The code is in that page's address as <code>?ref=</code>; pass it to <code>ReferralService.remember()</code> there if the person may go on to sign up some other way.</p>
+    <p>The code is remembered on the device for 30 days and sent by itself the first time a new account opens there. A code the server takes or refuses is then forgotten. While offline it stays for the next visit.</p>
+
+    <h3 id="code-box">The box for a code</h3>
+    <p>Someone who comes without a link finds an optional box on the last step of the sign-up page, unless an admin turned it off. It also shows on the step where a new Google account chooses a username or accepts the terms; a Google account with no such step is never stopped for it. To use the same box on your own screen, such as "Did a friend invite you?" in the first days:</p>
+    <pre><code>&lt;arc-referral-code-input #box [(value)]="code" /&gt;
+
+if (await box.ready()) await this.referrals.addCode(code());</code></pre>
+    <p>Its words are the <code>member.referral.*</code> keys, which an app can reword as any other (<a href="member-languages.html">Member languages</a>).</p>
+
+    <h2 id="who-can">Who can use a code</h2>
+    <p>Each refusal has a <code>reason</code> in its details and a sentence in the person's language:</p>
+    <table>
+      <thead><tr><th>Reason</th><th>When</th></tr></thead>
+      <tbody>
+        <tr><td><code>referral-unknown</code></td><td>Nobody has this code, or its person is deleted or blocked</td></tr>
+        <tr><td><code>referral-own-code</code></td><td>It is the person's own</td></tr>
+        <tr><td><code>referral-already</code></td><td>They came with another code. Whoever invited them never changes</td></tr>
+        <tr><td><code>referral-not-new</code></td><td>Their phone number or email was used by another account, also one that was deleted. An email counts as the same with other capitals, a <code>+tag</code>, or other dots in a Gmail address</td></tr>
+        <tr><td><code>referral-too-late</code></td><td>The account is older than the admin's number of days. A day is always allowed, so a link used at sign-up works even at 0</td></tr>
+        <tr><td><code>referral-newer</code></td><td>The inviter's account is newer than theirs, or they invited the inviter</td></tr>
+        <tr><td><code>referral-no-contact</code></td><td>The account has neither a phone number nor an email, so nothing shows it is new</td></tr>
+        <tr><td><code>referral-off</code></td><td>The admin switched referrals off</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="client">Show it on your screens</h2>
+    <p><code>ReferralService</code> (<code>src/app/core/referrals/referrals.service.ts</code>) has what a screen needs. It writes nothing itself: the server does.</p>
+    <pre><code>export class InvitePage {
+    readonly referrals = inject(ReferralService);
+    readonly code = signal('');
+
+    constructor() {
+        this.referrals.watch(inject(Injector));   // ends with the screen
+    }
+
+    async show() {
+        this.code.set(await this.referrals.myCode());
+    }
+}</code></pre>
+    <table>
+      <thead><tr><th>Member</th><th>What it gives</th></tr></thead>
+      <tbody>
+        <tr><td><code>settings</code></td><td>Signal: <code>enabled</code>, <code>askAtSignUp</code>, <code>lateDays</code>, <code>countsAt</code> and <code>rules</code>. <code>null</code> until read</td></tr>
+        <tr><td><code>mine</code></td><td>Signal, live while <code>watch()</code> runs: <code>code</code>, <code>joined</code>, <code>counted</code>, <code>invited</code>, <code>rewards</code> (the newest 100, each <code>on-its-way</code> or <code>given</code>) and <code>totals</code> by kind. Never who joined</td></tr>
+        <tr><td><code>next</code></td><td>Signal: the nearest reward for a number of friends, as <code>{ rule, friendsToGo }</code>, or <code>null</code></td></tr>
+        <tr><td><code>codeAllowedUntil</code></td><td>Signal: until when this person can still add a code, or <code>null</code>. Show your box only while it has a date</td></tr>
+        <tr><td><code>watch(injector)</code></td><td>Reads the settings and follows the signed-in person; returns a function that stops it</td></tr>
+        <tr><td><code>loadSettings()</code></td><td>Reads the settings alone, once</td></tr>
+        <tr><td><code>myCode()</code></td><td>The person's code, made the first time</td></tr>
+        <tr><td><code>link(code, path?)</code></td><td>The address to share; <code>link(code, '/invite/:code')</code> for a route of your own</td></tr>
+        <tr><td><code>addCode(code)</code></td><td>Adds the code of whoever invited them. Throws an error whose <code>message</code> can be shown as it is</td></tr>
+        <tr><td><code>remember(code)</code>, <code>remembered()</code></td><td>Keeps a code on this device until there is an account; reads it back</td></tr>
+        <tr><td><code>codeExists(code)</code></td><td>Whether a code is someone's, without saying whose</td></tr>
+      </tbody>
+    </table>
+    <p>A rule's and a reward's <code>label</code> and <code>unit</code> are in English. In another language, choose your words by <code>kind</code>.</p>
+
+    <h2 id="callables">Functions</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Who</th><th>Input and answer</th></tr></thead>
+      <tbody>
+        <tr><td><code>myReferralCode</code></td><td>Signed in</td><td>Nothing; <code>{ code }</code></td></tr>
+        <tr><td><code>useReferralCode</code></td><td>Signed in</td><td><code>{ code }</code>; <code>{ accepted: true }</code></td></tr>
+        <tr><td><code>checkReferralCode</code></td><td>Anyone, 100 an hour from one address</td><td><code>{ code }</code>; <code>{ found }</code></td></tr>
+        <tr><td><code>referralSetup</code></td><td>Admin</td><td>Nothing; <code>{ kinds, countsWhen }</code></td></tr>
+        <tr><td><code>saveReferralSettings</code></td><td>Admin</td><td>The whole settings; <code>{ settings }</code></td></tr>
+        <tr><td><code>cancelReferral</code></td><td>Admin</td><td><code>{ referral }</code>, the new person's record id; <code>{ cancelled, kept }</code></td></tr>
+        <tr><td><code>settleReferralReward</code></td><td>Admin</td><td><code>{ reward, action: 'retry' | 'sent' }</code>; <code>{ status }</code></td></tr>
+      </tbody>
+    </table>
+    <p>The scheduled task <code>settleReferralRewards</code> runs every 15 minutes and finishes what a request left: rewards due another try, and friends whose count at sign-up was cut short.</p>
+
+    <h2 id="data">What is kept</h2>
+    <table>
+      <thead><tr><th>Where</th><th>What</th><th>Who reads it</th></tr></thead>
+      <tbody>
+        <tr><td><code>Settings/referrals</code></td><td>The switch, the settings and the rules</td><td>Anyone</td></tr>
+        <tr><td><code>referral_people/{userDocId}</code></td><td>A person's code, counts, rewards and totals</td><td>That person, and admins</td></tr>
+        <tr><td><code>referrals/{userDocId}</code></td><td>Who invited this new person. Named after the new person, so there can be only one</td><td>Admins</td></tr>
+        <tr><td><code>referral_rewards/{id}</code></td><td>One reward and where it stands. The id is worked out from the rule and what earned it, so the same one cannot be written twice</td><td>Admins</td></tr>
+        <tr><td><code>referral_codes/{CODE}</code></td><td>Whose code it is</td><td>Nobody</td></tr>
+        <tr><td><code>referral_seen/{hash}</code></td><td>A phone number or email that is no longer new, scrambled with the install's own secret</td><td>Nobody</td></tr>
+      </tbody>
+    </table>
+    <p>Only the functions write any of it. <strong>When an account is deleted</strong>, its code, counts and rewards go. The people it invited keep theirs, and no longer point at anyone; they still count for their own rewards. In its inviter's list, a friend who already counted stays as "Deleted account" and keeps counting; one who had not counted is taken out. The scrambled number and email stay, so deleting and signing up again earns nothing. They cannot be turned back into a number or an address without the install's secret.</p>
+
+    <h2 id="test-it">Test it</h2>
+    <p>Test your <code>grant</code> as a function: call it with a reward and a transaction, twice with the same <code>reward.id</code> when it does anything outside the transaction. Arc CMS's own tests (<code>functions/src/__tests__/referrals.spec.ts</code>) run a small sample project with a reward for every friend and another at three, and prove each is given once, also when friends count at the same moment and when a reward fails part way.</p>
+    <p>On a dev project, turn the feature on, add a rule of one friend with "Something you send yourself", open your link in a private window and sign up with another number.</p>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

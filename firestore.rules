@@ -335,12 +335,14 @@ service cloud.firestore {
       // `feedback` holds only the switches of the Feedback page (docs/features/feedback.html):
       // whether the button is on, on admin pages too, and whether admins get an email. No
       // addresses: who the admins are is never in it.
+      // `referrals` holds the switch, the settings and the rules of the Referrals page
+      // (docs/app/referrals.html), which the sign-up page and an app's screens show to anyone.
       // `about` is public-read as well: it is the site's published identity
       // (name, URL, address, logo, description, profile links, public contact
       // email), the same data every static page already carries as schema.org
       // JSON-LD. The SPA fallback pages need it to emit the same nodes
       // (specs/discoverability-spec.md, D1). Nothing secret lives there.
-      allow read: if settingId in ['email_status', 'site-usage', 'misc', 'cache', 'global-message', 'users', 'localization', 'onboarding_status', 'about', 'feedback'];
+      allow read: if settingId in ['email_status', 'site-usage', 'misc', 'cache', 'global-message', 'users', 'localization', 'onboarding_status', 'about', 'feedback', 'referrals'];
       // Every write below is admin only, including the public-read documents
       // above (review S5, 2026-09-28). `about`, `site`, `email_status`,
       // `global-message`, `misc`, `site-usage` and `onboarding_status` used to be
@@ -389,7 +391,11 @@ service cloud.firestore {
       // readable and world writable. The document is gone: the connection test is
       // now the `testSmtpConfigConnection` callable, which authenticates the caller
       // and never persists the payload. Do not add a rule for it.
-      allow read, write: if isAdmin();
+      //
+      // `referrals` is written by saveReferralSettings alone, which checks every rule against
+      // the rewards the app can give and keeps each rule's id (docs/app/referrals.html).
+      allow read: if isAdmin();
+      allow write: if isAdmin() && settingId != 'referrals';
     }
 
     // ============================================================
@@ -879,6 +885,27 @@ service cloud.firestore {
     match /MerchantPayments/{paymentId} {
       allow read: if isAdmin();
       allow write: if false;
+    }
+    // Referrals (docs/app/referrals.html). Only the functions write any of it. A person reads
+    // their own code, counts and rewards, which never say who joined; admins read everything
+    // but the codes' index and the scrambled numbers, which no browser needs.
+    match /referral_people/{userDocId} {
+      allow read: if isAdmin() || ownsUserRecord(userDocId);
+      allow write: if false;
+    }
+    match /referrals/{userDocId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /referral_rewards/{rewardId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /referral_codes/{code} {
+      allow read, write: if false;
+    }
+    match /referral_seen/{hash} {
+      allow read, write: if false;
     }
     // Arc's own cache of files a model made, and each connection's pacing counter
     // (specs/ai-media-spec.md, AM-D15, AM-D16): only the functions read and write them.

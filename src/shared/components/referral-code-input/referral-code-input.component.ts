@@ -1,0 +1,107 @@
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, model, signal } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { ReferralService } from '../../../app/core/referrals/referrals.service';
+import { cleanReferralCode, CODE_LENGTH } from '../../../app/core/referrals/referral-code';
+
+type CodeState = 'empty' | 'typing' | 'format' | 'checking' | 'found' | 'unknown' | 'unchecked';
+
+/** How long typing pauses before the server is asked. */
+export const CODE_CHECK_PAUSE_MS = 400;
+
+/**
+ * An optional box for a friend's code (docs/app/referrals.html#code-box), on the sign-up page and on
+ * any screen of a project. It says at once when a code cannot be right, and asks the server
+ * whether it is someone's. The form around it asks `ready()` before it goes on: false only
+ * while the box holds a code that is wrong. A check that could not be made never stops anyone.
+ */
+@Component({
+    selector: 'arc-referral-code-input',
+    imports: [TranslocoPipe],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <label class="form-label" [class.auth-field-label]="inside()" [for]="inputId()">{{ 'member.referral.code_label' | transloco }}</label>
+        <div [class]="inside() ? 'auth-field' : 'input-group has-validation'">
+            <span [class]="inside() ? 'auth-field-icon' : 'input-group-text'" aria-hidden="true"><i class="fas fa-gift"></i></span>
+            <input type="text" class="form-control" [id]="inputId()" [value]="value()" [disabled]="disabled()"
+                maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"
+                [placeholder]="'member.referral.code_placeholder' | transloco"
+                [class.is-invalid]="bad()" [class.is-valid]="state() === 'found'"
+                [attr.aria-invalid]="bad()" [attr.aria-describedby]="inputId() + '-status'"
+                (input)="typed($any($event.target).value)" (blur)="left()" />
+        </div>
+        <div class="code-status small mt-1" [id]="inputId() + '-status'" [attr.role]="bad() ? 'alert' : 'status'"
+            [class.text-danger]="bad()" [class.auth-field-error]="inside() && bad()" [class.text-success]="state() === 'found'"
+            [class.text-body-secondary]="!bad() && state() !== 'found'">
+            @switch (state()) {
+                @case ('format') { {{ 'member.referral.code_format' | transloco: { length } }} }
+                @case ('checking') { {{ 'member.referral.code_checking' | transloco }} }
+                @case ('found') { {{ 'member.referral.code_found' | transloco }} }
+                @case ('unknown') { {{ 'member.referral.code_unknown' | transloco }} }
+                @default { {{ 'member.referral.code_hint' | transloco }} }
+            }
+        </div>
+    `,
+    styles: [`:host { display: block; } .code-status { min-height: 1.25rem; } input:not(:placeholder-shown) { text-transform: uppercase; }`],
+})
+export class ReferralCodeInputComponent {
+    private readonly referrals = inject(ReferralService);
+    readonly value = model('');
+    readonly disabled = input(false);
+    /** On the sign-in page: drawn as its fields are. */
+    readonly inside = input(false);
+    readonly inputId = input('referral-code');
+    readonly length = CODE_LENGTH;
+
+    readonly state = signal<CodeState>('empty');
+    readonly bad = computed(() => this.state() === 'format' || this.state() === 'unknown');
+    private timer: ReturnType<typeof setTimeout> | undefined;
+    private asked = 0;
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    }
+
+    typed(raw: string): void {
+        this.value.set(raw);
+        clearTimeout(this.timer);
+        this.asked++;
+        if (!raw.trim()) this.state.set('empty');
+        else if (cleanReferralCode(raw)) {
+            this.state.set('checking');
+            this.timer = setTimeout(() => void this.check(), CODE_CHECK_PAUSE_MS);
+        } else {
+            // Six characters and still not a code: say so. Fewer are still being typed.
+            this.state.set(raw.replace(/[\s-]/g, '').length >= CODE_LENGTH ? 'format' : 'typing');
+        }
+    }
+
+    /** Leaving the box with too few characters is a mistake; while typing it was not yet. */
+    left(): void {
+        if (this.state() === 'typing') this.state.set('format');
+    }
+
+    /** Whether the form can go on: the box is empty, or its code is not known to be wrong. */
+    async ready(): Promise<boolean> {
+        clearTimeout(this.timer);
+        this.left();
+        if (this.state() === 'checking' || this.state() === 'unchecked') await this.check();
+        return !this.bad();
+    }
+
+    /** The code to send, or null for an empty box. */
+    code(): string | null {
+        return cleanReferralCode(this.value());
+    }
+
+    private async check(): Promise<void> {
+        const code = this.code();
+        if (!code) return;
+        const asked = ++this.asked;
+        this.state.set('checking');
+        let found: boolean | null = null;
+        try {
+            found = await this.referrals.codeExists(code);
+        } catch { /* offline, or too many tries: the server says when the code is used */ }
+        if (asked === this.asked) this.state.set(found === null ? 'unchecked' : found ? 'found' : 'unknown');
+    }
+}

@@ -1,0 +1,198 @@
+<div class="content-area">
+    <arc-page-header [title]="'admin.referrals.title' | transloco" [subtitle]="'admin.referrals.subtitle' | transloco"></arc-page-header>
+
+    <ng-template #failed let-retry="retry">
+        <!-- The detail is in the console; the admin reads a plain sentence and can try again. -->
+        <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+            <span class="flex-grow-1"><strong>{{ 'common.table.load_failed_title' | transloco }}.</strong> {{ 'common.table.load_failed_text' | transloco }}</span>
+            <button type="button" class="btn btn-sm btn-outline-danger" (click)="retry()">{{ 'common.table.retry' | transloco }}</button>
+        </div>
+    </ng-template>
+
+    <ng-template #rewardRow let-reward let-who="who">
+        <li class="rf-row" data-testid="reward">
+            <div class="rf-main">
+                @if (who) { <strong>{{ reward.name || ('admin.referrals.deleted_account' | transloco) }}</strong> }
+                <span [class.fw-semibold]="!who">{{ rewardWords(reward) }}</span>
+                <small class="text-body-secondary">{{ rewardFor(reward) }}, {{ reward.createdAt | arcTime: 'date' }}</small>
+                @if (reward.status === 'failed') {
+                    <small class="text-danger">{{ reward.error }} {{ (reward.triesAgain ? 'admin.referrals.tries_again' : 'admin.referrals.tries_over') | transloco }}</small>
+                }
+            </div>
+            <span class="rf-status rf-{{ reward.status }}">{{ 'admin.referrals.reward_status.' + reward.status | transloco }}</span>
+            @if (reward.status === 'failed') {
+                <button mat-stroked-button type="button" [disabled]="!!busy()" (click)="settle(reward, 'retry')">{{ 'admin.referrals.try_again' | transloco }}</button>
+            } @else if (reward.status === 'to-send') {
+                <button mat-stroked-button type="button" [disabled]="!!busy()" (click)="settle(reward, 'sent')">{{ 'admin.referrals.mark_sent' | transloco }}</button>
+            }
+        </li>
+    </ng-template>
+
+    @if (attention().length) {
+        <section class="rf-card rf-attention" aria-labelledby="rf-attention" data-testid="attention">
+            <h2 id="rf-attention">{{ 'admin.referrals.attention' | transloco }}</h2>
+            <ul class="rf-list">
+                @for (reward of attention(); track reward.id) {
+                    <ng-container [ngTemplateOutlet]="rewardRow" [ngTemplateOutletContext]="{ $implicit: reward, who: true }" />
+                }
+            </ul>
+        </section>
+    }
+
+    <section class="rf-card" aria-labelledby="rf-settings">
+        <h2 id="rf-settings">{{ 'admin.referrals.settings' | transloco }}</h2>
+        @if (settingsFailed()) {
+            <ng-container [ngTemplateOutlet]="failed" [ngTemplateOutletContext]="{ retry: loadSettings.bind(this) }" />
+        } @else {
+            @if (draft(); as d) {
+                <div class="rf-option">
+                    <mat-slide-toggle [checked]="d.enabled" (change)="set({ enabled: $event.checked })" data-testid="enabled" aria-describedby="rf-enabled-hint">{{ 'admin.referrals.enabled' | transloco }}</mat-slide-toggle>
+                    <p id="rf-enabled-hint">{{ 'admin.referrals.enabled_hint' | transloco }}</p>
+                </div>
+                <div class="rf-option">
+                    <mat-slide-toggle [checked]="d.askAtSignUp" (change)="set({ askAtSignUp: $event.checked })" aria-describedby="rf-ask-hint">{{ 'admin.referrals.ask' | transloco }}</mat-slide-toggle>
+                    <p id="rf-ask-hint">{{ 'admin.referrals.ask_hint' | transloco }}</p>
+                </div>
+                <div class="rf-option">
+                    <label for="rf-late">{{ 'admin.referrals.late_days' | transloco }}</label>
+                    <input id="rf-late" type="number" class="form-control rf-number" min="0" [max]="maxLateDays" [value]="d.lateDays"
+                        [class.is-invalid]="tried() && lateDaysWrong()" (input)="set({ lateDays: number($event) })" aria-describedby="rf-late-hint" />
+                    <p id="rf-late-hint">{{ 'admin.referrals.late_days_hint' | transloco: { max: maxLateDays } }}</p>
+                </div>
+                <div class="rf-option">
+                    @if (setup()?.countsWhen; as when) {
+                        <label for="rf-counts">{{ 'admin.referrals.counts' | transloco }}</label>
+                        <select id="rf-counts" class="form-select rf-select" [value]="d.countsAt" (change)="set({ countsAt: $any(text($event)) })">
+                            <option value="project" [selected]="d.countsAt === 'project'">{{ words(when) }}</option>
+                            <option value="sign-up" [selected]="d.countsAt === 'sign-up'">{{ 'admin.referrals.counts_sign_up' | transloco }}</option>
+                        </select>
+                    } @else {
+                        <span>{{ 'admin.referrals.counts' | transloco }} <strong>{{ 'admin.referrals.counts_sign_up' | transloco }}</strong></span>
+                    }
+                </div>
+
+                <h3>{{ 'admin.referrals.rules' | transloco }}</h3>
+                <p class="text-body-secondary small">{{ 'admin.referrals.rules_hint' | transloco }}</p>
+                @if (!d.rules.length) { <p class="rf-none">{{ 'admin.referrals.no_rules' | transloco }}</p> }
+                @for (rule of d.rules; track $index; let i = $index) {
+                    <fieldset class="rf-rule" data-testid="rule">
+                        <legend class="visually-hidden">{{ 'admin.referrals.rule' | transloco: { number: i + 1 } }}</legend>
+                        <div class="rf-field">
+                            <label [for]="'rf-kind-' + i">{{ 'admin.referrals.reward' | transloco }}</label>
+                            <select [id]="'rf-kind-' + i" class="form-select" [class.is-invalid]="problem(rule) === 'kind'" (change)="setKind(i, text($event))">
+                                @if (!kind(rule.kind)) { <option [value]="rule.kind" selected>{{ rule.label }}</option> }
+                                @for (k of setup()?.kinds; track k.id) { <option [value]="k.id" [selected]="k.id === rule.kind">{{ kindLabel(k) }}</option> }
+                            </select>
+                            @if (problem(rule) === 'kind') { <div class="invalid-feedback">{{ 'admin.referrals.kind_gone' | transloco }}</div> }
+                        </div>
+                        @if (rule.kind === tellAdmin) {
+                            <div class="rf-field">
+                                <label [for]="'rf-what-' + i">{{ 'admin.referrals.what_to_send' | transloco }}</label>
+                                <input [id]="'rf-what-' + i" type="text" class="form-control" maxlength="80" [value]="rule.label" [class.is-invalid]="problem(rule) === 'label'"
+                                    (input)="setRule(i, { label: text($event) })" [attr.aria-describedby]="'rf-what-hint-' + i" />
+                                <div class="form-text" [id]="'rf-what-hint-' + i">{{ 'admin.referrals.what_to_send_hint' | transloco }}</div>
+                            </div>
+                        } @else if (kind(rule.kind)?.unit; as unit) {
+                            <div class="rf-field rf-small">
+                                <label [for]="'rf-amount-' + i">{{ 'admin.referrals.amount' | transloco: { unit: words(unit) } }}</label>
+                                <input [id]="'rf-amount-' + i" type="number" class="form-control" min="1" [max]="kind(rule.kind)!.maxAmount" [value]="rule.amount"
+                                    [class.is-invalid]="problem(rule) === 'amount'" (input)="setRule(i, { amount: number($event) })" />
+                                @if (problem(rule) === 'amount') { <div class="invalid-feedback">{{ 'admin.referrals.between' | transloco: { max: kind(rule.kind)!.maxAmount } }}</div> }
+                            </div>
+                        }
+                        <div class="rf-field">
+                            <label [for]="'rf-who-' + i">{{ 'admin.referrals.who' | transloco }}</label>
+                            <select [id]="'rf-who-' + i" class="form-select" (change)="setRule(i, { who: $any(text($event)) })">
+                                @for (who of ['inviter', 'friend', 'both']; track who) { <option [value]="who" [selected]="who === rule.who">{{ 'admin.referrals.who_' + who | transloco }}</option> }
+                            </select>
+                        </div>
+                        <div class="rf-field">
+                            <label [for]="'rf-when-' + i">{{ 'admin.referrals.when' | transloco }}</label>
+                            <select [id]="'rf-when-' + i" class="form-select" (change)="setRule(i, { when: $any(text($event)), at: text($event) === 'at' ? rule.at || 5 : 0 })">
+                                @for (when of ['every', 'at']; track when) { <option [value]="when" [selected]="when === rule.when">{{ 'admin.referrals.when_' + when | transloco }}</option> }
+                            </select>
+                        </div>
+                        @if (rule.when === 'at') {
+                            <div class="rf-field rf-small">
+                                <label [for]="'rf-at-' + i">{{ 'admin.referrals.friends' | transloco }}</label>
+                                <input [id]="'rf-at-' + i" type="number" class="form-control" min="1" [max]="maxFriends" [value]="rule.at" [class.is-invalid]="problem(rule) === 'at'"
+                                    (input)="setRule(i, { at: number($event) })" />
+                                @if (problem(rule) === 'at') { <div class="invalid-feedback">{{ 'admin.referrals.between' | transloco: { max: maxFriends } }}</div> }
+                            </div>
+                        }
+                        <button mat-button type="button" color="warn" class="rf-remove" (click)="removeRule(i)"
+                            [attr.aria-label]="'admin.referrals.remove_rule' | transloco: { number: i + 1 }">{{ 'common.actions.remove' | transloco }}</button>
+                    </fieldset>
+                }
+                @if (d.rules.length < maxRules) {
+                    <button mat-stroked-button type="button" (click)="addRule()" data-testid="add-rule"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>{{ 'admin.referrals.add_rule' | transloco }}</button>
+                }
+                <div class="rf-save">
+                    <button mat-flat-button type="button" color="primary" [disabled]="saving() || !changed()" (click)="save()" data-testid="save">
+                        {{ (saving() ? 'common.actions.saving' : 'common.actions.save_settings') | transloco }}
+                    </button>
+                    @if (changed() && !saving()) { <span class="text-body-secondary small" role="status">{{ 'admin.referrals.not_saved' | transloco }}</span> }
+                </div>
+            } @else {
+                <arc-loader kind="lines" [count]="4"></arc-loader>
+            }
+        }
+    </section>
+
+    <section class="rf-card" aria-labelledby="rf-people">
+        <h2 id="rf-people">{{ 'admin.referrals.people' | transloco }}</h2>
+        @if (listFailed()) {
+            <ng-container [ngTemplateOutlet]="failed" [ngTemplateOutletContext]="{ retry: loadLists.bind(this) }" />
+        } @else if (!listLoading() && !inviters().length) {
+            <p class="rf-none">{{ 'admin.referrals.no_people' | transloco }}</p>
+        }
+        <ul class="rf-list">
+            @for (person of inviters(); track person.id) {
+                <li data-testid="inviter">
+                    <button type="button" class="rf-person" (click)="toggle(person)" [attr.aria-expanded]="open() === person.id">
+                        <i class="fa-solid" [class.fa-chevron-right]="open() !== person.id" [class.fa-chevron-down]="open() === person.id" aria-hidden="true"></i>
+                        <span class="rf-main"><strong>{{ person.name || ('admin.referrals.deleted_account' | transloco) }}</strong><small class="text-body-secondary">{{ person.code }}</small></span>
+                        <span class="rf-counts">{{ 'admin.referrals.counts_line' | transloco: { joined: person.joined, counted: person.counted } }}</span>
+                    </button>
+                    @if (open() === person.id) {
+                        <div class="rf-detail">
+                            @if (detailFailed()) {
+                                <ng-container [ngTemplateOutlet]="failed" [ngTemplateOutletContext]="{ retry: loadDetail.bind(this, person.id) }" />
+                            } @else if (friends(); as rows) {
+                                <h3>{{ 'admin.referrals.friends_title' | transloco }}</h3>
+                                <ul class="rf-list">
+                                    @for (friend of rows; track friend.id) {
+                                        <li class="rf-row" data-testid="friend">
+                                            <div class="rf-main">
+                                                <strong>{{ friend.name || ('admin.referrals.deleted_account' | transloco) }}</strong>
+                                                <small class="text-body-secondary">{{ 'admin.referrals.joined_on' | transloco }} {{ friend.joinedAt | arcTime: 'date' }}</small>
+                                            </div>
+                                            <span class="rf-status rf-{{ friend.status }}">{{ 'admin.referrals.friend_status.' + friend.status | transloco }}</span>
+                                            @if (friend.status !== 'cancelled') {
+                                                <button mat-button type="button" color="warn" [disabled]="!!busy()" (click)="cancel(person, friend)">{{ 'admin.referrals.cancel_button' | transloco }}</button>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                                <h3>{{ 'admin.referrals.rewards_title' | transloco }}</h3>
+                                @if (!rewards().length) { <p class="rf-none">{{ 'admin.referrals.no_rewards' | transloco }}</p> }
+                                <ul class="rf-list">
+                                    @for (reward of rewards(); track reward.id) {
+                                        <ng-container [ngTemplateOutlet]="rewardRow" [ngTemplateOutletContext]="{ $implicit: reward, who: false }" />
+                                    }
+                                </ul>
+                            } @else {
+                                <arc-loader kind="rows" [count]="3"></arc-loader>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+        @if (listLoading()) {
+            <arc-loader kind="rows" [count]="3"></arc-loader>
+        } @else if (hasMore()) {
+            <button mat-stroked-button type="button" (click)="loadMore()">{{ 'admin.messages.load_more' | transloco }}</button>
+        }
+    </section>
+</div>

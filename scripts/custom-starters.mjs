@@ -53,6 +53,7 @@ export const CUSTOM_STARTERS = [
     { file: 'functions/src/custom/fresh-code-purposes.ts', exports: { FRESH_CODE_PURPOSES: {} } },
     { file: 'functions/src/custom/payments.ts', exports: { PAYMENT_HOOKS: {} } },
     { file: 'functions/src/custom/plans.ts', exports: { PLAN_HOOKS: {} } },
+    { file: 'functions/src/custom/referrals.ts', exports: { REFERRAL_HOOKS: {} } },
     { file: 'functions/src/custom/tasks.ts', exports: { CUSTOM_TASKS: [] } },
 ];
 
@@ -76,6 +77,7 @@ export const SHIPPED_FILES = {
     'functions/src/custom/payments.ts': '04a936ba0d3523a1',
     'functions/src/custom/plans.ts': '459c46128985c4ce',
     'functions/src/custom/public-callables.txt': 'bd3f72e171f12f56',
+    'functions/src/custom/referrals.ts': 'fdc9ec42a5fa75f6',
     'functions/src/custom/search-sources.ts': '74da7f252bd88529',
     'functions/src/custom/tasks.ts': 'f85645f72f973f77',
     'src/custom/README.md': '19d24bc0d239b2e1',

@@ -98,6 +98,12 @@ export type { ConnectPaymentAccountInput, PaymentAlert, PaymentAlertType, Paymen
 export { MEMBER_PLANS, memberPlanRef, holdsLivePlan } from '../dodo-payments/memberPlans.js';
 export type { PlanForRequest, PlanHooks } from '../dodo-payments/memberPlans.js';
 
+// People inviting people: the kinds of reward an app gives, in functions/src/custom/referrals.ts,
+// and the one call that says a referred person now counts (docs/app/referrals.html)
+export { countReferral } from '../referrals/count.js';
+export type { CountResult } from '../referrals/count.js';
+export type { ReferralHooks, ReferralKind, ReferralReward, ReferralSide, ReferralWords } from '../referrals/types.js';
+
 // The private Storage folder, closed to every browser: short-lived links to read or upload a
 // file, the file itself on the server, and a folder's cleanup (specs/private-files-spec.md, F55)
 export { privateFileLink, privateFile, deletePrivateFolder } from './privateFiles.js';

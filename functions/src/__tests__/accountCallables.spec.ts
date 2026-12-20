@@ -18,6 +18,8 @@ vi.mock('firebase-admin/firestore', async () => {
 vi.mock('firebase-functions/v2', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 const { mockErase } = vi.hoisted(() => ({ mockErase: vi.fn().mockResolvedValue({}) }));
 vi.mock('../email-core/eraseContact', () => ({ eraseContact: mockErase }));
+const remember = vi.hoisted(() => vi.fn());
+vi.mock('../referrals/erase.js', () => ({ rememberDeletedAccount: remember }));
 // What a person may do to their own account (src/custom/own-account.ts): everything unless a test says not.
 const own = vi.hoisted(() => ({ value: { selfDelete: true, moveIdentifiers: true } }));
 vi.mock('../own-account-choice', () => ({ ownAccount: () => own.value }));
@@ -304,6 +306,13 @@ describe('deleteMyAccount', () => {
         await expect(call(deleteMyAccount, {}, 'u1', { auth_time: nowSeconds() - 60 })).resolves.toEqual({ deleted: true });
         expect(mem.read('users', 'rec-1')).toBeUndefined();
         expect(mockErase).not.toHaveBeenCalled();
+    });
+
+    it('notes for referrals that the number and email are used, before the record goes', async () => {
+        remember.mockImplementationOnce(async (id: string) => expect(mem.read('users', id)).toBeTruthy());
+        await call(deleteMyAccount, {}, 'u1', { auth_time: nowSeconds() - 60 });
+        expect(remember).toHaveBeenCalledTimes(1);
+        expect(remember.mock.calls[0][1]).toMatchObject({ uid: 'u1' });
     });
 
     it('erases the contact of the address too: its lists and consent (review F)', async () => {

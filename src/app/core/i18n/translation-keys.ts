@@ -2129,6 +2129,7 @@ export type TranslationKey =
     | 'admin.nav.private_files'
     | 'admin.nav.products'
     | 'admin.nav.profile'
+    | 'admin.nav.referrals'
     | 'admin.nav.settings'
     | 'admin.nav.sign_ups'
     | 'admin.nav.signup_forms'
@@ -2465,6 +2466,74 @@ export type TranslationKey =
     | 'admin.products.updates_years'
     | 'admin.products.view_details'
     | 'admin.products.yearly'
+    | 'admin.referrals.action_failed'
+    | 'admin.referrals.add_rule'
+    | 'admin.referrals.amount'
+    | 'admin.referrals.ask'
+    | 'admin.referrals.ask_hint'
+    | 'admin.referrals.attention'
+    | 'admin.referrals.between'
+    | 'admin.referrals.cancel_button'
+    | 'admin.referrals.cancel_confirm'
+    | 'admin.referrals.cancel_title'
+    | 'admin.referrals.cancelled_done'
+    | 'admin.referrals.cancelled_kept'
+    | 'admin.referrals.cancelled_rewards'
+    | 'admin.referrals.check_rules'
+    | 'admin.referrals.counts'
+    | 'admin.referrals.counts_line'
+    | 'admin.referrals.counts_sign_up'
+    | 'admin.referrals.deleted_account'
+    | 'admin.referrals.enabled'
+    | 'admin.referrals.enabled_hint'
+    | 'admin.referrals.for_a_friend'
+    | 'admin.referrals.for_being_invited'
+    | 'admin.referrals.for_friends'
+    | 'admin.referrals.friend_status.cancelled'
+    | 'admin.referrals.friend_status.counted'
+    | 'admin.referrals.friend_status.joined'
+    | 'admin.referrals.friends'
+    | 'admin.referrals.friends_title'
+    | 'admin.referrals.joined_on'
+    | 'admin.referrals.kind_gone'
+    | 'admin.referrals.late_days'
+    | 'admin.referrals.late_days_hint'
+    | 'admin.referrals.mark_sent'
+    | 'admin.referrals.no_people'
+    | 'admin.referrals.no_rewards'
+    | 'admin.referrals.no_rules'
+    | 'admin.referrals.not_saved'
+    | 'admin.referrals.now_given'
+    | 'admin.referrals.people'
+    | 'admin.referrals.remove_rule'
+    | 'admin.referrals.reward'
+    | 'admin.referrals.reward_status.cancelled'
+    | 'admin.referrals.reward_status.failed'
+    | 'admin.referrals.reward_status.given'
+    | 'admin.referrals.reward_status.pending'
+    | 'admin.referrals.reward_status.to-send'
+    | 'admin.referrals.rewards_title'
+    | 'admin.referrals.rule'
+    | 'admin.referrals.rules'
+    | 'admin.referrals.rules_hint'
+    | 'admin.referrals.settings'
+    | 'admin.referrals.status_changed'
+    | 'admin.referrals.still_failed'
+    | 'admin.referrals.subtitle'
+    | 'admin.referrals.tell_admin'
+    | 'admin.referrals.title'
+    | 'admin.referrals.tries_again'
+    | 'admin.referrals.tries_over'
+    | 'admin.referrals.try_again'
+    | 'admin.referrals.what_to_send'
+    | 'admin.referrals.what_to_send_hint'
+    | 'admin.referrals.when'
+    | 'admin.referrals.when_at'
+    | 'admin.referrals.when_every'
+    | 'admin.referrals.who'
+    | 'admin.referrals.who_both'
+    | 'admin.referrals.who_friend'
+    | 'admin.referrals.who_inviter'
     | 'admin.search.count'
     | 'admin.search.empty'
     | 'admin.search.failed'
@@ -4315,6 +4384,14 @@ export type TranslationKey =
     | 'member.auth.server_error.pin_required'
     | 'member.auth.server_error.pin_sign_in'
     | 'member.auth.server_error.pin_sign_in_off'
+    | 'member.auth.server_error.referral_already'
+    | 'member.auth.server_error.referral_newer'
+    | 'member.auth.server_error.referral_no_contact'
+    | 'member.auth.server_error.referral_not_new'
+    | 'member.auth.server_error.referral_off'
+    | 'member.auth.server_error.referral_own_code'
+    | 'member.auth.server_error.referral_too_late'
+    | 'member.auth.server_error.referral_unknown'
     | 'member.auth.server_error.reset_email_off'
     | 'member.auth.server_error.same_pin'
     | 'member.auth.server_error.self_delete_off'
@@ -4593,6 +4670,13 @@ export type TranslationKey =
     | 'member.public_nav.sign_in'
     | 'member.public_nav.sign_out'
     | 'member.public_nav.signed_in_as'
+    | 'member.referral.code_checking'
+    | 'member.referral.code_format'
+    | 'member.referral.code_found'
+    | 'member.referral.code_hint'
+    | 'member.referral.code_label'
+    | 'member.referral.code_placeholder'
+    | 'member.referral.code_unknown'
     | 'member.signup_form.already'
     | 'member.signup_form.change_email'
     | 'member.signup_form.check_email'
@@ -6900,6 +6984,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.nav.private_files',
     'admin.nav.products',
     'admin.nav.profile',
+    'admin.nav.referrals',
     'admin.nav.settings',
     'admin.nav.sign_ups',
     'admin.nav.signup_forms',
@@ -7236,6 +7321,74 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.products.updates_years',
     'admin.products.view_details',
     'admin.products.yearly',
+    'admin.referrals.action_failed',
+    'admin.referrals.add_rule',
+    'admin.referrals.amount',
+    'admin.referrals.ask',
+    'admin.referrals.ask_hint',
+    'admin.referrals.attention',
+    'admin.referrals.between',
+    'admin.referrals.cancel_button',
+    'admin.referrals.cancel_confirm',
+    'admin.referrals.cancel_title',
+    'admin.referrals.cancelled_done',
+    'admin.referrals.cancelled_kept',
+    'admin.referrals.cancelled_rewards',
+    'admin.referrals.check_rules',
+    'admin.referrals.counts',
+    'admin.referrals.counts_line',
+    'admin.referrals.counts_sign_up',
+    'admin.referrals.deleted_account',
+    'admin.referrals.enabled',
+    'admin.referrals.enabled_hint',
+    'admin.referrals.for_a_friend',
+    'admin.referrals.for_being_invited',
+    'admin.referrals.for_friends',
+    'admin.referrals.friend_status.cancelled',
+    'admin.referrals.friend_status.counted',
+    'admin.referrals.friend_status.joined',
+    'admin.referrals.friends',
+    'admin.referrals.friends_title',
+    'admin.referrals.joined_on',
+    'admin.referrals.kind_gone',
+    'admin.referrals.late_days',
+    'admin.referrals.late_days_hint',
+    'admin.referrals.mark_sent',
+    'admin.referrals.no_people',
+    'admin.referrals.no_rewards',
+    'admin.referrals.no_rules',
+    'admin.referrals.not_saved',
+    'admin.referrals.now_given',
+    'admin.referrals.people',
+    'admin.referrals.remove_rule',
+    'admin.referrals.reward',
+    'admin.referrals.reward_status.cancelled',
+    'admin.referrals.reward_status.failed',
+    'admin.referrals.reward_status.given',
+    'admin.referrals.reward_status.pending',
+    'admin.referrals.reward_status.to-send',
+    'admin.referrals.rewards_title',
+    'admin.referrals.rule',
+    'admin.referrals.rules',
+    'admin.referrals.rules_hint',
+    'admin.referrals.settings',
+    'admin.referrals.status_changed',
+    'admin.referrals.still_failed',
+    'admin.referrals.subtitle',
+    'admin.referrals.tell_admin',
+    'admin.referrals.title',
+    'admin.referrals.tries_again',
+    'admin.referrals.tries_over',
+    'admin.referrals.try_again',
+    'admin.referrals.what_to_send',
+    'admin.referrals.what_to_send_hint',
+    'admin.referrals.when',
+    'admin.referrals.when_at',
+    'admin.referrals.when_every',
+    'admin.referrals.who',
+    'admin.referrals.who_both',
+    'admin.referrals.who_friend',
+    'admin.referrals.who_inviter',
     'admin.search.count',
     'admin.search.empty',
     'admin.search.failed',
@@ -9086,6 +9239,14 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.server_error.pin_required',
     'member.auth.server_error.pin_sign_in',
     'member.auth.server_error.pin_sign_in_off',
+    'member.auth.server_error.referral_already',
+    'member.auth.server_error.referral_newer',
+    'member.auth.server_error.referral_no_contact',
+    'member.auth.server_error.referral_not_new',
+    'member.auth.server_error.referral_off',
+    'member.auth.server_error.referral_own_code',
+    'member.auth.server_error.referral_too_late',
+    'member.auth.server_error.referral_unknown',
     'member.auth.server_error.reset_email_off',
     'member.auth.server_error.same_pin',
     'member.auth.server_error.self_delete_off',
@@ -9364,6 +9525,13 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.public_nav.sign_in',
     'member.public_nav.sign_out',
     'member.public_nav.signed_in_as',
+    'member.referral.code_checking',
+    'member.referral.code_format',
+    'member.referral.code_found',
+    'member.referral.code_hint',
+    'member.referral.code_label',
+    'member.referral.code_placeholder',
+    'member.referral.code_unknown',
     'member.signup_form.already',
     'member.signup_form.change_email',
     'member.signup_form.check_email',

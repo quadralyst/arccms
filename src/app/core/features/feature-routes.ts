@@ -50,6 +50,7 @@ export const FEATURE_URLS: Record<FeatureId, readonly string[]> = {
     'dark-mode': [],
     // No pages: a panel on the dashboard.
     'setup-panel': [],
+    referrals: ['admin/referrals/**'],
 };
 
 /**

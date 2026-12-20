@@ -51,6 +51,7 @@
         <tr><td>Every 10 minutes</td><td><code>recoverPublishQueue</code></td><td><code>content</code></td><td>Runs again a <code>redeploy-all</code>, <code>home</code> or <code>items-from</code> item left <code>running</code> or <code>waiting</code> for more than 15 minutes by a run that never finished or never started (the function timed out or crashed), from the part it was on and with any change it was marked <code>dirty</code> for. It counts as a failed run, so an item that keeps dying stops after 3. Without it, the changes a dead run was marked for would wait for the next change to ask again.</td></tr>
         <tr><td>Every 10 minutes</td><td><code>sendFeedbackSummaries</code></td><td>Core</td><td>Sends each admin one email about the feedback a person sent past the 10 an hour that are emailed one by one (see <a href="../features/feedback.html#emails">Feedback button</a>). One query when there is none.</td></tr>
         <tr><td>Every 15 minutes</td><td><code>processDripQueue</code></td><td><code>email-marketing</code></td><td>Sends the due step of each active sequence enrollment.</td></tr>
+        <tr><td>Every 15 minutes</td><td><code>settleReferralRewards</code></td><td><code>referrals</code></td><td>Tries again the referral rewards that are due, and finishes friends whose count at sign-up was cut short.</td></tr>
         <tr><td>Every hour, on the hour</td><td><code>sendAdminDigest</code></td><td>Core</td><td>Emails every admin a 24-hour summary when the digest is on, only in the hour the email settings choose.</td></tr>
         <tr><td>Daily, 02:00</td><td><code>scheduledPurgeEmailLogs</code></td><td>Core</td><td>Deletes email logs older than the retention in the email settings (60 days by default).</td></tr>
         <tr><td>Daily, 03:15</td><td><code>cleanUpAi</code></td><td><code>ai</code></td><td>Deletes records older than 60 days with their files, totals older than 24 months, spent allowance counters, and keys whose provider is gone; deletes files left in <code>ai-files/</code> past their purpose's days, test files after a day, and cache entries past their days; reads each provider's balance where its key can.</td></tr>
@@ -366,6 +367,21 @@
       <tbody>
         <tr><td><code>merchantPaymentWebhook</code></td><td>HTTP</td><td>A provider</td><td>Takes an event at an account's address: checks its signature where the provider signs, writes its id once, and answers. Loads no provider's SDK and none of the app's code.</td></tr>
         <tr><td><code>onMerchantPaymentEvent</code></td><td>Firestore trigger</td><td><code>MerchantPaymentEvents</code> created</td><td>Reads the payment back from the provider, applies what it says, and tells the app.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Referrals</h2>
+    <p>Owned by <a href="../app/referrals.html">Reward people for inviting others</a>. Deployed only when the <code>referrals</code> feature is on. An app says that an invited person counts with <code>countReferral</code> in the app kit, which is not a function.</p>
+    <table>
+      <thead><tr><th>Function</th><th>Type</th><th>Who</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>myReferralCode</code></td><td>Callable</td><td>Signed in</td><td>The person's own code, made the first time.</td></tr>
+        <tr><td><code>useReferralCode</code></td><td>Callable</td><td>Signed in</td><td>Records whose code a new person came with, once.</td></tr>
+        <tr><td><code>checkReferralCode</code></td><td>Callable</td><td>Anyone</td><td>Whether a code is someone's, never whose. 100 an hour from one address.</td></tr>
+        <tr><td><code>referralSetup</code></td><td>Callable</td><td>Admin</td><td>The rewards the app can give, and when a friend counts.</td></tr>
+        <tr><td><code>saveReferralSettings</code></td><td>Callable</td><td>Admin</td><td>Checks and saves the switch, the settings and the rules.</td></tr>
+        <tr><td><code>cancelReferral</code></td><td>Callable</td><td>Admin</td><td>A false referral stops counting, and its rewards not given yet are cancelled.</td></tr>
+        <tr><td><code>settleReferralReward</code></td><td>Callable</td><td>Admin</td><td>Tries a reward again, or marks one sent by hand as sent.</td></tr>
       </tbody>
     </table>
 

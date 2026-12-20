@@ -25,6 +25,7 @@ export const FEATURE_IDS = [
     'merchant-payments',
     'dark-mode',
     'setup-panel',
+    'referrals',
 ] as const;
 
 export type FeatureId = (typeof FEATURE_IDS)[number];

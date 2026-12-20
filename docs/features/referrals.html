@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Referrals | Arc CMS docs</title>
+  <meta name="description" content="People invite others with a code or a link and get the rewards you set: the rules, who invited how many, rewards to send, and cancelling a false referral.">
+  <meta name="docs:sources" content="src/app/pages/admin/(referrals), functions/src/referrals, src/shared/components/referral-code-input">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="features/referrals.html">
+  <main>
+    <h1>Referrals</h1>
+    <p class="lead">People invite others with their own code or link. You decide what each side gets for it, see who invited how many, and cancel what is not real.</p>
+
+    <h2>What it is</h2>
+    <p>Each person has one code of 6 letters and digits, which they share as it is or as a link. Someone new who comes with it is their friend. Once the friend counts, your rules give the rewards. People see their own code, how many friends joined, and their rewards.</p>
+
+    <h2>Turn it on or off</h2>
+    <p>The <code>referrals</code> feature is off by default. A developer turns it on with <code>on: ['referrals']</code> in <code>src/custom/features.ts</code>, and deploys. While the feature is off there is no Referrals page, the sign-up page asks for no code, and the functions are not deployed. See <a href="../reference/feature-ids.html">Feature ids</a>.</p>
+    <p>With the feature on, Admin, <strong>Referrals</strong> has a switch of its own, <strong>People can invite others</strong>, off until you turn it on. Switching it off stops new invitations at once. Friends who joined before still count, and rewards already earned are still given.</p>
+
+    <h2>Set it up</h2>
+    <ol class="steps">
+      <li><p>Deploy the Firestore rules and indexes, the functions and the website together.</p></li>
+      <li><p>Give people a screen with their code: Arc CMS has none of its own (<a href="../app/referrals.html#client">Show it on your screens</a>).</p></li>
+      <li><p>Open Admin, <strong>Referrals</strong>, add your rules, and turn on <strong>People can invite others</strong>.</p></li>
+    </ol>
+
+    <h2>Use it</h2>
+    <h3 id="settings">Settings</h3>
+    <table>
+      <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><strong>People can invite others</strong></td><td>The switch for everyone</td></tr>
+        <tr><td><strong>Ask for a code at sign-up</strong></td><td>An optional box on the sign-up page, only for people who came without a link. On by default</td></tr>
+        <tr><td><strong>Days to add a forgotten code after sign-up</strong></td><td>7 by default, 90 at most. It works where your app has a box for it</td></tr>
+        <tr><td><strong>A friend counts when</strong></td><td>What the app asks of a new person, if it asks anything, or at sign-up. Counting at sign-up is easier to abuse with made-up accounts</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="rules">Rules</h3>
+    <p>Each rule says what is given, how many, to whom (the person who invited, the new friend, or both), and when: for every friend who counts, or once at a number of friends. You can have 20 rules. Press <strong>Save settings</strong> when done; nothing changes before that.</p>
+    <ul>
+      <li>A changed rule applies from then on. Rewards already earned are never taken back or changed.</li>
+      <li>A reward at a number of friends is given once to each person for each rule. To give one again, add another rule.</li>
+      <li>If you lower the number, someone who already has that many friends gets it with their next friend.</li>
+    </ul>
+    <p><strong>Something you send yourself</strong> is always there, for a gift by post or a thank-you by email. Write what you send; people see these words. Each time someone earns it, every admin gets a notification, and it waits under <strong>Needs attention</strong> until you press <strong>Mark as sent</strong>.</p>
+
+    <h3 id="attention">Needs attention</h3>
+    <p>This list shows only when there is something in it: rewards to send, and rewards the app could not give, with the reason. Those are tried again by themselves for about a day and a half, and the admins get a notification after the third try. <strong>Try again</strong> does it at once.</p>
+
+    <h3 id="people">Who invited whom</h3>
+    <p>The list has everyone who invited at least one person, most friends first, with how many joined and how many count. Open a name to see their friends and their rewards. People themselves see only numbers, never who joined.</p>
+    <h3 id="cancel">Cancel a false referral</h3>
+    <p>Open the person, find the friend, and press <strong>Cancel referral</strong>. The friend stops counting and can never count again. Rewards not given yet are cancelled with it, including one at a number of friends the person no longer has. <strong>Rewards already given stay</strong>: take those back in the app itself if you must.</p>
+
+    <h3 id="limits">What is not allowed</h3>
+    <p>Nobody can use their own code, change who invited them, or use a code once they are past the days you set. A phone number or an email is new only once, also after its account is deleted. Someone with two phone numbers can still invite themselves: asking for something real before a friend counts makes that less worth doing.</p>
+
+    <h2>Extend it</h2>
+    <p>An app registers its own rewards, such as free days or shop credit, and says when a friend counts, in <code>functions/src/custom/referrals.ts</code>: <a href="../app/referrals.html">Reward people for inviting others</a>.</p>
+
+    <h2>What it stores</h2>
+    <p>The settings and rules are in <code>Settings/referrals</code>. Who invited whom is in <code>referrals</code>, each person's own page in <code>referral_people</code>, and every reward in <code>referral_rewards</code>. What is left after an account is deleted is in <a href="../app/referrals.html#data">What is kept</a>.</p>
+
+    <h2>Who can do what</h2>
+    <table>
+      <thead><tr><th>Who</th><th>Can</th></tr></thead>
+      <tbody>
+        <tr><td>Anyone</td><td>Read the settings and rules, and ask whether a code exists</td></tr>
+        <tr><td>Signed in</td><td>Get their own code, add the code they came with, and read their own counts and rewards</td></tr>
+        <tr><td>Admin</td><td>Everything on the Referrals page. Every change goes through a function; no browser writes any of it, an admin's included</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Troubleshooting</h2>
+    <table>
+      <thead><tr><th>What you see</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>A friend joined but is not in the list</td><td>They did not use the link or the code, or the code was refused: their number or email was used before, or it was too late</td></tr>
+        <tr><td>"Joined" and never "Counted"</td><td>They have not done what your app asks yet, or their account is blocked</td></tr>
+        <tr><td>"This reward is no longer available" on a rule</td><td>The app no longer has that reward. Choose another, or remove the rule</td></tr>
+      </tbody>
+    </table>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

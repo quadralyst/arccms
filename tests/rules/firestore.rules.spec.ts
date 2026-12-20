@@ -551,6 +551,46 @@ describe('phone and email sign-in fields (item 1: Google and phone sign-in)', ()
         }
     });
 
+    it('lets a person read their own referral page and nobody else\'s, admins all; only the functions write them', async () => {
+        const alice = () => env.authenticatedContext(ALICE, { arccms_uid: 'alice-doc' }).firestore();
+        await assertSucceeds(getDoc(doc(alice(), 'referral_people', 'alice-doc')));
+        await assertFails(getDoc(doc(alice(), 'referral_people', 'bob-doc')));
+        await assertFails(getDocs(collection(alice(), 'referral_people')));
+        await assertFails(getDoc(doc(anon(), 'referral_people', 'alice-doc')));
+        await assertSucceeds(getDocs(collection(admin(), 'referral_people')));
+        await assertFails(setDoc(doc(alice(), 'referral_people', 'alice-doc'), { counted: 10 }));
+        await assertFails(setDoc(doc(admin(), 'referral_people', 'alice-doc'), { counted: 10 }));
+    });
+
+    it('never tells a person who joined, or what a reward was for: only admins read those, and nobody writes them', async () => {
+        const alice = () => env.authenticatedContext(ALICE, { arccms_uid: 'alice-doc' }).firestore();
+        for (const c of ['referrals', 'referral_rewards']) {
+            await assertSucceeds(getDoc(doc(admin(), c, 'alice-doc')));
+            await assertFails(setDoc(doc(admin(), c, 'alice-doc'), { status: 'counted' }));
+            await assertFails(getDoc(doc(alice(), c, 'alice-doc')));
+            await assertFails(setDoc(doc(alice(), c, 'alice-doc'), { inviter: 'bob-doc' }));
+            await assertFails(getDoc(doc(anon(), c, 'alice-doc')));
+        }
+    });
+
+    it('keeps whose a code is and the used numbers from every browser, admins included', async () => {
+        const alice = () => env.authenticatedContext(ALICE, { arccms_uid: 'alice-doc' }).firestore();
+        for (const c of ['referral_codes', 'referral_seen']) {
+            for (const db of [admin(), alice(), anon()]) {
+                await assertFails(getDoc(doc(db, c, 'BCDFGH')));
+                await assertFails(setDoc(doc(db, c, 'BCDFGH'), { userDocId: 'alice-doc' }));
+            }
+        }
+    });
+
+    it('shows the referral settings to anyone, and takes them from nobody: saveReferralSettings writes them', async () => {
+        await assertSucceeds(getDoc(doc(anon(), 'Settings', 'referrals')));
+        await assertFails(setDoc(doc(alice(), 'Settings', 'referrals'), { enabled: true }));
+        await assertFails(setDoc(doc(admin(), 'Settings', 'referrals'), { enabled: true }));
+        await assertFails(deleteDoc(doc(admin(), 'Settings', 'referrals')));
+        await assertSucceeds(setDoc(doc(admin(), 'Settings', 'cache'), { enabled: true }));
+    });
+
     it('keeps the AI cache and pacing counters from every browser, admins included', async () => {
         for (const [c, id] of [['AiCache', 'abc'], ['AiPacing', 'sarvam']]) {
             await assertFails(getDoc(doc(admin(), c, id)));

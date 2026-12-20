@@ -78,6 +78,8 @@ export const deleteMyAccount = onCall(async (request) => {
         // only unlinks it (it may predate the account), but the person asking to be
         // deleted is asking for their address to go too (review F).
         const email = typeof record.data['email'] === 'string' ? record.data['email'].trim().toLowerCase() : '';
+        const { rememberDeletedAccount } = await import('../referrals/erase.js');
+        await rememberDeletedAccount(record.ref.id, record.data);
         if (email) await eraseContact(computeEmailHash(email), String(record.data['uid']));
         await record.ref.delete();
     } catch (err) {

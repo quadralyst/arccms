@@ -24,6 +24,12 @@ vi.mock('@angular/fire/functions', () => ({
     httpsCallable: vi.fn(() => mockCallableFn),
 }));
 
+const on = vi.hoisted(() => ({ referrals: false }));
+vi.mock('../../../core/features/features', async (original) => {
+    const real = await original<typeof import('../../../core/features/features')>();
+    return { ...real, isOn: (id: Parameters<typeof real.isOn>[0]) => (id === 'referrals' ? on.referrals : real.isOn(id)) };
+});
+
 import SignupComponent, { FIRST_ENTRY_WAIT_MS, ROUTER_SKIP_WAIT_MS, SETTINGS_WAIT_MS, SIGNED_IN_WAIT_MS } from './signup.page';
 import { NavigationSkipped, type Event as RouterEvent } from '@angular/router';
 import { Subject } from 'rxjs';
@@ -45,6 +51,9 @@ import { english } from '../../../../test/english';
 import { CodeInputComponent } from '../../../../shared/components/code-input/code-input.component';
 import { NewPinInputComponent } from '../../../../shared/components/new-pin-input/new-pin-input.component';
 import { By } from '@angular/platform-browser';
+import { ReferralCodeInputComponent } from '../../../../shared/components/referral-code-input/referral-code-input.component';
+import { ReferralService } from '../../../core/referrals/referrals.service';
+import { forgetReferralCode, rememberedReferralCode, rememberReferralCode } from '../../../core/referrals/referral-code';
 import { WaitLineComponent } from '../../../../shared/components/wait-line/wait-line.component';
 import { BusyLabelComponent } from '../../../../shared/components/wait-line/busy-label.component';
 import { SLOW_AFTER_MS, STALLED_AFTER_MS } from '../../../../shared/utils/wait-stage';
@@ -74,6 +83,7 @@ let authReady: ReturnType<typeof later<void>>;
 /** AuthState.recordReady(): the record, or null for nobody (or no record). */
 let record: ReturnType<typeof later<unknown>>;
 let currentUser: ReturnType<typeof signal<unknown>>;
+let referrals: Record<string, ReturnType<typeof vi.fn>>;
 let navigateByUrl: ReturnType<typeof vi.fn>;
 
 function render(): void {
@@ -112,6 +122,15 @@ beforeEach(async () => {
         requestSignupCode: vi.fn().mockResolvedValue({}),
         requestPhoneCode: vi.fn().mockResolvedValue({}),
     };
+    on.referrals = false;
+    forgetReferralCode();
+    referrals = {
+        remember: vi.fn((code: unknown) => rememberReferralCode(code)),
+        rememberTyped: vi.fn((code: string) => rememberReferralCode(code, true)),
+        loadSettings: vi.fn().mockResolvedValue({ enabled: true, askAtSignUp: true, lateDays: 7, countsAt: 'sign-up', rules: [] }),
+        codeExists: vi.fn().mockResolvedValue(true),
+        claimRemembered: vi.fn().mockResolvedValue(undefined),
+    };
     TestBed.configureTestingModule({
         imports: [SignupComponent, translocoTestingModule()],
         providers: [
@@ -125,6 +144,7 @@ beforeEach(async () => {
             { provide: Functions, useValue: {} },
             { provide: AuthService, useValue: {} },
             { provide: SignInService, useValue: signIn },
+            { provide: ReferralService, useValue: referrals },
             { provide: OnboardingSetupService, useValue: { shouldShowOnboarding: () => of(false) } },
             { provide: UserSettingService, useValue: { readSettings: () => settingsRead.promise } },
             { provide: EmailConfigStatusService, useValue: { isLoading$: of(false), shouldVerifySignup: () => true } },
@@ -138,7 +158,7 @@ beforeEach(async () => {
     // The page's own children (language picker, brand panel, country chip) are not
     // under test here; the code boxes and the waiting line are real, since steps need their bindings.
     TestBed.overrideComponent(SignupComponent, {
-        set: { imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, CodeInputComponent, NewPinInputComponent, WaitLineComponent, BusyLabelComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+        set: { imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, CodeInputComponent, NewPinInputComponent, WaitLineComponent, BusyLabelComponent, ReferralCodeInputComponent], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
     await TestBed.compileComponents();
     navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true) as never;
@@ -1729,5 +1749,93 @@ describe("SignupComponent: new accounts by mobile number only (src/custom/sign-i
         page.phoneEnabled.set(false);
         await page.continueWithGoogle();
         expect(page.currentStep()).toBe('disabled');
+    });
+});
+
+describe('SignupComponent: a friend\'s code (docs/app/referrals.html)', () => {
+    const box = () => fixture.nativeElement.querySelector('arc-referral-code-input input') as HTMLInputElement | null;
+
+    /** A new person with a verified number, at the step that asks for a name and a PIN. */
+    async function atSignup(query = ''): Promise<void> {
+        window.history.replaceState(null, '', `/signup${query}`);
+        signIn['completePhoneSignup'] = vi.fn().mockResolvedValue(undefined);
+        render();
+        settingsRead.resolve(OPEN);
+        await flush();
+        page.channel.set('phone');
+        page.phone.set('+919876543210');
+        page.goToStep('signup');
+        fixture.detectChanges();
+    }
+
+    async function finish(code: string): Promise<void> {
+        if (code) {
+            box()!.value = code;
+            box()!.dispatchEvent(new Event('input'));
+        }
+        page.registrationForm.get('name')!.setValue('Asha');
+        typeNewPin('482613');
+        page.handleSubmit();
+        await flush();
+        fixture.detectChanges();
+    }
+
+    afterEach(() => {
+        window.history.replaceState(null, '', '/');
+        forgetReferralCode();
+    });
+
+    it('asks nothing when the app has no referrals', async () => {
+        await atSignup('?ref=BCDF34');
+        expect(box()).toBeNull();
+        expect(referrals['loadSettings']).not.toHaveBeenCalled();
+        expect(rememberedReferralCode()).toBeNull();
+    });
+
+    it('asks for a code, and keeps the one typed for the account about to be made', async () => {
+        on.referrals = true;
+        await atSignup();
+        expect(box()).not.toBeNull();
+        await finish('bcd f34');
+        expect(referrals['codeExists']).toHaveBeenCalledWith('BCDF34');
+        expect(rememberedReferralCode()).toEqual({ code: 'BCDF34', typed: true });
+        expect(signIn['completePhoneSignup']).toHaveBeenCalledWith('+919876543210', 'Asha', '482613');
+    });
+
+    it('does not ask someone who came by a link', async () => {
+        on.referrals = true;
+        await atSignup('?ref=BCDF34');
+        expect(box()).toBeNull();
+        expect(rememberedReferralCode()).toEqual({ code: 'BCDF34', typed: false });
+    });
+
+    it('does not ask when the admin does not want to, or has referrals switched off, or the settings cannot be read', async () => {
+        on.referrals = true;
+        for (const answer of [
+            () => referrals['loadSettings'].mockResolvedValue({ enabled: true, askAtSignUp: false }),
+            () => referrals['loadSettings'].mockResolvedValue({ enabled: false, askAtSignUp: true }),
+            () => referrals['loadSettings'].mockRejectedValue(new Error('offline')),
+        ]) {
+            answer();
+            await atSignup();
+            expect(box()).toBeNull();
+            fixture.destroy();
+        }
+    });
+
+    it('makes no account while the box holds a wrong code, and does with an empty box', async () => {
+        on.referrals = true;
+        referrals['codeExists'].mockResolvedValue(false);
+        await atSignup();
+        await finish('BCDF34');
+        expect(signIn['completePhoneSignup']).not.toHaveBeenCalled();
+        expect(shown()).toContain(english('member.referral.code_unknown'));
+        expect(page.working()).toBe(false);
+
+        box()!.value = '';
+        box()!.dispatchEvent(new Event('input'));
+        await finish('');
+        expect(signIn['completePhoneSignup']).toHaveBeenCalled();
+        expect(rememberedReferralCode()).toBeNull();
     });
 });

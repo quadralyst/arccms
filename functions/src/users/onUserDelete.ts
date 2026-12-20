@@ -19,6 +19,7 @@
  *    per-user Storage folder `{prefix}users/{docId}/` plus the profile photos in
  *    `avatars/{uid}/`, the person's feedback (`Feedback` where userDocId matches)
  *    and their in-app notifications (`Notifications` where userId matches)
+ *    and what referrals keep about them (referrals/erase.ts)
  * 5. A `user.deleted` event on the event bus, for app code that keeps data elsewhere
  *
  * `retry: true` (review F): every step is idempotent, so when one fails the whole
@@ -191,6 +192,12 @@ export const onUserDeleted = onDocumentDeleted(
         tasks.push(step('feedback', async () => {
             const snap = await db.collection('Feedback').where('userDocId', '==', docId).get();
             await Promise.all(snap.docs.map((d) => d.ref.delete()));
+        }));
+        // Their referral code, counts and rewards, and their place in the list of whoever invited them
+        // (referrals/erase.ts). Runs whatever features are on now: they may have been on before.
+        tasks.push(step('referrals', async () => {
+            const { eraseReferrals } = await import('../referrals/erase.js');
+            await eraseReferrals(docId, deletedData);
         }));
         // Their in-app notifications, keyed by the sign-in uid.
         if (uid) {

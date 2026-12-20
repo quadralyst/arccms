@@ -22,6 +22,7 @@ import { AuthService } from './auth.service';
 import { said, type Say } from '../../core/i18n/live-text';
 import { readSignInError, SignInService } from './sign-in.service';
 import { deviceRemembered, markDeviceRemembered } from '../../core/sign-in/device-key';
+import { rememberedReferralCode } from '../../core/referrals/referral-code';
 import { TranslocoService } from '@jsverse/transloco';
 import { BLOCKED_KEY, FALLBACK_KEY, NO_ACCESS_KEY, UNFINISHED_SIGNUP_KEY, firebaseErrorMessage, type Translate } from './auth-messages';
 
@@ -603,6 +604,14 @@ export const AuthState = signalStore(
                 );
             };
 
+            /** The code of whoever invited them, remembered on this device before they had an account (docs/app/referrals.html). */
+            const claimReferral = (recordId: string, record: LockFields) => {
+                if (!isOn('referrals') || isLockedAppAccount(record) || !rememberedReferralCode()) return;
+                import('../../core/referrals/referrals.service')
+                    .then(({ ReferralService }) => injector.get(ReferralService).claimRemembered(recordId))
+                    .catch((err) => console.warn('The referral code waits for the next visit:', err));
+            };
+
             const readRecord = (seq: number, user: User) => {
                 let timedOut = false;
                 let last: RecordAnswer | undefined;
@@ -634,6 +643,7 @@ export const AuthState = signalStore(
                     const currentUser = { ...data, isAdmin } as IAuth;
                     await claimsOnce(user, data.id, data.role, isAdmin);
                     rememberDeviceOnce(user.uid, data);
+                    claimReferral(data.id, data);
                     // A later answer may have landed while the claims were checked.
                     if (shared.value.seq !== seq || n < applied) return;
                     applied = n;

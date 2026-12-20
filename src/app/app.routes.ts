@@ -612,6 +612,20 @@ export const routes: Routes = [
           },
         ],
       },
+      // Admin Referrals: the rules, who invited how many, and rewards to see to (docs/features/referrals.html).
+      {
+        path: 'referrals',
+        title: 'Referrals',
+        canActivate: [roleGuard],
+        data: { titleKey: 'admin.nav.referrals', allowedRoles: ['admin'] },
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./pages/admin/(referrals)/referrals.page').then((m) => m.default),
+          },
+        ],
+      },
       // Admin SMS Logs Route (Email + SMS menu): every text message, like Email Logs.
       {
         path: 'sms-logs',

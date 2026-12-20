@@ -47,6 +47,8 @@ export const MEMBER_SCREEN_FILES = [
     // The time zone row on the profile page, and the clock an app can show (docs/app/clock-and-zones.html)
     'src/shared/components/zone-picker/zone-picker.component.ts',
     'src/shared/components/arc-clock/arc-clock.component.ts',
+    // The box for a friend's code, on the sign-up page and an app's own screens (docs/app/referrals.html)
+    'src/shared/components/referral-code-input/referral-code-input.component.ts',
     // The line that says a page is waiting on the server (sign-in, and an app's own screens)
     'src/shared/components/wait-line/wait-line.component.ts',
     'src/shared/utils/wait-stage.ts',
