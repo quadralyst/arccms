@@ -4,7 +4,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '../init.js';
 import { canSignIn, type UserRecord } from '../auth/accounts.js';
 import { refuse } from '../auth/refusal.js';
-import { accountSince, markSeen, personOf, personRef, savePerson, seenRefs } from './people.js';
+import { accountSince, heldByAnother, markSeen, personOf, personRef, savePerson, seenRefs } from './people.js';
 import { readReferralSettings } from './settings.js';
 import { REFERRAL_CODES, REFERRALS, type ReferralDoc } from './types.js';
 
@@ -67,9 +67,10 @@ const unknownCode = () => refuse('not-found', 'referral-unknown', "We can't find
 /**
  * Records who invited this person. Once: the document is named after them. The same code
  * again is not a mistake (the first answer was lost), so it is answered the same way.
- * Throws a refusal the page can show. Returns whether they should be counted now.
+ * Throws a refusal the page can show. `countNow`: they count at sign-up, so now. `ask`: they
+ * count when the project says so, which it may have done before the code was here.
  */
-export async function joinWithCode(record: UserRecord, value: unknown, now = Date.now()): Promise<{ countNow: boolean }> {
+export async function joinWithCode(record: UserRecord, value: unknown, now = Date.now()): Promise<{ countNow: boolean; ask: boolean }> {
     const settings = await readReferralSettings();
     if (!settings.enabled) throw refuse('failed-precondition', 'referral-off', 'Codes are not used here at the moment.');
     const code = cleanCode(value);
@@ -78,6 +79,8 @@ export async function joinWithCode(record: UserRecord, value: unknown, now = Dat
     const seen = await seenRefs(record.data);
     if (!seen.length) throw refuse('failed-precondition', 'referral-no-contact', 'Add a phone number or an email to your account first.');
 
+    const taken = await heldByAnother(me, record.data);
+
     return db.runTransaction(async (tx) => {
         const referral = db.collection(REFERRALS).doc(me);
         const [mine, codeSnap, mySnap, myPerson, ...seenSnaps] = await Promise.all([
@@ -85,7 +88,7 @@ export async function joinWithCode(record: UserRecord, value: unknown, now = Dat
         ]);
         const before = mine.data() as ReferralDoc | undefined;
         if (before) {
-            if (before.code === code && before.status !== 'cancelled') return { countNow: before.countNow === true };
+            if (before.code === code && before.status !== 'cancelled') return { countNow: before.countNow === true, ask: before.status === 'joined' && !before.countNow };
             throw refuse('already-exists', 'referral-already', 'A code was already used for your account.');
         }
         const inviter = String(codeSnap.data()?.['userDocId'] ?? '');
@@ -95,7 +98,7 @@ export async function joinWithCode(record: UserRecord, value: unknown, now = Dat
             tx.get(db.collection('users').doc(inviter)), tx.get(personRef(inviter)), tx.get(db.collection(REFERRALS).doc(inviter)),
         ]);
         if (!inviterSnap.exists || !canSignIn(inviterSnap.data() ?? {})) throw unknownCode();
-        if (seenSnaps.some((snap) => snap.exists && snap.data()?.['by'] !== me)) {
+        if (taken || seenSnaps.some((snap) => snap.exists && snap.data()?.['by'] !== me)) {
             throw refuse('failed-precondition', 'referral-not-new', 'A code works only for people who are new here.');
         }
         const since = accountSince(mySnap);
@@ -113,6 +116,6 @@ export async function joinWithCode(record: UserRecord, value: unknown, now = Dat
         savePerson(tx, myPerson, { invited: true });
         savePerson(tx, inviterPerson, { joined: (personOf(inviterPerson).joined ?? 0) + 1 });
         seenSnaps.forEach((snap) => { if (!snap.exists) tx.set(snap.ref, { by: me, at }); });
-        return { countNow };
+        return { countNow, ask: !countNow };
     });
 }

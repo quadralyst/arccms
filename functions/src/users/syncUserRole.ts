@@ -29,6 +29,7 @@ import { owner, db } from '../init.js';
 import { arcDocument } from '../arc-config.js';
 import { thisProjectKeys } from '../utils/runtimeIdentity.js';
 import { clearArcClaims, isArcAdmin, mergeUserClaims, ROLE_CLAIM, setRecordClaims, USER_RECORD_CLAIM } from './claims.js';
+import { isFeatureOn } from '../feature-flags.js';
 import { refuseLockedAppAccount } from './lockedAppAccount.js';
 import { FIRST_ADMIN_SENTINEL } from './firstAdmin.js';
 
@@ -125,6 +126,13 @@ export const onUserRoleChange = onDocumentWrittenWithAuthContext(
 
         // Skip if document was deleted
         if (!afterSnap || !afterData) return;
+
+        // Referrals: whose number and email are no longer new. Never in the way of the claims.
+        if (isFeatureOn('referrals')) {
+            await import('../referrals/people.js')
+                .then(({ markContactChange }) => markContactChange(afterSnap.id || event.params?.docId || '', beforeData, afterData))
+                .catch((error) => console.error('Referrals: a number or email was not marked as used:', error));
+        }
 
         const uid = afterData.uid;
         if (!uid) return;

@@ -28,14 +28,17 @@
         </li>
     </ng-template>
 
-    @if (attention().length) {
+    @if (attention().rows.length) {
         <section class="rf-card rf-attention" aria-labelledby="rf-attention" data-testid="attention">
             <h2 id="rf-attention">{{ 'admin.referrals.attention' | transloco }}</h2>
             <ul class="rf-list">
-                @for (reward of attention(); track reward.id) {
+                @for (reward of attention().rows; track reward.id) {
                     <ng-container [ngTemplateOutlet]="rewardRow" [ngTemplateOutletContext]="{ $implicit: reward, who: true }" />
                 }
             </ul>
+            @if (attention().more) {
+                <button mat-stroked-button type="button" class="rf-more" [disabled]="!!loadingMore()" (click)="more('attention')" data-testid="more-attention">{{ 'admin.messages.load_more' | transloco }}</button>
+            }
         </section>
     }
 
@@ -68,6 +71,10 @@
                         </select>
                     } @else {
                         <span>{{ 'admin.referrals.counts' | transloco }} <strong>{{ 'admin.referrals.counts_sign_up' | transloco }}</strong></span>
+                    }
+                    @if (setup()?.emailProved === false) {
+                        <p data-testid="unproved"><i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>{{ 'admin.referrals.unproved' | transloco }}
+                            <a routerLink="/admin/settings/email">{{ 'admin.referrals.unproved_link' | transloco }}</a></p>
                     }
                 </div>
 
@@ -161,7 +168,7 @@
                             } @else if (friends(); as rows) {
                                 <h3>{{ 'admin.referrals.friends_title' | transloco }}</h3>
                                 <ul class="rf-list">
-                                    @for (friend of rows; track friend.id) {
+                                    @for (friend of rows.rows; track friend.id) {
                                         <li class="rf-row" data-testid="friend">
                                             <div class="rf-main">
                                                 <strong>{{ friend.name || ('admin.referrals.deleted_account' | transloco) }}</strong>
@@ -174,13 +181,19 @@
                                         </li>
                                     }
                                 </ul>
+                                @if (rows.more) {
+                                    <button mat-stroked-button type="button" class="rf-more" [disabled]="!!loadingMore()" (click)="more('friends')" data-testid="more-friends">{{ 'admin.messages.load_more' | transloco }}</button>
+                                }
                                 <h3>{{ 'admin.referrals.rewards_title' | transloco }}</h3>
-                                @if (!rewards().length) { <p class="rf-none">{{ 'admin.referrals.no_rewards' | transloco }}</p> }
+                                @if (!rewards().rows.length) { <p class="rf-none">{{ 'admin.referrals.no_rewards' | transloco }}</p> }
                                 <ul class="rf-list">
-                                    @for (reward of rewards(); track reward.id) {
+                                    @for (reward of rewards().rows; track reward.id) {
                                         <ng-container [ngTemplateOutlet]="rewardRow" [ngTemplateOutletContext]="{ $implicit: reward, who: false }" />
                                     }
                                 </ul>
+                                @if (rewards().more) {
+                                    <button mat-stroked-button type="button" class="rf-more" [disabled]="!!loadingMore()" (click)="more('rewards')" data-testid="more-rewards">{{ 'admin.messages.load_more' | transloco }}</button>
+                                }
                             } @else {
                                 <arc-loader kind="rows" [count]="3"></arc-loader>
                             }

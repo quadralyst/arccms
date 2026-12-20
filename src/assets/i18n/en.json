@@ -4576,6 +4576,8 @@
       "late_days_hint": "From 0 to {{ max }}. With 0, a code can be used only while signing up.",
       "counts": "A friend counts when",
       "counts_sign_up": "they sign up",
+      "unproved": "New email accounts do not have to prove their address, so one person can make several.",
+      "unproved_link": "Ask them to verify it",
       "rules": "Rules",
       "rules_hint": "A changed rule applies from then on. Rewards already earned are never taken back. A person gets a reward for a number of friends once from each rule.",
       "no_rules": "No rules yet. People can invite others, but get nothing for it.",
@@ -5245,7 +5247,9 @@
       "get_started": "Get started",
       "buy_now": "Buy now",
       "opening_checkout": "Opening checkout…",
-      "checkout_failed": "Checkout could not open. Try again."
+      "checkout_failed": "Checkout could not open. Try again.",
+      "have_plan": "You already have this plan.",
+      "have_higher_plan": "You already have a higher plan."
     },
     "checkout": {
       "confirming": "Confirming your payment…",

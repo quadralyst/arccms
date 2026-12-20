@@ -7,6 +7,7 @@ import type { QueryDocumentSnapshot } from '@angular/fire/firestore';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ConfirmService } from '../../../../shared/components/confirmation-popup/confirm.service';
 import { LoaderComponent } from '../../../../shared/components/loader/loader.component';
@@ -18,13 +19,13 @@ import type { TranslationKey } from '../../../core/i18n/translation-keys';
 import type { ReferralRule, ReferralSettings } from '../../../core/referrals/referral-model';
 import { ArcTimePipe } from '../../../core/time/arc-time.pipe';
 import {
-    MAX_FRIENDS, MAX_LATE_DAYS, MAX_RULES, ReferralsAdminService, ruleProblem, TELL_ADMIN, wordsFor,
-    type FriendRow, type InviterRow, type ReferralSetup, type RewardKind, type RewardRow,
+    DETAIL_SIZE, MAX_FRIENDS, MAX_LATE_DAYS, MAX_RULES, ReferralsAdminService, ruleProblem, TELL_ADMIN, wordsFor,
+    type FriendRow, type InviterRow, type Newest, type ReferralSetup, type RewardKind, type RewardRow,
 } from './referrals-admin.service';
 
 @Component({
     selector: 'arc-referrals-admin',
-    imports: [LoaderComponent, ArcTimePipe, MatButtonModule, MatSlideToggleModule, NgTemplateOutlet, TranslocoPipe, PageHeaderComponent],
+    imports: [LoaderComponent, ArcTimePipe, MatButtonModule, MatSlideToggleModule, NgTemplateOutlet, RouterLink, TranslocoPipe, PageHeaderComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { ngSkipHydration: 'true' },
     templateUrl: './referrals.page.html',
@@ -50,7 +51,7 @@ export default class ReferralsAdminPage implements OnInit {
     readonly saving = signal(false);
     readonly settingsFailed = signal(false);
 
-    readonly attention = signal<RewardRow[]>([]);
+    readonly attention = signal<Newest<RewardRow>>({ rows: [], more: false });
     readonly inviters = signal<InviterRow[]>([]);
     readonly listLoading = signal(true);
     readonly listFailed = signal(false);
@@ -58,8 +59,10 @@ export default class ReferralsAdminPage implements OnInit {
     readonly hasMore = signal(false);
 
     readonly open = signal('');
-    readonly friends = signal<FriendRow[] | null>(null);
-    readonly rewards = signal<RewardRow[]>([]);
+    readonly friends = signal<Newest<FriendRow> | null>(null);
+    readonly rewards = signal<Newest<RewardRow>>({ rows: [], more: false });
+    /** The list whose "Load more" is working. */
+    readonly loadingMore = signal<'' | 'attention' | 'friends' | 'rewards'>('');
     readonly detailFailed = signal(false);
     /** The row a button is working on. */
     readonly busy = signal('');
@@ -225,12 +228,17 @@ export default class ReferralsAdminPage implements OnInit {
         await this.loadDetail(inviter.id);
     }
 
-    async loadDetail(id: string): Promise<void> {
-        this.friends.set(null);
-        this.rewards.set([]);
+    async loadDetail(id: string, keep = false): Promise<void> {
+        // After a change, as many rows as were open, and the old ones on screen until then.
+        const shown = (list: Newest<unknown> | null) => Math.max(DETAIL_SIZE, keep ? (list?.rows.length ?? 0) : 0);
+        const [friendCount, rewardCount] = [shown(this.friends()), shown(this.rewards())];
+        if (!keep) {
+            this.friends.set(null);
+            this.rewards.set({ rows: [], more: false });
+        }
         this.detailFailed.set(false);
         try {
-            const [friends, rewards] = await Promise.all([this.admin.friendsOf(id), this.admin.rewardsOf(id)]);
+            const [friends, rewards] = await Promise.all([this.admin.friendsOf(id, friendCount), this.admin.rewardsOf(id, rewardCount)]);
             // Another person may have been opened meanwhile.
             if (this.open() !== id) return;
             this.friends.set(friends);
@@ -238,6 +246,29 @@ export default class ReferralsAdminPage implements OnInit {
         } catch (err) {
             console.error('Referrals:', err);
             if (this.open() === id) this.detailFailed.set(true);
+        }
+    }
+
+    /** More of a list that shows its newest rows first. */
+    async more(list: 'attention' | 'friends' | 'rewards'): Promise<void> {
+        if (this.loadingMore()) return;
+        this.loadingMore.set(list);
+        const person = this.open();
+        try {
+            if (list === 'attention') {
+                this.attention.set(await this.admin.attention(this.attention().rows.length + DETAIL_SIZE));
+            } else if (list === 'friends') {
+                const friends = await this.admin.friendsOf(person, (this.friends()?.rows.length ?? 0) + DETAIL_SIZE);
+                if (this.open() === person) this.friends.set(friends);
+            } else {
+                const rewards = await this.admin.rewardsOf(person, this.rewards().rows.length + DETAIL_SIZE);
+                if (this.open() === person) this.rewards.set(rewards);
+            }
+        } catch (err) {
+            console.error('Referrals:', err);
+            this.notify.error('common.table.load_failed_text');
+        } finally {
+            this.loadingMore.set('');
         }
     }
 
@@ -268,10 +299,12 @@ export default class ReferralsAdminPage implements OnInit {
 
     /** The lists as they are now, the open person kept open. */
     private async refresh(person: string): Promise<void> {
-        const [attention, row] = await Promise.all([this.admin.attention(), this.admin.inviter(person)]);
+        const [attention, row] = await Promise.all([
+            this.admin.attention(Math.max(DETAIL_SIZE, this.attention().rows.length)), this.admin.inviter(person),
+        ]);
         this.attention.set(attention);
         this.inviters.update((rows) => rows.map((r) => (r.id === person ? row : r)));
-        if (this.open() === person) await this.loadDetail(person);
+        if (this.open() === person) await this.loadDetail(person, true);
     }
 
     private async work(row: string, run: () => Promise<void>): Promise<void> {

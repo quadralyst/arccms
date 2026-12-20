@@ -36,7 +36,7 @@ vi.mock('../custom/referrals.js', () => ({ get REFERRAL_HOOKS() { return project
 import { countReferral, rewardId } from '../referrals/count.js';
 import { cleanCode, codeFor, newCode } from '../referrals/join.js';
 import { checkKinds } from '../referrals/kinds.js';
-import { accountSince, oneInbox } from '../referrals/people.js';
+import { accountSince, markContactChange, oneInbox } from '../referrals/people.js';
 import { settleReward, RETRY_MINUTES } from '../referrals/settle.js';
 import { settleReferralRewards } from '../referrals/task.js';
 import { eraseReferrals } from '../referrals/erase.js';
@@ -133,6 +133,34 @@ describe('a sample project: 5 days for every friend, a parcel at three', () => {
         }
         expect(page('asha')).toMatchObject({ joined: 4, counted: 4, totals: { days: { count: 4, amount: 20 }, parcel: { count: 1, amount: 0 } } });
         expect(rewards().every((r) => r['status'] === 'given' && !('nextTryAt' in r))).toBe(true);
+    });
+
+    it('counts someone who did it before they added the code, when the project can say so', async () => {
+        const done = new Set(['early-doc']);
+        const code = await codeOf('asha');
+        person('early');
+        expect(await countReferral('early-doc')).toBe('none');
+        project.hooks['alreadyCounts'] = async (id: string) => done.has(id);
+        await call(useReferralCode, 'early', { code });
+        expect(page('asha')).toMatchObject({ joined: 1, counted: 1 });
+        expect(days('early')).toBe(5);
+        // Someone who has not done it waits for the project, as ever.
+        person('later');
+        await call(useReferralCode, 'later', { code });
+        expect(page('asha')).toMatchObject({ joined: 2, counted: 1 });
+    });
+
+    it('asks again when the project could not say, with the same code', async () => {
+        const code = await codeOf('asha');
+        const ask = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(true);
+        project.hooks['alreadyCounts'] = ask;
+        person('early');
+        await expect(call(useReferralCode, 'early', { code })).rejects.toThrow('down');
+        expect(page('asha')).toMatchObject({ joined: 1 });
+        await call(useReferralCode, 'early', { code });
+        await call(useReferralCode, 'early', { code });
+        expect(page('asha')).toMatchObject({ joined: 1, counted: 1 });
+        expect(ask).toHaveBeenCalledTimes(2);
     });
 
     it('counts a person once however often, and however many at a time, the project says so', async () => {
@@ -305,6 +333,26 @@ describe('who can use a code', () => {
         expect(await reasonOf(call(useReferralCode, 'nothing', { code }))).toBe('referral-no-contact');
     });
 
+    it('does not take a member of today as new under another spelling, or with a contact someone had', async () => {
+        const code = await codeOf('asha');
+        // Here since before referrals were on: nothing marked them.
+        person('member', { phone: '', email: 'kavi@example.com' });
+        person('tagged', { phone: '', email: 'kavi+free@example.com' });
+        expect(await reasonOf(call(useReferralCode, 'tagged', { code }))).toBe('referral-not-new');
+
+        // A number given up or taken on is marked when the record changes.
+        await markContactChange('mover-doc', { phone: '+919833333331', email: '' }, { phone: '+919833333332', email: '' });
+        for (const phone of ['+919833333331', '+919833333332']) {
+            person('second', { phone });
+            expect(await reasonOf(call(useReferralCode, 'second', { code }))).toBe('referral-not-new');
+        }
+        // Their own change keeps them new.
+        person('fresh', { phone: '+919833333334' });
+        await markContactChange('fresh-doc', { phone: '+919833333333' }, { phone: '+919833333334' });
+        expect(await reasonOf(call(useReferralCode, 'fresh', { code }))).toBe('accepted');
+        expect(mem.all('referral_seen').filter(({ data }) => data['by'] === 'fresh-doc')).toHaveLength(2);
+    });
+
     it('does not take a person who was here before, even one nobody invited', async () => {
         person('old', { phone: '+919822222222' });
         await eraseReferrals('old-doc', mem.read('users', 'old-doc')!);
@@ -325,6 +373,19 @@ describe('who can use a code', () => {
         await join('asha', 'f1', 'f2', 'f3');
         for (const f of ['f1', 'f2', 'f3']) await countReferral(`${f}-doc`);
         expect(JSON.stringify(page('asha'))).not.toMatch(/f[123]-doc|"f[123]"/);
+    });
+});
+
+describe('what the admin page is told about new email accounts', () => {
+    it.each([
+        ['nothing is asked', {}, {}, false],
+        ['a code is asked', { isEnabled: true, requireSignupVerification: true }, {}, true],
+        ['that switch is on but email is off', { isEnabled: false, requireSignupVerification: true }, {}, false],
+        ['email sign-in is with a PIN', {}, { emailSignIn: 'pin' }, true],
+    ])('%s', async (_when, email, users, proved) => {
+        mem.seed('Settings', 'email', email);
+        mem.seed('Settings', 'users', users);
+        expect((await admin(referralSetup)).emailProved).toBe(proved);
     });
 });
 
@@ -355,7 +416,7 @@ describe('counting at sign-up, for a project with nothing to say when', () => {
     it('is the only choice when the project never says', async () => {
         project.hooks = { kinds: [] };
         expect((await save({ countsAt: 'project', rules: [] })).settings.countsAt).toBe('sign-up');
-        expect(await admin(referralSetup)).toEqual({ kinds: [{ id: 'tell-admin', label: 'Tell the admin', unit: null, maxAmount: 0 }], countsWhen: null });
+        expect(await admin(referralSetup)).toEqual({ emailProved: false, kinds: [{ id: 'tell-admin', label: 'Tell the admin', unit: null, maxAmount: 0 }], countsWhen: null });
     });
 });
 

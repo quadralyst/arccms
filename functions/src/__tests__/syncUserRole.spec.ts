@@ -68,6 +68,9 @@ vi.mock('../init', () => ({
     db: mockDb,
 }));
 
+const referrals = vi.hoisted(() => ({ on: false, markContactChange: vi.fn() }));
+vi.mock('../feature-flags.js', () => ({ isFeatureOn: () => referrals.on }));
+vi.mock('../referrals/people.js', () => ({ markContactChange: referrals.markContactChange }));
 vi.mock('firebase-functions/v2/firestore', () => ({
     onDocumentWrittenWithAuthContext: vi.fn((_path: string, handler: Function) => handler),
 }));
@@ -158,6 +161,23 @@ describe('setRoleClaim', () => {
 // ─── onUserRoleChange ─────────────────────────────────────────────────────────
 
 describe('onUserRoleChange', () => {
+    it('tells referrals about a changed contact, only with the feature, and never lets that stop the claims', async () => {
+        const [before, after] = [{ uid: 'bob', role: 'user', phone: '1' }, { uid: 'bob', role: 'admin', phone: '2' }];
+        await trigger(makeEvent(before, after, 'service_account', 'sa@x.iam').event);
+        expect(referrals.markContactChange).not.toHaveBeenCalled();
+
+        referrals.on = true;
+        referrals.markContactChange.mockRejectedValueOnce(new Error('down'));
+        const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        mockSetCustomUserClaims.mockClear();
+        claimsByUid['bob'] = {};
+        await trigger({ ...makeEvent(before, after, 'service_account', 'sa@x.iam').event, params: { docId: 'bob-doc' } });
+        expect(referrals.markContactChange).toHaveBeenCalledWith('bob-doc', before, after);
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('bob', { arccms_role: 'admin', arccms_uid: 'bob-doc' });
+        quiet.mockRestore();
+        referrals.on = false;
+    });
+
     it('refuses and reverts a self-written admin role on create', async () => {
         const { event, refUpdate } = makeEvent(null, { uid: 'eve', role: 'admin' }, 'app_user', 'eve');
         await trigger(event);

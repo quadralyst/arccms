@@ -2525,6 +2525,8 @@ export type TranslationKey =
     | 'admin.referrals.tries_again'
     | 'admin.referrals.tries_over'
     | 'admin.referrals.try_again'
+    | 'admin.referrals.unproved'
+    | 'admin.referrals.unproved_link'
     | 'admin.referrals.what_to_send'
     | 'admin.referrals.what_to_send_hint'
     | 'admin.referrals.when'
@@ -4593,6 +4595,8 @@ export type TranslationKey =
     | 'member.pricing.checkout_failed'
     | 'member.pricing.empty'
     | 'member.pricing.get_started'
+    | 'member.pricing.have_higher_plan'
+    | 'member.pricing.have_plan'
     | 'member.pricing.one_time'
     | 'member.pricing.opening_checkout'
     | 'member.pricing.pay_once'
@@ -7380,6 +7384,8 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.referrals.tries_again',
     'admin.referrals.tries_over',
     'admin.referrals.try_again',
+    'admin.referrals.unproved',
+    'admin.referrals.unproved_link',
     'admin.referrals.what_to_send',
     'admin.referrals.what_to_send_hint',
     'admin.referrals.when',
@@ -9448,6 +9454,8 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.pricing.checkout_failed',
     'member.pricing.empty',
     'member.pricing.get_started',
+    'member.pricing.have_higher_plan',
+    'member.pricing.have_plan',
     'member.pricing.one_time',
     'member.pricing.opening_checkout',
     'member.pricing.pay_once',

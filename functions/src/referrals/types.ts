@@ -7,7 +7,7 @@
  *   referral_people/{id}      one person's own code, counts and rewards; theirs to read
  *   referrals/{new person}    who invited them: the id makes a second inviter impossible; admins
  *   referral_rewards/{id}     one reward, its id worked out from what earned it; admins
- *   referral_seen/{hash}      a scrambled phone number or email that is no longer new; closed
+ *   referral_seen/{hash}      a scrambled phone number or email an account has or had; closed
  */
 import type { Timestamp, Transaction } from 'firebase-admin/firestore';
 
@@ -61,6 +61,13 @@ export interface ReferralHooks {
      * counts when", such as "they place their first order". Without it a friend counts at sign-up.
      */
     countsWhen?: ReferralWords;
+    /**
+     * Whether this person has already done it, such as placed their first order. Asked when a
+     * code is added to an account, since the project may have called `countReferral()` before
+     * the code was there. Without it, someone who did it first and added the code later never
+     * counts. Throw when you cannot tell: the person is asked to try again.
+     */
+    alreadyCounts?(userDocId: string): boolean | Promise<boolean>;
 }
 
 export interface ReferralRule {

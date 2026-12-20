@@ -13,7 +13,7 @@ import { toDate, type FirebaseTime } from '../../../core/referrals/referral-time
  */
 
 export const PAGE_SIZE = 25;
-/** The newest of one person's friends and rewards, and of what needs an admin. */
+/** How many of one person's friends and rewards, and of what needs an admin, show at first and with each "Load more". */
 export const DETAIL_SIZE = 50;
 /** The built-in kind: an admin sends it and marks it as sent (functions/src/referrals/kinds.ts). */
 export const TELL_ADMIN = 'tell-admin';
@@ -31,7 +31,15 @@ export interface RewardKind {
     maxAmount: number;
 }
 
+/** The newest rows of a list, and whether there are more. */
+export interface Newest<T> {
+    rows: T[];
+    more: boolean;
+}
+
 export interface ReferralSetup {
+    /** Whether a new email account proves its address first; without it one person can make many. */
+    emailProved: boolean;
     kinds: RewardKind[];
     /** When the project says a friend counts, or null when it never does. */
     countsWhen: Words;
@@ -128,12 +136,12 @@ export class ReferralsAdminService {
     }
 
     /** Rewards an admin has something to do about, newest first. */
-    async attention(): Promise<RewardRow[]> {
-        return this.rewards(where('status', 'in', ['failed', 'to-send']));
+    async attention(count = DETAIL_SIZE): Promise<Newest<RewardRow>> {
+        return this.rewards(count, where('status', 'in', ['failed', 'to-send']));
     }
 
-    async rewardsOf(person: string): Promise<RewardRow[]> {
-        return this.rewards(where('person', '==', person));
+    async rewardsOf(person: string, count = DETAIL_SIZE): Promise<Newest<RewardRow>> {
+        return this.rewards(count, where('person', '==', person));
     }
 
     /** Who invited the most, a page at a time. */
@@ -150,9 +158,9 @@ export class ReferralsAdminService {
         return { id, name: await this.name(id), ...toMyReferrals(snap.data()) };
     }
 
-    async friendsOf(inviter: string): Promise<FriendRow[]> {
-        const docs = await this.docs('referrals', where('inviter', '==', inviter), orderBy('joinedAt', 'desc'), limit(DETAIL_SIZE));
-        return Promise.all(docs.map(async (d) => {
+    async friendsOf(inviter: string, count = DETAIL_SIZE): Promise<Newest<FriendRow>> {
+        const docs = await this.docs('referrals', where('inviter', '==', inviter), orderBy('joinedAt', 'desc'), limit(count + 1));
+        const rows = await Promise.all(docs.slice(0, count).map(async (d) => {
             const data = d.data() as Data;
             return {
                 id: d.id,
@@ -162,6 +170,7 @@ export class ReferralsAdminService {
                 countedAt: toDate(data['countedAt'] as FirebaseTime),
             } satisfies FriendRow;
         }));
+        return { rows, more: docs.length > count };
     }
 
     cancel(referral: string): Promise<{ cancelled: number; kept: number }> {
@@ -185,12 +194,13 @@ export class ReferralsAdminService {
         return read;
     }
 
-    private async rewards(filter: QueryConstraint): Promise<RewardRow[]> {
-        const docs = await this.docs('referral_rewards', filter, orderBy('createdAt', 'desc'), limit(DETAIL_SIZE));
-        return Promise.all(docs.map(async (d) => {
+    private async rewards(count: number, filter: QueryConstraint): Promise<Newest<RewardRow>> {
+        const docs = await this.docs('referral_rewards', filter, orderBy('createdAt', 'desc'), limit(count + 1));
+        const rows = await Promise.all(docs.slice(0, count).map(async (d) => {
             const row = toRewardRow(d.id, d.data());
             return { ...row, name: await this.name(row.person) };
         }));
+        return { rows, more: docs.length > count };
     }
 
     private async docs(name: string, ...constraints: QueryConstraint[]): Promise<QueryDocumentSnapshot[]> {

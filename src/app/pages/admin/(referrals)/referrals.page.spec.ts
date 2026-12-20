@@ -1,5 +1,6 @@
 /** Admin, Referrals (docs/features/referrals.html). */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ReferralsAdminPage from './referrals.page';
@@ -42,17 +43,17 @@ describe('ReferralsAdminPage', () => {
 
     beforeEach(async () => {
         vi.clearAllMocks();
-        service.setup.mockResolvedValue({ kinds: KINDS, countsWhen: 'they finish a lesson' });
+        service.setup.mockResolvedValue({ emailProved: true, kinds: KINDS, countsWhen: 'they finish a lesson' });
         service.settings.mockResolvedValue(SETTINGS);
         service.save.mockImplementation(async (s: ReferralSettings) => s);
-        service.attention.mockResolvedValue([]);
+        service.attention.mockResolvedValue({ rows: [], more: false });
         service.inviters.mockResolvedValue({ rows: [INVITER], last: null });
         service.inviter.mockResolvedValue({ ...INVITER, joined: 2 });
-        service.friendsOf.mockResolvedValue([
+        service.friendsOf.mockResolvedValue({ more: false, rows: [
             { id: 'bela', name: 'Bela', status: 'counted', joinedAt: new Date(), countedAt: new Date() },
             { id: 'gone', name: '', status: 'cancelled', joinedAt: new Date(), countedAt: null },
-        ]);
-        service.rewardsOf.mockResolvedValue([reward({ status: 'given' })]);
+        ] });
+        service.rewardsOf.mockResolvedValue({ rows: [reward({ status: 'given' })], more: false });
         service.cancel.mockResolvedValue({ cancelled: 0, kept: 1 });
         service.settle.mockResolvedValue('given');
         confirm.ask.mockResolvedValue(true);
@@ -63,6 +64,7 @@ describe('ReferralsAdminPage', () => {
                 { provide: ConfirmService, useValue: confirm },
                 { provide: NotifyService, useValue: notify },
                 ...headerTestProviders(),
+                provideRouter([]),
             ],
         }).compileComponents();
     });
@@ -73,6 +75,7 @@ describe('ReferralsAdminPage', () => {
         expect(root().textContent).toContain('they finish a lesson');
         expect(all('inviter')[0].textContent).toContain('Asha');
         expect(all('attention')).toHaveLength(0);
+        expect(all('unproved')).toHaveLength(0);
         expect((all('save')[0] as HTMLButtonElement).disabled).toBe(true);
     });
 
@@ -103,10 +106,12 @@ describe('ReferralsAdminPage', () => {
     });
 
     it('a project that never says a friend counts has sign-up alone to choose', async () => {
-        service.setup.mockResolvedValue({ kinds: KINDS, countsWhen: null });
+        service.setup.mockResolvedValue({ emailProved: false, kinds: KINDS, countsWhen: null });
         await render();
         expect(root().querySelector('#rf-counts')).toBeNull();
         expect(fixture.componentInstance.draft()?.countsAt).toBe('sign-up');
+        // This one lets anyone sign up with any address, which the admin should know.
+        expect(all('unproved')[0].querySelector('a')!.getAttribute('href')).toBe('/admin/settings/email');
     });
 
     it('opens a person, and cancels a referral only after asking', async () => {
@@ -129,8 +134,30 @@ describe('ReferralsAdminPage', () => {
         expect(all('inviter')[0].textContent).toContain('2 joined');
     });
 
+    it('loads more of a long list, and keeps it open after a cancel', async () => {
+        const friends = (count: number) => Array.from({ length: count }, (_, i) =>
+            ({ id: `f${i}`, name: `Friend ${i}`, status: 'joined', joinedAt: new Date(), countedAt: null }));
+        service.friendsOf.mockImplementation(async (_id: string, count: number) => ({ rows: friends(Math.min(count, 60)), more: count < 60 }));
+        await render();
+        all('inviter')[0].querySelector('button')!.click();
+        await settle();
+        expect(all('friend')).toHaveLength(50);
+        expect(all('more-rewards')).toHaveLength(0);
+        all('more-friends')[0].click();
+        await settle();
+        expect(all('friend')).toHaveLength(60);
+        expect(all('more-friends')).toHaveLength(0);
+
+        button(all('friend')[59], 'admin.referrals.cancel_button').click();
+        await settle();
+        await vi.waitFor(() => expect(service.friendsOf).toHaveBeenLastCalledWith('asha', 60));
+        await settle();
+        expect(all('friend')).toHaveLength(60);
+    });
+
     it('lists rewards that need someone, and tries one again', async () => {
-        service.attention.mockResolvedValueOnce([reward({}), reward({ id: 'w2', status: 'to-send', error: '' })]).mockResolvedValue([]);
+        service.attention.mockResolvedValueOnce({ rows: [reward({}), reward({ id: 'w2', status: 'to-send', error: '' })], more: false })
+            .mockResolvedValue({ rows: [], more: false });
         await render();
         const [failed, toSend] = all('reward');
         expect(failed.textContent).toContain('No plan.');

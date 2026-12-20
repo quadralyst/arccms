@@ -12,7 +12,9 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
-import { callerKey, canSignIn, consumeRateLimit, requireOwnRecord } from '../auth/accounts.js';
+import { callerKey, canSignIn, consumeRateLimit, readSignInSettings, requireOwnRecord } from '../auth/accounts.js';
+import { phoneOnlyAccounts } from '../auth/phoneOnlyAccounts.js';
+import { signupCodeRequired } from '../auth/signupOtp.js';
 import { refuse } from '../auth/refusal.js';
 import { db } from '../init.js';
 import { requireAdmin } from '../search/auth.js';
@@ -36,10 +38,13 @@ export const useReferralCode = onCall(async (request) => {
     const record = await requireOwnRecord(request);
     if (!canSignIn(record.data)) throw new HttpsError('permission-denied', 'This account is blocked.');
     await consumeRateLimit(`referral-use-${record.ref.id}`, 20, HOUR_MS, TOO_MANY);
-    const { countNow } = await joinWithCode(record, (request.data as { code?: unknown } | undefined)?.code);
+    const { countNow, ask } = await joinWithCode(record, (request.data as { code?: unknown } | undefined)?.code);
     if (countNow) {
         // Their place is saved; a count that fails now is finished by the scheduled task.
         await countReferral(record.ref.id).catch((err) => logger.error('referrals: a friend was not counted at sign-up', err));
+    } else if (ask && (await (await referralHooks()).alreadyCounts?.(record.ref.id))) {
+        // A failure reaches the person: the same code again is taken, and this is asked again.
+        await countReferral(record.ref.id);
     }
     return { accepted: true };
 });
@@ -53,8 +58,10 @@ export const checkReferralCode = onCall(async (request) => {
 
 export const referralSetup = onCall(async (request) => {
     await requireAdmin(request);
-    const hooks = await referralHooks();
+    const [hooks, settings, codeRequired] = await Promise.all([referralHooks(), readSignInSettings(), signupCodeRequired()]);
     return {
+        // A new email account proves its address with a code; a phone number and Google always do.
+        emailProved: phoneOnlyAccounts() || settings.emailPin || codeRequired,
         kinds: [
             ...(hooks.kinds ?? []).map((kind) => ({ id: kind.id, label: kind.label, unit: kind.unit ?? null, maxAmount: kind.maxAmount ?? DEFAULT_MAX_AMOUNT })),
             { id: TELL_ADMIN, label: 'Tell the admin', unit: null, maxAmount: 0 },

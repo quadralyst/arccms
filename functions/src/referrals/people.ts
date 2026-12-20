@@ -70,6 +70,30 @@ export async function seenRefs(user: Record<string, unknown>): Promise<DocumentR
     return values.map((value) => db.collection(REFERRAL_SEEN).doc(createHmac('sha256', pepper).update(`referral:${value}`).digest('hex')));
 }
 
+/**
+ * Whether a live account that is not theirs has this email, as it was typed or as the inbox it
+ * reaches. For accounts from before referrals were on, which nothing has marked as seen. A
+ * phone number needs no look here: it is on one account at a time, and marked when it moves.
+ */
+export async function heldByAnother(userDocId: string, user: Record<string, unknown>): Promise<boolean> {
+    const email = typeof user['email'] === 'string' ? user['email'].trim().toLowerCase() : '';
+    if (!oneInbox(email)) return false;
+    const found = await db.collection('users').where('email', 'in', [...new Set([email, oneInbox(email)])]).limit(3).get();
+    return found.docs.some((doc) => doc.id !== userDocId);
+}
+
+/**
+ * After a `users` record is written (users/syncUserRole.ts): a new number or email on it is
+ * taken from now on, and so is the one it replaced. A new account with either is not a new person.
+ */
+export async function markContactChange(userDocId: string, before: Record<string, unknown> | undefined, after: Record<string, unknown>): Promise<void> {
+    for (const key of ['phone', 'email']) {
+        if ((before?.[key] || '') === (after[key] || '')) continue;
+        if (before?.[key]) await markSeen(userDocId, { [key]: before[key] });
+        if (after[key]) await markSeen(userDocId, { [key]: after[key] });
+    }
+}
+
 /** This person's number and email are no longer new. The first person to use one keeps it. */
 export async function markSeen(userDocId: string, user: Record<string, unknown>): Promise<void> {
     await Promise.all((await seenRefs(user)).map(async (ref) => {
