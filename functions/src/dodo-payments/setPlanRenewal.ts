@@ -3,8 +3,9 @@ import { logger } from 'firebase-functions/v2';
 import { db } from '../init.js';
 import { USER_RECORD_CLAIM } from '../users/claims.js';
 import { getDodoClient } from './dodoClient.js';
-import { setCancelAtEnd } from './entitlements.js';
+import { setCancelAtEnd, setNextPlan } from './entitlements.js';
 import { cleanPlanFor, memberPlanRef } from './memberPlans.js';
+import { dropScheduledChange } from './scheduledChange.js';
 
 /**
  * Callable: stop the caller's own subscription from renewing, or let it renew again.
@@ -39,6 +40,11 @@ export const setPlanRenewal = onCall(async (request) => {
 
   try {
     const { client } = await getDodoClient();
+    // Stopped means nothing more is charged, so a plan waiting to start at the renewal goes too.
+    if (!renews && plan?.['premiumNextProductId']) {
+      await dropScheduledChange(client, subscriptionId);
+      await setNextPlan(planRef, subscriptionId, null);
+    }
     await client.subscriptions.update(subscriptionId, { cancel_at_next_billing_date: !renews });
   } catch (error) {
     logger.error('setPlanRenewal: the gateway refused the change', { subscriptionId, error });

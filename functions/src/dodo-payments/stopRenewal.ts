@@ -2,6 +2,7 @@ import { logger } from 'firebase-functions/v2';
 import { db } from '../init.js';
 import { getDodoClient } from './dodoClient.js';
 import { MEMBER_PLANS } from './memberPlans.js';
+import { dropScheduledChange } from './scheduledChange.js';
 
 const statusOf = (error: unknown) => Number((error as { status?: unknown })?.status);
 const OVER = new Set(['cancelled', 'expired', 'failed']);
@@ -13,6 +14,8 @@ const OVER = new Set(['cancelled', 'expired', 'failed']);
  */
 export async function stopRenewal(subscriptionId: string): Promise<void> {
   const { client } = await getDodoClient();
+  // A plan waiting to start at the renewal would be charged then.
+  await dropScheduledChange(client, subscriptionId).catch((error: unknown) => logger.warn('A waiting plan change was not taken back', { subscriptionId, error }));
   try {
     await client.subscriptions.update(subscriptionId, { cancel_at_next_billing_date: true });
   } catch (error) {

@@ -245,6 +245,7 @@ describe('every callable that reads the caller\'s own record has been reviewed f
         'users/syncUserRole.ts': 'guarded: claimFirstAdmin; syncAllUserRoles is admin only',
         'dodo-payments/consumeCredits.ts': 'spends credits the app gave; not a change to the account',
         'dodo-payments/createCheckoutSession.ts': 'opens a checkout, whose payment buys a plan; not a change to the account',
+        'dodo-payments/changePlanAtRenewal.ts': 'changes what a subscription the caller pays for becomes; not a change to the account',
         'dodo-payments/setPlanRenewal.ts': 'ends or keeps a subscription the caller pays for; not a change to the account',
         'email-core/notificationPrefs.ts': 'email preferences; an app account has no email, so there is nothing to change',
         'referrals/callables.ts': 'guarded: myReferralCode and useReferralCode use requireOwnRecord; the rest are admin only or before sign-in',

@@ -249,6 +249,8 @@ export interface UserEntitlement {
   premiumCancelAtEnd?: boolean;
   /** When that was last changed, so an older event never undoes it. */
   premiumCancelNoteAt?: Timestamp;
+  /** Subscriptions: the Product it changes to at `premiumExpiresAt` (changePlanAtRenewal.ts); gone once that day has passed. */
+  premiumNextProductId?: string;
   /**
    * One-time purchases only: the end of the included free-updates window
    * (purchase date + product.updatesYears/updatesDays). Access is lifetime; this

@@ -12,3 +12,4 @@ export * from '../dodo-payments/handlePaymentEvent.js';
 export * from '../dodo-payments/testDodoConnection.js';
 export * from '../dodo-payments/consumeCredits.js';
 export * from '../dodo-payments/setPlanRenewal.js';
+export * from '../dodo-payments/changePlanAtRenewal.js';

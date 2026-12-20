@@ -470,7 +470,7 @@ service cloud.firestore {
                        'premiumExpiresAt', 'provider', 'providerSubscriptionId', 'providerCustomerId',
                        'premiumTrialReminderSent', 'premiumEventAt', 'updatesUntil',
                        'premiumTierLabel', 'premiumDiscountCode', 'premiumProductId', 'premiumPaymentId',
-                       'premiumCancelAtEnd', 'premiumCancelNoteAt',
+                       'premiumCancelAtEnd', 'premiumCancelNoteAt', 'premiumNextProductId',
                        'creditBalance', 'adminPasswordAt', 'username', 'usernameLower', 'termsAccepted'])
          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['emailVerified'])
              || request.resource.data.emailVerified == false)

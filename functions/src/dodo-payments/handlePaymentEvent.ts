@@ -418,7 +418,7 @@ function holdsProduct(current: Record<string, unknown>, product: LoadedProduct):
  * the gateway, or the admin linked the Product to another gateway product. Then:
  * the Product now linked to what was paid is granted (the plan changed), or, when no
  * Product is, the Product the member holds keeps going (the link changed). Both are
- * reported to the admins (`note`); anything else that does not match is refused.
+ * reported to the admins (`note`), unless the change is known already; anything else that does not match is refused.
  */
 export async function decideSuccessProduct(
   named: LoadedProduct,
@@ -434,7 +434,12 @@ export async function decideSuccessProduct(
   const current = await currentEntitlement(userRef);
   if (current['providerSubscriptionId'] !== data.subscription_id) return { product: named, check };
   const linked = await productByProviderId(paid[0]);
-  if (linked && linked.id !== named.id) return { product: linked, check: 'paid', note: 'plan-changed' };
+  if (linked && linked.id !== named.id) {
+    // The checkout's metadata goes on naming the first plan. A change the member asked for here, or
+    // one already on their record, is nothing for an admin to look at.
+    const known = current['premiumNextProductId'] === linked.id || current['premiumProductId'] === linked.id;
+    return { product: linked, check: 'paid', ...(known ? {} : { note: 'plan-changed' as const }) };
+  }
   if (!linked && holdsProduct(current, named)) return { product: named, check: 'paid', note: 'relinked' };
   return { product: named, check };
 }

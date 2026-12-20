@@ -354,6 +354,7 @@
         <tr><td><code>testDodoConnection</code></td><td>Callable</td><td>Admin</td><td>Checks that the stored Dodo Payments keys work.</td></tr>
         <tr><td><code>consumeCredits</code></td><td>Callable</td><td>Signed in</td><td>Spends the caller's prepaid credits and records it in <code>CreditLedger</code>.</td></tr>
         <tr><td><code>setPlanRenewal</code></td><td>Callable</td><td>Signed in</td><td>Ends the caller's own subscription, or one they hold for someone else, at its next billing date, or lets it renew again. See <a href="../features/entitlements.html#renewal">Premium entitlements</a>.</td></tr>
+        <tr><td><code>changePlanAtRenewal</code></td><td>Callable</td><td>Signed in</td><td>Moves the caller's own subscription, or one they hold for someone else, to another product at its next billing date, or takes that back. See <a href="../features/entitlements.html#change-plan">Premium entitlements</a>.</td></tr>
       </tbody>
     </table>
 

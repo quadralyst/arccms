@@ -114,6 +114,7 @@ describe('users: update', () => {
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { premiumProductId: 'gold' }));
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { premiumPaymentId: 'pay_1' }));
         await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { premiumCancelAtEnd: true }));
+        await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { premiumNextProductId: 'gold' }));
     });
 
     it("refuses editing someone else's doc", async () => {

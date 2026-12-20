@@ -4,6 +4,8 @@ import { db } from '../init.js';
 import { DodoWebhookData, ProductDoc, UserEntitlement, PAYMENT_PROVIDER } from './types.js';
 import { isBlank } from '../shared/blank.js';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Locate the users/{id} document for a webhook event: metadata.userId (the Firebase Auth
  * uid we set at checkout), or the customer's email for a purchase that names no account.
@@ -129,6 +131,7 @@ export async function grantEntitlement(
         ...updatesUntilPatch(product, current, opts.eventAt),
         ...eventAtPatch(current, opts.eventAt),
         ...cancelNotePatch(current, opts),
+        ...nextPlanPatch(current, product, opts),
         ...(opts.planFor ? { planFor: opts.planFor.id, uid: opts.planFor.uid } : {}),
         modifiedAt: Timestamp.now(),
       },
@@ -149,6 +152,19 @@ function cancelNotePatch(
   if (opts.cancelAtEnd === undefined || !opts.subscriptionId) return same ? {} : forgetCancelNote();
   if (same && noteIsNewer(current, opts.eventAt)) return {};
   return { premiumCancelAtEnd: opts.cancelAtEnd, premiumCancelNoteAt: opts.eventAt ? Timestamp.fromDate(opts.eventAt) : FieldValue.delete() };
+}
+
+/**
+ * A change waiting for the next billing date is over once the plan is that product, once a new
+ * period began (the change did not go through, so the old plan goes on), or with another subscription.
+ */
+function nextPlanPatch(current: Record<string, unknown>, product: ProductDoc, opts: { subscriptionId?: string; nextBillingDate?: string }): Record<string, unknown> {
+  const next = current['premiumNextProductId'];
+  if (!next) return {};
+  const until = current['premiumExpiresAt'];
+  const renewed = !!opts.nextBillingDate && until instanceof Timestamp && Date.parse(opts.nextBillingDate) > until.toMillis() + DAY_MS;
+  const over = next === product.id || renewed || current['providerSubscriptionId'] !== opts.subscriptionId;
+  return over ? { premiumNextProductId: FieldValue.delete() } : {};
 }
 
 /** Merge patch for a plan no subscription's end is noted on any more. */
@@ -302,6 +318,7 @@ export async function revokeEntitlement(
         premiumProductId: FieldValue.delete(),
         premiumPaymentId: FieldValue.delete(),
         ...forgetCancelNote(),
+        premiumNextProductId: FieldValue.delete(),
         ...eventAtPatch(current, eventAt),
         modifiedAt: Timestamp.now(),
       },
@@ -364,6 +381,15 @@ export async function setCancelAtEnd(
     const current = (await tx.get(planRef)).data() ?? {};
     if (current['providerSubscriptionId'] !== subscriptionId || isStaleEvent(current, eventAt) || noteIsNewer(current, eventAt)) return;
     tx.set(planRef, { premiumCancelAtEnd: cancelAtEnd, premiumCancelNoteAt: Timestamp.fromDate(eventAt ?? new Date()), modifiedAt: Timestamp.now() }, { merge: true });
+  });
+}
+
+/** Notes the Product a subscription changes to at its next billing date, or that it does not any more. */
+export async function setNextPlan(planRef: DocumentReference, subscriptionId: string, productId: string | null): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const current = (await tx.get(planRef)).data() ?? {};
+    if (current['providerSubscriptionId'] !== subscriptionId) return;
+    tx.set(planRef, { premiumNextProductId: productId ?? FieldValue.delete(), modifiedAt: Timestamp.now() }, { merge: true });
   });
 }
 

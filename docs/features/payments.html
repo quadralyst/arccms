@@ -153,7 +153,7 @@
         <tr><td><code>EmailTemplate</code></td><td>The payment email templates.</td></tr>
       </tbody>
     </table>
-    <p>Payments stores no files. Its Cloud Functions, built only when the feature is on: <code>createCheckoutSession</code>, <code>createTestCheckoutLink</code>, <code>moveProductCodes</code>, <code>testDodoConnection</code>, <code>setPlanRenewal</code>, <code>consumeCredits</code> (callables), <code>dodoWebhook</code> (HTTP), <code>handlePaymentEvent</code> (runs on each new <code>WebhookEvents</code> document), and the three daily scans above. All are listed in <a href="../reference/cloud-functions.html">Cloud Functions</a>; the collections in <a href="../reference/data-model.html">Data model</a>.</p>
+    <p>Payments stores no files. Its Cloud Functions, built only when the feature is on: <code>createCheckoutSession</code>, <code>createTestCheckoutLink</code>, <code>moveProductCodes</code>, <code>testDodoConnection</code>, <code>setPlanRenewal</code>, <code>changePlanAtRenewal</code>, <code>consumeCredits</code> (callables), <code>dodoWebhook</code> (HTTP), <code>handlePaymentEvent</code> (runs on each new <code>WebhookEvents</code> document), and the three daily scans above. All are listed in <a href="../reference/cloud-functions.html">Cloud Functions</a>; the collections in <a href="../reference/data-model.html">Data model</a>.</p>
 
     <h2>Who can do what</h2>
     <table>

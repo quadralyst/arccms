@@ -64,6 +64,8 @@ const fake = vi.hoisted(() => {
 const createSession = vi.hoisted(() => vi.fn());
 const updateSubscription = vi.hoisted(() => vi.fn());
 const retrieveSubscription = vi.hoisted(() => vi.fn());
+const changePlan = vi.hoisted(() => vi.fn());
+const cancelChangePlan = vi.hoisted(() => vi.fn());
 const notifyAdmins = vi.hoisted(() => vi.fn());
 const hooks = vi.hoisted(() => ({ PLAN_HOOKS: {} as { mayBuyFor?: (r: unknown) => unknown } }));
 const getUser = vi.hoisted(() => vi.fn());
@@ -88,13 +90,14 @@ vi.mock('../dodo-payments/paymentEmailHelper', () => ({ sendPaymentEmail: vi.fn(
 vi.mock('../dodo-payments/credits', () => ({ grantCredits: vi.fn(), refundCredits: vi.fn(), refundableCreditAmount: vi.fn() }));
 vi.mock('../dodo-payments/dodoClient', () => ({
   getDodoClient: async () => ({
-    client: { checkoutSessions: { create: createSession }, subscriptions: { update: updateSubscription, retrieve: retrieveSubscription } },
+    client: { checkoutSessions: { create: createSession }, subscriptions: { update: updateSubscription, retrieve: retrieveSubscription, changePlan, cancelChangePlan } },
     settings: { successUrl: 'https://site.test/checkout/success', cancelUrl: 'https://site.test/checkout/cancel' },
   }),
 }));
 
 import { cleanReturnPath, createCheckoutSession, siteUrl } from '../dodo-payments/createCheckoutSession.js';
 import { handlePaymentEvent } from '../dodo-payments/handlePaymentEvent.js';
+import { changePlanAtRenewal } from '../dodo-payments/changePlanAtRenewal.js';
 import { setPlanRenewal } from '../dodo-payments/setPlanRenewal.js';
 import { stopRenewal, subscriptionsOf } from '../dodo-payments/stopRenewal.js';
 
@@ -125,6 +128,8 @@ beforeEach(() => {
   hooks.PLAN_HOOKS = { mayBuyFor: ({ planFor }: any) => planFor === 'kid1' || planFor === 'kid2' };
   createSession.mockResolvedValue({ checkout_url: 'https://pay.test/c', session_id: 's' });
   updateSubscription.mockResolvedValue({});
+  changePlan.mockReset().mockResolvedValue(undefined);
+  cancelChangePlan.mockReset().mockResolvedValue(undefined);
   getUser.mockResolvedValue({ uid: 'uid1' });
 });
 
@@ -339,5 +344,109 @@ describe('stopping and restarting renewal', () => {
     expect(planOf('kid1')).toMatchObject({ isPro: false, premiumStatus: 'cancelled' });
     // Until when it was paid stays on the record, for an app that keeps it open until then.
     expect((planOf('kid1')!['premiumExpiresAt'] as any).toDate().toISOString()).toBe('2027-02-01T00:00:00.000Z');
+  });
+});
+
+describe('changing the plan at the next renewal', () => {
+  const status = (code: number) => Object.assign(new Error('no'), { status: code });
+  const YEAR = { ...MONTH, name: 'Yearly', interval: 'year', providerProductIds: { dodo: 'prod_y' } };
+  const toYear = (data: Record<string, unknown> = {}) => call(changePlanAtRenewal, { planFor: 'kid1', productId: 'year', ...data });
+  beforeEach(async () => {
+    store.set('Products/year', { ...YEAR, tiers: [{ label: 'Intro', maxCount: 0, discountPct: 75 }] });
+    store.set('ProductCodes/year', { discountCodes: ['INTRO-Y'] });
+    await event('subscription.active', active('s1'), 'kid1');
+  });
+
+  it('asks the gateway for the next billing date, at the price a new buyer pays, and notes it', async () => {
+    await expect(toYear()).resolves.toEqual({ next: 'year' });
+    expect(changePlan).toHaveBeenCalledWith('s1', {
+      product_id: 'prod_y', quantity: 1, effective_at: 'next_billing_date', proration_billing_mode: 'full_immediately', on_payment_failure: 'prevent_change', discount_codes: ['INTRO-Y'],
+    });
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumProductId: 'month', premiumNextProductId: 'year' });
+  });
+
+  it('becomes the new plan on the day, and the note goes, with nothing for the admins to check', async () => {
+    await toYear();
+    notifyAdmins.mockClear();
+    await event('subscription.renewed', { ...active('s1', '2028-02-01T00:00:00Z'), product_id: 'prod_y' }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumProductId: 'year' });
+    expect(planOf('kid1')).not.toHaveProperty('premiumNextProductId');
+    expect((planOf('kid1')!['premiumExpiresAt'] as any).toDate().toISOString()).toBe('2028-02-01T00:00:00.000Z');
+    // The next year too: the checkout still names the monthly plan.
+    await event('subscription.renewed', { ...active('s1', '2029-02-01T00:00:00Z'), product_id: 'prod_y' }, 'kid1');
+    expect(notifyAdmins.mock.calls.filter(([type]) => type === 'admin_payment_check')).toEqual([]);
+  });
+
+  it('works the same when the gateway says the plan changed first', async () => {
+    await toYear();
+    await event('subscription.plan_changed', { ...active('s1', '2028-02-01T00:00:00Z'), product_id: 'prod_y' }, 'kid1');
+    expect(planOf('kid1')).toMatchObject({ premiumProductId: 'year' });
+    expect(planOf('kid1')).not.toHaveProperty('premiumNextProductId');
+  });
+
+  it('a change that did not go through leaves the old plan running and no note', async () => {
+    await toYear();
+    await event('subscription.updated', active('s1'), 'kid1');
+    expect(planOf('kid1')).toMatchObject({ premiumNextProductId: 'year' });
+    await event('subscription.renewed', active('s1', '2027-03-01T00:00:00Z'), 'kid1');
+    expect(planOf('kid1')).toMatchObject({ isPro: true, premiumProductId: 'month' });
+    expect(planOf('kid1')).not.toHaveProperty('premiumNextProductId');
+  });
+
+  it('can be taken back, also when none was waiting', async () => {
+    await toYear();
+    await expect(toYear({ productId: null })).resolves.toEqual({ next: null });
+    expect(cancelChangePlan).toHaveBeenCalledWith('s1');
+    expect(planOf('kid1')).not.toHaveProperty('premiumNextProductId');
+    cancelChangePlan.mockRejectedValueOnce(status(404));
+    await expect(toYear({ productId: null })).resolves.toEqual({ next: null });
+  });
+
+  it('takes the place of another change that is waiting', async () => {
+    changePlan.mockRejectedValueOnce(status(409));
+    await expect(toYear()).resolves.toEqual({ next: 'year' });
+    expect(cancelChangePlan).toHaveBeenCalledOnce();
+    expect(changePlan).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes when the renewal is stopped, so nothing is charged that day', async () => {
+    await toYear();
+    await call(setPlanRenewal, { planFor: 'kid1', renews: false });
+    expect(cancelChangePlan).toHaveBeenCalledWith('s1');
+    expect(planOf('kid1')).toMatchObject({ premiumCancelAtEnd: true });
+    expect(planOf('kid1')).not.toHaveProperty('premiumNextProductId');
+    cancelChangePlan.mockRejectedValueOnce(new Error('down'));
+    await expect(stopRenewal('s1')).resolves.toBeUndefined();
+  });
+
+  it('is refused without a renewal to ride on, for the same plan, and for one that is not sold', async () => {
+    await expect(toYear({ productId: 'month' })).rejects.toMatchObject({ code: 'already-exists' });
+    await expect(toYear({ productId: 'nope' })).rejects.toMatchObject({ code: 'failed-precondition' });
+    store.set('Products/off', { ...YEAR, active: false });
+    store.set('Products/once', { ...YEAR, type: 'one_time' });
+    for (const productId of ['off', 'once']) await expect(toYear({ productId })).rejects.toMatchObject({ code: 'failed-precondition' });
+    for (const change of [{ premiumCancelAtEnd: true }, { premiumStatus: 'past_due' }, { isPro: false }]) {
+      const before = planOf('kid1')!;
+      store.set('users/rec1/memberPlans/kid1', { ...before, ...change });
+      await expect(toYear()).rejects.toMatchObject({ code: 'failed-precondition' });
+      store.set('users/rec1/memberPlans/kid1', before);
+    }
+    expect(changePlan).not.toHaveBeenCalled();
+  });
+
+  it('is the caller\'s own plan only, and one the app lets them buy', async () => {
+    await expect(call(changePlanAtRenewal, { productId: 'year' }, null)).rejects.toMatchObject({ code: 'unauthenticated' });
+    for (const productId of [undefined, '', 'a/b', 5]) await expect(toYear({ productId })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(toYear({ planFor: 'a/b' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(call(changePlanAtRenewal, { planFor: 'kid1', productId: 'year' }, { uid: 'u2', token: { arccms_uid: 'rec2' } })).rejects.toMatchObject({ code: 'failed-precondition' });
+    hooks.PLAN_HOOKS = {};
+    await expect(toYear()).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(changePlan).not.toHaveBeenCalled();
+  });
+
+  it('says so, and notes nothing, when the gateway refuses', async () => {
+    changePlan.mockRejectedValueOnce(status(422));
+    await expect(toYear()).rejects.toMatchObject({ code: 'unavailable' });
+    expect(planOf('kid1')).not.toHaveProperty('premiumNextProductId');
   });
 });
