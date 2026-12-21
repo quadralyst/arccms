@@ -1,7 +1,7 @@
 /**
  * Admin: send a test SMS with the current settings (Settings, SMS).
  *
- * MSG91 sends only registered templates, so the test is the OTP template with
+ * MSG91 sends only registered templates, so the test is the code template with
  * a made-up code, or with `text` one of the app's own texts (src/custom/sms-texts.ts)
  * filled with its samples. The result is also in SMS logs.
  */

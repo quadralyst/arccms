@@ -20,7 +20,7 @@ export interface SmsSettings {
     /** Numbers outside these codes are refused, so nobody can run up an SMS bill abroad. */
     allowedCountryCodes: string[];
     msg91AuthKey: string;
-    /** The DLT-approved MSG91 OTP template; it must contain `##OTP##`. */
+    /** The MSG91 Template ID of the DLT-approved SMS template for codes; its text must contain `##OTP##`. */
     msg91OtpTemplateId: string;
     /**
      * Test provider only: the sign-in page also shows PIN reset codes. Off by default,

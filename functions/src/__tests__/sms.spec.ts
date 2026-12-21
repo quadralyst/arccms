@@ -1,7 +1,7 @@
 /**
  * SMS layer: settings defaults, the MSG91 request, and what `sendSms` logs.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../init', async () => {
     const { MemoryFirestore } = await import('./helpers/memoryFirestore.js');
@@ -18,7 +18,7 @@ vi.mock('../email-core/adminAlerts', () => ({ notifyAdmins }));
 import { db } from '../init.js';
 import { resolveSmsSettings, DEFAULT_SMS_SETTINGS } from '../sms/smsSettings.js';
 import { countDailySms, siteDate, SMS_DAILY } from '../sms/smsDailyLimit.js';
-import { buildMsg91OtpRequest } from '../sms/providers.js';
+import { buildMsg91CodeRequest, MSG91_CODE_BLANK } from '../sms/providers.js';
 import { loggedText, sendSms } from '../sms/sendSms.js';
 import type { MemoryFirestore } from './helpers/memoryFirestore.js';
 
@@ -108,19 +108,64 @@ describe('the daily limit on texts', () => {
     });
 });
 
-describe('buildMsg91OtpRequest', () => {
-    it('sends the number without +, the template and the code, with the auth key header', () => {
-        const { url, init } = buildMsg91OtpRequest(
-            { to: '+919876543210', purpose: 'otp', text: '', code: '482913' },
-            { ...DEFAULT_SMS_SETTINGS, provider: 'msg91', msg91AuthKey: 'KEY', msg91OtpTemplateId: 'TPL' },
-        );
-        const parsed = new URL(url);
-        expect(parsed.origin + parsed.pathname).toBe('https://control.msg91.com/api/v5/otp');
-        expect(parsed.searchParams.get('mobile')).toBe('919876543210');
-        expect(parsed.searchParams.get('template_id')).toBe('TPL');
-        expect(parsed.searchParams.get('otp')).toBe('482913');
-        expect((init.headers as Record<string, string>)['authkey']).toBe('KEY');
+describe('buildMsg91CodeRequest', () => {
+    const settings = { ...DEFAULT_SMS_SETTINGS, provider: 'msg91' as const, msg91AuthKey: 'KEY', msg91OtpTemplateId: 'TPL' };
+
+    it('sends the code through the template API: the template, the number without +, and the code as OTP', () => {
+        const { url, init } = buildMsg91CodeRequest({ to: '+919876543210', purpose: 'otp', text: '', code: '482913' }, settings);
+        expect(url).toBe('https://control.msg91.com/api/v5/flow');
         expect(init.method).toBe('POST');
+        expect((init.headers as Record<string, string>)['authkey']).toBe('KEY');
+        expect(JSON.parse(String(init.body))).toEqual({ template_id: 'TPL', recipients: [{ OTP: '482913', mobiles: '919876543210' }] });
+    });
+
+    it('never uses the OTP API, which sends nothing for an account without MSG91\'s OTP service', () => {
+        const { url } = buildMsg91CodeRequest({ to: '+919876543210', purpose: 'test', text: '', code: '1' }, settings);
+        expect(url).not.toMatch(/\/otp/);
+        expect(MSG91_CODE_BLANK).toBe('OTP');
+    });
+});
+
+describe('sendSms with MSG91, for a code', () => {
+    const settings = { ...DEFAULT_SMS_SETTINGS, provider: 'msg91' as const, msg91AuthKey: 'KEY', msg91OtpTemplateId: 'TPL' };
+    const code = { to: '+919876543210', purpose: 'otp' as const, code: '482913', text: '482913 is your code' };
+    const answer = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body }) as Response;
+    const fetchMock = vi.fn();
+
+    beforeEach(() => {
+        mem.store.clear();
+        fetchMock.mockReset().mockResolvedValue(answer({ type: 'success', message: 'req-1' }));
+        vi.stubGlobal('fetch', fetchMock);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('posts the code template with the code in OTP and records MSG91\'s request id', async () => {
+        expect((await sendSms(code, settings)).status).toBe('sent');
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('https://control.msg91.com/api/v5/flow');
+        expect(JSON.parse(init.body)).toEqual({ template_id: 'TPL', recipients: [{ OTP: '482913', mobiles: '919876543210' }] });
+        const [log] = mem.all('SmsLogs');
+        expect(log.data).toMatchObject({ status: 'sent', provider: 'msg91', providerMessageId: 'req-1', text: '•••••• is your code' });
+    });
+
+    it('records MSG91\'s refusal as failed, with its words', async () => {
+        fetchMock.mockResolvedValueOnce(answer({ type: 'error', message: 'Template not found' }));
+        expect(await sendSms(code, settings)).toMatchObject({ status: 'failed', error: 'MSG91: Template not found' });
+        fetchMock.mockResolvedValueOnce(answer({}, 401));
+        expect(await sendSms(code, settings)).toMatchObject({ status: 'failed', error: 'MSG91: HTTP 401' });
+    });
+
+    it('fails without calling MSG91 when the code template id is missing', async () => {
+        const result = await sendSms(code, { ...settings, msg91OtpTemplateId: '' });
+        expect(result).toMatchObject({ status: 'failed', error: expect.stringMatching(/code template id/) });
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('marks a send that timed out as maybe sent, so it stays counted', async () => {
+        fetchMock.mockRejectedValueOnce(Object.assign(new Error('timeout'), { name: 'TimeoutError' }));
+        expect(await sendSms(code, settings)).toMatchObject({ status: 'failed', maybeSent: true });
+        fetchMock.mockRejectedValueOnce(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }));
+        expect(await sendSms(code, settings)).not.toHaveProperty('maybeSent');
     });
 });
 
