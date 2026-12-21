@@ -255,6 +255,10 @@ describe('one number a day', () => {
         expect((await sendAppSms({ ...ENDING, to: '98765 43211' })).status).toBe('sent');
         expect((await sendSms(code)).status).toBe('sent');
         expect(h.notifyAdmins).not.toHaveBeenCalled();
+        // An admin's test of the same text is not counted against the number
+        const testSend = (sendTestSms as unknown as (r: unknown) => Promise<Record<string, unknown>>)({ data: { phone: '9876543210', text: 'trial-ending' }, auth: { uid: 'a' } });
+        await expect(testSend).resolves.toMatchObject({ status: 'sent' });
+        expect(mem.all(SMS_DAILY_NUMBERS).map((d) => d.data['count']).sort()).toEqual([1, APP_SMS_PER_NUMBER]);
         // The number is kept hashed, never as it is
         expect(JSON.stringify(mem.all(SMS_DAILY_NUMBERS))).not.toContain('9876543210');
     });

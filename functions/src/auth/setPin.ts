@@ -57,15 +57,13 @@ export const setPin = onCall(async (request) => {
         // Checked once the current PIN is right, so the reason gives nothing away (F49).
         if (pin === current) throw refuse('invalid-argument', 'same-pin', 'Choose a PIN different from your current one.');
     }
+    // A reset signs this device back in with a token made before anything changes: if it
+    // cannot be made, the PIN stays as it was. It keeps this session's own claims, so an
+    // app's session claims survive the reset.
+    const token = reset ? await issueSignInToken(uid, sessionClaimsOf(request.auth?.token)) : undefined;
     await storePin(uid, pin);
-    // A reset ends every other session, so the device remembered next is the only one. The
-    // token comes first: if it cannot be made, nobody is signed out. It keeps this session's
-    // own claims (issueSignInToken), so an app's session claims survive the reset.
-    let token: string | undefined;
-    if (reset) {
-        token = await issueSignInToken(uid, sessionClaimsOf(request.auth?.token));
-        await Promise.all([owner.revokeRefreshTokens(uid), forgetDevices(uid)]);
-    }
+    // A reset ends every other session, so the device remembered next is the only one.
+    if (reset) await Promise.all([owner.revokeRefreshTokens(uid), forgetDevices(uid)]);
     const [dropped] = await Promise.all([dropPasswordForPin(record), rememberDevice(uid, readDeviceKey(request.data?.deviceKey))]);
     return { saved: true, ...(dropped ? { passwordRemoved: true } : {}), ...(token ? { token } : {}) };
 });

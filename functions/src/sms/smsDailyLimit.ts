@@ -69,13 +69,14 @@ export type DailySms = { ok: true; release: () => Promise<void> } | { ok: false;
 
 /**
  * Count one text against today's limit. The first refusal of the day tells the admins.
- * An app's own text (`appTo`, the number it goes to) stops at its share, quietly: codes
- * still go out then. It also stops at APP_SMS_PER_NUMBER for that number.
+ * An app's own text (`appText`) stops at its share, quietly: codes still go out then.
+ * With `perNumber` (the number an app's text goes to; an admin's test is not counted) it
+ * also stops at APP_SMS_PER_NUMBER for that number.
  */
-export async function countDailySms(limit: number, now = new Date(), appTo?: string): Promise<DailySms> {
+export async function countDailySms(limit: number, now = new Date(), appText = false, perNumber?: string): Promise<DailySms> {
     const day = await today(now);
     const ref = db.collection(SMS_DAILY).doc(day);
-    const numberRef = appTo ? db.collection(SMS_DAILY_NUMBERS).doc(`${day}_${phoneHash(appTo)}`) : null;
+    const numberRef = perNumber ? db.collection(SMS_DAILY_NUMBERS).doc(`${day}_${phoneHash(perNumber)}`) : null;
     const at = Timestamp.fromMillis(now.getTime());
     const outcome = await db.runTransaction(async (tx) => {
         const [data, numberCount] = await Promise.all([
@@ -83,7 +84,7 @@ export async function countDailySms(limit: number, now = new Date(), appTo?: str
             numberRef ? tx.get(numberRef).then((snap) => Number(snap.data()?.['count'] ?? 0)) : Promise.resolve(0),
         ]);
         const count = Number(data['count'] ?? 0);
-        if (numberRef && count >= appSmsLimit(limit)) return 'over';
+        if (appText && count >= appSmsLimit(limit)) return 'over';
         if (numberRef && numberCount >= APP_SMS_PER_NUMBER) return 'number-over';
         if (count >= limit) {
             if (data['alerted'] === true) return 'over';

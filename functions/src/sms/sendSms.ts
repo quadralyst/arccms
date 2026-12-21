@@ -9,7 +9,8 @@
  * A real provider sends only while the day's limit allows (smsDailyLimit.ts): past
  * it the text is logged as `limited` and not sent. One the provider refuses is given
  * back to the day's count. An app's own text (`appText`, sendAppSms) stops earlier in the
- * day than a code does, and after APP_SMS_PER_NUMBER to one number.
+ * day than a code does, and one sent by the app (not an admin's test) stops after
+ * APP_SMS_PER_NUMBER to one number.
  */
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -48,7 +49,7 @@ export async function sendSms(message: SmsMessage, settings?: SmsSettings): Prom
     let error: string | undefined;
     let maybeSent = false;
     let providerMessageId: string | undefined;
-    const counted = provider.delivers ? await countDailySms(resolved.dailyLimit, new Date(), message.appText ? message.to : undefined) : null;
+    const counted = provider.delivers ? await countDailySms(resolved.dailyLimit, new Date(), !!message.appText, message.purpose === 'app' ? message.to : undefined) : null;
     if (counted && !counted.ok) {
         status = 'limited';
         error = counted.reached === 'number'
