@@ -146,6 +146,9 @@ export async function generateAndDeployHomePage(batch?: HostingBatch): Promise<v
         // Signup and contact forms: their notices, and contact forms only with the feature (SS5).
         prepareLiveParts($body, strings, manifest, siteInfo.pages, { lang, defaultLang, notices });
         html = $body.html();
+        // The page's own links in this language, before the Arc CMS elements go in: the language
+        // switcher's links name each language's address and must keep it (English stays /, not /hi).
+        html = prefixAnchorHrefs(html, prefix, contentTypes);
         // The header and footer, their own card blocks filled, as on every page.
         const chrome = await siteChrome(partials, lang, defaultLang, strings, siteInfo, target);
         html = replaceArcComponents(
@@ -155,7 +158,6 @@ export async function generateAndDeployHomePage(batch?: HostingBatch): Promise<v
             buildLanguageSwitcher(switcherLinks, lang, labels, strings['language_label']),
             buildSearchWidget({ projectId: process.env.GCLOUD_PROJECT || '', lang, defaultLang, strings }),
         );
-        html = prefixAnchorHrefs(html, prefix, contentTypes);
 
         // Head: what the page does not say itself.
         const $ = loadHtml(html, { xmlMode: false });

@@ -51,6 +51,7 @@ const HOME = `<!doctype html><html lang="en"><head>
 <link rel="stylesheet" href="/site/home.css">
 </head><body>
 <arc-header></arc-header>
+<arc-language-switcher></arc-language-switcher>
 <h1 data-arc-t="home_heading">Hello</h1>
 <a class="more" href="/articles">More</a><a class="terms" href="/p/terms">Terms</a><a class="learn" href="/learn">Learn</a><a class="notes" href="/notes">Notes</a>
 <arc-content-partials content-type="articles" count="2" section-title="From the blog"></arc-content-partials>
@@ -300,6 +301,15 @@ describe('deployHomePage', () => {
             expect($('a.card').text()).toBe('पहला लेख');
             expect($('link[rel="canonical"]').attr('href')).toBe('https://example-site.example/hi');
             expect($('form [data-legal-notice]').text()).toContain('शर्तें');
+        });
+
+        it('keeps each language\'s own address in the switcher, so the Hindi page links English to /', async () => {
+            await generateAndDeployHomePage();
+            for (const path of ['/index.html', '/hi/index.html']) {
+                const $ = loadHtml(released()[path], { xmlMode: false });
+                expect($('.arc-lang-switcher a[hreflang="en"]').attr('href'), path).toBe('/');
+                expect($('.arc-lang-switcher a[hreflang="hi"]').attr('href'), path).toBe('/hi');
+            }
         });
 
         it('uses the language\'s own file when the site has one', async () => {
