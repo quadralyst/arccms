@@ -21,6 +21,12 @@ export interface SendTestSmsResult {
 
 export type SmsProviderId = 'log' | 'msg91';
 
+/**
+ * Each real provider's name on screen, as in SMS logs. A new provider (functions/src/sms/providers.ts)
+ * adds its id to SmsProviderId, and the type check then asks for its name here.
+ */
+export const SMS_PROVIDER_NAMES: Record<Exclude<SmsProviderId, 'log'>, string> = { msg91: 'MSG91' };
+
 export interface SmsSettingsForm {
     provider: SmsProviderId;
     /** ISO id (`IN`): the country the chip starts on, and numbers typed without a code. */

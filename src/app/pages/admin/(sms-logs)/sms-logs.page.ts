@@ -18,6 +18,7 @@ import { statusBadgeClass } from '../../../../shared/utils/status-badge';
 import { injectT } from '../../../core/i18n/inject-t';
 import { SmsLogStore } from './sms-log.store';
 import { ISmsLog } from './sms-log.model';
+import { SMS_PROVIDER_NAMES } from '../(settings)/sms/sms-settings.service';
 
 @Component({
     selector: 'arc-sms-logs',
@@ -114,10 +115,24 @@ export default class SmsLogsComponent implements OnInit {
                 key: 'provider',
                 header: 'admin.sms_logs.col_provider',
                 type: 'text',
-                transformFn: (row: ISmsLog) => (row.provider === 'log' ? this.t('admin.sms_logs.provider_test') : 'MSG91'),
+                transformFn: (row: ISmsLog) => this.providerLabel(row.provider),
+            },
+            {
+                key: 'providerMessageId',
+                header: 'admin.sms_logs.col_message_id',
+                type: 'code',
+                classFn: () => 'text-nowrap',
+                transformFn: (row: ISmsLog) => row.providerMessageId ?? '',
+                titleFn: (row: ISmsLog) => (row.providerMessageId ? this.t('admin.sms_logs.message_id_hint') : ''),
             },
         ];
         this.fetch();
+    }
+
+    /** The provider's name; one this page does not know yet shows its id, as stored. */
+    private providerLabel(provider: string): string {
+        if (provider === 'log') return this.t('admin.sms_logs.provider_test');
+        return (SMS_PROVIDER_NAMES as Record<string, string>)[provider] ?? provider;
     }
 
     private purposeLabel(purpose: string): string {

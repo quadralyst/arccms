@@ -37,6 +37,7 @@ export class SmsSendError extends Error {
 }
 
 export interface SmsDelivery {
+    /** The provider's own id for the text (MSG91's request id, say), shown in SMS logs to look it up there. */
     providerMessageId?: string;
 }
 

@@ -61,4 +61,26 @@ describe('SmsLogsComponent', () => {
         expect(c['statusFilter']()).toBe('');
         expect(c['store'].getAll).toHaveBeenLastCalledWith(expect.objectContaining({ currentPageNumber: 0, whereConditions: [] }));
     });
+
+    it("names each provider, and shows an id this page does not know yet as it is stored", () => {
+        const c: Record<string, any> = { t: (key: string) => key };
+        const label = (provider: string) => (proto as any)['providerLabel'].call(c, provider);
+        expect(label('log')).toBe('admin.sms_logs.provider_test');
+        expect(label('msg91')).toBe('MSG91');
+        expect(label('twilio')).toBe('twilio');
+    });
+
+    it("shows the provider's own message id, with a hint only when there is one", () => {
+        const c: Record<string, any> = { t: (key: string) => key, fetch: vi.fn() };
+        (proto as any)['ngOnInit'].call(c);
+        const col = c['columns'].find((x: { key: string }) => x.key === 'providerMessageId');
+        expect(col).toMatchObject({ header: 'admin.sms_logs.col_message_id', type: 'code' });
+        expect(col.transformFn({ providerMessageId: '366c756f744b' })).toBe('366c756f744b');
+        expect(col.transformFn({ provider: 'twilio', providerMessageId: 'SM0123' })).toBe('SM0123');
+        expect(col.transformFn({})).toBe('');
+        expect(col.titleFn({ providerMessageId: 'r' })).toBe('admin.sms_logs.message_id_hint');
+        expect(col.titleFn({})).toBe('');
+        const keys = c['columns'].map((x: { key: string }) => x.key);
+        expect(keys.indexOf('providerMessageId')).toBe(keys.indexOf('provider') + 1);
+    });
 });

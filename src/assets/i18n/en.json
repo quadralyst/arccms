@@ -3395,6 +3395,8 @@
       "purpose_test": "Test",
       "purpose_app": "App message",
       "provider_test": "Test (log only)",
+      "col_message_id": "Message ID",
+      "message_id_hint": "The id the provider gave this text. Search for it in the provider's own logs to see if it was delivered.",
       "empty_title": "No SMS yet",
       "empty_description": "Sign-in codes and test messages appear here."
     },

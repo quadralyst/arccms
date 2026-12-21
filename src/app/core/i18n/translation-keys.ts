@@ -3655,10 +3655,12 @@ export type TranslationKey =
     | 'admin.settings.user.terms_version'
     | 'admin.settings.user.terms_version_hint'
     | 'admin.settings.user.title'
+    | 'admin.sms_logs.col_message_id'
     | 'admin.sms_logs.col_provider'
     | 'admin.sms_logs.col_purpose'
     | 'admin.sms_logs.empty_description'
     | 'admin.sms_logs.empty_title'
+    | 'admin.sms_logs.message_id_hint'
     | 'admin.sms_logs.provider_test'
     | 'admin.sms_logs.purpose_app'
     | 'admin.sms_logs.purpose_otp'
@@ -8522,10 +8524,12 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.user.terms_version',
     'admin.settings.user.terms_version_hint',
     'admin.settings.user.title',
+    'admin.sms_logs.col_message_id',
     'admin.sms_logs.col_provider',
     'admin.sms_logs.col_purpose',
     'admin.sms_logs.empty_description',
     'admin.sms_logs.empty_title',
+    'admin.sms_logs.message_id_hint',
     'admin.sms_logs.provider_test',
     'admin.sms_logs.purpose_app',
     'admin.sms_logs.purpose_otp',

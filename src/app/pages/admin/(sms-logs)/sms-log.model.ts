@@ -13,6 +13,7 @@ export interface ISmsLog extends IBaseModel {
     /** `limited`: not sent, the site's daily limit of texts was reached (Settings, SMS). */
     status: 'logged' | 'sent' | 'failed' | 'limited';
     error?: string;
+    /** The provider's own id for the text (MSG91's request id, a Twilio message SID), to look it up in the provider's logs. */
     providerMessageId?: string;
 }
 
