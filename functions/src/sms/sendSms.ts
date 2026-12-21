@@ -9,8 +9,8 @@
  * A real provider sends only while the day's limit allows (smsDailyLimit.ts): past
  * it the text is logged as `limited` and not sent. One the provider refuses is given
  * back to the day's count. An app's own text (`appText`, sendAppSms) stops earlier in the
- * day than a code does, and one sent by the app (not an admin's test) stops after
- * APP_SMS_PER_NUMBER to one number.
+ * day than a code does, and one declared with `perNumberPerDay` stops for a number
+ * that had that many of it today (an admin's test send is not counted).
  */
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -18,14 +18,14 @@ import { db } from '../init.js';
 import { maskPhone } from '../auth/phoneNumber.js';
 import { SMS_PROVIDER_REGISTRY, SmsSendError, type SmsMessage } from './providers.js';
 import { readSmsSettings, type SmsSettings } from './smsSettings.js';
-import { APP_SMS_PER_NUMBER, appSmsLimit, countDailySms } from './smsDailyLimit.js';
+import { appSmsLimit, countDailySms } from './smsDailyLimit.js';
 
 export const SMS_LOGS_COLLECTION = 'SmsLogs';
 
 export interface SmsResult {
     /**
      * `limited`: not sent, the day's limit of texts (for an app's own text, its share of it)
-     * is reached, or this number had APP_SMS_PER_NUMBER of the app's texts today.
+     * is reached, or this number had the text's `perNumberPerDay` of it today.
      */
     status: 'logged' | 'sent' | 'failed' | 'limited';
     logId: string;
@@ -40,6 +40,12 @@ export function loggedText(message: SmsMessage, keepCode: boolean): string {
     return message.text.split(message.code).join('••••••');
 }
 
+/** The per-number limit an app's own text declared; an admin's test send is never counted. */
+function perNumberLimit(message: SmsMessage): { to: string; textId: string; max: number } | undefined {
+    const max = message.appText?.perNumberPerDay;
+    return message.purpose === 'app' && message.appText && max ? { to: message.to, textId: message.appText.id, max } : undefined;
+}
+
 export async function sendSms(message: SmsMessage, settings?: SmsSettings): Promise<SmsResult> {
     const resolved = settings ?? (await readSmsSettings());
     const provider = SMS_PROVIDER_REGISTRY[resolved.provider];
@@ -49,11 +55,11 @@ export async function sendSms(message: SmsMessage, settings?: SmsSettings): Prom
     let error: string | undefined;
     let maybeSent = false;
     let providerMessageId: string | undefined;
-    const counted = provider.delivers ? await countDailySms(resolved.dailyLimit, new Date(), !!message.appText, message.purpose === 'app' ? message.to : undefined) : null;
+    const counted = provider.delivers ? await countDailySms(resolved.dailyLimit, new Date(), !!message.appText, perNumberLimit(message)) : null;
     if (counted && !counted.ok) {
         status = 'limited';
         error = counted.reached === 'number'
-            ? `This number had ${APP_SMS_PER_NUMBER} of the app's texts today, the most one number gets in a day.`
+            ? `This number had ${message.appText?.perNumberPerDay} of '${message.appText?.id}' today, the most its perNumberPerDay allows.`
             : message.appText
             ? `App messages stop at ${appSmsLimit(resolved.dailyLimit)} of the day's ${resolved.dailyLimit} texts, so sign-in codes still go out.`
             : `The daily limit of ${resolved.dailyLimit} texts is reached.`;

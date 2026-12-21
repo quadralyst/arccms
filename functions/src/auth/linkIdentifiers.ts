@@ -36,7 +36,7 @@ import { createNotification } from '../email-core/notifications.js';
 import { notifyAdmins } from '../email-core/adminAlerts.js';
 import { arccmsOwnsAuthAccount } from '../users/authOwner.js';
 import { readSmsSettings } from '../sms/smsSettings.js';
-import { maskPhone, phoneHash } from './phoneNumber.js';
+import { maskPhone, oldZeroReading, phoneHash } from './phoneNumber.js';
 import { readPhone } from './phoneAuth.js';
 import { cleanEmail, cleanPasted } from './pastedText.js';
 import { consumeVerifiedPhoneOtp } from './phoneOtp.js';
@@ -258,10 +258,11 @@ export const checkIdentifierForLink = onCall(async (request) => {
     }
 
     await requirePhoneSignIn();
-    const phone = readPhone(raw, await readSmsSettings());
+    const sms = await readSmsSettings();
+    const phone = readPhone(raw, sms);
     const needsPin = !(await hasPin(uid));
     if (me.data['phone'] === phone) return { kind: 'phone', value: phone, status: 'yours', needsPin };
-    const record = await findUserByPhone(phone);
+    const record = await findUserByPhone(phone, sms.allowedCountryCodes);
     return { kind: 'phone', value: phone, status: record ? onAnotherAccount() : 'available', needsPin };
 });
 
@@ -296,7 +297,8 @@ export const linkPhone = onCall(async (request) => {
     await requirePhoneSignIn();
     const me = await requireOwnRecord(request);
     const uid = String(me.data['uid']);
-    const phone = readPhone(request.data?.phone, await readSmsSettings());
+    const sms = await readSmsSettings();
+    const phone = readPhone(request.data?.phone, sms);
     const pin = request.data?.pin;
     if (me.data['phone'] === phone) return { linked: true, moved: false };
 
@@ -308,7 +310,7 @@ export const linkPhone = onCall(async (request) => {
         throw new HttpsError('invalid-argument', 'That PIN is too easy to guess. Avoid repeated digits and runs like 123456.', { reason: 'weak-pin' });
     }
     // Before any code is used up: the move must not leave the site without an admin.
-    const current = await findUserByPhone(phone);
+    const current = await findUserByPhone(phone, sms.allowedCountryCodes);
     if (current && current.ref.id !== me.ref.id) {
         refuseMoveWhenOff('phone');
         await refuseDetachingLastAdmin(current, 'phone');
@@ -324,20 +326,33 @@ export const linkPhone = onCall(async (request) => {
     const oldPhone = typeof me.data['phone'] === 'string' ? me.data['phone'] : '';
     const oldIndex = oldPhone ? db.collection(PHONE_INDEX).doc(phoneHash(oldPhone)) : null;
 
+    // The number as an account may hold it from before the `(0)` was left out (oldZeroReading).
+    const zeroReading = oldZeroReading(phone, sms.allowedCountryCodes);
+    const zeroIndex = zeroReading && zeroReading !== oldPhone ? db.collection(PHONE_INDEX).doc(phoneHash(zeroReading)) : null;
+
     const from = await db.runTransaction(async (tx) => {
-        const index = await tx.get(newIndex);
-        const oldIndexSnap = oldIndex ? await tx.get(oldIndex) : null;
+        const [index, oldIndexSnap, zeroIndexSnap] = await Promise.all([
+            tx.get(newIndex),
+            oldIndex ? tx.get(oldIndex) : Promise.resolve(null),
+            zeroIndex ? tx.get(zeroIndex) : Promise.resolve(null),
+        ]);
         let holder: UserRecord | null = null;
-        const holderDocId = index.data()?.['userDocId'];
-        if (holderDocId && holderDocId !== me.ref.id) {
+        let heldAs = phone;
+        for (const [entry, as] of [[index, phone], [zeroIndexSnap, zeroReading]] as const) {
+            const holderDocId = entry?.data()?.['userDocId'];
+            if (holder || !as || !holderDocId || holderDocId === me.ref.id) continue;
             const snap = await tx.get(db.collection('users').doc(String(holderDocId)));
-            if (snap.exists && snap.data()?.['phone'] === phone) holder = { ref: snap.ref, data: snap.data() ?? {} };
+            if (snap.exists && snap.data()?.['phone'] === as) {
+                holder = { ref: snap.ref, data: snap.data() ?? {} };
+                heldAs = as;
+            }
         }
 
         // Again in the transaction: the number may have gone to another account, or an admin away, meanwhile.
         if (holder) refuseMoveWhenOff('phone');
         await refuseDetachingLastAdmin(holder, 'phone', tx);
         if (holder) tx.update(holder.ref, removalUpdate(holder.data, 'phone', now));
+        if (holder && heldAs !== phone && zeroIndex) tx.delete(zeroIndex);
         tx.set(newIndex, { userDocId: me.ref.id, uid, createdAt: now });
         if (oldIndex && oldIndexSnap?.data()?.['userDocId'] === me.ref.id) tx.delete(oldIndex);
         tx.update(me.ref, { phone, phoneVerified: true, modifiedAt: now });

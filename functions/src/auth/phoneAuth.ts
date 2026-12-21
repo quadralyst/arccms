@@ -109,7 +109,7 @@ export const checkPhoneAccount = onCall(async (request) => {
         consumeRateLimit(`check-ip-${callerKey(request)}`, 100, HOUR, TOO_MANY),
         phoneContext(request),
     ]);
-    const account = await findUserByPhone(phone);
+    const account = await findUserByPhone(phone, sms.allowedCountryCodes);
     const uid = account ? String(account.data['uid']) : '';
     // The PIN, and whether this device was proved before, together.
     const [pin, known] = await Promise.all([
@@ -139,7 +139,7 @@ export const requestPhoneOtp = onCall(async (request) => {
         asked = await phoneCodeAskedAgain(phone, purpose, uid);
     } else {
         // The account and the number's earlier code together (specs/sign-in-speed-spec.md, SP-D2).
-        const [account, earlier] = await Promise.all([findUserByPhone(phone), phoneCodeAskedAgain(phone, purpose)]);
+        const [account, earlier] = await Promise.all([findUserByPhone(phone, sms.allowedCountryCodes), phoneCodeAskedAgain(phone, purpose)]);
         if (purpose === 'signup' && account) throw refuse('already-exists', 'number-taken', 'This number already has an account.');
         if (purpose === 'signup' && !signIn.signupOpen) throw refuse('failed-precondition', 'signup-closed', "New accounts can't be created on this site right now.");
         if ((purpose === 'reset' || purpose === 'device') && !account) throw refuse('not-found', 'no-account', 'No account uses this number.');
@@ -214,11 +214,11 @@ export const verifyPhoneOtp = onCall(async (request) => {
 
 export const completePhoneSignup = onCall(async (request) => {
     if (isWarmUp(request)) return WARM;
-    const { signIn, phone } = await phoneContext(request);
+    const { signIn, sms, phone } = await phoneContext(request);
     const name = readName(request.data?.name);
     const pin = readNewPin(request.data?.pin);
     if (!signIn.signupOpen) throw refuse('failed-precondition', 'signup-closed', "New accounts can't be created on this site right now.");
-    if (await findUserByPhone(phone)) throw refuse('already-exists', 'number-taken', 'This number already has an account.');
+    if (await findUserByPhone(phone, sms.allowedCountryCodes)) throw refuse('already-exists', 'number-taken', 'This number already has an account.');
     if (!(await consumeVerifiedPhoneOtp(phone, 'signup', { ticket: request.data?.ticket }))) {
         throw refuse('failed-precondition', 'code-expired', 'Your code has expired. Please ask for a new one.');
     }
@@ -256,12 +256,12 @@ export const completePhoneSignup = onCall(async (request) => {
 export const signInWithPin = onCall(async (request) => {
     if (isWarmUp(request)) return WARM;
     // The caller's limit is counted while the settings are read (SP-D4).
-    const [, { signIn, phone }] = await Promise.all([
+    const [, { signIn, sms, phone }] = await Promise.all([
         consumeRateLimit(`pin-ip-${callerKey(request)}`, 30, HOUR, TOO_MANY),
         phoneContext(request),
     ]);
     const pin = readPin(request.data?.pin);
-    const account = await findUserByPhone(phone);
+    const account = await findUserByPhone(phone, sms.allowedCountryCodes);
     if (!account) throw refuse('not-found', 'no-account', 'No account uses this number.');
     if (!canSignIn(account.data)) throw refuse('permission-denied', 'account-blocked', 'This account is blocked. Please contact the site administrator.');
 
@@ -285,9 +285,9 @@ export const signInWithPin = onCall(async (request) => {
 
 export const resetPin = onCall(async (request) => {
     if (isWarmUp(request)) return WARM;
-    const { phone } = await phoneContext(request);
+    const { sms, phone } = await phoneContext(request);
     const pin = readNewPin(request.data?.pin);
-    const account = await findUserByPhone(phone);
+    const account = await findUserByPhone(phone, sms.allowedCountryCodes);
     if (!account) throw refuse('not-found', 'no-account', 'No account uses this number.');
     if (!canSignIn(account.data)) throw refuse('permission-denied', 'account-blocked', 'This account is blocked. Please contact the site administrator.');
     if (!(await consumeVerifiedPhoneOtp(phone, 'reset', { ticket: request.data?.ticket }))) {

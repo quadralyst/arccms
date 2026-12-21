@@ -46,7 +46,8 @@ import { setPin } from '../auth/setPin.js';
 
 /** The phone sign-in callables, and changing the PIN (setPin.ts, shared with email PIN sign-in). */
 const phone = { ...phoneAuth, setPin };
-import { phoneHash } from '../auth/phoneNumber.js';
+import { oldZeroReading, phoneHash } from '../auth/phoneNumber.js';
+import { setPin as storePin } from '../auth/accounts.js';
 import { siteDate } from '../sms/smsDailyLimit.js';
 import { createHash } from 'node:crypto';
 import type { MemoryFirestore } from './helpers/memoryFirestore.js';
@@ -858,5 +859,31 @@ describe('a code on a new device (specs/sign-in-pin-spec.md)', () => {
         await call(phone.signInWithPin, { phone: NUMBER, pin: '246810', deviceKey: OTHER });
         mem.seed('Settings', 'users', { isSignupEnabled: true, phoneSignIn: true, newDeviceCode: true });
         await expect(call(phone.signInWithPin, { phone: NUMBER, pin: '246810', deviceKey: OTHER })).resolves.toEqual({ token: 'token-uid-asha' });
+    });
+});
+
+describe('a number saved before the (0) was left out', () => {
+    const OLD = '+4407700900123';
+    beforeEach(async () => {
+        mem.seed('Settings', 'sms', { provider: 'log', allowedCountryCodes: ['91', '44'], defaultCountryCode: '91' });
+        mem.seed('users', 'rec-uk', { uid: 'uid-uk', name: 'Sam', phone: OLD, phoneVerified: false, email: '', role: 'user', isActive: true, status: 'Active' });
+        mem.seed('phone_index', phoneHash(OLD), { userDocId: 'rec-uk', uid: 'uid-uk' });
+        await storePin('uid-uk', '246810');
+    });
+
+    it('is still that account, however the number is typed', async () => {
+        for (const typed of ['+44 (0)7700 900123', '+44 7700 900123', '0044 7700 900123']) {
+            await expect(call(phone.checkPhoneAccount, { phone: typed }), typed).resolves.toMatchObject({ exists: true, hasPin: true, phone: '+447700900123' });
+        }
+        await expect(call(phone.signInWithPin, { phone: '+44 (0)7700 900123', pin: '246810' })).resolves.toEqual({ token: 'token-uid-uk' });
+    });
+
+    it('is never another account: the number is not new, and nothing else is guessed', async () => {
+        await expect(call(phone.requestPhoneOtp, { phone: '+44 7700 900123', purpose: 'signup' })).rejects.toMatchObject({ details: { reason: 'number-taken' } });
+        // Only the site's own codes say where the country code ends; India and Italy keep their numbers as they are
+        expect(oldZeroReading('+447700900123', ['91'])).toBeNull();
+        expect(oldZeroReading('+447700900123', ['4', '44'])).toBe(OLD);
+        expect(oldZeroReading('+919876543210', ['91'])).toBeNull();
+        expect(oldZeroReading('+390612345678', ['39'])).toBeNull();
     });
 });

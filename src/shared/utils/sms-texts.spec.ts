@@ -34,6 +34,12 @@ describe('resolveSmsTexts', () => {
         for (const text of ['Hi {name, {days}', 'Hi {first name} {name} {days}', 'Hi {{name}} {days}', 'Hi {} {name} {days}']) expect(broken({ text })).toThrow(/a brace that is not a blank/);
         expect(broken({ text: 'Hi {mobiles}', samples: { mobiles: 'x' } })).toThrow(/the SMS provider uses that name/);
         expect(() => resolveSmsTexts({} as never)).toThrow(/must be a list/);
+        for (const perNumberPerDay of [0, 1.5, -1, 1001, '3']) expect(broken({ perNumberPerDay: perNumberPerDay as number })).toThrow(/perNumberPerDay .*a whole number from 1 to 1000/);
+    });
+
+    it('keeps a per-number limit when a text sets one, and adds none when it does not', () => {
+        expect(resolveSmsTexts([{ ...ENDING, perNumberPerDay: 3 }])).toEqual([{ ...ENDING, perNumberPerDay: 3 }]);
+        expect(resolveSmsTexts([ENDING])[0]).not.toHaveProperty('perNumberPerDay');
     });
 });
 

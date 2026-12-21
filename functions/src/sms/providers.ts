@@ -23,7 +23,8 @@ export interface SmsMessage {
      * One of the app's own texts (src/custom/sms-texts.ts) instead of a code: its id and the
      * values of its blanks, for providers that send a registered template. `text` has them filled in.
      */
-    appText?: { id: string; values: Readonly<Record<string, string>> };
+    /** An app's own text; `perNumberPerDay` from its declaration (src/custom/sms-texts.ts). */
+    appText?: { id: string; values: Readonly<Record<string, string>>; perNumberPerDay?: number };
 }
 
 /** A send that did not succeed. `maybeSent`: the provider never clearly refused it, so it may still arrive. */

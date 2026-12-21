@@ -155,6 +155,20 @@ describe('linkPhone', () => {
         expect(mocks.createNotification).not.toHaveBeenCalled();
     });
 
+    it('moves a number its holder had saved the old way, with the (0) kept', async () => {
+        const OLD = '+4407700900123';
+        mem.seed('Settings', 'sms', { ...(mem.read('Settings', 'sms') ?? {}), allowedCountryCodes: ['91', '44'] });
+        mem.seed('users', 'b-doc', { ...mem.read('users', 'b-doc'), phone: OLD });
+        mem.seed('phone_index', phoneHash(OLD), { userDocId: 'b-doc', uid: 'uid-b' });
+        await call(phone.requestPhoneOtp, { phone: '+44 (0)7700 900123', purpose: 'link' }, 'uid-a');
+        await call(phone.verifyPhoneOtp, { phone: '+44 (0)7700 900123', code: lastSmsCode(), purpose: 'link' }, 'uid-a');
+        await expect(linked(link.linkPhone, { phone: '+44 (0)7700 900123', pin: '246810' }, 'uid-a')).resolves.toEqual({ linked: true, moved: true });
+
+        expect(mem.read('users', 'a-doc')).toMatchObject({ phone: '+447700900123' });
+        expect(mem.read('users', 'b-doc')!['phone']).toBeUndefined();
+        expect(mem.read('phone_index', phoneHash(OLD))).toBeUndefined();
+    });
+
     it('stops what a detached account pays for, as nobody can sign in to stop it, and says so', async () => {
         subs.subscriptionsOf.mockResolvedValueOnce(['s1', 's2']);
         subs.stopRenewal.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('down'));

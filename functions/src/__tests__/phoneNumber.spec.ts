@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowedCountry, maskPhone, normalizePhone, phoneHash } from '../auth/phoneNumber.js';
+import { isAllowedCountry, maskPhone, normalizePhone, oldZeroReading, phoneHash } from '../auth/phoneNumber.js';
 import { cleanEmail } from '../auth/pastedText.js';
 import { EMAIL_CASES, PHONE_CASES } from './helpers/phoneCases.js';
 
@@ -15,6 +15,8 @@ describe('normalizePhone', () => {
         expect(normalizePhone('+44 (0)7700 900123', '91')).toBe('+447700900123');
         expect(normalizePhone('0044 (0) 7700 900123', '91')).toBe('+447700900123');
         expect(normalizePhone('(0)7700 900123', '44')).toBe('+447700900123');
+        // The way such a number was stored before, still found by its account (accounts.ts)
+        expect(oldZeroReading('+447700900123', ['44'])).toBe('+4407700900123');
     });
 
     it('under +1 and +7 takes the code as given only with all eleven digits (Kazakh numbers start with 7)', () => {

@@ -11,10 +11,11 @@
  * Sign-in codes come first: an app's own texts (sendAppSms) stop for the day once
  * APP_SMS_SHARE of the limit is used, by any text, so reminders never stop people signing in.
  *
- * One number gets at most APP_SMS_PER_NUMBER of an app's own texts a day, so a loop in
- * the app's code cannot flood one person. They are counted in `_sms_daily_numbers`,
- * one document per number and day (the number hashed), deleted after two days
- * (purgeSmsDailyNumbers, a scheduled task).
+ * A text the app declared with `perNumberPerDay` (src/custom/sms-texts.ts) goes to one
+ * number at most that many times a day, so a loop in the app's code cannot flood one
+ * person. Those are counted in `_sms_daily_numbers`, one document per text, number and
+ * day (the number hashed), deleted after two days (purgeSmsDailyNumbers, a scheduled
+ * task). A text without it has no such limit.
  */
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -26,8 +27,6 @@ import { phoneHash } from '../auth/phoneNumber.js';
 
 export const SMS_DAILY = '_sms_daily';
 export const SMS_DAILY_NUMBERS = '_sms_daily_numbers';
-/** The most of an app's own texts one number gets in a day. Sign-in codes are not counted here. */
-export const APP_SMS_PER_NUMBER = 10;
 /** Days a number's count is kept, so a day just past in another time zone is still there. */
 const KEEP_NUMBER_DAYS = 2;
 const PURGE_BATCH = 400;
@@ -63,20 +62,20 @@ async function today(now: Date): Promise<string> {
 
 /**
  * One text counted (`release` gives it back), or a limit reached: the day's (`site`), or
- * this number's for an app's own texts (`number`).
+ * the text's `perNumberPerDay` for this number (`number`).
  */
 export type DailySms = { ok: true; release: () => Promise<void> } | { ok: false; reached: 'site' | 'number' };
 
 /**
  * Count one text against today's limit. The first refusal of the day tells the admins.
  * An app's own text (`appText`) stops at its share, quietly: codes still go out then.
- * With `perNumber` (the number an app's text goes to; an admin's test is not counted) it
- * also stops at APP_SMS_PER_NUMBER for that number.
+ * With `perNumber` (an app's text that has a `perNumberPerDay`; an admin's test is not
+ * counted) it also stops at `max` of that text for that number.
  */
-export async function countDailySms(limit: number, now = new Date(), appText = false, perNumber?: string): Promise<DailySms> {
+export async function countDailySms(limit: number, now = new Date(), appText = false, perNumber?: { to: string; textId: string; max: number }): Promise<DailySms> {
     const day = await today(now);
     const ref = db.collection(SMS_DAILY).doc(day);
-    const numberRef = perNumber ? db.collection(SMS_DAILY_NUMBERS).doc(`${day}_${phoneHash(perNumber)}`) : null;
+    const numberRef = perNumber ? db.collection(SMS_DAILY_NUMBERS).doc(`${day}_${perNumber.textId}_${phoneHash(perNumber.to)}`) : null;
     const at = Timestamp.fromMillis(now.getTime());
     const outcome = await db.runTransaction(async (tx) => {
         const [data, numberCount] = await Promise.all([
@@ -85,7 +84,7 @@ export async function countDailySms(limit: number, now = new Date(), appText = f
         ]);
         const count = Number(data['count'] ?? 0);
         if (appText && count >= appSmsLimit(limit)) return 'over';
-        if (numberRef && numberCount >= APP_SMS_PER_NUMBER) return 'number-over';
+        if (perNumber && numberCount >= perNumber.max) return 'number-over';
         if (count >= limit) {
             if (data['alerted'] === true) return 'over';
             tx.set(ref, { alerted: true }, { merge: true });

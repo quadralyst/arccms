@@ -35,8 +35,8 @@ export interface SendAppSmsResult {
     /**
      * - `sent`: the provider took it. `logged`: the Test provider, only recorded in SMS logs.
      * - `duplicate`: this `dedupeKey` was used before, or another run is sending it now.
-     * - `limited`: app texts have stopped for today, for every number or, after APP_SMS_PER_NUMBER
-     *   (10), for this one. `failed`: the provider did not take it.
+     * - `limited`: app texts have stopped for today, for every number or, past the text's
+     *   `perNumberPerDay`, for this one. `failed`: the provider did not take it.
      * - `refused`: not tried, see `reason`. `off`: the app has the sms feature off.
      */
     status: 'sent' | 'logged' | 'duplicate' | 'limited' | 'failed' | 'refused' | 'off';
@@ -70,6 +70,7 @@ function fail(message: string): never {
 
 interface Composed {
     textId: string;
+    perNumberPerDay?: number;
     message: string;
     values: Record<string, string>;
     empty?: string;
@@ -96,7 +97,7 @@ function compose(input: SendAppSmsInput): Composed {
     if (dedupeKey !== undefined && (typeof dedupeKey !== 'string' || !dedupeKey.trim() || dedupeKey.length > MAX_KEY)) {
         fail(`dedupeKey must be text of 1 to ${MAX_KEY} characters.`);
     }
-    return { textId: declared.id, message: fillSmsText(declared.text, values), values, empty: blanks.find((b) => !values[b]), dedupeKey };
+    return { textId: declared.id, perNumberPerDay: declared.perNumberPerDay, message: fillSmsText(declared.text, values), values, empty: blanks.find((b) => !values[b]), dedupeKey };
 }
 
 function refused(reason: AppSmsRefusal, error: string): SendAppSmsResult {
@@ -150,7 +151,7 @@ export function captureAppSms(options: Partial<Countries> = {}): { texts: Captur
 export async function sendAppSms(input: SendAppSmsInput): Promise<SendAppSmsResult> {
     const text = compose(input);
     if (!isFeatureOn('sms')) return { status: 'off', logId: null };
-    const { dedupeKey, textId, values, message } = text;
+    const { dedupeKey, textId, values, message, perNumberPerDay } = text;
 
     if (captured) {
         const { texts, countries } = captured;
@@ -173,7 +174,7 @@ export async function sendAppSms(input: SendAppSmsInput): Promise<SendAppSmsResu
             claim = await claimSmsSend(dedupeKey, textId);
             if (!claim) return { status: 'duplicate', logId: null };
         }
-        const result = await sendSms({ to, purpose: 'app', text: message, appText: { id: textId, values } }, settings);
+        const result = await sendSms({ to, purpose: 'app', text: message, appText: { id: textId, values, ...(perNumberPerDay ? { perNumberPerDay } : {}) } }, settings);
         const went = result.status === 'sent' || result.status === 'logged' || result.maybeSent;
         await (went ? claim?.keep(result.logId) : claim?.giveBack());
         return result;

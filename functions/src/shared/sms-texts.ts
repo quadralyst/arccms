@@ -15,7 +15,17 @@ export interface AppSmsText {
     text: string;
     /** A sample value for each blank, shown to admins and used by a test send. */
     samples?: Readonly<Record<string, string>>;
+    /**
+     * The most of this text one number gets in a day (the site's day), from 1 to
+     * MAX_PER_NUMBER_PER_DAY. Left out, there is no such limit: only the site's daily
+     * one. Set it where a mistake in a loop could send one person the same text again
+     * and again.
+     */
+    perNumberPerDay?: number;
 }
+
+/** The highest `perNumberPerDay` a text takes. */
+export const MAX_PER_NUMBER_PER_DAY = 1000;
 
 /**
  * The most characters of a blank's value; a longer one is cut. India's registered
@@ -61,7 +71,7 @@ export function resolveSmsTexts(declared: readonly AppSmsText[] | undefined): Ap
     if (!Array.isArray(declared)) fail('CUSTOM_SMS_TEXTS must be a list.');
     const ids = new Set<string>();
     return declared.map((entry) => {
-        const { id, name, text, samples = {} } = (entry ?? {}) as AppSmsText;
+        const { id, name, text, samples = {}, perNumberPerDay } = (entry ?? {}) as AppSmsText;
         if (typeof id !== 'string' || id.length > MAX_ID || !TEXT_ID.test(id)) {
             fail(`the id ${JSON.stringify(id)} must be lowercase letters, digits and single hyphens, up to ${MAX_ID} characters.`);
         }
@@ -81,6 +91,9 @@ export function resolveSmsTexts(declared: readonly AppSmsText[] | undefined): Ap
         }
         const unknown = Object.keys(samples).find((key) => !blanks.includes(key));
         if (unknown !== undefined) fail(`'${id}' has a sample for {${unknown}}, which is not in its text.`);
-        return { id, name, text, samples: { ...samples } };
+        if (perNumberPerDay !== undefined && !(Number.isInteger(perNumberPerDay) && perNumberPerDay >= 1 && perNumberPerDay <= MAX_PER_NUMBER_PER_DAY)) {
+            fail(`'${id}' has perNumberPerDay ${JSON.stringify(perNumberPerDay)}: a whole number from 1 to ${MAX_PER_NUMBER_PER_DAY}, or leave it out for no limit.`);
+        }
+        return { id, name, text, samples: { ...samples }, ...(perNumberPerDay === undefined ? {} : { perNumberPerDay }) };
     });
 }

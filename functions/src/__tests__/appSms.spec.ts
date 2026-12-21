@@ -27,6 +27,7 @@ vi.mock('../sms-texts-choice', () => ({
     smsTexts: () => [
         { id: 'trial-ending', name: 'Free time ends', text: 'Hi {name}, your free time ends in {days} days.', samples: { name: 'Asha', days: '2' } },
         { id: 'welcome', name: 'Welcome', text: 'Welcome.', samples: {} },
+        { id: 'order-ready', name: 'Order ready', text: 'Your order {order} is ready.', samples: { order: 'A12' }, perNumberPerDay: 3 },
     ],
 }));
 
@@ -35,7 +36,7 @@ import { captureAppSms, sendAppSms } from '../sms/appSms.js';
 import { buildMsg91FlowRequest } from '../sms/providers.js';
 import { sendSms } from '../sms/sendSms.js';
 import { sendTestSms } from '../sms/sendTestSms.js';
-import { APP_SMS_PER_NUMBER, appSmsLimit, purgeSmsDailyNumbers, siteDate, SMS_DAILY, SMS_DAILY_NUMBERS } from '../sms/smsDailyLimit.js';
+import { appSmsLimit, purgeSmsDailyNumbers, siteDate, SMS_DAILY, SMS_DAILY_NUMBERS } from '../sms/smsDailyLimit.js';
 import { SMS_SENDS } from '../sms/smsSendOnce.js';
 import { DEFAULT_SMS_SETTINGS, resolveSmsSettings } from '../sms/smsSettings.js';
 import type { MemoryFirestore } from './helpers/memoryFirestore.js';
@@ -43,7 +44,7 @@ import type { MemoryFirestore } from './helpers/memoryFirestore.js';
 const mem = db as unknown as MemoryFirestore;
 const fetchMock = vi.fn();
 const answer = (body: unknown, status = 200) => ({ ok: status < 300, status, json: async () => body });
-const MSG91 = { provider: 'msg91', msg91AuthKey: 'KEY', msg91OtpTemplateId: 'OTP', textTemplateIds: { 'trial-ending': 'TPL1' } };
+const MSG91 = { provider: 'msg91', msg91AuthKey: 'KEY', msg91OtpTemplateId: 'OTP', textTemplateIds: { 'trial-ending': 'TPL1', 'order-ready': 'TPL2' } };
 const ENDING = { to: '98765 43210', text: 'trial-ending', values: { name: 'Asha', days: 2 } };
 const TODAY = siteDate(new Date(), 'UTC');
 const logs = () => mem.all('SmsLogs').map((l) => l.data);
@@ -247,18 +248,26 @@ it('reads the saved template ids, trimmed, without the empty ones', () => {
 
 describe('one number a day', () => {
     const code = { to: '+919876543210', purpose: 'otp' as const, code: '123456', text: '123456 is your code' };
+    const READY = { to: '98765 43210', text: 'order-ready', values: { order: 'A12' } };
 
-    it(`gets at most ${APP_SMS_PER_NUMBER} of the app's texts; another number, and sign-in codes, go on`, async () => {
+    it('has no limit for a text that sets none, as before', async () => {
         mem.seed('Settings', 'sms', MSG91);
-        for (let i = 0; i < APP_SMS_PER_NUMBER; i++) expect((await sendAppSms(ENDING)).status).toBe('sent');
-        expect(await sendAppSms(ENDING)).toMatchObject({ status: 'limited', error: expect.stringContaining('most one number gets') });
-        expect((await sendAppSms({ ...ENDING, to: '98765 43211' })).status).toBe('sent');
+        for (let i = 0; i < 12; i++) expect((await sendAppSms(ENDING)).status).toBe('sent');
+        expect(mem.all(SMS_DAILY_NUMBERS)).toEqual([]);
+    });
+
+    it('stops a text at its perNumberPerDay for one number; other numbers, other texts and sign-in codes go on', async () => {
+        mem.seed('Settings', 'sms', MSG91);
+        for (let i = 0; i < 3; i++) expect((await sendAppSms(READY)).status).toBe('sent');
+        expect(await sendAppSms(READY)).toMatchObject({ status: 'limited', error: expect.stringContaining("3 of 'order-ready'") });
+        expect((await sendAppSms({ ...READY, to: '98765 43211' })).status).toBe('sent');
+        expect((await sendAppSms(ENDING)).status).toBe('sent');
         expect((await sendSms(code)).status).toBe('sent');
         expect(h.notifyAdmins).not.toHaveBeenCalled();
         // An admin's test of the same text is not counted against the number
-        const testSend = (sendTestSms as unknown as (r: unknown) => Promise<Record<string, unknown>>)({ data: { phone: '9876543210', text: 'trial-ending' }, auth: { uid: 'a' } });
+        const testSend = (sendTestSms as unknown as (r: unknown) => Promise<Record<string, unknown>>)({ data: { phone: '9876543210', text: 'order-ready' }, auth: { uid: 'a' } });
         await expect(testSend).resolves.toMatchObject({ status: 'sent' });
-        expect(mem.all(SMS_DAILY_NUMBERS).map((d) => d.data['count']).sort()).toEqual([1, APP_SMS_PER_NUMBER]);
+        expect(mem.all(SMS_DAILY_NUMBERS).map((d) => d.data['count']).sort()).toEqual([1, 3]);
         // The number is kept hashed, never as it is
         expect(JSON.stringify(mem.all(SMS_DAILY_NUMBERS))).not.toContain('9876543210');
     });
@@ -266,7 +275,7 @@ describe('one number a day', () => {
     it('gives a text the provider refused back to the number too', async () => {
         mem.seed('Settings', 'sms', MSG91);
         fetchMock.mockResolvedValueOnce(answer({ type: 'error', message: 'Invalid authkey' }));
-        expect((await sendAppSms(ENDING)).status).toBe('failed');
+        expect((await sendAppSms(READY)).status).toBe('failed');
         expect(mem.all(SMS_DAILY_NUMBERS).map((d) => d.data['count'])).toEqual([0]);
     });
 

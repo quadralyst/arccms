@@ -87,6 +87,30 @@ export function isAllowedCountry(e164: string, allowedCountryCodes: readonly str
     return allowedCountryCodes.some((code) => e164.startsWith(`+${String(code).replace(/\D/g, '')}`));
 }
 
+/**
+ * Country codes whose numbers may start with 0 after the code (Italy, San Marino, the
+ * Vatican): there a 0 is part of the number, so no old reading is guessed for them.
+ */
+const ZERO_IS_PART = new Set(['39', '378', '379']);
+
+/**
+ * How a number typed as `+44 (0)7700 900123` was stored before the `(0)` was left out:
+ * `+4407700900123`. `allowedCountryCodes` (the site's, Settings, Text messages) says
+ * where the country code ends. Null when no allowed code starts the number, or for a
+ * country whose numbers may start with 0. A stored number of this shape is never a real
+ * one, so a match can only be that same number saved the old way.
+ */
+export function oldZeroReading(e164: string, allowedCountryCodes: readonly string[]): string | null {
+    const digits = e164.startsWith('+') ? e164.slice(1) : '';
+    if (!/^\d+$/.test(digits)) return null;
+    const cc = allowedCountryCodes
+        .map((code) => String(code).replace(/\D/g, ''))
+        .filter((code) => code && digits.startsWith(code))
+        .sort((a, b) => b.length - a.length)[0];
+    if (!cc || cc === '91' || ZERO_IS_PART.has(cc) || digits.length === cc.length) return null;
+    return `+${cc}0${digits.slice(cc.length)}`;
+}
+
 /** Stable key for a number: the document id in `phone_index` and `phone_otps`. */
 export function phoneHash(e164: string): string {
     return createHash('sha256').update(e164).digest('hex');

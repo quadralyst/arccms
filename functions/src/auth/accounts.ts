@@ -17,7 +17,7 @@ import { Timestamp, type DocumentReference, type DocumentSnapshot } from 'fireba
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { db, owner } from '../init.js';
-import { phoneHash } from './phoneNumber.js';
+import { oldZeroReading, phoneHash } from './phoneNumber.js';
 import { KNOWN_ROLES } from '../users/syncUserRole.js';
 import { SESSION_CLAIM, sessionClaimProblems, setRecordClaims } from '../users/claims.js';
 import { SIGN_IN_NOT_READY, alertSigningProblem, signingProblem } from './signInSetup.js';
@@ -112,8 +112,21 @@ export async function findUserByEmail(email: string): Promise<UserRecord | null>
     return snap.empty ? null : toRecord(snap.docs[0]);
 }
 
-/** The account a verified number belongs to, through `phone_index`. */
-export async function findUserByPhone(e164: string): Promise<UserRecord | null> {
+/**
+ * The account a verified number belongs to, through `phone_index`. `allowedCountryCodes`,
+ * the site's (Settings, Text messages), saves reading them again when a caller has them.
+ */
+export async function findUserByPhone(e164: string, allowedCountryCodes?: readonly string[]): Promise<UserRecord | null> {
+    const found = await byIndexedPhone(e164);
+    if (found) return found;
+    // A number typed as `+44 (0)7700 900123` before the `(0)` was left out was stored with
+    // the 0 kept (`+4407700900123`): that account is still this number's (oldZeroReading).
+    const codes = allowedCountryCodes ?? (await (await import('../sms/smsSettings.js')).readSmsSettings()).allowedCountryCodes;
+    const old = oldZeroReading(e164, codes);
+    return old ? byIndexedPhone(old) : null;
+}
+
+async function byIndexedPhone(e164: string): Promise<UserRecord | null> {
     const index = await db.collection(PHONE_INDEX).doc(phoneHash(e164)).get();
     const userDocId = index.data()?.['userDocId'];
     if (!userDocId) return null;
