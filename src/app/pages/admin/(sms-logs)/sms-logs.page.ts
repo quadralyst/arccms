@@ -120,8 +120,9 @@ export default class SmsLogsComponent implements OnInit {
             {
                 key: 'providerMessageId',
                 header: 'admin.sms_logs.col_message_id',
-                type: 'code',
-                classFn: () => 'text-nowrap',
+                // Plain text in a fixed-width font: a code cell draws an empty box where there is no id.
+                type: 'text',
+                classFn: () => 'text-nowrap font-monospace small',
                 transformFn: (row: ISmsLog) => row.providerMessageId ?? '',
                 titleFn: (row: ISmsLog) => (row.providerMessageId ? this.t('admin.sms_logs.message_id_hint') : ''),
             },

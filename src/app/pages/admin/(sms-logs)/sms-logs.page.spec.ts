@@ -74,7 +74,8 @@ describe('SmsLogsComponent', () => {
         const c: Record<string, any> = { t: (key: string) => key, fetch: vi.fn() };
         (proto as any)['ngOnInit'].call(c);
         const col = c['columns'].find((x: { key: string }) => x.key === 'providerMessageId');
-        expect(col).toMatchObject({ header: 'admin.sms_logs.col_message_id', type: 'code' });
+        expect(col).toMatchObject({ header: 'admin.sms_logs.col_message_id', type: 'text' });
+        expect(col.classFn({})).toContain('font-monospace');
         expect(col.transformFn({ providerMessageId: '366c756f744b' })).toBe('366c756f744b');
         expect(col.transformFn({ provider: 'twilio', providerMessageId: 'SM0123' })).toBe('SM0123');
         expect(col.transformFn({})).toBe('');
