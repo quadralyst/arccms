@@ -35,7 +35,8 @@ export interface SendAppSmsResult {
     /**
      * - `sent`: the provider took it. `logged`: the Test provider, only recorded in SMS logs.
      * - `duplicate`: this `dedupeKey` was used before, or another run is sending it now.
-     * - `limited`: app texts have stopped for today. `failed`: the provider did not take it.
+     * - `limited`: app texts have stopped for today, for every number or, after APP_SMS_PER_NUMBER
+     *   (10), for this one. `failed`: the provider did not take it.
      * - `refused`: not tried, see `reason`. `off`: the app has the sms feature off.
      */
     status: 'sent' | 'logged' | 'duplicate' | 'limited' | 'failed' | 'refused' | 'off';

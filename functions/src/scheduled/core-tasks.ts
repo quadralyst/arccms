@@ -7,6 +7,7 @@ import { sendAdminDigest } from '../email-core/sendAdminDigest.js';
 import { scheduledPurgeEmailLogs } from '../email-log/scheduledPurgeEmailLogs.js';
 import { sendFeedbackSummaries } from '../feedback/feedbackEmail.js';
 import { purgePrivateFileActivity } from '../private-files/activity.js';
+import { purgeSmsDailyNumbers } from '../sms/smsDailyLimit.js';
 import type { ArcTask } from './tasks.js';
 
 export const CORE_TASKS: readonly ArcTask[] = [
@@ -19,4 +20,6 @@ export const CORE_TASKS: readonly ArcTask[] = [
     { name: 'scheduledPurgeEmailLogs', when: { daily: '02:00' }, run: scheduledPurgeEmailLogs },
     // The private files record keeps 365 days (specs/private-files-spec.md, PF-D10).
     { name: 'purgePrivateFileActivity', when: { daily: '03:45' }, run: purgePrivateFileActivity },
+    // The per-number counts of an app's texts (smsDailyLimit.ts); one query when there are none.
+    { name: 'purgeSmsDailyNumbers', when: { daily: '03:50' }, run: purgeSmsDailyNumbers },
 ];

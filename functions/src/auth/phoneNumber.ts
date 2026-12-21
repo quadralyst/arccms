@@ -32,9 +32,12 @@ function startsWithCode(national: string, cc: string): boolean {
 
 /**
  * The digits of a cleaned number, and whether it carries its own country code:
- * a `+` before the first digit (`(+44) 7700`, too) or a leading `00`.
+ * a `+` before the first digit (`(+44) 7700`, too) or a leading `00`. A `(0)` is
+ * the domestic prefix written for callers at home (`+44 (0)7700 900123`), so it
+ * is left out: kept, it would make a different number.
  */
-export function readDigits(text: string): { digits: string; international: boolean } {
+export function readDigits(raw: string): { digits: string; international: boolean } {
+    const text = raw.replace(/\(\s*0\s*\)/g, '');
     let digits = text.replace(/\D/g, '');
     const firstDigit = text.search(/\d/);
     let international = text.slice(0, firstDigit < 0 ? text.length : firstDigit).includes('+');

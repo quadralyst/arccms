@@ -113,7 +113,7 @@ describe('formatPhone', () => {
 
 describe('a site whose default country code is not 91 (Settings, SMS)', () => {
     it('reads a UK number typed the UK way, as the server does', () => {
-        for (const raw of ['07700 900123', '7700 900123', '\u202A07700 900123\u202C', '+44 7700 900123']) {
+        for (const raw of ['07700 900123', '7700 900123', '\u202A07700 900123\u202C', '+44 7700 900123', '+44 (0)7700 900123', '(0)7700 900123']) {
             expect(classifyIdentifier(raw, '44'), raw).toEqual({ kind: 'phone', value: '+447700900123', display: '+447700900123' });
             expect(normalizePhone(raw, '44')).toBe(serverNormalizePhone(raw, '44'));
         }

@@ -13,19 +13,29 @@
  *
  * Forgot or locked, on the profile: a fresh code for `reset-pin` (freshCode.ts) stands
  * in for the current PIN. The proof is used up, and the new PIN clears the lock, as
- * Forgot PIN on the sign-in page does.
+ * Forgot PIN on the sign-in page does. As there, every other session ends and every
+ * other device is forgotten: whoever used the old PIN is signed out within the hour.
+ * The answer carries a `token` that signs this device back in at once.
  *
  * Deployed whatever the app's features: an email account has a PIN without the `sms`
  * feature, which only phone sign-in needs.
  */
 import { onCall } from 'firebase-functions/v2/https';
-import { checkPin, isValidPin, pinRefusal, pinStatus, requireOwnRecord, setPin as storePin } from './accounts.js';
+import { checkPin, isValidPin, issueSignInToken, pinRefusal, pinStatus, requireOwnRecord, setPin as storePin } from './accounts.js';
+import { owner } from '../init.js';
+import { SESSION_CLAIM } from '../users/claims.js';
 import { readNewPin } from './phoneAuth.js';
-import { readDeviceKey, rememberDevice } from './devices.js';
+import { forgetDevices, readDeviceKey, rememberDevice } from './devices.js';
 import { dropPasswordForPin } from './emailPinRules.js';
 import { refuse } from './refusal.js';
 import { RESET_PIN_PURPOSE, useFreshCodeProof } from './freshCode.js';
 import { isWarmUp, WARM } from './warmUp.js';
+
+/** The session claims this session's token carries, if any. */
+function sessionClaimsOf(token: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+    const claims = token?.[SESSION_CLAIM];
+    return claims && typeof claims === 'object' && !Array.isArray(claims) ? (claims as Record<string, unknown>) : undefined;
+}
 
 export const setPin = onCall(async (request) => {
     if (isWarmUp(request)) return WARM;
@@ -35,7 +45,8 @@ export const setPin = onCall(async (request) => {
     if (request.data?.status === true) return status;
     if (!record.data['phone'] && !record.data['email']) throw refuse('failed-precondition', 'add-phone-first', 'Add a phone number or an email first.');
     const pin = readNewPin(request.data?.pin);
-    if (status.hasPin && request.data?.proof !== undefined) {
+    const reset = status.hasPin && request.data?.proof !== undefined;
+    if (reset) {
         // Forgot or locked: a code to the person's own address or number, in place of the PIN.
         await useFreshCodeProof(request, request.data.proof, RESET_PIN_PURPOSE);
     } else if (status.hasPin) {
@@ -47,6 +58,14 @@ export const setPin = onCall(async (request) => {
         if (pin === current) throw refuse('invalid-argument', 'same-pin', 'Choose a PIN different from your current one.');
     }
     await storePin(uid, pin);
+    // A reset ends every other session, so the device remembered next is the only one. The
+    // token comes first: if it cannot be made, nobody is signed out. It keeps this session's
+    // own claims (issueSignInToken), so an app's session claims survive the reset.
+    let token: string | undefined;
+    if (reset) {
+        token = await issueSignInToken(uid, sessionClaimsOf(request.auth?.token));
+        await Promise.all([owner.revokeRefreshTokens(uid), forgetDevices(uid)]);
+    }
     const [dropped] = await Promise.all([dropPasswordForPin(record), rememberDevice(uid, readDeviceKey(request.data?.deviceKey))]);
-    return { saved: true, ...(dropped ? { passwordRemoved: true } : {}) };
+    return { saved: true, ...(dropped ? { passwordRemoved: true } : {}), ...(token ? { token } : {}) };
 });

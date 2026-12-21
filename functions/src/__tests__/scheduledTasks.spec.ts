@@ -196,6 +196,7 @@ describe('the task list', () => {
             sendAdminDigest: { hourly: 0 },
             scheduledPurgeEmailLogs: { daily: '02:00' },
             purgePrivateFileActivity: { daily: '03:45' },
+            purgeSmsDailyNumbers: { daily: '03:50' },
         });
         expect(Object.fromEntries(Object.entries(FEATURES).map(([id, tasks]) => [id, timetables(tasks)]))).toEqual({
             ai: { checkAiJobs: { every: 1 }, cleanUpAi: { daily: '03:15' } },

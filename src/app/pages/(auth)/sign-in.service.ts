@@ -533,14 +533,16 @@ export class SignInService {
      * Signed in: choose or change the PIN. Changing one the account has needs it as
      * `currentPin` (a first PIN needs none), or, forgotten or locked, a fresh code's
      * `proof` for `reset-pin`. `passwordRemoved`: an email account's password went
-     * with it (email PIN sign-in).
+     * with it (email PIN sign-in). A reset with a `proof` signs every other device out
+     * and answers with a token that signs this one back in, which it does here.
      */
     async setPin(pin: string, currentPin?: string, proof?: string): Promise<{ saved: boolean; passwordRemoved?: boolean }> {
-        const result = await this.call<{ saved: boolean; passwordRemoved?: boolean }>('setPin', {
+        const { token, ...result } = await this.call<{ saved: boolean; passwordRemoved?: boolean; token?: string }>('setPin', {
             pin, ...(currentPin ? { currentPin } : {}), ...(proof ? { proof } : {}), deviceKey: deviceKey(),
         });
+        if (token) await this.signInWithToken(token);
         // The session still lists the password until it reloads.
-        if (result.passwordRemoved) await this.auth.currentUser?.reload().catch(() => undefined);
+        else if (result.passwordRemoved) await this.auth.currentUser?.reload().catch(() => undefined);
         return result;
     }
 

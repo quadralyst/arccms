@@ -35,7 +35,7 @@ import { captureAppSms, sendAppSms } from '../sms/appSms.js';
 import { buildMsg91FlowRequest } from '../sms/providers.js';
 import { sendSms } from '../sms/sendSms.js';
 import { sendTestSms } from '../sms/sendTestSms.js';
-import { appSmsLimit, siteDate, SMS_DAILY } from '../sms/smsDailyLimit.js';
+import { APP_SMS_PER_NUMBER, appSmsLimit, purgeSmsDailyNumbers, siteDate, SMS_DAILY, SMS_DAILY_NUMBERS } from '../sms/smsDailyLimit.js';
 import { SMS_SENDS } from '../sms/smsSendOnce.js';
 import { DEFAULT_SMS_SETTINGS, resolveSmsSettings } from '../sms/smsSettings.js';
 import type { MemoryFirestore } from './helpers/memoryFirestore.js';
@@ -243,4 +243,34 @@ describe('sendTestSms', () => {
 it('reads the saved template ids, trimmed, without the empty ones', () => {
     expect(resolveSmsSettings({ textTemplateIds: { a: ' T1 ', b: '', c: 4 } }).textTemplateIds).toEqual({ a: 'T1' });
     expect(resolveSmsSettings({ textTemplateIds: 'x' }).textTemplateIds).toEqual({});
+});
+
+describe('one number a day', () => {
+    const code = { to: '+919876543210', purpose: 'otp' as const, code: '123456', text: '123456 is your code' };
+
+    it(`gets at most ${APP_SMS_PER_NUMBER} of the app's texts; another number, and sign-in codes, go on`, async () => {
+        mem.seed('Settings', 'sms', MSG91);
+        for (let i = 0; i < APP_SMS_PER_NUMBER; i++) expect((await sendAppSms(ENDING)).status).toBe('sent');
+        expect(await sendAppSms(ENDING)).toMatchObject({ status: 'limited', error: expect.stringContaining('most one number gets') });
+        expect((await sendAppSms({ ...ENDING, to: '98765 43211' })).status).toBe('sent');
+        expect((await sendSms(code)).status).toBe('sent');
+        expect(h.notifyAdmins).not.toHaveBeenCalled();
+        // The number is kept hashed, never as it is
+        expect(JSON.stringify(mem.all(SMS_DAILY_NUMBERS))).not.toContain('9876543210');
+    });
+
+    it('gives a text the provider refused back to the number too', async () => {
+        mem.seed('Settings', 'sms', MSG91);
+        fetchMock.mockResolvedValueOnce(answer({ type: 'error', message: 'Invalid authkey' }));
+        expect((await sendAppSms(ENDING)).status).toBe('failed');
+        expect(mem.all(SMS_DAILY_NUMBERS).map((d) => d.data['count'])).toEqual([0]);
+    });
+
+    it('is forgotten after two days', async () => {
+        mem.seed(SMS_DAILY_NUMBERS, '2026-12-01_a', { day: '2026-12-01', count: 3 });
+        mem.seed(SMS_DAILY_NUMBERS, '2026-12-19_b', { day: '2026-12-19', count: 3 });
+        mem.seed(SMS_DAILY_NUMBERS, '2026-12-20_c', { day: '2026-12-20', count: 3 });
+        await expect(purgeSmsDailyNumbers(new Date('2026-12-21T12:00:00Z'))).resolves.toContain('1 count');
+        expect(mem.all(SMS_DAILY_NUMBERS).map((d) => d.id).sort()).toEqual(['2026-12-19_b', '2026-12-20_c']);
+    });
 });

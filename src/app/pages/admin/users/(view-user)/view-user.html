@@ -107,6 +107,23 @@
         </div>
         }
 
+        <!-- Plan: a subscription, which an admin can stop renewing (adminSetPlanRenewal) -->
+        @if (hasSubscription()) {
+        <div class="detail-row" data-plan-section>
+            <h6 class="detail-label">{{ 'admin.users.view.plan' | transloco }}</h6>
+            <p class="detail-value">
+                @if (currentItem.premiumTierLabel || currentItem.premiumType) {<strong>{{ currentItem.premiumTierLabel || currentItem.premiumType }}</strong><br>}
+                {{ (planEnding() ? 'admin.users.view.plan_ends' : 'admin.users.view.plan_renews') | transloco: { date: planDate() } }}
+            </p>
+            @if (!planEnding()) {
+            <button type="button" class="btn btn-outline-danger btn-sm" data-plan-stop [disabled]="planBusy()" [attr.aria-busy]="planBusy()" (click)="setRenews(false)">{{ 'admin.users.view.plan_stop' | transloco }}</button>
+            } @else if (canRenewAgain()) {
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-plan-renew [disabled]="planBusy()" [attr.aria-busy]="planBusy()" (click)="setRenews(true)">{{ 'admin.users.view.plan_renew' | transloco }}</button>
+            }
+            @if (planError()) {<p class="text-danger small mt-2 mb-0" role="alert">{{ planError() }}</p>}
+        </div>
+        }
+
         <!-- The visit that led to the sign-up (core/visit/visit-details.component.ts) -->
         @if (visit(); as details) {
         <div class="detail-row visit-details-row" data-visit-details-section>

@@ -11,6 +11,10 @@ describe('normalizePhone', () => {
     it('reads national numbers against another default country', () => {
         expect(normalizePhone('07700 900123', '44')).toBe('+447700900123');
         expect(normalizePhone('447700900123', '44')).toBe('+447700900123');
+        // The (0) written for callers at home is not part of the number
+        expect(normalizePhone('+44 (0)7700 900123', '91')).toBe('+447700900123');
+        expect(normalizePhone('0044 (0) 7700 900123', '91')).toBe('+447700900123');
+        expect(normalizePhone('(0)7700 900123', '44')).toBe('+447700900123');
     });
 
     it('under +1 and +7 takes the code as given only with all eleven digits (Kazakh numbers start with 7)', () => {

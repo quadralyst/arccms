@@ -98,7 +98,7 @@ vi.mock('../dodo-payments/dodoClient', () => ({
 import { cleanReturnPath, createCheckoutSession, siteUrl } from '../dodo-payments/createCheckoutSession.js';
 import { handlePaymentEvent } from '../dodo-payments/handlePaymentEvent.js';
 import { changePlanAtRenewal } from '../dodo-payments/changePlanAtRenewal.js';
-import { setPlanRenewal } from '../dodo-payments/setPlanRenewal.js';
+import { adminSetPlanRenewal, setPlanRenewal, setPlanRenews } from '../dodo-payments/setPlanRenewal.js';
 import { stopRenewal, subscriptionsOf } from '../dodo-payments/stopRenewal.js';
 
 const { store } = fake;
@@ -484,6 +484,47 @@ describe('stopping and restarting renewal', () => {
     expect(planOf('kid1')).toMatchObject({ isPro: false, premiumStatus: 'cancelled' });
     // Until when it was paid stays on the record, for an app that keeps it open until then.
     expect((planOf('kid1')!['premiumExpiresAt'] as any).toDate().toISOString()).toBe('2027-02-01T00:00:00.000Z');
+  });
+});
+
+describe('an admin or the app stopping a renewal', () => {
+  const admin = { uid: 'boss', token: { arccms_uid: 'recBoss', arccms_role: 'admin' } };
+
+  it('lets an admin stop anyone\'s renewal, and let it renew again', async () => {
+    await event('subscription.active', active('s0'));
+    await expect(call(adminSetPlanRenewal, { userId: 'rec1', renews: false }, admin)).resolves.toEqual({ renews: false });
+    expect(updateSubscription).toHaveBeenCalledWith('s0', { cancel_at_next_billing_date: true });
+    expect(store.get('users/rec1')).toMatchObject({ isPro: true, premiumCancelAtEnd: true });
+    await call(adminSetPlanRenewal, { userId: 'rec1', renews: true }, admin);
+    expect(store.get('users/rec1')).toMatchObject({ premiumCancelAtEnd: false });
+  });
+
+  it('reaches a plan held for someone else, and takes back a waiting change', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    store.set('users/rec1/memberPlans/kid1', { ...planOf('kid1'), premiumNextProductId: 'year' });
+    await call(adminSetPlanRenewal, { userId: 'rec1', planFor: 'kid1', renews: false }, admin);
+    expect(cancelChangePlan).toHaveBeenCalled();
+    expect(planOf('kid1')).toMatchObject({ premiumCancelAtEnd: true });
+    expect(planOf('kid1')).not.toHaveProperty('premiumNextProductId');
+  });
+
+  it('is for admins only, with a record id and a yes or no', async () => {
+    getUser.mockResolvedValue({ uid: 'uid1', customClaims: {} });
+    await expect(call(adminSetPlanRenewal, { userId: 'rec1', renews: false })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(call(adminSetPlanRenewal, { userId: 'rec1', renews: false }, null)).rejects.toMatchObject({ code: 'unauthenticated' });
+    await expect(call(adminSetPlanRenewal, { userId: 'a/b', renews: false }, admin)).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(call(adminSetPlanRenewal, { userId: 'rec1' }, admin)).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(call(adminSetPlanRenewal, { userId: 'rec1', renews: false }, admin)).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(updateSubscription).not.toHaveBeenCalled();
+  });
+
+  it('lets the app\'s own functions do the same, and says why it could not', async () => {
+    await event('subscription.active', active('s1'), 'kid1');
+    await expect(setPlanRenews('rec1', false, { planFor: 'kid1' })).resolves.toBeUndefined();
+    expect(planOf('kid1')).toMatchObject({ premiumCancelAtEnd: true });
+    await expect(setPlanRenews('rec1', false)).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(setPlanRenews('a/b', false)).rejects.toThrow('userId');
+    await expect(setPlanRenews('rec1', false, { planFor: 'a/b' })).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 });
 

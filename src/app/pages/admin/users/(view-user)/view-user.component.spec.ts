@@ -16,6 +16,8 @@ import ViewUserComponent from './view-user.component';
 import { UserStore } from '../user.store';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { GlobalService } from '../../../../../shared/services/global.service';
+import { UserService } from '../user.service';
+import { ConfirmService } from '../../../../../shared/components/confirmation-popup/confirm.service';
 
 describe('ViewUserComponent', () => {
     let component: ViewUserComponent;
@@ -50,6 +52,9 @@ describe('ViewUserComponent', () => {
         showCurrentYear: () => 2025,
     };
 
+    const mockUserService = { setPlanRenewal: vi.fn() };
+    const mockConfirm = { ask: vi.fn() };
+
     const mockRouter = {
         navigate: vi.fn(),
     };
@@ -69,6 +74,8 @@ describe('ViewUserComponent', () => {
                 { provide: GlobalService, useValue: mockGlobalService },
                 { provide: Router, useValue: mockRouter },
                 { provide: ActivatedRoute, useValue: mockActivatedRoute },
+                { provide: UserService, useValue: mockUserService },
+                { provide: ConfirmService, useValue: mockConfirm },
             ],
         }).compileComponents();
 
@@ -247,6 +254,58 @@ describe('ViewUserComponent', () => {
             answer({ city: 'Pune' });
             await fixture.whenStable();
             expect(component.visit()).toBeNull();
+        });
+    });
+
+    describe('plan (docs/features/entitlements.html)', () => {
+        const subscriber = { ...mockUser, isPro: true, providerSubscriptionId: 'sub_1', premiumTierLabel: 'Gold', premiumExpiresAt: new Date('2027-02-01T12:00:00Z') };
+        const plan = () => fixture.nativeElement.querySelector('[data-plan-section]') as HTMLElement | null;
+        const show = async (record: Record<string, unknown>) => {
+            mockUserStore.currentItem.set(record);
+            fixture.detectChanges();
+            await fixture.whenStable();
+        };
+        beforeEach(() => {
+            mockUserService.setPlanRenewal.mockReset().mockResolvedValue({ renews: false });
+            mockConfirm.ask.mockReset().mockResolvedValue(true);
+        });
+
+        it('shows no plan for a person without a subscription', async () => {
+            await show(mockUser);
+            expect(plan()).toBeNull();
+        });
+
+        it('stops a renewal after asking, then offers to renew again', async () => {
+            expect(component.paymentsOn).toBe(true);
+            await show(subscriber);
+            expect(plan()?.textContent).toContain('Gold');
+            plan()!.querySelector<HTMLButtonElement>('[data-plan-stop]')!.click();
+            await fixture.whenStable();
+            expect(mockConfirm.ask).toHaveBeenCalledWith(expect.objectContaining({ titleKey: 'admin.users.view.plan_stop_title', panelType: 'warn' }));
+            expect(mockUserService.setPlanRenewal).toHaveBeenCalledWith('user-1', false);
+            fixture.detectChanges();
+            expect(plan()!.querySelector('[data-plan-stop]')).toBeNull();
+            plan()!.querySelector<HTMLButtonElement>('[data-plan-renew]')!.click();
+            await fixture.whenStable();
+            expect(mockUserService.setPlanRenewal).toHaveBeenLastCalledWith('user-1', true);
+        });
+
+        it('changes nothing when the admin says no, and says so when the provider refuses', async () => {
+            await show(subscriber);
+            mockConfirm.ask.mockResolvedValueOnce(false);
+            await component.setRenews(false);
+            expect(mockUserService.setPlanRenewal).not.toHaveBeenCalled();
+            mockUserService.setPlanRenewal.mockRejectedValueOnce(new Error('unavailable'));
+            await component.setRenews(false);
+            fixture.detectChanges();
+            expect(plan()!.querySelector('[role="alert"]')).not.toBeNull();
+            expect(plan()!.querySelector('[data-plan-stop]')).not.toBeNull();
+        });
+
+        it('offers no renewal for a plan already closed', async () => {
+            await show({ ...subscriber, isPro: false, premiumCancelAtEnd: true });
+            expect(plan()!.querySelector('[data-plan-stop]')).toBeNull();
+            expect(plan()!.querySelector('[data-plan-renew]')).toBeNull();
         });
     });
 });

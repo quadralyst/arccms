@@ -56,6 +56,7 @@
         <tr><td>Daily, 02:00</td><td><code>scheduledPurgeEmailLogs</code></td><td>Core</td><td>Deletes email logs older than the retention in the email settings (60 days by default).</td></tr>
         <tr><td>Daily, 03:15</td><td><code>cleanUpAi</code></td><td><code>ai</code></td><td>Deletes records older than 60 days with their files, totals older than 24 months, spent allowance counters, and keys whose provider is gone; deletes files left in <code>ai-files/</code> past their purpose's days, test files after a day, and cache entries past their days; reads each provider's balance where its key can.</td></tr>
         <tr><td>Daily, 03:45</td><td><code>purgePrivateFileActivity</code></td><td>Core</td><td>Deletes entries of the private files record (<code>privateFileActivity</code>) older than 365 days.</td></tr>
+        <tr><td>Daily, 03:50</td><td><code>purgeSmsDailyNumbers</code></td><td>Core</td><td>Deletes the counts of an app's own texts per number (<code>_sms_daily_numbers</code>) older than two days.</td></tr>
         <tr><td>Daily, 06:00</td><td><code>checkMerchantAccounts</code></td><td><code>merchant-payments</code></td><td>Warns of keys ending, tries each account's keys, and clears event records older than 7 days.</td></tr>
         <tr><td>Daily, 08:00</td><td><code>scanExpiredEntitlements</code></td><td><code>payments</code></td><td>Ends subscriptions past their expiry plus a grace period, in case a webhook was missed.</td></tr>
         <tr><td>Daily, 09:00</td><td><code>scanTrialEndings</code></td><td><code>payments</code></td><td>Emails, once, each user whose trial ends soon.</td></tr>
@@ -354,6 +355,7 @@
         <tr><td><code>testDodoConnection</code></td><td>Callable</td><td>Admin</td><td>Checks that the stored Dodo Payments keys work.</td></tr>
         <tr><td><code>consumeCredits</code></td><td>Callable</td><td>Signed in</td><td>Spends the caller's prepaid credits and records it in <code>CreditLedger</code>.</td></tr>
         <tr><td><code>setPlanRenewal</code></td><td>Callable</td><td>Signed in</td><td>Ends the caller's own subscription, or one they hold for someone else, at its next billing date, or lets it renew again. See <a href="../features/entitlements.html#renewal">Premium entitlements</a>.</td></tr>
+        <tr><td><code>adminSetPlanRenewal</code></td><td>Callable</td><td>Admin</td><td>Ends anyone's subscription at its next billing date, or lets it renew again, from Admin, Users. See <a href="../features/entitlements.html#renewal">Premium entitlements</a>.</td></tr>
         <tr><td><code>changePlanAtRenewal</code></td><td>Callable</td><td>Signed in</td><td>Moves the caller's own subscription, or one they hold for someone else, to another product at its next billing date, or takes that back. See <a href="../features/entitlements.html#change-plan">Premium entitlements</a>.</td></tr>
       </tbody>
     </table>

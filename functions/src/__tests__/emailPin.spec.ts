@@ -414,7 +414,12 @@ describe('changing a PIN on the profile, forgotten or locked', () => {
         await call(requestFreshCode, { purpose: 'reset-pin' }, 'u1');
         expect(sent.emails.at(-1)).toMatchObject({ type: 'fresh_code_email', data: { codeFor: 'reset your PIN' } });
         const { proof } = await call(confirmFreshCode, { purpose: 'reset-pin', code: lastCode() }, 'u1');
-        await expect(call(changePin, { pin: '592837', proof }, 'u1')).resolves.toEqual({ saved: true });
+        vi.mocked(owner.revokeRefreshTokens).mockClear();
+        await mem.doc('auth_devices', 'u1').set({ keys: { 'old-device': true } });
+        await expect(call(changePin, { pin: '592837', proof }, 'u1')).resolves.toEqual({ saved: true, token: 'token-u1' });
+        // Every other session ends and every other device is forgotten, as Forgot PIN on the sign-in page does
+        expect(owner.revokeRefreshTokens).toHaveBeenCalledWith('u1');
+        expect(JSON.stringify(mem.all('auth_devices'))).not.toContain('old-device');
 
         // The new PIN works and the lock is gone; the proof was used up
         await expect(call(changePin, { status: true }, 'u1')).resolves.toEqual({ hasPin: true, locked: false });

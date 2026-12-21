@@ -53,6 +53,14 @@ export class UserService extends DbService<IUser> {
         return (await arcCallable<{ id: string; phone: string }, { updated: boolean; phone: string }>(this.functions, 'adminSetPhone')({ id, phone })).data;
     }
 
+    /**
+     * Stop a person's subscription at its next billing date, or let it renew again
+     * (functions/src/dodo-payments/setPlanRenewal.ts, adminSetPlanRenewal).
+     */
+    async setPlanRenewal(userId: string, renews: boolean): Promise<{ renews: boolean }> {
+        return (await arcCallable<{ userId: string; renews: boolean }, { renews: boolean }>(this.functions, 'adminSetPlanRenewal')({ userId, renews })).data;
+    }
+
     /** Set or change a person's username (functions/src/auth/usernames.ts, adminSetUsername). */
     async setUsername(id: string, username: string): Promise<{ username: string }> {
         return (await arcCallable<{ id: string; username: string }, { username: string }>(this.functions, 'adminSetUsername')({ id, username })).data;

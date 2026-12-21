@@ -773,6 +773,9 @@ service cloud.firestore {
     match /_sms_daily/{day} {
       allow read, write: if false;
     }
+    match /_sms_daily_numbers/{id} {
+      allow read, write: if false;
+    }
     match /_sms_sends/{id} {
       allow read, write: if false;
     }

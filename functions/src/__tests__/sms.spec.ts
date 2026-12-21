@@ -103,7 +103,7 @@ describe('the daily limit on texts', () => {
 
     it('counts in one document a day, in a transaction', async () => {
         await expect(countDailySms(1)).resolves.toMatchObject({ ok: true });
-        await expect(countDailySms(1)).resolves.toEqual({ ok: false });
+        await expect(countDailySms(1)).resolves.toEqual({ ok: false, reached: 'site' });
         expect(mem.all(SMS_DAILY)).toHaveLength(1);
     });
 });

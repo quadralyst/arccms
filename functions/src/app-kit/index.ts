@@ -96,6 +96,7 @@ export type { ConnectPaymentAccountInput, PaymentAlert, PaymentAlertType, Paymen
 // Who an account may buy a plan for, answered in functions/src/custom/plans.ts, and where
 // such a plan is kept (docs/features/entitlements.html#member-plans)
 export { MEMBER_PLANS, memberPlanRef, holdsLivePlan } from '../dodo-payments/memberPlans.js';
+export { setPlanRenews } from '../dodo-payments/setPlanRenewal.js';
 export type { PlanForRequest, PlanHooks } from '../dodo-payments/memberPlans.js';
 
 // People inviting people: the kinds of reward an app gives, in functions/src/custom/referrals.ts,

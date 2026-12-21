@@ -10,6 +10,11 @@
  *
  * Sign-in codes come first: an app's own texts (sendAppSms) stop for the day once
  * APP_SMS_SHARE of the limit is used, by any text, so reminders never stop people signing in.
+ *
+ * One number gets at most APP_SMS_PER_NUMBER of an app's own texts a day, so a loop in
+ * the app's code cannot flood one person. They are counted in `_sms_daily_numbers`,
+ * one document per number and day (the number hashed), deleted after two days
+ * (purgeSmsDailyNumbers, a scheduled task).
  */
 import { logger } from 'firebase-functions/v2';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -17,8 +22,15 @@ import { db } from '../init.js';
 import { getLocalizationSettings } from '../shared/site-settings.js';
 import { siteTimeZone } from '../shared/time-zone.js';
 import { notifyAdmins } from '../email-core/adminAlerts.js';
+import { phoneHash } from '../auth/phoneNumber.js';
 
 export const SMS_DAILY = '_sms_daily';
+export const SMS_DAILY_NUMBERS = '_sms_daily_numbers';
+/** The most of an app's own texts one number gets in a day. Sign-in codes are not counted here. */
+export const APP_SMS_PER_NUMBER = 10;
+/** Days a number's count is kept, so a day just past in another time zone is still there. */
+const KEEP_NUMBER_DAYS = 2;
+const PURGE_BATCH = 400;
 export const DEFAULT_SMS_DAILY_LIMIT = 300;
 /** The highest limit the settings take. */
 export const MAX_SMS_DAILY_LIMIT = 100_000;
@@ -49,37 +61,53 @@ async function today(now: Date): Promise<string> {
     return siteDate(now, zone);
 }
 
-/** One text counted (`release` gives it back), or the day's limit reached. */
-export type DailySms = { ok: true; release: () => Promise<void> } | { ok: false };
+/**
+ * One text counted (`release` gives it back), or a limit reached: the day's (`site`), or
+ * this number's for an app's own texts (`number`).
+ */
+export type DailySms = { ok: true; release: () => Promise<void> } | { ok: false; reached: 'site' | 'number' };
 
 /**
  * Count one text against today's limit. The first refusal of the day tells the admins.
- * An app's own text (`appText`) stops at its share, quietly: codes still go out then.
+ * An app's own text (`appTo`, the number it goes to) stops at its share, quietly: codes
+ * still go out then. It also stops at APP_SMS_PER_NUMBER for that number.
  */
-export async function countDailySms(limit: number, now = new Date(), appText = false): Promise<DailySms> {
+export async function countDailySms(limit: number, now = new Date(), appTo?: string): Promise<DailySms> {
     const day = await today(now);
     const ref = db.collection(SMS_DAILY).doc(day);
+    const numberRef = appTo ? db.collection(SMS_DAILY_NUMBERS).doc(`${day}_${phoneHash(appTo)}`) : null;
+    const at = Timestamp.fromMillis(now.getTime());
     const outcome = await db.runTransaction(async (tx) => {
-        const data = (await tx.get(ref)).data() ?? {};
+        const [data, numberCount] = await Promise.all([
+            tx.get(ref).then((snap) => snap.data() ?? {}),
+            numberRef ? tx.get(numberRef).then((snap) => Number(snap.data()?.['count'] ?? 0)) : Promise.resolve(0),
+        ]);
         const count = Number(data['count'] ?? 0);
-        if (appText && count >= appSmsLimit(limit)) return 'over';
+        if (numberRef && count >= appSmsLimit(limit)) return 'over';
+        if (numberRef && numberCount >= APP_SMS_PER_NUMBER) return 'number-over';
         if (count >= limit) {
             if (data['alerted'] === true) return 'over';
             tx.set(ref, { alerted: true }, { merge: true });
             return 'first-over';
         }
-        tx.set(ref, { day, count: count + 1, updatedAt: Timestamp.fromMillis(now.getTime()) }, { merge: true });
+        tx.set(ref, { day, count: count + 1, updatedAt: at }, { merge: true });
+        if (numberRef) tx.set(numberRef, { day, count: numberCount + 1, updatedAt: at }, { merge: true });
         return 'ok';
     });
     if (outcome === 'first-over') await alertAdmins(limit);
-    if (outcome !== 'ok') return { ok: false };
+    if (outcome === 'number-over') return { ok: false, reached: 'number' };
+    if (outcome !== 'ok') return { ok: false, reached: 'site' };
     return {
         ok: true,
         release: async () => {
             try {
                 await db.runTransaction(async (tx) => {
-                    const count = Number((await tx.get(ref)).data()?.['count'] ?? 0);
+                    const [count, numberCount] = await Promise.all([
+                        tx.get(ref).then((snap) => Number(snap.data()?.['count'] ?? 0)),
+                        numberRef ? tx.get(numberRef).then((snap) => Number(snap.data()?.['count'] ?? 0)) : Promise.resolve(0),
+                    ]);
                     if (count > 0) tx.update(ref, { count: count - 1 });
+                    if (numberRef && numberCount > 0) tx.update(numberRef, { count: numberCount - 1 });
                 });
             } catch (err) {
                 logger.warn('sendSms: a text that was not sent was not given back to the daily count.', err);
@@ -95,4 +123,20 @@ async function alertAdmins(limit: number): Promise<void> {
         body: `The site sent ${limit} text messages today, its daily limit. No more go out until tomorrow, so signing in by text waits until then. To send more today, raise the limit in Settings, SMS.`,
         link: '/admin/settings/sms',
     });
+}
+
+/** Scheduled: deletes the per-number counts of app texts older than KEEP_NUMBER_DAYS. */
+export async function purgeSmsDailyNumbers(now = new Date()): Promise<string> {
+    const oldest = siteDate(new Date(now.getTime() - KEEP_NUMBER_DAYS * 86_400_000), 'UTC');
+    let deleted = 0;
+    for (;;) {
+        const snap = await db.collection(SMS_DAILY_NUMBERS).where('day', '<', oldest).limit(PURGE_BATCH).get();
+        if (snap.empty) break;
+        const batch = db.batch();
+        snap.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+        deleted += snap.size;
+        if (snap.size < PURGE_BATCH) break;
+    }
+    return `${deleted} counts of app texts per number deleted`;
 }

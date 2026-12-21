@@ -68,6 +68,8 @@ export interface IUser extends IBaseModel {
     /** Which gateway granted the current entitlement. */
     provider?: 'dodo' | 'stripe' | 'razorpay';
     providerSubscriptionId?: string;
+    /** Subscriptions: it ends at `premiumExpiresAt` instead of renewing. */
+    premiumCancelAtEnd?: boolean;
     providerCustomerId?: string;
     /** Set once a trial-ending reminder email has been sent. */
     premiumTrialReminderSent?: boolean;

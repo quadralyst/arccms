@@ -3839,6 +3839,14 @@ export type TranslationKey =
     | 'admin.users.view.name'
     | 'admin.users.view.none'
     | 'admin.users.view.not_verified'
+    | 'admin.users.view.plan'
+    | 'admin.users.view.plan_ends'
+    | 'admin.users.view.plan_failed'
+    | 'admin.users.view.plan_renew'
+    | 'admin.users.view.plan_renews'
+    | 'admin.users.view.plan_stop'
+    | 'admin.users.view.plan_stop_message'
+    | 'admin.users.view.plan_stop_title'
     | 'admin.users.view.role'
     | 'admin.users.view.sign_in_off_reason'
     | 'admin.users.view.status'
@@ -8698,6 +8706,14 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.users.view.name',
     'admin.users.view.none',
     'admin.users.view.not_verified',
+    'admin.users.view.plan',
+    'admin.users.view.plan_ends',
+    'admin.users.view.plan_failed',
+    'admin.users.view.plan_renew',
+    'admin.users.view.plan_renews',
+    'admin.users.view.plan_stop',
+    'admin.users.view.plan_stop_message',
+    'admin.users.view.plan_stop_title',
     'admin.users.view.role',
     'admin.users.view.sign_in_off_reason',
     'admin.users.view.status',

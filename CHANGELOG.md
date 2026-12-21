@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- **Admins can stop a subscription.** Admin, Users, a person's details show their plan, with **Stop renewing** (asked first) or **Renew again**, through the new admins-only `adminSetPlanRenewal` callable. Apps get `setPlanRenews(userId, renews, { planFor })` in the app kit to do the same from their own functions.
+- **One number gets at most 10 of an app's own texts a day.** A loop in an app's code can no longer flood one person: the eleventh `sendAppSms` to that number is `limited`, with an error that says so. Sign-in codes and other numbers go on. The counts are kept two days, in `_sms_daily_numbers`, and the daily task `purgeSmsDailyNumbers` deletes older ones.
 - **One account pays for several people.** `createCheckoutSession` takes `planFor`, the id of someone the account looks after, such as a child: that person gets a plan of their own at `users/{id}/memberPlans/{planFor}`, kept up to date by every renewal, failed payment, cancellation, refund and the daily expiry scan, apart from the account's plan and from everyone else's. An app says who an account may buy for in the new starter `functions/src/custom/plans.ts` (`PLAN_HOOKS`); until it does, every such checkout is refused. The new callable `setPlanRenewal` ends a subscription at its next billing date, or lets it run on, and `premiumCancelAtEnd` says so on the plan. The app kit has `memberPlanRef`, `holdsLivePlan` and `MEMBER_PLANS`. See docs/features/entitlements.html#member-plans.
 
   **Upgrade note:** nothing changes until an app fills `PLAN_HOOKS`. Deploy the Firestore rules and indexes (a collection group index on `memberPlans`, which the daily scan now needs), the functions and the website together.
@@ -209,6 +211,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- **Phone numbers typed with `(0)` are read right.** `+44 (0)7700 900123` used to become a different number; the `(0)`, written for callers at home, is now left out, in the browser and on the server.
 - **The setup wizard no longer opens on a finished site at start-up.** When the app started before it reached the server (a phone waking up, a slow network), the setup check read the device's empty cache as "no members yet" and sent a signed-in admin to the wizard until a reload. A finished setup is now trusted from the device (the answer it kept, or the offline cache), with no wait on the network; first run and an unfinished setup come only from the server, asked up to three times, and when it cannot be reached nobody is sent to the wizard. The "Signing in" and sign-in pages read the person's record beside the check rather than after it. See docs/getting-started/first-admin.html#setup-check.
 - **The feedback button no longer flashes on a page that hides it.** It now waits for the first page to finish opening: a signed-in person opening a full-screen page, an admin page or a page with `feedbackButton: false` used to see the dark button for a second or two while the route's guards ran. An app that hid `arc-feedback .fb-button` in `src/custom/styles.css` for this can drop that rule. See docs/features/feedback.html.
 - **About in the admin menu opens a page that loads.** It linked to `https://arccms.com/about`, which the Arc CMS site does not have, so it stayed on "Loading..."; it now opens `https://arccms.com`. See docs/app/admin-menu.html.
@@ -306,6 +309,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Security
 
+- **Resetting a forgotten PIN on the profile signs every other device out.** As Forgot PIN on the sign-in page already did: whoever used the old PIN is signed out within the hour and needs a code before a PIN again. This device stays signed in.
 - **Media library links.** With Private media per user on, an editor could still list the library's folders in Storage and collect the links of other people's files. Only admins list `mediaImages` and `mediaFiles` now, with the setting on or off.
 
   **Upgrade note:** deploy the functions, the storage rules and the website together. An app whose own page lists either folder as an editor reads the `media` and `mediaFiles` documents instead.
@@ -319,6 +323,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### For apps upgrading
 
+- **Deploy the functions and the Firestore rules together** for the per-number limit on app texts (`_sms_daily_numbers` is closed to browsers by name) and the new `adminSetPlanRenewal`, then the website for the Plan row on Admin, Users.
 - **Deploy in this order: functions, then the Firestore rules, then the website, then Republish website.** The new website writes `editing` on a page's draft, which the old rules refuse, so with the rules last nobody could save a page; with the functions last a person's name could reach a published copy. Functions: `arccms-processPublishQueue`, `arccms-onDraftKept` (new), `arccms-onContentTypeDeleted` and `arccms-seedStaticPages`. Republish website is for the list pages' marks: until then they are published as they were.
 - **Your own `list.html`:** to let its heading and intro have words of their own, add two marks, `<h1 data-arc-edit="title">{{ contentType }}</h1>` and `<p data-arc-edit="intro">{{ contentTypeDescription }}</p>` (docs/features/templates.html#list-page-words). Without them nothing changes.
 - **Code of yours that writes drafts from the browser** (`arc_{slug}_drafts`) is refused on a draft someone else is editing, unless it changes only what is not held (docs/operations/security-rules.html#one-person). Cloud Functions are not affected.
