@@ -496,6 +496,7 @@ describe('ContentListComponent', () => {
 
     describe('Hydration Behavior', () => {
         it('should have hydrated signal start as false in browser environment', () => {
+            mockContentTypesStore.isSuccess.set(false); // the types are still on their way
             fixture.detectChanges();
             // TestBed uses browser platform, so hydrated starts false
             expect(component.hydrated()).toBe(false);
@@ -512,6 +513,18 @@ describe('ContentListComponent', () => {
             fixture.detectChanges();
 
             expect(component.hydrated()).toBe(true);
+        });
+
+        it('says an address no content type has was not found, once the types are read, and waits until then', () => {
+            mockContentTypesStore.isSuccess.set(false);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('arc-page-spinner')).not.toBeNull();
+
+            mockContentTypesStore.isSuccess.set(true);
+            fixture.detectChanges();
+            expect(component.hydrated()).toBe(true);
+            expect(fixture.nativeElement.querySelector('arc-page-spinner')).toBeNull();
+            expect(fixture.nativeElement.querySelector('.not-found-container')).not.toBeNull();
         });
 
         it('should have TransferState injected', () => {

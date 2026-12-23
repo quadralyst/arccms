@@ -4689,6 +4689,7 @@ export type TranslationKey =
     | 'member.referral.code_found'
     | 'member.referral.code_hint'
     | 'member.referral.code_label'
+    | 'member.referral.code_letters'
     | 'member.referral.code_placeholder'
     | 'member.referral.code_unknown'
     | 'member.signup_form.already'
@@ -9558,6 +9559,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.referral.code_found',
     'member.referral.code_hint',
     'member.referral.code_label',
+    'member.referral.code_letters',
     'member.referral.code_placeholder',
     'member.referral.code_unknown',
     'member.signup_form.already',

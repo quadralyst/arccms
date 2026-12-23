@@ -5336,6 +5336,7 @@
       "code_placeholder": "6 letters and digits",
       "code_hint": "If a friend invited you, add their code.",
       "code_format": "A code has {{ length }} letters and digits. Check it, or leave this empty.",
+      "code_letters": "A code never has {{ letters }} in it. Check it, or leave this empty.",
       "code_checking": "Checking…",
       "code_found": "Code found.",
       "code_unknown": "We can't find this code. Check it, or leave this empty."

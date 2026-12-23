@@ -213,6 +213,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- **An address the site does not have says so.** An address of one part that no content type or page has, such as `/nonsense`, kept its spinner for good. It now shows "not found" with a way home, in the page's language.
+- **The box for a friend's code names the letter that is wrong.** Codes have no vowels and nothing that looks alike, so an 8 typed for a B can never be right; the box said "A code has 6 letters and digits" to someone who had typed six. It now says "A code never has 8 in it" (`member.referral.code_letters`).
 - **Sign-in codes by SMS reach people again with MSG91.** Codes went to MSG91's OTP API, which needs MSG91's separate OTP service: an account without it answered success, so SMS logs said **Sent**, and sent nothing. Codes now go through MSG91's template API, like an app's own texts, with the code in the blank `##OTP##` of the template in Settings, Text messages, **Code template ID**. A refusal or no answer is handled as for app texts. The field's wording now says it is the SMS template's MSG91 Template ID.
 
   **Upgrade note:** check that the code template's text names its blank `##OTP##`, capitals included (MSG91 names are case-sensitive), then deploy the functions and the website.

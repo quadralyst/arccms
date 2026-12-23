@@ -51,6 +51,18 @@ describe('ReferralCodeInputComponent', () => {
 
     it('says at once that six characters with a vowel are not a code', () => {
         type('ABCDEF');
+        expect(box().bad()).toBe(true);
+        expect(said()).toBe(english('member.referral.code_letters', { letters: 'A, E' }));
+    });
+
+    it('names the 8 typed for a B, which no code has, and does not say there are too few', () => {
+        type('3cc9g8');
+        expect(said()).toContain(' 8 ');
+        expect(codeExists).not.toHaveBeenCalled();
+    });
+
+    it('says how long a code is when there are too many letters, all of them good ones', () => {
+        type('BCDF347');
         expect(box().state()).toBe('format');
     });
 

@@ -29,6 +29,12 @@ export function cleanReferralCode(value: unknown): string | null {
     return CODE.test(code) ? code : null;
 }
 
+/** The letters and digits typed that no code ever has, each once, in capitals: an 8 read for a B, a vowel. */
+export function neverInACode(value: string): string[] {
+    const typed = value.slice(0, 40).replace(/[\s-]/g, '').toUpperCase();
+    return [...new Set(typed)].filter((c) => !CODE_LETTERS.includes(c));
+}
+
 /** Keeps a code on this device; false when it cannot be one. The newest link wins. */
 export function rememberReferralCode(value: unknown, typed = false, now = Date.now()): boolean {
     const code = cleanReferralCode(value);

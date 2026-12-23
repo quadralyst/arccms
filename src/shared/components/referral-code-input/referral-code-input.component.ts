@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, model, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ReferralService } from '../../../app/core/referrals/referrals.service';
-import { cleanReferralCode, CODE_LENGTH } from '../../../app/core/referrals/referral-code';
+import { cleanReferralCode, CODE_LENGTH, neverInACode } from '../../../app/core/referrals/referral-code';
 
-type CodeState = 'empty' | 'typing' | 'format' | 'checking' | 'found' | 'unknown' | 'unchecked';
+type CodeState = 'empty' | 'typing' | 'format' | 'letters' | 'checking' | 'found' | 'unknown' | 'unchecked';
 
 /** How long typing pauses before the server is asked. */
 export const CODE_CHECK_PAUSE_MS = 400;
@@ -34,6 +34,7 @@ export const CODE_CHECK_PAUSE_MS = 400;
             [class.text-body-secondary]="!bad() && state() !== 'found'">
             @switch (state()) {
                 @case ('format') { {{ 'member.referral.code_format' | transloco: { length } }} }
+                @case ('letters') { {{ 'member.referral.code_letters' | transloco: { letters: strange() } }} }
                 @case ('checking') { {{ 'member.referral.code_checking' | transloco }} }
                 @case ('found') { {{ 'member.referral.code_found' | transloco }} }
                 @case ('unknown') { {{ 'member.referral.code_unknown' | transloco }} }
@@ -53,7 +54,9 @@ export class ReferralCodeInputComponent {
     readonly length = CODE_LENGTH;
 
     readonly state = signal<CodeState>('empty');
-    readonly bad = computed(() => this.state() === 'format' || this.state() === 'unknown');
+    readonly bad = computed(() => this.state() === 'format' || this.state() === 'letters' || this.state() === 'unknown');
+    /** What is in the box that no code has ("8"), so the message can name it. */
+    readonly strange = computed(() => neverInACode(this.value()).join(', '));
     private timer: ReturnType<typeof setTimeout> | undefined;
     private asked = 0;
 
@@ -70,8 +73,9 @@ export class ReferralCodeInputComponent {
             this.state.set('checking');
             this.timer = setTimeout(() => void this.check(), CODE_CHECK_PAUSE_MS);
         } else {
-            // Six characters and still not a code: say so. Fewer are still being typed.
-            this.state.set(raw.replace(/[\s-]/g, '').length >= CODE_LENGTH ? 'format' : 'typing');
+            // Six characters and still not a code: say why. Fewer are still being typed.
+            const full = raw.replace(/[\s-]/g, '').length >= CODE_LENGTH;
+            this.state.set(!full ? 'typing' : this.strange() ? 'letters' : 'format');
         }
     }
 

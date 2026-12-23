@@ -326,6 +326,12 @@ export class ContentListComponent extends BaseComponent implements OnInit, OnDes
                 }
             }
 
+            // An address no content type has: the types were read and this one is not among them, so
+            // the not-found message shows. Without this the page kept its spinner for good.
+            if (!contentType && this.contentTypeSlug() && !this.contentTypesStore.isLoading() && this.contentTypesStore.isSuccess() && !this.hydrated()) {
+                this.hydrated.set(true);
+            }
+
             // Only load template when we have content type, not loading, and haven't loaded yet
             if (contentType && !isLoading && this.pageText() !== undefined && !this.templateHtml()) {
                 this.loadCustomTemplate(contentType, contents);
