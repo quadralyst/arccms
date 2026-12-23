@@ -53,7 +53,7 @@
           <td>Change the file as the message says (see <a href="../reference/feature-ids.html">Feature ids</a>)</td>
         </tr>
         <tr>
-          <td>A new admin page shows the public "Content Not Found" page</td>
+          <td>A new admin page shows the public "We could not find this page" page</td>
           <td>File-based routing does not reliably reach the browser's route table for admin pages, so the URL falls through to the public content route. The page answers with HTTP 200, because Hosting serves the app shell for every path, so a status check does not catch it</td>
           <td>Add an explicit route for it in <code>src/app/app.routes.ts</code>, like the other admin pages (see <a href="../contributing/frontend-notes.html#routing">Frontend notes</a>)</td>
         </tr>

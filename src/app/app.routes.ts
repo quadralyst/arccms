@@ -541,7 +541,7 @@ export const routes: Routes = [
       // feature route rather than relying on file-based routing, which resolves
       // server-side but does not reliably reach the client route table here — the
       // page then falls through to the public `:contentTypeSlug/:urlSlug` route and
-      // renders "Content Not Found" in the public shell.
+      // renders "We could not find this page" in the public shell.
       {
         path: 'contact-tags',
         title: 'Contact tags',
