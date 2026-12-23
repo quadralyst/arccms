@@ -33,6 +33,7 @@
       </tbody>
     </table>
     <div class="trap"><p>Timeouts in specs you did not touch usually mean a busy machine, not a bug. The gate says when failures timed out and what the load was, and when the machine slept or froze during the run. Closing a laptop's lid does that: keep it open, and run one heavy job at a time.</p></div>
+    <p>When the suite stops with no results because a test worker died, the gate says so. Vitest reports only "Worker exited unexpectedly" and names no test; the usual reason is memory (see <a href="#worker-memory">Worker memory</a>).</p>
 
     <h2>Run the tests</h2>
     <pre><code>npm run test</code></pre>
@@ -54,11 +55,15 @@
         <tr><td>Specs</td><td><code>functions/src/**/*.spec.ts</code>, <code>scripts/**/*.spec.ts</code></td><td><code>src/**/*.spec.ts</code>, an app's <code class="new">custom/**/*.spec.ts</code></td></tr>
         <tr><td>Environment</td><td>Node, with Vitest globals</td><td>jsdom, with Vitest globals and the Angular compiler</td></tr>
         <tr><td>Setup for every spec</td><td><code>functions/src/__tests__/setup.ts</code> (Cloud Functions)</td><td><code>src/test/setup.ts</code> (Angular) and <code>functions/src/__tests__/setup.ts</code></td></tr>
-        <tr><td>Workers</td><td>Separate processes</td><td>Threads, each replaced past 1500 MB (<code>vmMemoryLimit</code>), so a run peaks near 15 GB in all</td></tr>
+        <tr><td>Workers</td><td>Separate processes</td><td>Threads, each replaced once it holds more than 1500 MB (see <a href="#worker-memory">Worker memory</a>)</td></tr>
       </tbody>
     </table>
     <p>Both share half the machine's cores (<code>maxWorkers</code>). Once before the run, <code>scripts/vitest-global-setup.ts</code> writes the functions' generated feature files, which a fresh clone does not have.</p>
     <p>The rules tests in <code>tests/rules/</code> are left out of this run (see <a href="#rules-tests">Rules tests</a>).</p>
+
+    <h3 id="worker-memory">Worker memory</h3>
+    <p>A worker of the <code>app</code> project keeps about 30 MB of every file it runs, and Node ends a worker at about 4 GB. So Vitest replaces a worker that holds more than <code>vmMemoryLimit</code> after a file: 1500 MB, set at the top of <code>test</code> in <code>vitest.config.ts</code>.</p>
+    <div class="trap"><p>Set <code>vmMemoryLimit</code> only there. Vitest ignores it inside a project, and says nothing. Its own default, the machine's memory shared among the workers, can be more than Node allows a worker; one then dies and stops the whole run.</p></div>
 
     <h2 id="type-check">Type check</h2>
     <p>Vitest strips the types from each file without checking them, so code with a type error passes its specs and only fails when <code>npm run build</code> or a deploy compiles it. The suite closes that gap: <code>scripts/__tests__/typecheck.spec.ts</code> fails on any type error in the app or the functions. <code>npm run gate</code> runs the check first and skips that spec, so it does not run twice. On its own, in about 15 seconds:</p>

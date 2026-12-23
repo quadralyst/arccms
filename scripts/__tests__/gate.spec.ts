@@ -338,6 +338,20 @@ describe('reading results', () => {
             const result = judgeSuite(1, join(dir, 'missing.json'), join(dir, 'suite.log'), dir);
             expect(result.ok).toBe(false);
             expect(result.lines).toContain('config broke');
+            expect(result.lines.join('\n')).not.toContain('worker died');
+        });
+
+        it.each([
+            ['Error: Worker exited unexpectedly'],
+            ['Error [ERR_WORKER_OUT_OF_MEMORY]: Worker terminated due to reaching memory limit: JS heap out of memory'],
+            ['FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory'],
+        ])('says a test worker died, and that memory is the usual reason, when the log holds "%s"', (message) => {
+            // Above the end of the log that is shown, as a long stack trace leaves it.
+            writeFileSync(join(dir, 'suite.log'), `${message}\n${'    at somewhere\n'.repeat(30)}`);
+            const result = judgeSuite(1, join(dir, 'missing.json'), join(dir, 'suite.log'), dir);
+            expect(result.ok).toBe(false);
+            expect(result.lines[0]).toMatch(/^A test worker died.*memory/);
+            expect(result.lines.at(-1)).toBe('Full log: suite.log');
         });
     });
 

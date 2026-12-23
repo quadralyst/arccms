@@ -42,6 +42,9 @@ const KEEP_STAMPS = 100;
 const STALL_NOTE_SECONDS = 30;
 const SHOW_FAILURES = 15;
 const SHOW_DOCS = 6;
+/** What the log holds when a test worker died. Vitest then stops the whole run and names no test. */
+const WORKER_DIED = /Worker exited unexpectedly|ERR_WORKER_OUT_OF_MEMORY|heap out of memory/;
+const WORKER_DIED_NOTE = 'A test worker died, so the run stopped with no failing test to name. The usual reason is memory: see vmMemoryLimit in vitest.config.ts.';
 
 const git = (root, args, env) => execFileSync('git', args, { cwd: root, encoding: 'utf8', env: env ?? process.env, stdio: ['ignore', 'pipe', 'pipe'] });
 const sha1 = (text) => createHash('sha1').update(text).digest('hex');
@@ -241,8 +244,9 @@ export function judgeSuite(code, reportPath, logPath, root = ROOT, logDir = dirn
     try {
         summary = summarizeSuite(JSON.parse(readFileSync(reportPath, 'utf8')), root);
     } catch {
-        const lines = existsSync(logPath) ? tail(plain(readFileSync(logPath, 'utf8')), 20) : [];
-        return { ok: false, summary: `stopped with exit code ${code} and no results`, lines: [...lines, `Full log: ${logName}`] };
+        const log = existsSync(logPath) ? plain(readFileSync(logPath, 'utf8')) : '';
+        const lines = log ? tail(log, 20) : [];
+        return { ok: false, summary: `stopped with exit code ${code} and no results`, lines: [...(WORKER_DIED.test(log) ? [WORKER_DIED_NOTE] : []), ...lines, `Full log: ${logName}`] };
     }
     const { total, files, failures, timeouts } = summary;
     if (failures.length) {

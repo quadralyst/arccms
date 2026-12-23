@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { resolveConfig } from 'vitest/node';
 import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 // @ts-expect-error: plain ESM script without type declarations
 import { onlyServerSpecs } from '../vitest-only-server.mjs';
 
@@ -22,11 +24,16 @@ async function projects() {
 }
 
 describe('the test settings', () => {
-    it('caps the memory of the app project, whose pool the Angular plugin would otherwise pick with no useful limit', async () => {
-        const app = (await projects()).find((project) => project.test.name === 'app')!;
-        expect(app.test.pool).toBe('vmThreads');
-        expect(app.test.vmMemoryLimit).toBeTruthy();
-    });
+    it('caps the memory of a worker where Vitest reads it, or a long run dies with "Worker exited unexpectedly"', async () => {
+        // What Vitest itself resolves for the whole run. Its pool takes the limit from here and
+        // ignores one set in a project, so none may be there looking as if it worked.
+        const { vitestConfig } = await resolveConfig({ root: resolve(__dirname, '../..'), config: 'vitest.config.ts' });
+        expect(vitestConfig.vmMemoryLimit).toBe('1500MB');
+        const all = await projects();
+        expect(all.filter((project) => 'vmMemoryLimit' in project.test)).toEqual([]);
+        // The limit covers only the vm pools, and the Angular plugin picks one when none is named.
+        expect(all.find((project) => project.test.name === 'app')!.test.pool).toBe('vmThreads');
+    }, 30_000);
 
     it('keeps Angular out of the server project, or one functions spec costs 35 seconds again', async () => {
         const server = (await projects()).find((project) => project.test.name === 'server')!;
