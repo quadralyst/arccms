@@ -13,13 +13,13 @@ async function setup() {
     const component = fixture.componentInstance;
     const completed = vi.fn();
     component.completed.subscribe(completed);
-    const rows = () => [...fixture.nativeElement.querySelectorAll('arc-code-input')].map((row) => [...(row as HTMLElement).querySelectorAll('input')] as HTMLInputElement[]);
-    const typeRow = (row: number, digits: string) => [...digits].forEach((d, i) => {
-        const box = rows()[row][i];
-        box.value = d;
-        box.dispatchEvent(new Event('input'));
-    });
-    const held = () => rows().map((row) => row.map((box) => box.value).join(''));
+    /** The one real field of each row. */
+    const rows = () => [...fixture.nativeElement.querySelectorAll('arc-code-input input')] as HTMLInputElement[];
+    const typeRow = (row: number, digits: string) => {
+        rows()[row].value = digits;
+        rows()[row].dispatchEvent(new Event('input'));
+    };
+    const held = () => rows().map((row) => row.value);
     return { fixture, component, completed, rows, typeRow, held };
 }
 
@@ -30,16 +30,17 @@ describe('NewPinInputComponent: a new PIN, typed twice', () => {
         const { fixture, rows } = await setup();
         const labels = [...fixture.nativeElement.querySelectorAll('.new-pin-label')].map((el) => (el as HTMLElement).textContent!.trim());
         expect(labels).toEqual([english('member.auth.your_new_pin'), english('member.auth.pin_again')]);
-        expect(rows().map((row) => row.length)).toEqual([6, 6]);
-        expect(rows().flat().every((box) => box.type === 'password')).toBe(true);
+        expect(rows()).toHaveLength(2);
+        expect(fixture.nativeElement.querySelectorAll('.code-box')).toHaveLength(12);
+        expect(rows().every((row) => row.type === 'text')).toBe(true);
         // Never offered a code from an SMS: it is a PIN the person chooses.
-        expect(rows().flat().some((box) => box.getAttribute('autocomplete') === 'one-time-code')).toBe(false);
+        expect(rows().some((row) => row.getAttribute('autocomplete') === 'one-time-code')).toBe(false);
     });
 
     it('moves the cursor to the second row once the first is full, and fires completed on its last digit', async () => {
         const { completed, rows, typeRow } = await setup();
         typeRow(0, '482913');
-        expect(document.activeElement).toBe(rows()[1][0]);
+        expect(document.activeElement).toBe(rows()[1]);
         typeRow(1, '48291');
         expect(completed).not.toHaveBeenCalled();
         typeRow(1, '482913');
@@ -64,7 +65,7 @@ describe('NewPinInputComponent: a new PIN, typed twice', () => {
         expect(held()).toEqual(['', '']);
         expect(component.pin()).toBe('');
         expect(component.pinAgain()).toBe('');
-        expect(document.activeElement).toBe(rows()[0][0]);
+        expect(document.activeElement).toBe(rows()[0]);
     });
 
     it('restart() empties both rows, for a PIN the server refused', async () => {

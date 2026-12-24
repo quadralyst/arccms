@@ -90,10 +90,11 @@ await countReferral(userDocId);   // the new person, not whoever invited them</c
     <p>The code is remembered on the device for 30 days and sent by itself the first time a new account opens there. A code the server takes or refuses is then forgotten. While offline it stays for the next visit.</p>
 
     <h3 id="code-box">The box for a code</h3>
-    <p>Someone who comes without a link finds an optional box on the last step of the sign-up page, unless an admin turned it off. It also shows on the step where a new Google account chooses a username or accepts the terms; a Google account with no such step is never stopped for it. To use the same box on your own screen, such as "Did a friend invite you?" in the first days:</p>
+    <p>Someone who comes without a link finds <strong>Have a referral code?</strong> on the last step of the sign-up page, unless an admin turned it off. Tapping it opens the box; nobody has to. A wrong code says so and offers <strong>Continue without it</strong>, which goes on at once. The link also shows on the step where a new Google account chooses a username or accepts the terms; a Google account with no such step is never stopped for it. To use the same box on your own screen, such as "Did a friend invite you?" in the first days:</p>
     <pre><code>&lt;arc-referral-code-input #box [(value)]="code" /&gt;
 
 if (await box.ready()) await this.referrals.addCode(code());</code></pre>
+    <p>On a form most people fill in without a code, add <code>[asLink]="true"</code>: the box then waits behind the link, and <code>(skipped)</code> says that the person chose to go on without it.</p>
     <p>Its words are the <code>member.referral.*</code> keys, which an app can reword as any other (<a href="member-languages.html">Member languages</a>).</p>
 
     <h2 id="who-can">Who can use a code</h2>

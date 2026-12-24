@@ -682,7 +682,8 @@ describe('SignupComponent: Forgot password by an emailed code', () => {
 });
 
 describe('SignupComponent: the cursor on each step (SS1)', () => {
-    const codeBoxes = () => Array.from(fixture.nativeElement.querySelectorAll('.code-box')) as HTMLInputElement[];
+    /** The real field of each row of boxes. */
+    const codeFields = () => Array.from(fixture.nativeElement.querySelectorAll('.code-field')) as HTMLInputElement[];
     const nameBox = () => fixture.nativeElement.querySelector('input[formControlName=name]') as HTMLInputElement;
 
     /** The page in the document, so its fields can take focus. */
@@ -706,13 +707,13 @@ describe('SignupComponent: the cursor on each step (SS1)', () => {
         await flush();
         fixture.detectChanges();
         expect(page.currentStep()).toBe('verify');
-        expect(codeBoxes()[0].disabled).toBe(true);
+        expect(codeFields()[0].disabled).toBe(true);
 
         sent.resolve({});
         await flush();
         fixture.detectChanges();
-        expect(codeBoxes()[0].disabled).toBe(false);
-        expect(document.activeElement).toBe(codeBoxes()[0]);
+        expect(codeFields()[0].disabled).toBe(false);
+        expect(document.activeElement).toBe(codeFields()[0]);
     });
 
     it('opens the details step on the name, not on the PIN boxes below it', async () => {
@@ -722,7 +723,7 @@ describe('SignupComponent: the cursor on each step (SS1)', () => {
         page.goToStep('signup');
         fixture.detectChanges();
         // The PIN and its second row.
-        expect(codeBoxes()).toHaveLength(12);
+        expect(codeFields()).toHaveLength(2);
         expect(document.activeElement).toBe(nameBox());
     });
 });
@@ -762,7 +763,7 @@ describe('SignupComponent: a wrong PIN (F29)', () => {
 
 describe('SignupComponent: saying it is working (F33)', () => {
     const waitLine = () => (fixture.nativeElement.querySelector('.pin-field + arc-wait-line') as HTMLElement).textContent!.trim();
-    const boxesDisabled = () => [...fixture.nativeElement.querySelectorAll('.pin-field .code-box')].every((box) => (box as HTMLInputElement).disabled);
+    const boxesDisabled = () => [...fixture.nativeElement.querySelectorAll('.pin-field .code-field')].every((box) => (box as HTMLInputElement).disabled);
 
     async function onPinStep(): Promise<ReturnType<typeof later<void>>> {
         settingsRead.resolve(OPEN);
@@ -952,7 +953,7 @@ describe('SignupComponent: the app\'s hooks (src/custom/sign-in-page.ts, F33)', 
 
 describe('SignupComponent: a new PIN after Forgot PIN, typed twice (F40)', () => {
     const rows = () => [...fixture.nativeElement.querySelectorAll('.pin-field arc-code-input')] as HTMLElement[];
-    const digits = (row: HTMLElement) => [...row.querySelectorAll('.code-box')].map((box) => (box as HTMLInputElement).value).join('');
+    const digits = (row: HTMLElement) => (row.querySelector('.code-field') as HTMLInputElement).value;
 
     async function onNewPin(): Promise<void> {
         signIn['resetPin'] = vi.fn().mockResolvedValue(undefined);
@@ -1754,6 +1755,8 @@ describe("SignupComponent: new accounts by mobile number only (src/custom/sign-i
 
 describe('SignupComponent: a friend\'s code (docs/app/referrals.html)', () => {
     const box = () => fixture.nativeElement.querySelector('arc-referral-code-input input') as HTMLInputElement | null;
+    /** "Have a referral code?", then "Continue without it" once a code is wrong. */
+    const link = () => fixture.nativeElement.querySelector('arc-referral-code-input .code-link') as HTMLButtonElement | null;
 
     /** A new person with a verified number, at the step that asks for a name and a PIN. */
     async function atSignup(query = ''): Promise<void> {
@@ -1770,6 +1773,7 @@ describe('SignupComponent: a friend\'s code (docs/app/referrals.html)', () => {
 
     async function finish(code: string): Promise<void> {
         if (code) {
+            if (!box()) link()!.click();
             box()!.value = code;
             box()!.dispatchEvent(new Event('input'));
         }
@@ -1792,10 +1796,31 @@ describe('SignupComponent: a friend\'s code (docs/app/referrals.html)', () => {
         expect(rememberedReferralCode()).toBeNull();
     });
 
+    it('shows only a link, and makes the account of someone who never taps it', async () => {
+        on.referrals = true;
+        await atSignup();
+        expect(box()).toBeNull();
+        expect(link()!.textContent).toBe(english('member.referral.code_link'));
+        await finish('');
+        expect(signIn['completePhoneSignup']).toHaveBeenCalled();
+    });
+
+    it('makes the account at once with "Continue without it" after a wrong code', async () => {
+        on.referrals = true;
+        referrals['codeExists'].mockResolvedValue(false);
+        await atSignup();
+        await finish('BCDF34');
+        expect(signIn['completePhoneSignup']).not.toHaveBeenCalled();
+        expect(link()!.textContent).toBe(english('member.referral.code_skip'));
+        link()!.click();
+        await flush();
+        expect(signIn['completePhoneSignup']).toHaveBeenCalledWith('+919876543210', 'Asha', '482613');
+        expect(rememberedReferralCode()).toBeNull();
+    });
+
     it('asks for a code, and keeps the one typed for the account about to be made', async () => {
         on.referrals = true;
         await atSignup();
-        expect(box()).not.toBeNull();
         await finish('bcd f34');
         expect(referrals['codeExists']).toHaveBeenCalledWith('BCDF34');
         expect(rememberedReferralCode()).toEqual({ code: 'BCDF34', typed: true });
@@ -1819,6 +1844,7 @@ describe('SignupComponent: a friend\'s code (docs/app/referrals.html)', () => {
             answer();
             await atSignup();
             expect(box()).toBeNull();
+            expect(link()).toBeNull();
             fixture.destroy();
         }
     });

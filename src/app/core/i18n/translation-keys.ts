@@ -3987,7 +3987,6 @@ export type TranslationKey =
     | 'common.broadcast_editor.tab_settings'
     | 'common.broadcast_editor.title'
     | 'common.broadcast_editor.visual'
-    | 'common.code_input.digit'
     | 'common.code_input.label'
     | 'common.country_picker.none'
     | 'common.country_picker.remove'
@@ -4690,7 +4689,9 @@ export type TranslationKey =
     | 'member.referral.code_hint'
     | 'member.referral.code_label'
     | 'member.referral.code_letters'
+    | 'member.referral.code_link'
     | 'member.referral.code_placeholder'
+    | 'member.referral.code_skip'
     | 'member.referral.code_unknown'
     | 'member.signup_form.already'
     | 'member.signup_form.change_email'
@@ -8857,7 +8858,6 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'common.broadcast_editor.tab_settings',
     'common.broadcast_editor.title',
     'common.broadcast_editor.visual',
-    'common.code_input.digit',
     'common.code_input.label',
     'common.country_picker.none',
     'common.country_picker.remove',
@@ -9560,7 +9560,9 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.referral.code_hint',
     'member.referral.code_label',
     'member.referral.code_letters',
+    'member.referral.code_link',
     'member.referral.code_placeholder',
+    'member.referral.code_skip',
     'member.referral.code_unknown',
     'member.signup_form.already',
     'member.signup_form.change_email',

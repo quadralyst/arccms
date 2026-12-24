@@ -391,7 +391,6 @@
       "search": "Search the map"
     },
     "code_input": {
-      "digit": "{{ label }}, digit {{ n }} of {{ total }}",
       "label": "Code"
     },
     "html_editor": {
@@ -5332,6 +5331,8 @@
       "accept_failed": "We couldn't save that. Try again."
     },
     "referral": {
+      "code_link": "Have a referral code?",
+      "code_skip": "Continue without it",
       "code_label": "Friend's code (optional)",
       "code_placeholder": "6 letters and digits",
       "code_hint": "If a friend invited you, add their code.",

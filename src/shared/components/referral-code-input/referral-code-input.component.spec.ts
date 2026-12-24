@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReferralCodeInputComponent } from './referral-code-input.component';
 import { ReferralService } from '../../../app/core/referrals/referrals.service';
@@ -92,5 +92,61 @@ describe('ReferralCodeInputComponent', () => {
         await early;
         expect(box().state()).toBe('checking');
         await vi.waitFor(() => expect(box().state()).toBe('found'));
+    });
+
+    describe('behind a link (asLink)', () => {
+        const link = () => fixture.nativeElement.querySelector('.code-link') as HTMLButtonElement | null;
+        const input = () => fixture.nativeElement.querySelector('input') as HTMLInputElement | null;
+
+        beforeEach(() => {
+            fixture.componentRef.setInput('asLink', true);
+            fixture.detectChanges();
+        });
+        afterEach(() => fixture.nativeElement.remove());
+
+        it('shows only the question, which stops nobody', async () => {
+            expect(input()).toBeNull();
+            expect(link()!.textContent).toBe(english('member.referral.code_link'));
+            expect(await box().ready()).toBe(true);
+        });
+
+        it('opens the box with the cursor in it, inside the tap, so a phone brings its keyboard', () => {
+            document.body.append(fixture.nativeElement);
+            link()!.click();
+            expect(document.activeElement).toBe(input());
+            expect(link()).toBeNull();
+        });
+
+        it('stays open while the code is typed and taken out again', () => {
+            link()!.click();
+            type('BCD');
+            type('');
+            expect(input()).not.toBeNull();
+        });
+
+        it('offers to go on without a wrong code, which empties and closes the box', async () => {
+            const skipped = vi.fn();
+            box().skipped.subscribe(skipped);
+            codeExists.mockResolvedValue(false);
+            link()!.click();
+            type('BCDF34');
+            expect(await box().ready()).toBe(false);
+            fixture.detectChanges();
+            expect(link()!.textContent).toBe(english('member.referral.code_skip'));
+            link()!.click();
+            fixture.detectChanges();
+            expect(skipped).toHaveBeenCalledTimes(1);
+            expect(input()).toBeNull();
+            expect(box().code()).toBeNull();
+            expect(await box().ready()).toBe(true);
+        });
+
+        it('is open from the start with a code typed in an earlier visit', () => {
+            const kept = TestBed.createComponent(ReferralCodeInputComponent);
+            kept.componentRef.setInput('asLink', true);
+            kept.componentRef.setInput('value', 'BCDF34');
+            kept.detectChanges();
+            expect(kept.nativeElement.querySelector('input').value).toBe('BCDF34');
+        });
     });
 });

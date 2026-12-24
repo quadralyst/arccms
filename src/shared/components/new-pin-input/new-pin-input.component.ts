@@ -63,7 +63,7 @@ export class NewPinInputComponent {
     private readonly again = viewChild.required<CodeInputComponent>('again');
 
     firstTyped(): void {
-        this.again().focus(0);
+        this.again().focus();
         this.firstDone.emit();
     }
 
@@ -74,11 +74,11 @@ export class NewPinInputComponent {
     check(): { pin: string } | { problem: NewPinProblem } {
         const pin = this.pin();
         if (pin.length !== 6) {
-            this.first().focus(0);
+            this.first().focus();
             return { problem: 'member.auth.choose_pin' };
         }
         if (this.pinAgain().length !== 6) {
-            this.again().focus(0);
+            this.again().focus();
             return { problem: 'member.auth.pin_again_needed' };
         }
         if (this.pinAgain() !== pin) {

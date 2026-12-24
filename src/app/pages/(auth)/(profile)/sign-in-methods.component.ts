@@ -689,7 +689,7 @@ export class SignInMethodsComponent implements OnInit, OnDestroy {
         if (this.pinLocked() && !proof) return;
         if (this.hasCurrentPin() && !proof && current.length !== 6) {
             this.error.set(() => this.t('member.auth.server_error.current_pin_required'));
-            this.currentPinBoxes()?.focus(0);
+            this.currentPinBoxes()?.focus();
             return;
         }
         const pin = this.readNewPin();
