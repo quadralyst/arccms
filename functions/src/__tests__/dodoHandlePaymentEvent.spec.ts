@@ -27,6 +27,8 @@ const {
   mockChargeGet,
   mockProductsByField,
   mockNotifyAdmins,
+  mockNotify,
+  mockAppEvent,
 } = vi.hoisted(() => ({
   mockTxnGet: vi.fn(),
   mockTxnAdd: vi.fn(),
@@ -47,6 +49,8 @@ const {
   mockChargeGet: vi.fn(),
   mockProductsByField: vi.fn(),
   mockNotifyAdmins: vi.fn(),
+  mockNotify: vi.fn(),
+  mockAppEvent: vi.fn(),
 }));
 
 vi.mock('firebase-functions/v2/firestore', () => ({
@@ -92,6 +96,8 @@ vi.mock('../dodo-payments/entitlements', async (original) => ({
 }));
 
 vi.mock('../email-core/adminAlerts', () => ({ notifyAdmins: mockNotifyAdmins }));
+vi.mock('../email-core/notifications', () => ({ createNotification: mockNotify }));
+vi.mock('../email-core/appEvents', () => ({ emitAppEvent: mockAppEvent }));
 
 vi.mock('../dodo-payments/credits', () => ({
   grantCredits: mockGrantCredits,
@@ -468,6 +474,27 @@ describe('handlePaymentEvent — one receipt per charge', () => {
 
     expect(mockSendEmail).toHaveBeenCalledTimes(1);
     expect(mockSendEmail.mock.calls[0][0]).toBe('payment_succeeded_email');
+  });
+
+  // Seen live on 24 Dec 2026: one purchase told the buyer and the admins three times.
+  it('tells the buyer, the admins and the event bus once for the three events of one charge', async () => {
+    const charge = { ...subData, payment_id: 'pay1' };
+    for (const [type, data] of [
+      ['subscription.renewed', charge], ['subscription.active', subData], ['payment.succeeded', { ...charge, total_amount: 90000, currency: 'INR' }],
+    ] as const) await (handlePaymentEvent as any)(makeEvent({ type, data }).event);
+
+    expect(mockTxnAdd).toHaveBeenCalledTimes(3);
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+    expect(mockNotify.mock.calls[0][0]).toMatchObject({ userId: 'u1', type: 'payment_succeeded' });
+    expect(mockNotifyAdmins.mock.calls.map((c) => c[0])).toEqual(['admin_payment_received']);
+    expect(mockAppEvent.mock.calls.map((c) => c[0])).toEqual(['payment.succeeded']);
+  });
+
+  it('tells nobody that a payment came in when a trial starts', async () => {
+    await (handlePaymentEvent as any)(makeEvent({ type: 'subscription.active', data: { ...subData, trial_period_days: 14 } }).event);
+    expect(mockNotify).not.toHaveBeenCalled();
+    expect(mockNotifyAdmins).not.toHaveBeenCalled();
+    expect(mockAppEvent).not.toHaveBeenCalled();
   });
 
   // A trial start has no charge, so no payment event covers it.

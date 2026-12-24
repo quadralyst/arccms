@@ -563,20 +563,23 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
     }
   }
 
+  // Dodo emits a payment.succeeded AND one or two subscription events for a single
+  // charge, so acting on every success event told the buyer and the admins up to
+  // three times. The notices, the app event and the receipt belong to the event that
+  // moved money; the subscription events only announce a trial starting, which no
+  // payment event covers.
+  const moneyMoved = eventType === 'payment.succeeded';
+
   // Notifications & event bus (Phase 5) — additive, non-fatal.
-  await Promise.allSettled([
+  if (moneyMoved) await Promise.allSettled([
     userId
       ? createNotification({ userId, type: 'payment_succeeded', title: 'Payment received', body: 'Thank you! Your payment was successful.', createdBy: 'system' })
       : Promise.resolve(''),
     notifyAdmins('admin_payment_received', { title: 'Payment received', body: `${customerEmail || 'A customer'} paid.`, link: '/admin/transactions' }),
     emitAppEvent('payment.succeeded', { userId, contactEmail: customerEmail }),
   ]);
-  // Dodo emits BOTH a subscription event and a payment.succeeded for a single
-  // charge, so emailing on every success event sent two receipts per purchase.
-  // The receipt belongs to the event that moved money; the subscription events
-  // only announce a trial starting, which no payment event covers.
   const recipient = { email: data.customer?.email || '', name: data.customer?.name };
-  if (eventType === 'payment.succeeded') {
+  if (moneyMoved) {
     if (created) {
       await sendPaymentEmail(
         'payment_succeeded_email',

@@ -77,10 +77,11 @@ async function countSince(collection: string, field: string, cutoff: Timestamp):
   }
 }
 
+/** Charges, not records: a subscription's charge also writes a record for its subscription events. */
 async function countTransactions(cutoff: Timestamp): Promise<number> {
   try {
     const snap = await db.collection('Transactions').where('createdAt', '>=', cutoff).where('status', '==', 'succeeded').get();
-    return snap.size;
+    return snap.docs.filter((d) => d.data()['eventType'] === 'payment.succeeded').length;
   } catch {
     return 0;
   }
