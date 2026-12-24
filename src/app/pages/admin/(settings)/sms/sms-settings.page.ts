@@ -153,7 +153,7 @@ import { DEFAULT_SMS_FORM, MAX_SMS_DAILY_LIMIT, SmsSettingsForm, SmsSettingsServ
                     <arc-phone-country [countries]="testCountries()" [value]="testCountryShown()"
                         (valueChange)="testCountry.set($event)" (chosen)="testBox.focus()" />
                     <input #testBox type="tel" class="form-control" autocomplete="off"
-                        [placeholder]="testCountryShown() === 'IN' ? '98765 43210' : ''"
+                        [placeholder]="testCountryShown() === 'IN' ? '0000000000' : ''"
                         [attr.aria-label]="'admin.settings.sms.test_phone' | transloco"
                         [ngModel]="testPhone()" (ngModelChange)="testPhone.set($event)" (keydown.enter)="sendTest()" />
                 </div>
