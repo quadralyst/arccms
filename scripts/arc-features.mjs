@@ -11,7 +11,8 @@
  *                                           features are all on, by the same naming
  *                                           (specs/scheduled-tasks-spec.md)
  *   functions/src/sign-in.gen.ts            the password and PIN strength, the rule for new
- *                                           PINs (weakPins), the sign-in choices the app
+ *                                           PINs (weakPins) and how they are scrambled
+ *                                           (pinHash), the sign-in choices the app
  *                                           fixed, usernames and who may make a new
  *                                           account, in src/custom/sign-in.ts
  *                                           (specs/sign-in-strength-spec.md)
@@ -72,14 +73,15 @@ export function renderFeatureFiles(enabled, files = filesIn('features'), taskFil
 }
 
 /** The sign-in file's content: the strength, the rule for new PINs, the choices the app fixed (null: the admin's), usernames, and how new accounts are made. */
-export function renderSignInFile(strength, fixed = { emailSignIn: null, newDeviceCode: null }, pinStrength = strength, usernames = { mode: 'off', reserved: [] }, newAccounts = 'any') {
+export function renderSignInFile(strength, fixed = { emailSignIn: null, newDeviceCode: null }, pinStrength = strength, usernames = { mode: 'off', reserved: [] }, newAccounts = 'any', pinHash = 'full') {
     return '// Generated from src/custom/sign-in.ts by scripts/arc-features.mjs. Do not edit.\n'
-        + "import type { FixedSignIn, NewAccounts, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
+        + "import type { FixedSignIn, NewAccounts, PinHash, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
         + `export const SIGN_IN_STRENGTH: SignInStrength = ${JSON.stringify(strength)};\n`
         + `export const SIGN_IN_PIN_STRENGTH: SignInStrength = ${JSON.stringify(pinStrength)};\n`
         + `export const SIGN_IN_FIXED: FixedSignIn = ${JSON.stringify({ emailSignIn: fixed.emailSignIn, newDeviceCode: fixed.newDeviceCode })};\n`
         + `export const SIGN_IN_USERNAMES: UsernameChoice = ${JSON.stringify({ mode: usernames.mode, reserved: usernames.reserved })};\n`
-        + `export const SIGN_IN_NEW_ACCOUNTS: NewAccounts = ${JSON.stringify(newAccounts)};\n`;
+        + `export const SIGN_IN_NEW_ACCOUNTS: NewAccounts = ${JSON.stringify(newAccounts)};\n`
+        + `export const SIGN_IN_PIN_HASH: PinHash = ${JSON.stringify(pinHash)};\n`;
 }
 
 /** The app's sign-in choice from src/custom/sign-in.ts, and the rule that reads it; null without the file (an older app). */
@@ -104,6 +106,12 @@ export async function signInStrength({ strengthPath = STRENGTH, customPath = SIG
 export async function pinStrength({ strengthPath = STRENGTH, customPath = SIGN_IN } = {}) {
     const loaded = await loadSignInChoice({ strengthPath, customPath });
     return loaded ? loaded.rule.resolvePinStrength(loaded.choice) : 'strict';
+}
+
+/** How much work goes into scrambling this app's PINs: full, or light with pinHash: 'light'. A wrong value throws. */
+export async function pinHash({ strengthPath = STRENGTH, customPath = SIGN_IN } = {}) {
+    const loaded = await loadSignInChoice({ strengthPath, customPath });
+    return loaded ? loaded.rule.resolvePinHash(loaded.choice) : 'full';
 }
 
 /** The own-account file's content: what a person may do to their own account. */
@@ -195,7 +203,7 @@ async function main() {
     const changed = [writeIfChanged(ENABLED_OUT, enabledFile), writeIfChanged(EXPORTS_OUT, exportsFile), writeIfChanged(TASKS_OUT, tasksFile)].some(Boolean);
     if (changed) console.log(`arc-features: functions build with ${[...enabled].join(', ') || 'no optional features'}`);
     const [strength, pins] = [await signInStrength(), await pinStrength()];
-    if (writeIfChanged(SIGN_IN_OUT, renderSignInFile(strength, await fixedSignIn(), pins, await usernameChoice(), await newAccountsChoice()))) {
+    if (writeIfChanged(SIGN_IN_OUT, renderSignInFile(strength, await fixedSignIn(), pins, await usernameChoice(), await newAccountsChoice(), await pinHash()))) {
         console.log(`arc-features: ${strength === pins ? `${strength} passwords and PINs` : `${strength} passwords, ${pins} PINs`}`);
     }
     writeIfChanged(OWN_ACCOUNT_OUT, renderOwnAccountFile(await ownAccount()));

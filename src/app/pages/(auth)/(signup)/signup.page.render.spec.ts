@@ -520,6 +520,43 @@ describe('SignupComponent: the first frame and the way out (F22)', () => {
         expect(button().disabled).toBe(false);
         expect(page.errorMessage()).toBe('This number already has an account.');
     });
+
+    /** Create account on a number that has one: the press before made it, and its answer never came back. */
+    async function createAgain(signInWithPin: ReturnType<typeof vi.fn>): Promise<void> {
+        settingsRead.resolve(OPEN);
+        render();
+        await flush();
+        signIn['completePhoneSignup'] = vi.fn().mockRejectedValue({ code: 'functions/already-exists', message: 'This number already has an account.', details: { reason: 'number-taken' } });
+        signIn['signInWithPin'] = signInWithPin;
+        page.channel.set('phone');
+        page.phone.set('+919876543210');
+        page.goToStep('signup');
+        page.registrationForm.get('name')!.setValue('Asha Rao');
+        typeNewPin('135792');
+        page.register();
+        await flush();
+        fixture.detectChanges();
+    }
+
+    it('signs them in with the PIN just typed when the account is already there', async () => {
+        const signInWithPin = vi.fn().mockResolvedValue(undefined);
+        await createAgain(signInWithPin);
+        expect(signInWithPin).toHaveBeenCalledExactlyOnceWith('+919876543210', '135792');
+        expect(page.errorMessage()).toBe('');
+    });
+
+    it("asks for the account's PIN, saying there is an account, when the PIN is not its own", async () => {
+        await createAgain(vi.fn().mockRejectedValue({ code: 'functions/permission-denied', message: 'Wrong PIN. 4 tries left.', details: { reason: 'wrong', remaining: 4 } }));
+        expect(page.currentStep()).toBe('pin');
+        expect(page.errorMessage()).toBe('This number already has an account.');
+    });
+
+    it('sends a code for a new PIN when the account was made but its PIN was not', async () => {
+        signIn['requestPhoneOtp'] = vi.fn().mockResolvedValue({});
+        await createAgain(vi.fn().mockRejectedValue({ code: 'functions/failed-precondition', message: 'Set a PIN with a code sent to your number.', details: { reason: 'no-pin' } }));
+        expect(page.currentStep()).toBe('verify');
+        expect(page.phonePurpose()).toBe('reset');
+    });
 });
 
 describe('SignupComponent: new passwords (F22)', () => {

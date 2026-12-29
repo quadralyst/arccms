@@ -53,7 +53,7 @@ describe('warm-up calls', () => {
         expect(names.length).toBeGreaterThanOrEqual(10);
         const sources = authSources();
         const missing = names.filter((name) => !new RegExp(
-            `export const ${name} = onCall\\(async \\(request\\) => \\{\\s*if \\(isWarmUp\\(request\\)\\) return WARM;`,
+            `export const ${name} = onCall\\((?:PIN_FUNCTION, )?async \\(request\\) => \\{\\s*if \\(isWarmUp\\(request\\)\\) return WARM;`,
         ).test(sources));
         expect(missing).toEqual([]);
     });

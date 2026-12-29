@@ -5,8 +5,8 @@
  * SIGN_IN_FIXED are generated from that file by scripts/arc-features.mjs before
  * every build and test run.
  */
-import { SIGN_IN_FIXED, SIGN_IN_NEW_ACCOUNTS, SIGN_IN_PIN_STRENGTH, SIGN_IN_STRENGTH, SIGN_IN_USERNAMES } from './sign-in.gen.js';
-import type { FixedSignIn, NewAccounts, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';
+import { SIGN_IN_FIXED, SIGN_IN_NEW_ACCOUNTS, SIGN_IN_PIN_HASH, SIGN_IN_PIN_STRENGTH, SIGN_IN_STRENGTH, SIGN_IN_USERNAMES } from './sign-in.gen.js';
+import type { FixedSignIn, NewAccounts, PinHash, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';
 
 export function signInStrength(): SignInStrength {
     return SIGN_IN_STRENGTH;
@@ -15,6 +15,11 @@ export function signInStrength(): SignInStrength {
 /** The rule for new PINs: the strength, or strict when the app wrote weakPins: 'refuse'. */
 export function pinStrength(): SignInStrength {
     return SIGN_IN_PIN_STRENGTH;
+}
+
+/** How much work goes into scrambling a PIN before it is kept: full, or light when the app wrote pinHash: 'light'. */
+export function pinHash(): PinHash {
+    return SIGN_IN_PIN_HASH;
 }
 
 /** The sign-in choices the app fixed; `null` where the admin's setting decides. */

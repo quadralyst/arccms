@@ -29,7 +29,7 @@ vi.mock('firebase-admin/firestore', async () => {
 vi.mock('firebase-functions/v2', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock('firebase-functions/v2/firestore', () => ({ onDocumentWrittenWithAuthContext: vi.fn(() => () => undefined) }));
 vi.mock('firebase-functions/v2/https', () => ({
-    onCall: vi.fn((handler: unknown) => handler),
+    onCall: vi.fn((...args: unknown[]) => args[args.length - 1]),
     HttpsError: class extends Error {
         constructor(public code: string, message: string, public details?: unknown) {
             super(message);

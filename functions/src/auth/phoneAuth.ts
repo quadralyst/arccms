@@ -45,6 +45,7 @@ import {
     requirePhoneSignIn,
     setPin as storePin,
 } from './accounts.js';
+import { PIN_FUNCTION } from './pinFunction.js';
 import {
     consumeVerifiedPhoneOtp,
     phoneCodeAskedAgain,
@@ -212,7 +213,7 @@ export const verifyPhoneOtp = onCall(async (request) => {
     return { verified: true, ticket };
 });
 
-export const completePhoneSignup = onCall(async (request) => {
+export const completePhoneSignup = onCall(PIN_FUNCTION, async (request) => {
     if (isWarmUp(request)) return WARM;
     const { signIn, sms, phone } = await phoneContext(request);
     const name = readName(request.data?.name);
@@ -253,7 +254,7 @@ export const completePhoneSignup = onCall(async (request) => {
     return { token };
 });
 
-export const signInWithPin = onCall(async (request) => {
+export const signInWithPin = onCall(PIN_FUNCTION, async (request) => {
     if (isWarmUp(request)) return WARM;
     // The caller's limit is counted while the settings are read (SP-D4).
     const [, { signIn, sms, phone }] = await Promise.all([
@@ -283,7 +284,7 @@ export const signInWithPin = onCall(async (request) => {
     return { token };
 });
 
-export const resetPin = onCall(async (request) => {
+export const resetPin = onCall(PIN_FUNCTION, async (request) => {
     if (isWarmUp(request)) return WARM;
     const { sms, phone } = await phoneContext(request);
     const pin = readNewPin(request.data?.pin);

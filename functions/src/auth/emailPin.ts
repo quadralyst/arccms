@@ -39,6 +39,7 @@ import {
     type SignInSettings,
     type UserRecord,
 } from './accounts.js';
+import { PIN_FUNCTION } from './pinFunction.js';
 import { normalizeEmailAddress } from './linkIdentifiers.js';
 import { readName, readNewPin } from './phoneAuth.js';
 import { consumeVerifiedSignupCode, emailCodeAskedAgain, issueEmailOtp, requestedLanguage, resetCodesShown, verifiedEmailCode } from './signupOtp.js';
@@ -182,7 +183,7 @@ export const requestEmailPinCode = onCall(async (request) => {
     return sendEmailPinCode(request, email, purpose, name);
 });
 
-export const completeEmailSignup = onCall(async (request) => {
+export const completeEmailSignup = onCall(PIN_FUNCTION, async (request) => {
     if (isWarmUp(request)) return WARM;
     const email = normalizeEmailAddress(request.data?.email);
     if (!email || !email.includes('@')) throw refuse('invalid-argument', 'invalid-email', 'Enter a valid email address.');
@@ -227,7 +228,7 @@ export const completeEmailSignup = onCall(async (request) => {
     return { token };
 });
 
-export const signInWithEmailPin = onCall(async (request) => {
+export const signInWithEmailPin = onCall(PIN_FUNCTION, async (request) => {
     if (isWarmUp(request)) return WARM;
     const email = normalizeEmailAddress(request.data?.email);
     // The same per-caller count as phone PIN sign-in (phoneAuth.ts).
@@ -254,7 +255,7 @@ export const signInWithEmailPin = onCall(async (request) => {
     return { token };
 });
 
-export const resetEmailPin = onCall(async (request) => {
+export const resetEmailPin = onCall(PIN_FUNCTION, async (request) => {
     if (isWarmUp(request)) return WARM;
     const email = normalizeEmailAddress(request.data?.email);
     const pin = readNewPin(request.data?.pin);

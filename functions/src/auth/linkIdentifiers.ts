@@ -57,6 +57,7 @@ import {
     setPin,
     type UserRecord,
 } from './accounts.js';
+import { PIN_FUNCTION } from './pinFunction.js';
 import { refuse, refuseWeakPassword } from './refusal.js';
 import { minPasswordLength } from '../shared/password-rule.js';
 import { signInStrength } from '../sign-in-choice.js';
@@ -293,7 +294,7 @@ export const requestEmailLinkOtp = onCall(async (request) => {
     return result.testMode ? { sent: true, testMode: true, ...again } : { sent: true, ...again };
 });
 
-export const linkPhone = onCall(async (request) => {
+export const linkPhone = onCall(PIN_FUNCTION, async (request) => {
     await requirePhoneSignIn();
     const me = await requireOwnRecord(request);
     const uid = String(me.data['uid']);

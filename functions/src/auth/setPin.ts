@@ -22,6 +22,7 @@
  */
 import { onCall } from 'firebase-functions/v2/https';
 import { checkPin, isValidPin, issueSignInToken, pinRefusal, pinStatus, requireOwnRecord, setPin as storePin } from './accounts.js';
+import { PIN_FUNCTION } from './pinFunction.js';
 import { owner } from '../init.js';
 import { SESSION_CLAIM } from '../users/claims.js';
 import { readNewPin } from './phoneAuth.js';
@@ -37,7 +38,7 @@ function sessionClaimsOf(token: Record<string, unknown> | undefined): Record<str
     return claims && typeof claims === 'object' && !Array.isArray(claims) ? (claims as Record<string, unknown>) : undefined;
 }
 
-export const setPin = onCall(async (request) => {
+export const setPin = onCall(PIN_FUNCTION, async (request) => {
     if (isWarmUp(request)) return WARM;
     const record = await requireOwnRecord(request);
     const uid = String(record.data['uid']);

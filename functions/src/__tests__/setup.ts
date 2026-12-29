@@ -35,7 +35,7 @@ vi.mock('../custom/tasks.js', (actual) => starter('functions/src/custom/tasks.ts
  * chooses in src/custom/sign-in.ts. A spec about the simple rule mocks
  * '../sign-in-choice.js' itself.
  */
-vi.mock('../sign-in.gen.js', () => ({ SIGN_IN_STRENGTH: 'strict', SIGN_IN_PIN_STRENGTH: 'strict', SIGN_IN_FIXED: { emailSignIn: null, newDeviceCode: null }, SIGN_IN_USERNAMES: { mode: 'off', reserved: [] }, SIGN_IN_NEW_ACCOUNTS: 'any' }));
+vi.mock('../sign-in.gen.js', () => ({ SIGN_IN_STRENGTH: 'strict', SIGN_IN_PIN_STRENGTH: 'strict', SIGN_IN_FIXED: { emailSignIn: null, newDeviceCode: null }, SIGN_IN_USERNAMES: { mode: 'off', reserved: [] }, SIGN_IN_NEW_ACCOUNTS: 'any', SIGN_IN_PIN_HASH: 'full' }));
 
 /** Core function specs run with everything allowed on a person's own account; a spec about a choice mocks '../own-account-choice.js'. */
 vi.mock('../own-account.gen.js', () => ({ OWN_ACCOUNT: { selfDelete: true, moveIdentifiers: true } }));

@@ -174,6 +174,9 @@ export const createWorkspace = onCall(async (request) =&gt; {
     </ul>
     <p>Use it on a new project, such as a staging one, while Google holds it to 20 vCPU; keep the default on a project that has the room.</p>
 
+    <h2 id="pin-memory">Memory for a function that checks a PIN</h2>
+    <p>The libraries alone take about 180 MB of a function's 256 MiB, and scrambling a PIN takes 16 MB more for each, up to four at a time. An instance that checks PINs for many people can then run out: Google stops it, and the browser gets an error for a right PIN. Arc CMS's own functions that set or check a PIN ask for 512 MiB (<code>functions/src/auth/pinFunction.ts</code>). Give yours the same when it uses a <a href="pin.html">PIN store or a PIN gate</a>: <code>onCall({ memory: '512MiB' }, ...)</code>. An app that chose <a href="sign-in.html#pin-hash"><code>pinHash: 'light'</code></a> needs it too, while PINs kept the full way are still about.</p>
+
     <h2>What public-callables.txt is for</h2>
     <p>Firebase makes a callable publicly invocable when it creates it. If that step fails, for example in a deploy that timed out, every browser call to the function fails with HTTP 403, and a later deploy does not fix it. <code>functions/scripts/check-callable-access.sh</code> calls each callable and reports the blocked ones with the command that fixes them.</p>
     <ul>

@@ -19,7 +19,7 @@ const OWN_ACCOUNT_RULE = resolve(__dirname, '../../src/shared/utils/own-account.
  * signInStrength() as a build runs it, in Node itself: it loads the TypeScript files
  * directly, which Vitest's loader does not do for files outside the project.
  */
-async function run(fn: 'signInStrength' | 'pinStrength' | 'fixedSignIn' | 'newAccountsChoice' | 'ownAccount', paths: Record<string, string>): Promise<string> {
+async function run(fn: 'signInStrength' | 'pinStrength' | 'pinHash' | 'fixedSignIn' | 'newAccountsChoice' | 'ownAccount', paths: Record<string, string>): Promise<string> {
     const code = `const m = await import(${JSON.stringify('file://' + SCRIPT)});
         try { const r = await m.${fn}(${JSON.stringify(paths)}); process.stdout.write(typeof r === 'string' ? r : JSON.stringify(r)); }
         catch (e) { process.stdout.write('ERROR ' + e.message); }`;
@@ -29,6 +29,7 @@ async function run(fn: 'signInStrength' | 'pinStrength' | 'fixedSignIn' | 'newAc
 }
 const signInStrength = (paths: { strengthPath: string; customPath: string }) => run('signInStrength', paths);
 const fixedSignIn = async (paths: { strengthPath: string; customPath: string }) => JSON.parse(await run('fixedSignIn', paths));
+const pinHash = (paths: { strengthPath: string; customPath: string }) => run('pinHash', paths);
 const newAccounts = (paths: { strengthPath: string; customPath: string }) => run('newAccountsChoice', paths);
 const pinStrength = (paths: { strengthPath: string; customPath: string }) => run('pinStrength', paths);
 const ownAccount = async (paths: { rulePath: string; customPath: string }) => JSON.parse(await run('ownAccount', paths));
@@ -50,12 +51,13 @@ describe('the sign-in strength for the functions', () => {
     it('writes the strength, and the choices the app fixed, as typed constants', () => {
         expect(renderSignInFile('simple')).toBe(
             '// Generated from src/custom/sign-in.ts by scripts/arc-features.mjs. Do not edit.\n'
-                + "import type { FixedSignIn, NewAccounts, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
+                + "import type { FixedSignIn, NewAccounts, PinHash, SignInStrength, UsernameChoice } from './shared/sign-in-strength.js';\n\n"
                 + 'export const SIGN_IN_STRENGTH: SignInStrength = "simple";\n'
                 + 'export const SIGN_IN_PIN_STRENGTH: SignInStrength = "simple";\n'
                 + 'export const SIGN_IN_FIXED: FixedSignIn = {"emailSignIn":null,"newDeviceCode":null};\n'
                 + 'export const SIGN_IN_USERNAMES: UsernameChoice = {"mode":"off","reserved":[]};\n'
-                + 'export const SIGN_IN_NEW_ACCOUNTS: NewAccounts = "any";\n',
+                + 'export const SIGN_IN_NEW_ACCOUNTS: NewAccounts = "any";\n'
+                + 'export const SIGN_IN_PIN_HASH: PinHash = "full";\n',
         );
         expect(renderSignInFile('strict', undefined, 'strict', { mode: 'required', reserved: ['acme'] })).toContain(
             'export const SIGN_IN_USERNAMES: UsernameChoice = {"mode":"required","reserved":["acme"]};\n',
@@ -73,6 +75,14 @@ describe('the sign-in strength for the functions', () => {
         expect(await pinStrength(choice("{ strength: 'simple' }"))).toBe('simple');
         expect(await pinStrength(choice('{}'))).toBe('strict');
         await expect(pinStrength(choice("{ weakPins: 'allow' }"))).rejects.toThrow(/weakPins: 'refuse'/);
+    });
+
+    it("scrambles PINs with the full work, or less with pinHash: 'light'", async () => {
+        const choice = (body: string) => ({ strengthPath: STRENGTH, customPath: customFile(`export const CUSTOM_SIGN_IN = ${body};\n`) });
+        expect(await pinHash(choice('{}'))).toBe('full');
+        expect(await pinHash(choice("{ pinHash: 'light' }"))).toBe('light');
+        await expect(pinHash(choice("{ pinHash: 'none' }"))).rejects.toThrow(/pinHash: 'light'/);
+        expect(renderSignInFile('simple', undefined, 'simple', undefined, 'any', 'light')).toContain('export const SIGN_IN_PIN_HASH: PinHash = "light";\n');
     });
 
     it('reads the choices the app fixed, none when it fixed none or has no file (F31)', async () => {

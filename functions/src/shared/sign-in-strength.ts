@@ -35,6 +35,12 @@ export interface SignInChoice {
      */
     weakPins?: 'refuse';
     /**
+     * `light`: PINs are scrambled with less work before they are kept, for a casual app with
+     * nothing sensitive behind a PIN: about 1 MB of server memory a time, not 16. The server
+     * secret and the wrong-try lock stay. Leave it out for the full work.
+     */
+    pinHash?: 'light';
+    /**
      * Usernames (docs/app/sign-in.html#usernames): `off` (or left out), `optional` (a
      * username may be chosen at sign-up or later, and signs in instead of the email), or
      * `required` (everyone has one; people without one choose it before a member page opens).
@@ -96,6 +102,20 @@ export function resolvePinStrength(choice: SignInChoice | undefined): SignInStre
         );
     }
     return weakPins === 'refuse' ? 'strict' : resolveSignInStrength(choice);
+}
+
+/** How much work goes into scrambling a PIN before it is kept. */
+export type PinHash = 'full' | 'light';
+
+/** The app's choice for scrambling PINs: `light` with `pinHash: 'light'`, else `full`. A value that is not one stops the build. */
+export function resolvePinHash(choice: SignInChoice | undefined): PinHash {
+    const pinHash = choice?.pinHash;
+    if (pinHash === undefined) return 'full';
+    if (pinHash === 'light') return pinHash;
+    throw new Error(
+        `src/custom/sign-in.ts: pinHash is ${JSON.stringify(pinHash)}. Write pinHash: 'light' for a casual app, ` +
+            `or leave it out for the full work.`,
+    );
 }
 
 /** How people may make a new account; a value that is not one stops the build with what to write. */

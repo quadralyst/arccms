@@ -73,7 +73,7 @@ import { chipPhone, countryListText, rememberCountry, rememberedCountry, tidyChi
 import { PhoneCountryComponent } from '../../../../shared/components/phone-country/phone-country.component';
 import { WaitLineComponent } from '../../../../shared/components/wait-line/wait-line.component';
 import { BusyLabelComponent } from '../../../../shared/components/wait-line/busy-label.component';
-import { readSignInError, refusal, SignInService, type CheckedCode, type CodeReply, type EmailAccount } from '../sign-in.service';
+import { readSignInError, refusal, SignInService, type CheckedCode, type CodeReply, type EmailAccount, type SignInError } from '../sign-in.service';
 import { RESEND_SECONDS, SentCodes, sentCodeKey } from '../sent-codes';
 import { StepHistory } from './step-history';
 import { ClockCountdown } from '../../../core/sign-in/clock-countdown';
@@ -1607,6 +1607,21 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       this.goToStep('verify');
       this.otpError.set(failed.say);
     }
+    if (failed?.reason === 'number-taken') await this.signInToAccountThere(pin, failed.say);
+    // The email may have a PIN or a password: the check says which, and the step asks for it.
+    if (failed?.reason === 'email-has-account') await this.checkEmail();
+  }
+
+  /**
+   * Create account, and the number has an account already: most often the one an earlier press
+   * made, whose answer never came back. The PIN just typed signs them in. When it is not that
+   * account's PIN, the PIN step says there is an account and asks for its PIN.
+   */
+  private async signInToAccountThere(pin: string, thereIsOne: () => string): Promise<void> {
+    this.pinLocked.set(false);
+    this.goToStep('pin');
+    const failed = await this.signInWithPin(pin);
+    if (failed?.reason === 'wrong') this.errorMessage.set(thereIsOne);
   }
 
   /**
@@ -1641,12 +1656,12 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   }
 
   /** The PIN boxes: sign in on the last digit, or on the Verify button. */
-  async signInWithPin(pin?: string): Promise<void> {
+  async signInWithPin(pin?: string): Promise<SignInError | null> {
     const value = pin ?? this.pinBoxes()?.value() ?? '';
-    if (this.working()) return;
+    if (this.working()) return null;
     if (value.length !== 6) {
       this.errorMessage.set(() => this.t('member.auth.enter_pin'));
-      return;
+      return null;
     }
     const failed = await this.finishPhoneSignIn(() => this.channel() === 'phone'
       ? this.signIn.signInWithPin(this.phone(), value)
@@ -1655,6 +1670,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     if (failed?.reason === 'no-pin') this.forgotPin();
     if (failed?.reason === 'new-device') this.confirmDevice();
     if (failed) this.pinBoxes()?.reset();
+    return failed;
   }
 
   /** A PIN on a device not proved yet (the device code ran out, or another tab): a code first. */

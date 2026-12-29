@@ -31,6 +31,8 @@ const pins = createPinStore('kiosk', { maxAttempts: 5 });</code></pre>
     </table>
     <p>The <code>uid</code> is the person's Firebase Auth uid, such as the one <code>createAppAccount()</code> returns (see <a href="app-accounts.html">App accounts</a>).</p>
 
+    <p>Give a function that calls <code>set</code> or <code>check</code> more memory, <code>onCall({ memory: '512MiB' }, ...)</code>: see <a href="functions.html#pin-memory">Memory for a function that checks a PIN</a>.</p>
+
     <h2>Where PINs are kept</h2>
     <p>In <code>app_pins/&lt;namespace&gt;__&lt;uid&gt;</code>, which Arc CMS's rules close to every browser. Only your functions reach it, through the store. A PIN is never stored: only a salted, peppered hash, as for phone sign-in. It is a separate collection from phone sign-in's <code>auth_pins</code>, so your PIN and a person's phone PIN never touch. When an account is deleted, its PINs in every namespace go with it.</p>
     <div class="note"><p>There is no timed unlock and no reset by code: unlocking is your app's decision, with <code>clearLock()</code> or a new <code>set()</code>. Arc CMS's reset by SMS code is for phone sign-in's PINs only.</p></div>

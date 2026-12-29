@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { resolveFixedSignIn, resolveNewAccounts, resolvePinStrength, resolveSignInStrength } from './sign-in-strength';
+import { resolveFixedSignIn, resolveNewAccounts, resolvePinHash, resolvePinStrength, resolveSignInStrength } from './sign-in-strength';
 import * as server from '../../../functions/src/shared/sign-in-strength';
 import { CUSTOM_SIGN_IN } from '../../custom/sign-in';
 
@@ -67,6 +67,19 @@ describe("resolvePinStrength (F44: weakPins: 'refuse')", () => {
     it('stops the build on anything else, saying what to write', () => {
         expect(() => resolvePinStrength({ weakPins: 'allow' } as never)).toThrow(/weakPins: 'refuse'/);
         expect(() => server.resolvePinStrength({ weakPins: true } as never)).toThrow(/weakPins: 'refuse'/);
+    });
+});
+
+describe("resolvePinHash (pinHash: 'light')", () => {
+    it('is the full work when the app said nothing, as Arc CMS ships it', () => {
+        expect(resolvePinHash(undefined)).toBe('full');
+        expect(resolvePinHash(CUSTOM_SIGN_IN)).toBe('full');
+    });
+
+    it('takes light, on both sides, and stops the build on anything else', () => {
+        expect(resolvePinHash({ pinHash: 'light' })).toBe('light');
+        expect(server.resolvePinHash({ pinHash: 'light' })).toBe('light');
+        expect(() => resolvePinHash({ pinHash: 'none' } as never)).toThrow(/pinHash: 'light'/);
     });
 });
 

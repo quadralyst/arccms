@@ -14,7 +14,7 @@
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { Timestamp, type DocumentReference, type DocumentSnapshot } from 'firebase-admin/firestore';
-import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import { promisify } from 'node:util';
 import { db, owner } from '../init.js';
 import { oldZeroReading, phoneHash } from './phoneNumber.js';
@@ -24,10 +24,10 @@ import { SIGN_IN_NOT_READY, alertSigningProblem, signingProblem } from './signIn
 import { isBlank } from '../shared/blank.js';
 import { refuseLockedAppAccount } from '../users/lockedAppAccount.js';
 import { refuse } from './refusal.js';
-import { fixedSignIn, pinStrength } from '../sign-in-choice.js';
+import { fixedSignIn, pinHash, pinStrength } from '../sign-in-choice.js';
 import type { SignInStrength } from '../shared/sign-in-strength.js';
 
-const scryptAsync = promisify(scrypt) as (pin: string, salt: Buffer, keylen: number) => Promise<Buffer>;
+const scryptAsync = promisify(scrypt) as (pin: string, salt: Buffer, keylen: number, options?: ScryptOptions) => Promise<Buffer>;
 
 export const PHONE_INDEX = 'phone_index';
 export const AUTH_PINS = 'auth_pins';
@@ -292,8 +292,8 @@ export function pinTooEasy(pin: string, strength: SignInStrength = pinStrength()
     return strength === 'strict' && isWeakPin(pin);
 }
 
-export async function hashPin(pin: string, salt: Buffer): Promise<string> {
-    return (await scryptAsync(pin, salt, 32)).toString('hex');
+export async function hashPin(pin: string, salt: Buffer, options?: ScryptOptions): Promise<string> {
+    return (await (options ? scryptAsync(pin, salt, 32, options) : scryptAsync(pin, salt, 32))).toString('hex');
 }
 
 /**
@@ -330,18 +330,28 @@ export function resetPinPepperCache(): void {
 /** Version 2 hashes: the PIN keyed with the pepper, then scrypt with the salt. */
 export const PIN_HASH_VERSION = 2;
 
-async function hashPinV2(pin: string, salt: Buffer): Promise<string> {
+/** Version 3: as version 2 with a sixteenth of the work and memory, for an app with `pinHash: 'light'` (docs/app/sign-in.html#pin-hash). */
+export const LIGHT_PIN_HASH_VERSION = 3;
+const LIGHT_SCRYPT: ScryptOptions = { N: 1024, r: 8, p: 1 };
+
+/** The version this app keeps PINs in. */
+const pinHashVersion = (): number => (pinHash() === 'light' ? LIGHT_PIN_HASH_VERSION : PIN_HASH_VERSION);
+
+/** The hash of a PIN as a record of this version holds it; anything but 2 and 3 is from before the pepper. */
+async function hashPinAs(version: unknown, pin: string, salt: Buffer): Promise<string> {
+    if (version !== PIN_HASH_VERSION && version !== LIGHT_PIN_HASH_VERSION) return hashPin(pin, salt);
     const keyed = createHmac('sha256', await pinPepper()).update(pin).digest('hex');
-    return hashPin(keyed, salt);
+    return version === LIGHT_PIN_HASH_VERSION ? hashPin(keyed, salt, LIGHT_SCRYPT) : hashPin(keyed, salt);
 }
 
 /** A stored PIN record for this PIN: a new salt, the pepper, and no lock. */
 async function pinRecord(pin: string, extra: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
     const salt = randomBytes(16);
+    const version = pinHashVersion();
     return {
         salt: salt.toString('hex'),
-        hash: await hashPinV2(pin, salt),
-        version: PIN_HASH_VERSION,
+        hash: await hashPinAs(version, pin, salt),
+        version,
         failedAttempts: 0,
         updatedAt: Timestamp.now(),
         ...extra,
@@ -399,14 +409,14 @@ export type PinCheck =
     | { ok: false; reason: 'wrong'; remaining: number };
 
 /**
- * Whether `pin` is the one a stored PIN record holds: the record's salt, with the
- * pepper for a version 2 hash. Compares in constant time; reads the pepper, so call
+ * Whether `pin` is the one a stored PIN record holds: the record's salt, hashed as
+ * the record's version was. Compares in constant time; reads the pepper, so call
  * pinPepper() before a transaction that uses it.
  */
 export async function pinMatches(record: Record<string, unknown>, pin: string): Promise<boolean> {
     const salt = Buffer.from(String(record['salt'] ?? ''), 'hex');
     const expected = Buffer.from(String(record['hash'] ?? ''), 'hex');
-    const actual = Buffer.from(record['version'] === PIN_HASH_VERSION ? await hashPinV2(pin, salt) : await hashPin(pin, salt), 'hex');
+    const actual = Buffer.from(await hashPinAs(record['version'], pin, salt), 'hex');
     return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
@@ -427,8 +437,9 @@ export async function checkPin(uid: string, pin: string, at: PinLocation = phone
         if (failed >= max) return { ok: false, reason: 'locked' };
 
         if (await pinMatches(data, pin)) {
-            // A PIN set before the pepper is stored again with it, now that we know it.
-            if (data['version'] !== PIN_HASH_VERSION) tx.set(ref, await pinRecord(pin, at.extra));
+            // A PIN kept another way (before the pepper, or before the app chose light or full
+            // work) is stored again the way the app keeps them, now that we know it.
+            if (data['version'] !== pinHashVersion()) tx.set(ref, await pinRecord(pin, at.extra));
             else if (failed) tx.update(ref, { failedAttempts: 0 });
             return { ok: true };
         }
