@@ -21,6 +21,10 @@
             <div class="col auth-form-column">
                 <!-- English and the app's member languages; nothing when it declares none -->
                 <arc-member-language-picker class="auth-language"></arc-member-language-picker>
+                @if (companion(); as own) {
+                <!-- The app's own component (companion, src/custom/sign-in-page.ts) -->
+                <div class="auth-companion"><ng-container *ngComponentOutlet="own" /></div>
+                }
                 @if (opening()) {
                 <!-- Signed in already: the logo and a spinner while the account opens, no form -->
                 <div class="auth-opening" role="status" aria-live="polite">
@@ -406,7 +410,8 @@
                                 @if (channel() === 'phone' || emailPin()) {
                                 <div class="mb-2 text-start">
                                     <!-- Typed twice, so one typo never locks the person out; the rows say what they are -->
-                                    <arc-new-pin #newPinField [masked]="!showPin()" [autofocus]="false" [disabled]="working()"></arc-new-pin>
+                                    <arc-new-pin #newPinField [masked]="!showPin()" [autofocus]="false" [disabled]="working()"
+                                        (firstDone)="errorMessage.set('')"></arc-new-pin>
                                     <button type="button" class="btn btn-link btn-sm pin-toggle"
                                         (click)="showPin.set(!showPin())">
                                         {{ (showPin() ? 'member.auth.hide_pin' : 'member.auth.show_pin') | transloco }}

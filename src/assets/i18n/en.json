@@ -4845,6 +4845,7 @@
       "new_password_placeholder": "Choose a password",
       "password_again_placeholder": "Type it again",
       "name_required": "Please enter your name",
+      "name_too_long": "Use at most 60 characters.",
       "name_too_short": "Use at least 2 characters.",
       "choose_pin": "Choose a 6-digit PIN",
       "your_new_pin": "Your new PIN",

@@ -2,8 +2,9 @@
  * What the sign-in page tells the app as a person moves through it
  * (docs/app/sign-in.html#page-hooks), from src/custom/sign-in-page.ts. The app uses it
  * to start the functions it will call next, so their cold start is paid while the
- * person is still typing.
+ * person is still typing. An app can also put a component of its own on the page.
  */
+import type { Type } from '@angular/core';
 
 /** What a hook is given. */
 export interface SignInPageMoment {
@@ -18,8 +19,14 @@ export interface SignInPageMoment {
     channel?: 'email' | 'phone';
 }
 
-/** What an app puts in src/custom/sign-in-page.ts. Each hook is optional and must return at once. */
+/** What an app puts in src/custom/sign-in-page.ts. All of it is optional, and a hook must return at once. */
 export interface SignInPageHooks {
+    /**
+     * The app's own component at the top of the page, beside the language picker, such as a
+     * button that reads the step aloud (docs/app/sign-in.html#companion). It is loaded in the
+     * browser once the form shows, and injects SignInPageNow (./page-now.ts) for the step.
+     */
+    companion?(): Promise<Type<unknown>>;
     /** The page has opened for someone who is not signed in. */
     opened?(moment: SignInPageMoment): void;
     /**

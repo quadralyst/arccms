@@ -4837,6 +4837,7 @@
       "new_password_placeholder": "पासवर्ड चुनें",
       "password_again_placeholder": "पासवर्ड फिर से लिखें",
       "name_required": "कृपया अपना नाम दर्ज करें",
+      "name_too_long": "ज़्यादा से ज़्यादा 60 अक्षर लिखें।",
       "name_too_short": "कम से कम 2 अक्षर लिखें।",
       "choose_pin": "6 अंकों का PIN चुनें",
       "your_new_pin": "आपका नया PIN",

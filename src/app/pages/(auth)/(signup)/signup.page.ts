@@ -30,6 +30,7 @@ import {
   OnInit,
   PLATFORM_ID,
   signal,
+  type Type,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -41,7 +42,7 @@ import { BaseComponent } from '../../../../shared/components/base/base.component
 import { AuthState, NO_ACCESS_KEY } from '../auth.store';
 import { BLOCKED_KEY } from '../auth-messages';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { injectLiveText, PageLanguage } from '../../../core/i18n/live-text';
+import { injectLiveText, PageLanguage, type Say } from '../../../core/i18n/live-text';
 import { VisitTracker } from '../../../core/visit/visit-tracker';
 import { sentenceParts } from '../../../core/i18n/sentence-parts';
 import type { TranslationKey } from '../../../core/i18n/translation-keys';
@@ -87,6 +88,7 @@ import { SIGN_IN_IMAGE } from '../../../core/brand/app-brand-files';
 import { MemberLanguagePickerComponent } from '../../../../shared/components/member-language-picker/member-language-picker.component';
 import { readSignedIn } from '../../../core/site/signed-in-hint';
 import { runPageHook, type SignInPageMoment } from '../../../core/sign-in/page-hooks';
+import { SignInPageNow, type SignInStep } from '../../../core/sign-in/page-now';
 import { CUSTOM_SIGN_IN_PAGE } from '../../../../custom/sign-in-page';
 
 export const routeMeta: RouteMeta = {
@@ -94,7 +96,7 @@ export const routeMeta: RouteMeta = {
   data: { titleKey: 'member.titles.sign_in' },
 };
 
-type SignupStep = 'request' | 'login' | 'pin' | 'verify' | 'signup' | 'newPin' | 'newPassword' | 'choosePin' | 'continue' | 'disabled';
+type SignupStep = SignInStep;
 
 /** Where this browser keeps that a person skipped "Choose a PIN" once (specs/sign-in-pin-spec.md). */
 const PIN_OFFER_SKIPPED = 'arc-pin-offer-skipped:';
@@ -140,6 +142,15 @@ export function replacesStep(from: string, to: string): boolean {
   return to === 'verify' && (from === 'newPin' || from === 'newPassword');
 }
 
+/** The longest name the server takes (functions/src/auth/phoneAuth.ts, readName), counted as it counts: no spaces around it, one between words. */
+export const NAME_MAX = 60;
+
+/** The name's length as the server will read it: 2 to NAME_MAX. */
+export function nameLength(control: AbstractControl): ValidationErrors | null {
+  const length = String(control.value ?? '').trim().replace(/\s+/g, ' ').length;
+  return length > NAME_MAX ? { nameTooLong: true } : length < 2 ? { nameTooShort: true } : null;
+}
+
 /** A field nothing was typed in (spaces count as nothing): its error waits for the step to be sent. */
 export function emptyField(control: AbstractControl): boolean {
   return !String(control.value ?? '').trim();
@@ -154,6 +165,7 @@ export function instanceLabelFor(devServer: boolean, production: boolean, projec
   selector: 'arc-signup',
   standalone: true,
   imports: [ReactiveFormsModule, CommonModule, RouterModule, TranslocoPipe, LegalNoticeComponent, CodeInputComponent, NewPinInputComponent, SignInPanelComponent, MemberLanguagePickerComponent, PhoneCountryComponent, WaitLineComponent, BusyLabelComponent, UsernameInputComponent, ReferralCodeInputComponent],
+  providers: [SignInPageNow],
   templateUrl: './signup.page.html',
   styleUrls: ['./signup.page.scss'],
 })
@@ -230,6 +242,11 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     const wait = this.requestWait();
     return wait > 0 ? this.t('member.auth.server_error.wait', { wait }) : '';
   });
+  /** How many times a step was sent, and what is wrong with its fields when it was. */
+  private readonly sent = signal(0);
+  private readonly fieldProblem = injectLiveText();
+  /** The app's own component on this page (src/custom/sign-in-page.ts), once it is loaded. */
+  readonly companion = signal<Type<unknown> | null>(null);
   showLoginPassword = signal(false);
   showPassword = signal(false);
   showConfirmPassword = signal(false);
@@ -382,6 +399,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
 
   constructor() {
     super();
+    this.tellCompanion();
     // The site's styles: src/custom/site/sign-in.css when the app has one, else its
     // site.css. The tab is the title strategy's (core/brand/brand-title.strategy.ts):
     // "Sign in", then the site's name once it is in.
@@ -556,7 +574,27 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     if (!this.toldOpened) {
       this.toldOpened = true;
       runPageHook(CUSTOM_SIGN_IN_PAGE.opened, this.pageMoment());
+      void this.loadCompanion();
     }
+  }
+
+  /** The app's component is an extra: one that does not load leaves the page as it is. */
+  private async loadCompanion(): Promise<void> {
+    try {
+      this.companion.set((await CUSTOM_SIGN_IN_PAGE.companion?.()) ?? null);
+    } catch (err) {
+      console.error('src/custom/sign-in-page.ts: the companion did not load', err);
+    }
+  }
+
+  /** What the app's component is told: the step and its words, never what was typed. */
+  private tellCompanion(): void {
+    const now = inject(SignInPageNow);
+    now.step = this.currentStep.asReadonly();
+    now.channel = computed(() => (this.currentStep() === 'request' ? undefined : this.channel()));
+    now.problem = computed(() => this.otpError() || this.errorMessage() || this.requestWaitMessage() || this.fieldProblem());
+    now.sent = this.sent.asReadonly();
+    now.busy = this.busy;
   }
 
   /** The app's hooks were told the page opened, or that a sign-up is under way (src/custom/sign-in-page.ts). */
@@ -686,6 +724,16 @@ export default class SignupComponent extends BaseComponent implements OnInit {
       this.identifierValue.set(String(value ?? ''));
       if (this.requestWait() > 0 && this.waitKey(value) !== this.requestWaitFor) this.stopRequestWait();
     });
+    // What was wrong with the last try goes once something else is typed, so an old message is
+    // never taken for the new text's.
+    let typed = JSON.stringify(this.registrationForm.getRawValue());
+    this.registrationForm.valueChanges.subscribe(() => {
+      const now = JSON.stringify(this.registrationForm.getRawValue());
+      if (now === typed) return;
+      typed = now;
+      this.fieldProblem.set('');
+      if (!this.working()) this.errorMessage.set('');
+    });
   }
 
   passwordMatchValidator(g: FormGroup) {
@@ -705,10 +753,11 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   /** The shortest new password, for the messages that say it (src/custom/sign-in.ts). */
   readonly passwordMin = { min: minPasswordLength(SIGN_IN_STRENGTH) };
 
-  /** An empty name asks for one; one typed too short says how long it must be. */
+  /** An empty name asks for one; one too short or too long says how long it may be. */
   nameErrorKey(): TranslationKey {
     const name = this.registrationForm.get('name');
-    return name && emptyField(name) ? 'member.auth.name_required' : 'member.auth.name_too_short';
+    if (name && emptyField(name)) return 'member.auth.name_required';
+    return name?.errors?.['nameTooLong'] ? 'member.auth.name_too_long' : 'member.auth.name_too_short';
   }
 
   passwordErrorKey(): TranslationKey {
@@ -861,6 +910,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     this.currentStep.set(step);
     this.moveHistory(from, step);
     this.errorMessage.set('');
+    this.fieldProblem.set('');
     this.successMessage.set('');
     this.otpError.set('');
     this.tried.set(false);
@@ -984,7 +1034,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
         controls['loginPassword'].setValidators([Validators.required]);
         break;
       case 'signup':
-        controls['name'].setValidators([Validators.required, Validators.minLength(2)]);
+        controls['name'].setValidators([Validators.required, nameLength]);
         if (this.channel() === 'email' && !this.emailPin()) {
           controls['password'].setValidators([Validators.required, this.passwordValidator]);
           controls['confirmPassword'].setValidators([Validators.required]);
@@ -1001,6 +1051,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   }
 
   handleSubmit() {
+    this.sent.update((n) => n + 1);
     switch (this.currentStep()) {
       case 'request':
         this.checkIdentifier();
@@ -1438,6 +1489,7 @@ export default class SignupComponent extends BaseComponent implements OnInit {
     const otp = code ?? this.codeBoxes()?.value() ?? '';
     if (this.isLoading()) return;
 
+    this.sent.update((n) => n + 1);
     if (!otp || otp.length !== 6) {
       this.otpError.set(() => this.t('member.auth.enter_code'));
       return;
@@ -2042,6 +2094,19 @@ export default class SignupComponent extends BaseComponent implements OnInit {
   private showErrors(...names: string[]): void {
     this.tried.set(true);
     for (const name of names) this.registrationForm.get(name)?.markAsTouched();
+    this.fieldProblem.set(this.firstFieldProblem());
+  }
+
+  /** The words beside the first field that is wrong on this step, for the app's companion. */
+  private firstFieldProblem(): Say {
+    const wrong = ['identifier', 'loginPassword', 'name', 'password'].find((name) => this.isFieldInvalid(name));
+    switch (wrong) {
+      case 'identifier': return () => this.t(this.identifierErrorKey() as TranslationKey, this.identifierErrorParams());
+      case 'loginPassword': return () => this.t('member.auth.password_required');
+      case 'name': return () => this.t(this.nameErrorKey());
+      case 'password': return () => this.t(this.passwordErrorKey(), this.passwordMin);
+      default: return this.hasPasswordMismatch() ? () => this.t('member.auth.passwords_mismatch') : '';
+    }
   }
 
   ngOnDestroy() {

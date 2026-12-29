@@ -915,6 +915,14 @@ input:focus {
     z-index: 20;
 }
 
+// The app's own component, in the other corner
+.auth-companion {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 20;
+}
+
 // On a phone it sits above the site's name instead of over it
 @media (max-width: 767.98px) {
     .auth-language {

@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -57,6 +57,7 @@ import { forgetReferralCode, rememberedReferralCode, rememberReferralCode } from
 import { WaitLineComponent } from '../../../../shared/components/wait-line/wait-line.component';
 import { BusyLabelComponent } from '../../../../shared/components/wait-line/busy-label.component';
 import { SLOW_AFTER_MS, STALLED_AFTER_MS } from '../../../../shared/utils/wait-stage';
+import { SignInPageNow } from '../../../core/sign-in/page-now';
 import { CUSTOM_SIGN_IN_PAGE } from '../../../../custom/sign-in-page';
 
 const OPEN: IUserSettings = { isSignupEnabled: true, defaultRole: 'user', phoneSignIn: true, phoneCountries: ['IN'], phoneCountry: 'IN' };
@@ -876,6 +877,121 @@ describe('SignupComponent: saying it is working (F33)', () => {
         expect(signIn['warm']).toHaveBeenLastCalledWith(['signInWithEmailPin', 'requestEmailPinCode']);
         page.goToStep('newPassword');
         expect(signIn['warm']).toHaveBeenLastCalledWith(['resetPassword']);
+    });
+});
+
+describe('SignupComponent: the name as the server reads it', () => {
+    const name = (value: string) => {
+        const box = fixture.nativeElement.querySelector('#name') as HTMLInputElement;
+        box.value = value;
+        box.dispatchEvent(new Event('input'));
+    };
+    const nameError = () => fixture.nativeElement.querySelector('#name-error')?.textContent.trim();
+    const send = () => {
+        page.handleSubmit();
+        fixture.detectChanges();
+    };
+
+    beforeEach(async () => {
+        settingsRead.resolve(OPEN);
+        render();
+        await flush();
+        page.channel.set('phone');
+        page.goToStep('signup');
+        fixture.detectChanges();
+    });
+
+    it('says what is wrong with it, rather than leaving the server to ask for a name that is there', () => {
+        name('A ');
+        send();
+        expect(nameError()).toBe(english('member.auth.name_too_short'));
+        name('a'.repeat(61));
+        send();
+        expect(nameError()).toBe(english('member.auth.name_too_long'));
+        name(`  ${'a'.repeat(30)}   ${'b'.repeat(29)}  `);
+        send();
+        expect(nameError()).toBeUndefined();
+    });
+
+    it('takes an old message away once something else is typed', () => {
+        page.errorMessage.set('Please enter your name.');
+        name('Asha');
+        expect(page.errorMessage()).toBe('');
+    });
+
+    it('keeps a message when nothing changed in the box', () => {
+        name('Asha');
+        page.errorMessage.set('Too many tries.');
+        page.registrationForm.get('name')!.updateValueAndValidity();
+        expect(page.errorMessage()).toBe('Too many tries.');
+    });
+});
+
+describe('SignupComponent: the app\'s own component on the page (companion)', () => {
+    let now: SignInPageNow;
+
+    @Component({ standalone: true, template: '<button type="button" class="aloud">Read aloud</button>' })
+    class AloudComponent {
+        constructor() {
+            now = inject(SignInPageNow);
+        }
+    }
+
+    beforeEach(() => {
+        CUSTOM_SIGN_IN_PAGE.companion = async () => AloudComponent;
+        settingsRead.resolve(OPEN);
+    });
+    afterEach(() => {
+        delete CUSTOM_SIGN_IN_PAGE.companion;
+    });
+
+    const open = async () => {
+        render();
+        authReady.resolve();
+        record.resolve(null);
+        await flush();
+        fixture.detectChanges();
+    };
+
+    it('shows it once the form does, and tells it the step and the channel', async () => {
+        await open();
+        expect(fixture.nativeElement.querySelector('.auth-companion .aloud')).not.toBeNull();
+        expect(now.step()).toBe('request');
+        expect(now.channel()).toBeUndefined();
+        page.channel.set('phone');
+        page.goToStep('verify');
+        expect(now.step()).toBe('verify');
+        expect(now.channel()).toBe('phone');
+    });
+
+    it('tells it what is wrong in the words shown, again when the same thing is sent again', async () => {
+        await open();
+        page.handleSubmit();
+        await flush();
+        const [words, sent] = [now.problem(), now.sent()];
+        fixture.detectChanges();
+        expect(words).not.toBe('');
+        expect(shown()).toContain(words);
+        page.handleSubmit();
+        await flush();
+        expect(now.problem()).toBe(words);
+        expect(now.sent()).toBe(sent + 1);
+        typed('9');
+        expect(now.problem()).toBe('');
+        page.channel.set('phone');
+        page.goToStep('verify');
+        await page.verifyOtp('12');
+        expect(now.problem()).toBe(english('member.auth.enter_code'));
+    });
+
+    it('leaves the page as it is when it does not load', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        CUSTOM_SIGN_IN_PAGE.companion = async () => { throw new Error('offline'); };
+        await open();
+        expect(form()).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.auth-companion')).toBeNull();
+        expect(error).toHaveBeenCalled();
+        error.mockRestore();
     });
 });
 

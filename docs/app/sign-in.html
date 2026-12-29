@@ -156,6 +156,37 @@ export const CUSTOM_SIGN_IN_PAGE: SignInPageHooks = {
 };</code></pre>
     <p>Each hook is called once per visit to the page. <code>warm</code> takes the names your functions are exported with in <code>functions/src/custom/index.ts</code>: it calls each <code>custom-</code> function with <code>{ warmUp: true }</code>, at most once every 5 minutes and only online, and never waits or fails. Each of those functions answers such a call first thing with <code>isWarmUp()</code> and <code>WARM</code> from the app kit (see <a href="functions.html#cold-starts">Keep cold starts short</a>). <code>channel</code> says <code>'email'</code> or <code>'phone'</code> once the page knows. A hook must return at once; one that throws is logged and the page goes on.</p>
 
+    <h3 id="companion">Put your own component on the sign-in page</h3>
+    <p>An app can show a component of its own at the top left of the sign-in page's form, opposite the language picker, such as a button that reads each step aloud. Name it as <code>companion</code> in the same file:</p>
+    <pre><code>// src/custom/sign-in-page.ts
+export const CUSTOM_SIGN_IN_PAGE: SignInPageHooks = {
+    companion: () =&gt; import('./read-aloud.component').then((m) =&gt; m.ReadAloudComponent),
+};
+
+// src/custom/read-aloud.component.ts
+import { Component, effect, inject } from '@angular/core';
+import { SignInPageNow } from '../app/core/sign-in/page-now';
+
+@Component({ selector: 'app-read-aloud', template: `&lt;button type="button"&gt;Hear it again&lt;/button&gt;` })
+export class ReadAloudComponent {
+    private readonly page = inject(SignInPageNow);
+    constructor() {
+        effect(() =&gt; console.log(this.page.step(), this.page.problem()));
+    }
+}</code></pre>
+    <p>It is loaded in the browser once the form shows, and one that does not load leaves the page as it is. <code>SignInPageNow</code> gives it these signals:</p>
+    <table>
+      <thead><tr><th>Signal</th><th>What it holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>step</code></td><td><code>request</code> (the email or number), <code>login</code> (the password), <code>pin</code>, <code>verify</code> (a code by email or SMS), <code>signup</code> (the name, and a password or PIN), <code>newPin</code>, <code>newPassword</code>, <code>choosePin</code>, <code>continue</code> (a username or the terms) or <code>disabled</code> (sign-ups are closed)</td></tr>
+        <tr><td><code>channel</code></td><td><code>email</code> or <code>phone</code>, once the page knows</td></tr>
+        <tr><td><code>problem</code></td><td>What the step says is wrong, word for word as shown and in the page's language; empty when nothing is</td></tr>
+        <tr><td><code>sent</code></td><td>How many times a step was sent, which goes up also when the same problem is still there</td></tr>
+        <tr><td><code>busy</code></td><td>Whether the page waits on the server or is moving on</td></tr>
+      </tbody>
+    </table>
+    <p>It is never given what a person types: no number, email, name, code, password or PIN.</p>
+
     <h3 id="warm-look">Load the sign-in page's look ahead</h3>
     <p>When your app styles the sign-in page, the page waits for its stylesheet before it shows, for 2 seconds at most (see <a href="../website/sign-in-page.html#wait">While the stylesheet loads</a>). When one of your own pages usually leads there, such as a welcome or setup page, load the file from that page and the sign-in page opens with no wait:</p>
     <pre><code>// src/custom/pages/welcome.page.ts

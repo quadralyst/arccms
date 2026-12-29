@@ -4317,6 +4317,7 @@ export type TranslationKey =
     | 'member.auth.name_label'
     | 'member.auth.name_placeholder'
     | 'member.auth.name_required'
+    | 'member.auth.name_too_long'
     | 'member.auth.name_too_short'
     | 'member.auth.new_account_password_label'
     | 'member.auth.new_password_label'
@@ -9188,6 +9189,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'member.auth.name_label',
     'member.auth.name_placeholder',
     'member.auth.name_required',
+    'member.auth.name_too_long',
     'member.auth.name_too_short',
     'member.auth.new_account_password_label',
     'member.auth.new_password_label',

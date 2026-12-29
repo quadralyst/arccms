@@ -19,7 +19,7 @@ vi.mock('@angular/fire/functions', () => ({
     httpsCallable: vi.fn(() => mockCallableFn),
 }));
 
-import SignupComponent from './signup.page';
+import SignupComponent, { nameLength } from './signup.page';
 import { signal } from '@angular/core';
 import { SentCodes } from '../sent-codes';
 import { homeFor } from '../../../core/home/home';
@@ -169,14 +169,14 @@ describe('SignupComponent', () => {
         const proto = SignupComponent.prototype as any;
         function ctx() {
             const form = new FormGroup({
-                name: new FormControl('', [Validators.required, Validators.minLength(2)]),
+                name: new FormControl('', [Validators.required, nameLength]),
                 password: new FormControl('', [Validators.required]),
                 confirmPassword: new FormControl(''),
             }, { validators: proto.passwordMatchValidator });
-            const c: any = { registrationForm: form, tried: signal(false) };
+            const c: any = { t: english, registrationForm: form, tried: signal(false), fieldProblem: standInText() };
             c.isFieldInvalid = proto.isFieldInvalid.bind(c);
             c.hasPasswordMismatch = proto.hasPasswordMismatch.bind(c);
-            c.showErrors = proto.showErrors.bind(c);
+            for (const name of ['showErrors', 'firstFieldProblem', 'nameErrorKey', 'passwordErrorKey']) c[name] = proto[name].bind(c);
             return c;
         }
 
@@ -201,6 +201,8 @@ describe('SignupComponent', () => {
             expect(c.nameErrorKey()).toBe('member.auth.name_required');
             c.registrationForm.get('name').setValue('A');
             expect(c.nameErrorKey()).toBe('member.auth.name_too_short');
+            c.registrationForm.get('name').setValue('A'.repeat(61));
+            expect(c.nameErrorKey()).toBe('member.auth.name_too_long');
         });
 
         it('says every empty field once the step was sent', () => {
@@ -410,6 +412,7 @@ describe('SignupComponent', () => {
                 t: english,
                 codeBoxes: () => ({ value: () => entered }),
                 otpError: mockOtpError,
+                sent: signal(0),
                 isLoading: loading(),
             };
 
@@ -441,6 +444,7 @@ describe('SignupComponent', () => {
                 functions: {},
                 otpVerified: false,
                 otpError: standInText(),
+                sent: signal(0),
                 sentCodes: new SentCodes(),
                 codeKey: () => 'key',
                 isLoading: Object.assign(() => false, { set: vi.fn() }),
@@ -709,6 +713,7 @@ describe('SignupComponent', () => {
                 emailPurpose: () => 'signup',
                 signInBy: signal<'email' | 'username'>('email'),
                 otpError: standInText(),
+                sent: signal(0),
                 otpNotice: standInText(),
                 sentCodes: new SentCodes(),
                 testCode: Object.assign(() => shown, { set: (v: string) => (shown = v) }),
@@ -843,6 +848,7 @@ describe('SignupComponent', () => {
                 phone: () => phone,
                 phonePurpose: () => 'signup',
                 otpError: standInText(),
+                sent: signal(0),
                 otpNotice: standInText(),
                 sentCodes: new SentCodes(),
                 testCode: Object.assign(() => shown, { set: (v: string) => (shown = v) }),
@@ -1361,7 +1367,7 @@ describe('SignupComponent', () => {
             for (const [purpose, step] of [['device', 'pin'], ['pin-reset', 'newPin']] as const) {
                 const c = {
                     t: english, email: 'asha@example.com', channel: () => 'email', emailPurpose: () => purpose,
-                    otpError: standInText(), sentCodes: new SentCodes(), codeKey: () => 'key',
+                    otpError: standInText(), sent: signal(0), sentCodes: new SentCodes(), codeKey: () => 'key',
                     isLoading: Object.assign(() => false, { set: vi.fn() }), goToStep: vi.fn(), pinLocked: { set: vi.fn() },
                     codeBoxes: () => ({ reset: vi.fn(), value: () => '' }),
                     signIn: { verifyEmailPinCode: vi.fn().mockResolvedValue({ verified: true }) },
