@@ -3,10 +3,11 @@
  * phone number and email are still new (`referral_seen`).
  */
 import { createHmac } from 'node:crypto';
-import { Timestamp, type DocumentReference, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
+import { Timestamp, type DocumentReference, type DocumentSnapshot, type Query, type Transaction } from 'firebase-admin/firestore';
 import { db } from '../init.js';
 import { pinPepper } from '../auth/accounts.js';
-import { MAX_PERSON_REWARDS, REFERRAL_PEOPLE, REFERRAL_SEEN, type PersonDoc, type PersonReward, type RewardDoc } from './types.js';
+import { isBlank } from '../shared/blank.js';
+import { MAX_PERSON_REWARDS, REFERRAL_PEOPLE, REFERRAL_SEEN, REFERRALS, type PersonDoc, type PersonReward, type ReferralDoc, type RewardDoc, type SeenDoc } from './types.js';
 
 export const personRef = (userDocId: string) => db.collection(REFERRAL_PEOPLE).doc(userDocId);
 
@@ -59,15 +60,21 @@ export function oneInbox(email: string): string {
 /**
  * The documents that say a record's phone number and email were used before. The ids are
  * scrambled with this install's own secret: neither can be read back from them, even by
- * trying every number, and they stay after the account is deleted.
+ * trying every number. They stay after the account is deleted, unless an admin deleted it.
  */
 export async function seenRefs(user: Record<string, unknown>): Promise<DocumentReference[]> {
+    return (await seenContacts(user)).map(({ ref }) => ref);
+}
+
+type Contact = 'phone' | 'email';
+
+async function seenContacts(user: Record<string, unknown>): Promise<Array<{ key: Contact; ref: DocumentReference }>> {
     const phone = typeof user['phone'] === 'string' ? user['phone'].trim() : '';
     const email = typeof user['email'] === 'string' ? oneInbox(user['email']) : '';
-    const values = [...(phone ? [`phone:${phone}`] : []), ...(email ? [`email:${email}`] : [])];
+    const values = [...(phone ? [['phone', phone] as const] : []), ...(email ? [['email', email] as const] : [])];
     if (!values.length) return [];
     const pepper = await pinPepper();
-    return values.map((value) => db.collection(REFERRAL_SEEN).doc(createHmac('sha256', pepper).update(`referral:${value}`).digest('hex')));
+    return values.map(([key, value]) => ({ key, ref: db.collection(REFERRAL_SEEN).doc(createHmac('sha256', pepper).update(`referral:${key}:${value}`).digest('hex')) }));
 }
 
 /**
@@ -76,10 +83,27 @@ export async function seenRefs(user: Record<string, unknown>): Promise<DocumentR
  * phone number needs no look here: it is on one account at a time, and marked when it moves.
  */
 export async function heldByAnother(userDocId: string, user: Record<string, unknown>): Promise<boolean> {
-    const email = typeof user['email'] === 'string' ? user['email'].trim().toLowerCase() : '';
-    if (!oneInbox(email)) return false;
-    const found = await db.collection('users').where('email', 'in', [...new Set([email, oneInbox(email)])]).limit(3).get();
-    return found.docs.some((doc) => doc.id !== userDocId);
+    const query = accountsWith('email', user);
+    return !!query && (await query.get()).docs.some((doc) => doc.id !== userDocId);
+}
+
+/** The accounts that have this record's number or email now; null when it has none. */
+function accountsWith(key: Contact, user: Record<string, unknown>): Query | null {
+    if (isBlank(user[key])) return null;
+    const value = String(user[key]).trim();
+    const users = db.collection('users');
+    if (key === 'phone') return users.where('phone', '==', value).limit(3);
+    const email = value.toLowerCase();
+    return oneInbox(email) ? users.where('email', 'in', [...new Set([email, oneInbox(email)])]).limit(3) : null;
+}
+
+/**
+ * Whether a deleted record's number or email is another account's now, one that was there
+ * before the delete: it moved to that person. An account made since is the same person again.
+ */
+export async function heldSinceBefore(userDocId: string, key: Contact, user: Record<string, unknown>, deletedAt: number): Promise<boolean> {
+    const found = await accountsWith(key, user)?.get();
+    return !!found && found.docs.some((doc) => doc.id !== userDocId && accountSince(doc) < deletedAt);
 }
 
 /**
@@ -102,6 +126,50 @@ export async function markSeen(userDocId: string, user: Record<string, unknown>)
         } catch (err) {
             const code = (err as { code?: unknown })?.code;
             if (code !== 6 && code !== 'already-exists') throw err;
+            // Used before, or new again since an admin deleted that account: then it is theirs now.
+            if (!isNew((await ref.get()).data() as SeenDoc | undefined)) return;
+            await db.runTransaction(async (tx) => {
+                const seen = (await tx.get(ref)).data() as SeenDoc | undefined;
+                if (isNew(seen)) tx.set(ref, seenBy(userDocId, seen));
+            });
         }
     }));
+}
+
+/** Nobody used it, or an admin deleted the account that did. */
+export const isNew = (seen: SeenDoc | undefined): boolean => !seen?.by;
+
+/** The entry once this person uses it. Who was credited for them before stays. */
+export function seenBy(userDocId: string, seen: SeenDoc | undefined, at = Timestamp.now()): Record<string, unknown> {
+    return { by: userDocId, at, ...(seen?.creditedTo?.length ? { creditedTo: seen.creditedTo } : {}) };
+}
+
+/** Who invited this person and had it counted, also when an admin cancelled it since: given rewards were kept. */
+function creditedInviter(referral: ReferralDoc | undefined): string {
+    return referral && (referral.status !== 'joined' || referral.again) ? referral.inviter : '';
+}
+
+/**
+ * An admin deleted this account: its number and email are new again. Not one that another
+ * account has now, nor one whose first user still has an account, and nothing written after
+ * the delete, which is the person's new account. Whoever invited them and had it counted, for
+ * this account or the one that used the entry before, is kept on the entry: signing up again
+ * earns that inviter nothing more. Safe to repeat.
+ */
+export async function makeNewAgain(userDocId: string, user: Record<string, unknown>, deletedAt: number): Promise<void> {
+    await Promise.all((await seenContacts(user)).map(({ key, ref }) => db.runTransaction(async (tx) => {
+        const seen = (await tx.get(ref)).data() as SeenDoc | undefined;
+        const holders = (await tx.get(accountsWith(key, user)!)).docs.filter((doc) => doc.id !== userDocId);
+        if (holders.some((doc) => accountSince(doc) < deletedAt)) return;
+        if (seen?.by && seen.by !== userDocId) {
+            if (seen.at.toMillis() >= deletedAt || (await tx.get(db.collection('users').doc(seen.by))).exists) return;
+        }
+        const accounts = [...new Set([userDocId, ...(seen?.by ? [seen.by] : [])])];
+        const referrals = await Promise.all(accounts.map((id) => tx.get(db.collection(REFERRALS).doc(id))));
+        const credited = [...new Set([...(seen?.creditedTo ?? []), ...referrals.map((snap) => creditedInviter(snap.data() as ReferralDoc | undefined)).filter(Boolean)])];
+        // Signed up again before this ran: it is that account's from now on.
+        const by = holders[0]?.id ?? '';
+        if (by || credited.length) tx.set(ref, seenBy(by, { by, at: Timestamp.now(), creditedTo: credited }));
+        else if (seen) tx.delete(ref);
+    })));
 }

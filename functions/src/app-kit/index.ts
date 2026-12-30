@@ -107,6 +107,10 @@ export type { PlanForRequest, PlanHooks, PlanPerson } from '../dodo-payments/mem
 export { FREE_PLANS, freePlanIdOf, holdsFreePlan } from '../dodo-payments/freePlans.js';
 export type { FreePlanEnd, FreePlanRecord } from '../dodo-payments/freePlans.js';
 
+// What the app does when an admin deletes an account, in functions/src/custom/accounts.ts, so
+// the person can sign up again as new (docs/app/account-contract.html#sign-up-again)
+export type { AccountHooks, DeletedAccount } from '../users/accountHooks.js';
+
 // People inviting people: the kinds of reward an app gives, in functions/src/custom/referrals.ts,
 // and the one call that says a referred person now counts (docs/app/referrals.html)
 export { countReferral } from '../referrals/count.js';

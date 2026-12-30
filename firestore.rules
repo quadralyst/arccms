@@ -923,6 +923,11 @@ service cloud.firestore {
     match /referral_seen/{hash} {
       allow read, write: if false;
     }
+    // Which deletes were an admin's (users/adminDeletes.ts): a browser that could write one
+    // would make itself new again after deleting its own account.
+    match /admin_deletes/{userDocId} {
+      allow read, write: if false;
+    }
     // Arc's own cache of files a model made, and each connection's pacing counter
     // (specs/ai-media-spec.md, AM-D15, AM-D16): only the functions read and write them.
     match /AiCache/{hash} {

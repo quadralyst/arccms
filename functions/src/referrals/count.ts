@@ -65,7 +65,8 @@ export async function countReferral(userDocId: string): Promise<CountResult> {
         ]);
         if (!friendUser.exists || !canSignIn(friendUser.data() ?? {})) return { result: 'gone', rewards: [] };
         // The inviter may have deleted their account: the friend still gets what they were promised.
-        const inviter = inviterUser?.exists && inviterSnap ? inviterSnap : null;
+        // Someone who came back after an admin deleted their account earns that inviter nothing more.
+        const inviter = inviterUser?.exists && inviterSnap && !referral.again ? inviterSnap : null;
         const inviterPerson: PersonDoc = inviter ? personOf(inviter) : {};
         const counted = (inviterPerson.counted ?? 0) + 1;
         const reached = { ...(inviterPerson.reached ?? {}) };

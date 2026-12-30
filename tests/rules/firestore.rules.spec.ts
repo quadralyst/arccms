@@ -628,6 +628,15 @@ describe('phone and email sign-in fields (item 1: Google and phone sign-in)', ()
         }
     });
 
+    it('keeps who deleted an account from every browser: nobody can say an admin deleted theirs', async () => {
+        const alice = () => env.authenticatedContext(ALICE, { arccms_uid: 'alice-doc' }).firestore();
+        for (const db of [admin(), alice(), anon()]) {
+            await assertFails(getDoc(doc(db, 'admin_deletes', 'alice-doc')));
+            await assertFails(setDoc(doc(db, 'admin_deletes', 'alice-doc'), { recordMadeAt: 1 }));
+            await assertFails(deleteDoc(doc(db, 'admin_deletes', 'alice-doc')));
+        }
+    });
+
     it('shows the referral settings to anyone, and takes them from nobody: saveReferralSettings writes them', async () => {
         await assertSucceeds(getDoc(doc(anon(), 'Settings', 'referrals')));
         await assertFails(setDoc(doc(alice(), 'Settings', 'referrals'), { enabled: true }));

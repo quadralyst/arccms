@@ -7,7 +7,7 @@
  *   referral_people/{id}      one person's own code, counts and rewards; theirs to read
  *   referrals/{new person}    who invited them: the id makes a second inviter impossible; admins
  *   referral_rewards/{id}     one reward, its id worked out from what earned it; admins
- *   referral_seen/{hash}      a scrambled phone number or email an account has or had; closed
+ *   referral_seen/{hash}      a scrambled phone number or email an account has or had; closed (SeenDoc)
  */
 import type { Timestamp, Transaction } from 'firebase-admin/firestore';
 
@@ -130,6 +130,20 @@ export interface ReferralDoc {
     countNow?: boolean;
     /** The new person's account was deleted after they counted. */
     gone?: boolean;
+    /**
+     * This inviter already had this person, whose account an admin then deleted: they are in
+     * the inviter's numbers once, and earn the inviter nothing more.
+     */
+    again?: boolean;
+}
+
+/** One phone number or email that was used. */
+export interface SeenDoc {
+    /** The record that used it first; '' when it is new again, as an admin deleted that account. */
+    by: string;
+    at: Timestamp;
+    /** Who was already credited for this person, so nobody is for the same one twice. */
+    creditedTo?: string[];
 }
 
 /** A reward as the person sees it. It never says which friend earned it. */

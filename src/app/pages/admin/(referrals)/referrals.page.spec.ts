@@ -50,8 +50,8 @@ describe('ReferralsAdminPage', () => {
         service.inviters.mockResolvedValue({ rows: [INVITER], last: null });
         service.inviter.mockResolvedValue({ ...INVITER, joined: 2 });
         service.friendsOf.mockResolvedValue({ more: false, rows: [
-            { id: 'bela', name: 'Bela', status: 'counted', joinedAt: new Date(), countedAt: new Date() },
-            { id: 'gone', name: '', status: 'cancelled', joinedAt: new Date(), countedAt: null },
+            { id: 'bela', name: 'Bela', status: 'counted', joinedAt: new Date(), countedAt: new Date(), again: true },
+            { id: 'gone', name: '', status: 'cancelled', joinedAt: new Date(), countedAt: null, again: false },
         ] });
         service.rewardsOf.mockResolvedValue({ rows: [reward({ status: 'given' })], more: false });
         service.cancel.mockResolvedValue({ cancelled: 0, kept: 1 });
@@ -120,6 +120,8 @@ describe('ReferralsAdminPage', () => {
         await settle();
         expect(all('friend').map((f) => f.querySelector('strong')!.textContent)).toEqual(['Bela', english('admin.referrals.deleted_account')]);
         expect(button(all('friend')[1], 'admin.referrals.cancel_button')).toBeUndefined();
+        // Only the one who came back says why the numbers do not add up.
+        expect(all('friend').map((f) => f.textContent!.includes(english('admin.referrals.came_back')))).toEqual([true, false]);
 
         confirm.ask.mockResolvedValueOnce(false);
         button(all('friend')[0], 'admin.referrals.cancel_button').click();

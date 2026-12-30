@@ -230,6 +230,13 @@ describe('admin user access', () => {
             expect(record('asha')).toBeUndefined();
         });
 
+        it('notes that an admin did it with the delete, and never without it', async () => {
+            await expect(call(adminDeleteUser, { id: 'boss' })).rejects.toMatchObject({ details: { reason: 'own-account' } });
+            expect(mem.all('admin_deletes')).toEqual([]);
+            await call(adminDeleteUser, { id: 'asha' });
+            expect(mem.all('admin_deletes').map(({ id }) => id)).toEqual(['asha']);
+        });
+
         it('deletes another admin while one stays, and a blocked admin', async () => {
             mem.seed('users', 'old', { uid: 'uid-old', role: 'admin', isActive: false });
             await expect(call(adminDeleteUser, { id: 'old' })).resolves.toEqual({ deleted: true });

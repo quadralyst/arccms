@@ -20,6 +20,8 @@
  *    `avatars/{uid}/`, the person's feedback (`Feedback` where userDocId matches)
  *    and their in-app notifications (`Notifications` where userId matches)
  *    and what referrals keep about them (referrals/erase.ts)
+ * 4b. When an admin deleted it (adminDeletes.ts): their number and email are new again, for
+ *    referrals and, through ACCOUNT_HOOKS, for the app. Deleted in any other way they stay used
  * 5. A `user.deleted` event on the event bus, for app code that keeps data elsewhere
  *
  * `retry: true` (review F): every step is idempotent, so when one fails the whole
@@ -39,6 +41,7 @@ import { notifyAdmins } from '../email-core/adminAlerts.js';
 import { emitAppEvent } from '../email-core/appEvents.js';
 import { arccmsOwnsAuthAccount } from './authOwner.js';
 import { clearArcClaims } from './claims.js';
+import { clearOldNotes, deletedByAdmin } from './adminDeletes.js';
 import { phoneHash } from '../auth/phoneNumber.js';
 import { freeUsername } from '../auth/usernameLookup.js';
 
@@ -132,6 +135,12 @@ export const onUserDeleted = onDocumentDeleted(
         });
         failures.push(stopping);
 
+        // 0c. Who deleted it. While that cannot be read the number and email stay used, as when
+        //     the person deleted it, and the next try makes them new if an admin did.
+        let byAdmin = false;
+        failures.push(await step('reading who deleted it', async () => { byAdmin = await deletedByAdmin(event.data!); }));
+        const deletedAt = Date.parse(event.time ?? '') || Date.now();
+
         const tasks: Promise<string | null>[] = [];
 
         // 1. Delete the Firebase Auth account, unless a host app owns or shares it
@@ -197,8 +206,15 @@ export const onUserDeleted = onDocumentDeleted(
         // (referrals/erase.ts). Runs whatever features are on now: they may have been on before.
         tasks.push(step('referrals', async () => {
             const { eraseReferrals } = await import('../referrals/erase.js');
-            await eraseReferrals(docId, deletedData);
+            await eraseReferrals(docId, deletedData, byAdmin ? deletedAt : null);
         }));
+        // 4b. What the app keeps to know this person was here before (functions/src/custom/accounts.ts).
+        if (byAdmin) {
+            tasks.push(step('the app after an admin delete', async () => {
+                const { tellAppOfAdminDelete } = await import('./accountHooks.js');
+                await tellAppOfAdminDelete(docId, deletedData, deletedAt);
+            }));
+        }
         // Their in-app notifications, keyed by the sign-in uid.
         if (uid) {
             tasks.push(step('notifications', async () => {
@@ -229,6 +245,7 @@ export const onUserDeleted = onDocumentDeleted(
             if (shouldRetryUserDelete(event.time)) throw err;
             console.error('Failed to emit user.deleted:', err);
         }
+        if (byAdmin) await clearOldNotes();
         console.log(`onUserDeleted: users/${docId} and everything under it deleted.`);
     }
 );

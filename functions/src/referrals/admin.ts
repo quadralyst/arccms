@@ -17,7 +17,8 @@ export async function cancelReferral(friend: string, admin: string): Promise<{ c
         const referral = (await tx.get(ref)).data() as ReferralDoc | undefined;
         if (!referral) throw new HttpsError('not-found', 'This referral no longer exists.');
         if (referral.status === 'cancelled') return { cancelled: 0, kept: 0 };
-        const { inviter } = referral;
+        // One who came back is not in the inviter's numbers a second time, so nothing is taken off.
+        const inviter = referral.again ? '' : referral.inviter;
         const rewards = db.collection(REFERRAL_REWARDS);
         const [own, theirs, inviterSnap, friendSnap] = await Promise.all([
             tx.get(rewards.where('referral', '==', friend)),

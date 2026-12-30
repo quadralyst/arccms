@@ -22,6 +22,12 @@ import { ConstantVariables } from '../../../../shared/constants';
 import { AuthService } from '../../(auth)/auth.service';
 import { AuthState } from '../../(auth)/auth.store';
 
+const features = vi.hoisted(() => ({ off: new Set<string>() }));
+vi.mock('../../../core/features/features', async (actual) => {
+    const real = await actual<typeof import('../../../core/features/features')>();
+    return { ...real, isOn: (id: Parameters<typeof real.isOn>[0]) => !features.off.has(id) && real.isOn(id) };
+});
+
 describe('UsersComponent', () => {
     let component: UsersComponent;
     let fixture: ComponentFixture<UsersComponent>;
@@ -445,6 +451,8 @@ describe('UsersComponent', () => {
             expect(data.dialogMessage).toContain('<strong>Test &lt;b&gt;User&lt;/b&gt;</strong>');
             expect(data.dialogMessage).toContain('sign-in (unless another app shares it)');
             expect(data.dialogMessage).toContain("can't be undone");
+            expect(data.dialogMessage).toContain('they can sign up again as new');
+            expect(data.dialogMessage).toContain('notifications. A subscription stops renewing, and nothing is refunded. Their contact');
             await flush();
             expect(mockUserService.deleteUser).toHaveBeenCalledWith('user-1');
             expect(mockUserStore.delete).not.toHaveBeenCalled();
@@ -462,6 +470,14 @@ describe('UsersComponent', () => {
             await flush();
             expect(mockToastService.error).toHaveBeenLastCalledWith('Could not delete this user. Please try again.');
             expect(mockToastService.success).not.toHaveBeenCalled();
+        });
+
+        it('says nothing of a subscription where payments are off', () => {
+            features.off.add('payments');
+            component.deleteItem(sampleUser);
+            features.off.clear();
+            expect(lastDialog().dialogMessage).toContain('notifications. Their contact');
+            expect(lastDialog().dialogMessage).not.toContain('subscription');
         });
 
         it('deletes nothing when the admin cancels', async () => {

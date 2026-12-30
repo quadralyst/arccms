@@ -2542,6 +2542,7 @@ export type TranslationKey =
     | 'admin.referrals.ask_hint'
     | 'admin.referrals.attention'
     | 'admin.referrals.between'
+    | 'admin.referrals.came_back'
     | 'admin.referrals.cancel_button'
     | 'admin.referrals.cancel_confirm'
     | 'admin.referrals.cancel_title'
@@ -3799,6 +3800,7 @@ export type TranslationKey =
     | 'admin.users.created_reused'
     | 'admin.users.delete_failed'
     | 'admin.users.delete_message'
+    | 'admin.users.delete_plan_note'
     | 'admin.users.delete_title'
     | 'admin.users.deleted'
     | 'admin.users.detached_hint'
@@ -7501,6 +7503,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.referrals.ask_hint',
     'admin.referrals.attention',
     'admin.referrals.between',
+    'admin.referrals.came_back',
     'admin.referrals.cancel_button',
     'admin.referrals.cancel_confirm',
     'admin.referrals.cancel_title',
@@ -8758,6 +8761,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.users.created_reused',
     'admin.users.delete_failed',
     'admin.users.delete_message',
+    'admin.users.delete_plan_note',
     'admin.users.delete_title',
     'admin.users.deleted',
     'admin.users.detached_hint',

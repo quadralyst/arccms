@@ -2248,7 +2248,8 @@
       "block_failed": "Could not block this user. Please try again.",
       "unblock_failed": "Could not unblock this user. Please try again.",
       "delete_title": "Delete user",
-      "delete_message": "Delete {{ name }}? This removes their user record, their sign-in (unless another app shares it), their PIN, files, profile photo, feedback and notifications. Their contact in your audience stays. This can't be undone.",
+      "delete_message": "Delete {{ name }}? This removes their user record, their sign-in (unless another app shares it), their PIN, files, profile photo, feedback and notifications. {{ plan }}Their contact in your audience stays, and they can sign up again as new. This can't be undone.",
+      "delete_plan_note": "A subscription stops renewing, and nothing is refunded.",
       "deleted": "{{ name }} is deleted.",
       "delete_failed": "Could not delete this user. Please try again.",
       "role": "Role",
@@ -4629,6 +4630,7 @@
       "rewards_title": "Rewards",
       "no_rewards": "No rewards yet.",
       "deleted_account": "Deleted account",
+      "came_back": "Came back after an admin deleted their account. Not counted twice.",
       "friend_status": {
         "joined": "Joined",
         "counted": "Counted",

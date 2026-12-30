@@ -56,6 +56,8 @@ export interface FriendRow {
     status: 'joined' | 'counted' | 'cancelled';
     joinedAt: Date | null;
     countedAt: Date | null;
+    /** Signed up again after an admin deleted their account: in this inviter's numbers once. */
+    again: boolean;
 }
 
 export interface RewardRow {
@@ -168,6 +170,7 @@ export class ReferralsAdminService {
                 status: data['status'] === 'counted' || data['status'] === 'cancelled' ? data['status'] : 'joined',
                 joinedAt: toDate(data['joinedAt'] as FirebaseTime),
                 countedAt: toDate(data['countedAt'] as FirebaseTime),
+                again: data['again'] === true,
             } satisfies FriendRow;
         }));
         return { rows, more: docs.length > count };

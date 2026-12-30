@@ -173,6 +173,7 @@
                                             <div class="rf-main">
                                                 <strong>{{ friend.name || ('admin.referrals.deleted_account' | transloco) }}</strong>
                                                 <small class="text-body-secondary">{{ 'admin.referrals.joined_on' | transloco }} {{ friend.joinedAt | arcTime: 'date' }}</small>
+                                                @if (friend.again) { <small class="text-body-secondary">{{ 'admin.referrals.came_back' | transloco }}</small> }
                                             </div>
                                             <span class="rf-status rf-{{ friend.status }}">{{ 'admin.referrals.friend_status.' + friend.status | transloco }}</span>
                                             @if (friend.status !== 'cancelled') {

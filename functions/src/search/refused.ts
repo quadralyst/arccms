@@ -50,6 +50,7 @@ export const REFUSED_COLLECTIONS: Readonly<Record<string, string>> = {
     referral_rewards: 'one document per reward',
     referral_codes: 'referral codes, no text to search',
     referral_seen: 'scrambled numbers, no text to search',
+    admin_deletes: 'which deletes were an admin\'s, no text to search',
     AiPacing: 'AI providers\' pacing, no text to search',
 };
 

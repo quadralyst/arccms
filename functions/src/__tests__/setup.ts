@@ -15,6 +15,7 @@ async function starter(file: string, actual: () => Promise<unknown>) {
   const { starterFor } = await import('../../../scripts/custom-starters.mjs');
   return starterFor(file, expect.getState().testPath, actual);
 }
+vi.mock('../custom/accounts.js', (actual) => starter('functions/src/custom/accounts.ts', actual));
 vi.mock('../custom/index.js', (actual) => starter('functions/src/custom/index.ts', actual));
 vi.mock('../custom/search-sources.js', (actual) => starter('functions/src/custom/search-sources.ts', actual));
 vi.mock('../custom/email-templates.js', (actual) => starter('functions/src/custom/email-templates.ts', actual));

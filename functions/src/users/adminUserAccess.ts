@@ -33,6 +33,7 @@ import { isActiveAdmin, requireAnotherActiveAdmin } from './activeAdmins.js';
 
 // The last-admin check, for the other places that remove or detach an account.
 export { isActiveAdmin, LAST_ADMIN, requireAnotherActiveAdmin } from './activeAdmins.js';
+import { noteAdminDelete } from './adminDeletes.js';
 import { APP_MANAGED, isLockedAppAccount } from './lockedAppAccount.js';
 import { UNVERIFIED_ACCOUNT_REASON } from './adminCreateUser.js';
 import { AUTH_OWNER } from './authOwner.js';
@@ -81,7 +82,7 @@ async function readRecord(tx: Transaction, id: string) {
     const snap = await tx.get(ref);
     const data = snap.data();
     if (!snap.exists || !data) throw new HttpsError('not-found', NO_USER);
-    return { ref, data };
+    return { ref, data, snap };
 }
 
 /** The target is the caller's own record (by id or by sign-in). */
@@ -173,7 +174,8 @@ export const adminSetUserBlocked = onCall(async (request) => {
  * Deletes the record. onUserDeleted then ends the person's sessions and removes
  * their sign-in (unless another app shares it) and everything stored for them
  * (docs/app/account-contract.html, "Deleting an account"). A locked app account is
- * its app's to delete (deleteAppAccount).
+ * its app's to delete (deleteAppAccount). The note that an admin did it goes with the
+ * delete, so that the person can sign up again as new (adminDeletes.ts).
  */
 export const adminDeleteUser = onCall(async (request) => {
     await requireAdmin(request);
@@ -181,10 +183,11 @@ export const adminDeleteUser = onCall(async (request) => {
 
     await db.runTransaction(async (tx) => {
         const callerRecord = await requireActiveAdminCaller(tx, request);
-        const { ref, data } = await readRecord(tx, id);
+        const { ref, data, snap } = await readRecord(tx, id);
         if (isOwn(request, callerRecord, id, data)) throw refuse('failed-precondition', 'own-account', OWN_RECORD);
         if (isLockedAppAccount(data)) throw refuse('permission-denied', 'app-managed', APP_MANAGED);
         if (isActiveAdmin(data)) await requireAnotherActiveAdmin(tx, id, data['uid']);
+        noteAdminDelete(tx, snap);
         tx.delete(ref);
     });
     logger.info(`adminDeleteUser: users/${id} deleted by ${request.auth!.uid}.`);

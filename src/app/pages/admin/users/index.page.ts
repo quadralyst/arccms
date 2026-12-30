@@ -33,6 +33,7 @@ import EditUserComponent from './(edit-user)/edit-user.component';
 import ViewUserComponent from './(view-user)/view-user.component';
 import { ACCOUNT_KINDS, AccountKind, accountKindConditions, IUser, isAppAccount, matchesUserSearch, MAX_SEARCHED_USERS, roleLabel, signInOffByApp, userActionError } from './user.model';
 import { UserService } from './user.service';
+import { isOn } from '../../../core/features/features';
 import { injectT } from '../../../core/i18n/inject-t';
 import { UserStore } from './user.store';
 import { roleGuard } from '../../../guards/role.guard';
@@ -503,7 +504,9 @@ export default class UsersComponent implements AfterViewInit, OnDestroy {
             data: {
                 dialogType: 'Delete',
                 titleKey: 'admin.users.delete_title',
-                dialogMessage: this.t('admin.users.delete_message', { name }),
+                dialogMessage: this.t('admin.users.delete_message', {
+                    name, plan: isOn('payments') ? `${this.t('admin.users.delete_plan_note')} ` : '',
+                }),
                 btnText: this.t('common.actions.delete'),
                 panelType: 'warn',
             },

@@ -4,9 +4,9 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '../init.js';
 import { canSignIn, type UserRecord } from '../auth/accounts.js';
 import { refuse } from '../auth/refusal.js';
-import { accountSince, heldByAnother, markSeen, personOf, personRef, savePerson, seenRefs } from './people.js';
+import { accountSince, heldByAnother, isNew, markSeen, personOf, personRef, savePerson, seenBy, seenRefs } from './people.js';
 import { readReferralSettings } from './settings.js';
-import { REFERRAL_CODES, REFERRALS, type ReferralDoc } from './types.js';
+import { REFERRAL_CODES, REFERRALS, type ReferralDoc, type SeenDoc } from './types.js';
 
 /**
  * No letter or digit that is read as another (0 O, 1 I L, 2 Z, 5 S, 6 G, 8 B keep the letter
@@ -98,7 +98,8 @@ export async function joinWithCode(record: UserRecord, value: unknown, now = Dat
             tx.get(db.collection('users').doc(inviter)), tx.get(personRef(inviter)), tx.get(db.collection(REFERRALS).doc(inviter)),
         ]);
         if (!inviterSnap.exists || !canSignIn(inviterSnap.data() ?? {})) throw unknownCode();
-        if (taken || seenSnaps.some((snap) => snap.exists && snap.data()?.['by'] !== me)) {
+        const used = seenSnaps.map((snap) => ({ ref: snap.ref, seen: snap.data() as SeenDoc | undefined }));
+        if (taken || used.some(({ seen }) => !isNew(seen) && seen!.by !== me)) {
             throw refuse('failed-precondition', 'referral-not-new', 'A code works only for people who are new here.');
         }
         const since = accountSince(mySnap);
@@ -112,10 +113,12 @@ export async function joinWithCode(record: UserRecord, value: unknown, now = Dat
         }
         const countNow = settings.countsAt === 'sign-up';
         const at = Timestamp.fromMillis(now);
-        tx.create(referral, { inviter, code, status: 'joined', joinedAt: at, ...(countNow ? { countNow } : {}) });
+        // An admin deleted their earlier account, which this inviter had counted: one person is one friend.
+        const again = used.some(({ seen }) => seen?.creditedTo?.includes(inviter));
+        tx.create(referral, { inviter, code, status: 'joined', joinedAt: at, ...(countNow ? { countNow } : {}), ...(again ? { again } : {}) });
         savePerson(tx, myPerson, { invited: true });
-        savePerson(tx, inviterPerson, { joined: (personOf(inviterPerson).joined ?? 0) + 1 });
-        seenSnaps.forEach((snap) => { if (!snap.exists) tx.set(snap.ref, { by: me, at }); });
+        if (!again) savePerson(tx, inviterPerson, { joined: (personOf(inviterPerson).joined ?? 0) + 1 });
+        used.forEach(({ ref, seen }) => { if (isNew(seen)) tx.set(ref, seenBy(me, seen, at)); });
         return { countNow, ask: !countNow };
     });
 }

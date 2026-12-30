@@ -59,6 +59,8 @@ function applyFields(target: Data, fields: Data): Data {
 
 export class MemoryFirestore {
     readonly store = new Map<string, Map<string, Data>>();
+    /** When a document was made, by `collection/id`, for a test that needs `createTime`. */
+    readonly createTimes = new Map<string, FakeTimestamp>();
 
     private coll(name: string): Map<string, Data> {
         if (!this.store.has(name)) this.store.set(name, new Map());
@@ -113,7 +115,7 @@ export class MemoryFirestore {
 
     private snapshot(name: string, id: string) {
         const data = this.coll(name).get(id);
-        return { id, exists: data !== undefined, ref: this.doc(name, id), data: () => (data ? { ...data } : undefined) };
+        return { id, exists: data !== undefined, ref: this.doc(name, id), data: () => (data ? { ...data } : undefined), createTime: this.createTimes.get(`${name}/${id}`) };
     }
 
     doc(name: string, id: string): any {

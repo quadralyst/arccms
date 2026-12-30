@@ -106,7 +106,7 @@ describe('onUserDelete Cloud Function', () => {
 
     it('removes what referrals keep about the person, and tries again when that fails', async () => {
         await HANDLER(makeEvent({ uid: 'u1', phone: '+919800000001' }));
-        expect(mockEraseReferrals).toHaveBeenCalledWith('doc-1', { uid: 'u1', phone: '+919800000001' });
+        expect(mockEraseReferrals).toHaveBeenCalledWith('doc-1', { uid: 'u1', phone: '+919800000001' }, null);
         mockEraseReferrals.mockRejectedValueOnce(new Error('busy'));
         await expect(HANDLER(makeEvent({ uid: 'u1' }))).rejects.toThrow('referrals failed; will retry');
     });

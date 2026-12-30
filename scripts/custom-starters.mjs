@@ -46,6 +46,7 @@ export const CUSTOM_STARTERS = [
     { file: 'src/custom/sms-texts.ts', exports: { CUSTOM_SMS_TEXTS: [] } },
     { file: 'src/custom/user-dashboard.ts', exports: { CUSTOM_USER_DASHBOARD: null } },
     { file: 'src/custom/visit-details.ts', exports: { CUSTOM_VISIT_DETAILS: {} } },
+    { file: 'functions/src/custom/accounts.ts', exports: { ACCOUNT_HOOKS: {} } },
     { file: 'functions/src/custom/index.ts', exports: {} },
     { file: 'functions/src/custom/search-sources.ts', exports: { SEARCH_COLLECTIONS: [], CUSTOM_SEARCH_SOURCES: [] } },
     { file: 'functions/src/custom/email-templates.ts', exports: { APP_EMAIL_TEMPLATES: [], ACCOUNT_EMAIL_LANGUAGES: {} } },
@@ -71,6 +72,7 @@ export const SHIPPED_FILES = {
     // Arc CMS's own builds never count, so it stays as shipped here.
     'custom/package.json': '8e3b2836b7429a0f',
     'docs/custom/README.md': '155f5a1e1e588b44',
+    'functions/src/custom/accounts.ts': 'ea52a2a201319665',
     'functions/src/custom/admin-emails.ts': '8b84834aa1c6ce4b',
     'functions/src/custom/ai.ts': '454e15a999fac573',
     'functions/src/custom/email-templates.ts': 'a15388a8c3cc73ec',

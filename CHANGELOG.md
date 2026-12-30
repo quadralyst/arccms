@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- **A person an admin deletes can sign up again as new.** After Delete under Users, the person's phone number and email count as new again for referrals, and an app can clear its own records in the new starter `functions/src/custom/accounts.ts` (`ACCOUNT_HOOKS.onDeletedByAdmin`). Whoever invited them before is not rewarded for them twice. A person who deletes their own account stays "used before", as until now. The Users delete popup says so and, with payments on, that a subscription stops renewing and nothing is refunded. See docs/app/account-contract.html#sign-up-again.
+
+  **Upgrade note:** deploy the functions, the Firestore rules (a new closed collection, `admin_deletes`) and the website. Accounts deleted before this stay as they are.
+- **Free plans.** An admin gives a person a plan without a payment: Admin, Users, a person's details, **Give a free plan**, with an end date at most two years ahead that can be changed or ended. The new page Admin, Free plans lists who has one. The person sees that it is free, when it ends and its history; a payment always replaces it. `PLAN_HOOKS.peopleOf` names the people an account looks after, so they can be given one too. See docs/features/entitlements.html#free-plans.
+
+  **Upgrade note:** deploy the functions, then the Firestore indexes (two on the collection group `freePlans`; wait until they are built), the rules and the website.
 - **The site address for links in emails has a field.** Settings, Email sending, **Site address**: every link in an email opens on it. It offers the address the admin is open on. Before, it could only be set as `liveUrl` in the Firebase console. See docs/features/email.html.
 - **An app writes its own admin emails.** The new starter `functions/src/custom/admin-emails.ts` (`ADMIN_EMAIL_HOOKS`) names the admin alerts the app emails itself, so admins do not get two, and adds lines about who sent feedback. The app kit gives `adminEmailAddresses()` and `siteLink(path)`. See docs/app/admin-emails.html.
 - **Alerts open what they are about.** The bell and the email of a payment or a contact form message open that one, at `/admin/transactions?item=` and `/admin/messages?item=`. A contact form email has the whole message, a payment alert says the amount, and an alert that waits for an admin starts its subject with "Action needed".
