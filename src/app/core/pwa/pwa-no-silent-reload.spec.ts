@@ -29,7 +29,7 @@ describe('no silent reloads', () => {
         }
     });
 
-    it('applies an update only from the update bar: no other core file calls applyUpdate() or the update() alias', () => {
+    it('applies an update only from the update bar, or to open a screen the old version no longer can: no other core file calls applyUpdate() or the update() alias', () => {
         const files = [...sources(join(ROOT, 'src/app')), ...sources(join(ROOT, 'src/shared'))];
         const callers = files
             .filter((file) => {
@@ -41,7 +41,7 @@ describe('no silent reloads', () => {
             })
             .map((file) => relative(ROOT, file))
             .filter((file) => file !== 'src/app/core/pwa/pwa.service.ts');
-        expect(callers).toEqual(['src/shared/components/install-prompt/update-bar.component.ts']);
+        expect(callers).toEqual(['src/app/core/version/stale-code.service.ts', 'src/shared/components/install-prompt/update-bar.component.ts']);
     });
 
     it('loads a page by itself only to recover a missing screen, and never on a page that owns its updates (A8)', () => {
@@ -50,6 +50,8 @@ describe('no silent reloads', () => {
         const body = recover.slice(recover.indexOf('private onNavigationError'));
         expect(body.indexOf('routeOwnsPwaUpdate')).toBeGreaterThan(-1);
         expect(body.indexOf('routeOwnsPwaUpdate')).toBeLessThan(body.indexOf('this.page.assign'));
+        expect(body.indexOf('routeOwnsPwaUpdate')).toBeLessThan(body.indexOf('this.pwa.applyUpdate'));
+        expect(body).toContain('this.pwa.applyUpdate');
         // No other core file reloads a page by itself on a router error: a reload within a
         // few lines of a NavigationError (its handler), not one anywhere in a file that only
         // names the event, such as the sign-in page waiting for the router (RF6) beside its

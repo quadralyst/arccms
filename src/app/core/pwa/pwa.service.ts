@@ -104,6 +104,11 @@ export class PwaService {
         this.iosShare = info.iosShare;
     }
 
+    /** A service worker answers this page's loads, so a plain reload may bring back the version it has stored. */
+    get controlled(): boolean {
+        return this.enabled && !!navigator.serviceWorker?.controller;
+    }
+
     /** Called once when the app starts (app.config.ts). */
     start(): void {
         if (!this.enabled) {
@@ -163,8 +168,9 @@ export class PwaService {
 
     /**
      * Switch to the waiting version: the page reloads. Arc never calls this by itself,
-     * so nobody is cut off mid-way; the person (or the app) chooses when. Does nothing
-     * when no update is waiting.
+     * so nobody is cut off mid-way; the person (or the app) chooses when. The one exception
+     * is a screen the old version can no longer open (stale-code.service.ts), where the page
+     * would be loaded afresh in any case. Does nothing when no update is waiting.
      */
     async applyUpdate(): Promise<void> {
         if (!this.waiting()) return;

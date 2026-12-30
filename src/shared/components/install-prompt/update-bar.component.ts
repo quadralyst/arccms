@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { PwaService } from '../../../app/core/pwa/pwa.service';
 import { PwaUpdateRouteService } from '../../../app/core/pwa/pwa-update-route';
+import { StaleCodeService } from '../../../app/core/version/stale-code.service';
 
 /**
  * "A new version is ready" after a deploy (docs/features/pwa.html). It never reloads by
  * itself, so nobody is cut off mid-way: the person chooses when to update.
  * Placed once, in the app root. It stays out of the way on pages where the app shows the
- * update itself (`data: { pwaUpdate: 'app' }`, docs/app/pwa.html).
+ * update itself (`data: { pwaUpdate: 'app' }`, docs/app/pwa.html), and while the message about
+ * a screen that could not be loaded shows: that one's Reload button switches version too.
  */
 @Component({
     selector: 'arc-pwa-update-bar',
@@ -15,7 +17,7 @@ import { PwaUpdateRouteService } from '../../../app/core/pwa/pwa-update-route';
     imports: [TranslocoPipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        @if (pwa.updateReady() && !pwa.updateBarClosed() && !route.appOwns()) {
+        @if (pwa.updateReady() && !pwa.updateBarClosed() && !route.appOwns() && !stale.needsReload()) {
             <div class="update-bar" role="status">
                 <span>{{ 'common.pwa.update_ready' | transloco }}</span>
                 <div class="update-bar-actions">
@@ -68,4 +70,5 @@ import { PwaUpdateRouteService } from '../../../app/core/pwa/pwa-update-route';
 export class PwaUpdateBarComponent {
     readonly pwa = inject(PwaService);
     readonly route = inject(PwaUpdateRouteService);
+    readonly stale = inject(StaleCodeService);
 }

@@ -6,12 +6,14 @@ import { signal } from '@angular/core';
 import { translocoTestingModule } from '../../../test/transloco-test-providers';
 import { PwaService } from '../../../app/core/pwa/pwa.service';
 import { PwaUpdateRouteService } from '../../../app/core/pwa/pwa-update-route';
+import { StaleCodeService } from '../../../app/core/version/stale-code.service';
 import { PwaUpdateBarComponent } from './update-bar.component';
 
 describe('PwaUpdateBarComponent', () => {
     const ready = signal(false);
     const closed = signal(false);
     const appOwns = signal(false);
+    const needsReload = signal(false);
     const pwa = { updateReady: ready, updateBarClosed: closed, applyUpdate: vi.fn(), dismissUpdate: vi.fn() };
 
     function render(): HTMLElement {
@@ -20,6 +22,7 @@ describe('PwaUpdateBarComponent', () => {
             providers: [
                 { provide: PwaService, useValue: pwa },
                 { provide: PwaUpdateRouteService, useValue: { appOwns } },
+                { provide: StaleCodeService, useValue: { needsReload } },
             ],
         });
         const fixture = TestBed.createComponent(PwaUpdateBarComponent);
@@ -33,6 +36,7 @@ describe('PwaUpdateBarComponent', () => {
         ready.set(false);
         closed.set(false);
         appOwns.set(false);
+        needsReload.set(false);
     });
 
     it('shows nothing until a version is waiting', () => {
@@ -63,6 +67,12 @@ describe('PwaUpdateBarComponent', () => {
     it('stays out of the way on a page where the app shows the update itself', () => {
         ready.set(true);
         appOwns.set(true);
+        expect(render().querySelector('.update-bar')).toBeNull();
+    });
+
+    it('gives way to the message about a screen that could not be loaded, so two bars never lie on each other', () => {
+        ready.set(true);
+        needsReload.set(true);
         expect(render().querySelector('.update-bar')).toBeNull();
     });
 
