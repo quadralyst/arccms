@@ -21,6 +21,8 @@ import { toJsDate } from '../payments-ui/date-utils';
 import { arcCallable } from '../../core/config/arc-functions';
 import { injectT } from '../../core/i18n/inject-t';
 import { memberLocaleNow } from '../../core/i18n/member-language-now';
+import { ArcTime } from '../../core/time/arc-time.service';
+import { FreePlanHistoryComponent } from '../payments-ui/free-plan-history.component';
 
 /**
  * Public account / membership page. Shows the signed-in user's entitlement
@@ -38,6 +40,7 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
         MatTableModule,
         MatChipsModule,
         UserShellComponent,
+        FreePlanHistoryComponent,
         PageHeaderComponent, TranslocoPipe],
     template: `
         <app-user-shell>
@@ -85,7 +88,7 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
                                         <div class="badge-row">
                                             @if (entitlement()?.isPro) {
                                                 <span class="plan-badge pro">{{ entitlement()?.premiumType | uppercase }}</span>
-                                                <span class="status-badge active"><span class="pulse-dot"></span>{{ 'user.account.active' | transloco }}</span>
+                                                <span class="status-badge active"><span class="pulse-dot"></span>{{ (freePlan() ? 'user.free_plans.free' : 'user.account.active') | transloco }}</span>
                                             } @else {
                                                 <span class="plan-badge free">{{ 'user.account.free_tier' | transloco }}</span>
                                             }
@@ -99,8 +102,8 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
                                     <div class="info-item">
                                         <div class="info-icon"><i class="fa-solid fa-calendar-days"></i></div>
                                         <div class="info-data">
-                                            <span class="info-label">{{ 'user.account.renews_expires' | transloco }}</span>
-                                            <span class="info-val font-semibold">{{ fmtDate(entitlement()?.premiumExpiresAt) }}</span>
+                                            <span class="info-label">{{ (freePlan() ? 'user.free_plans.until_label' : 'user.account.renews_expires') | transloco }}</span>
+                                            <span class="info-val font-semibold" data-plan-until>{{ freePlan() ? freeUntil() : fmtDate(entitlement()?.premiumExpiresAt) }}</span>
                                         </div>
                                     </div>
 
@@ -129,11 +132,11 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
                                     </div>
                                 </div>
 
-                                @if (!entitlement()?.isPro) {
+                                @if (!entitlement()?.isPro || freePlan()) {
                                     <div class="upgrade-section">
-                                        <p class="text-muted mb-3">{{ 'user.account.upgrade_note' | transloco }}</p>
+                                        <p class="text-muted mb-3">{{ (freePlan() ? 'user.free_plans.note' : 'user.account.upgrade_note') | transloco }}</p>
                                         <a mat-flat-button class="upgrade-btn" routerLink="/pricing">
-                                            {{ 'user.account.upgrade' | transloco }} <i class="fa-solid fa-arrow-right ms-2"></i>
+                                            {{ (freePlan() ? 'user.account.view_plans' : 'user.account.upgrade') | transloco }} <i class="fa-solid fa-arrow-right ms-2"></i>
                                         </a>
                                     </div>
                                 }
@@ -200,6 +203,8 @@ import { memberLocaleNow } from '../../core/i18n/member-language-now';
                         </div>
                     </mat-card>
                 </div>
+
+                <arc-free-plan-history [accountId]="entitlement()?.id" [refreshed]="entitlement()" />
 
                 <!-- Transaction History -->
                 <div class="history-container animate-slide-up" style="animation-delay: 0.1s;">
@@ -738,6 +743,7 @@ export default class AccountPageComponent implements OnInit {
     private membership = inject(MembershipService);
     private transactionsService = inject(TransactionsService);
     private creditLedger = inject(CreditLedgerService);
+    private arcTime = inject(ArcTime);
     private functions = inject(Functions);
 
     uid = computed(() => this.authState.currentUser()?.uid ?? null);
@@ -754,6 +760,8 @@ export default class AccountPageComponent implements OnInit {
 
     updatesUntil = computed(() => this.entitlement()?.updatesUntil ?? null);
     statusClass = computed(() => this.entitlement()?.premiumStatus ?? 'active');
+    /** What they have was given for free, not paid for. */
+    freePlan = computed(() => this.entitlement()?.isPro === true && !!this.entitlement()?.premiumFreePlan);
     creditBalance = computed(() => this.entitlement()?.creditBalance ?? 0);
 
     ngOnInit(): void {
@@ -833,6 +841,11 @@ export default class AccountPageComponent implements OnInit {
         } finally {
             this.spending.set(false);
         }
+    }
+
+    /** The last day of a free plan: a day of the site's calendar, as it was given. */
+    freeUntil(): string {
+        return this.arcTime.format(this.entitlement()?.premiumExpiresAt, 'date', 'site');
     }
 
     fmtDate(value: unknown): string {

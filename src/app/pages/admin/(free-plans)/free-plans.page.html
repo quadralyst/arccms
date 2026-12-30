@@ -1,0 +1,54 @@
+<div class="free-plans-page">
+    <arc-page-header [title]="'admin.free_plans.title' | transloco" [subtitle]="'admin.free_plans.subtitle' | transloco"></arc-page-header>
+
+    <div class="lists btn-group" role="group" [attr.aria-label]="'admin.free_plans.title' | transloco">
+        <button type="button" class="btn btn-outline-secondary" data-show-running [class.active]="!ended()" [attr.aria-pressed]="!ended()" (click)="show(false)">{{ 'admin.free_plans.running' | transloco }}</button>
+        <button type="button" class="btn btn-outline-secondary" data-show-ended [class.active]="ended()" [attr.aria-pressed]="ended()" (click)="show(true)">{{ 'admin.free_plans.ended' | transloco }}</button>
+    </div>
+
+    <section class="panel">
+        @if (loading()) {
+        <arc-loader kind="rows"></arc-loader>
+        } @else if (rows().length) {
+        <table class="plans">
+            <thead>
+                <tr>
+                    <th scope="col">{{ 'admin.free_plans.person' | transloco }}</th>
+                    <th scope="col">{{ 'admin.free_plans.for' | transloco }}</th>
+                    <th scope="col">{{ 'admin.users.view.plan' | transloco }}</th>
+                    <th scope="col">{{ (ended() ? 'admin.free_plans.ended_on' : 'admin.free_plans.until') | transloco }}</th>
+                    <th scope="col">{{ 'admin.free_plans.given_by' | transloco }}</th>
+                    <th scope="col">{{ 'admin.free_plans.note' | transloco }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (row of rows(); track row.userId + row.freePlanId) {
+                <tr data-free-plan>
+                    <td [attr.data-label]="'admin.free_plans.person' | transloco"><a routerLink="/admin/users" [queryParams]="{ view: row.userId }">{{ row.person || ('admin.free_plans.no_name' | transloco) }}</a></td>
+                    <td [attr.data-label]="'admin.free_plans.for' | transloco">{{ row.planFor ? row.forName || row.planFor : ('admin.free_plans.the_account' | transloco) }}</td>
+                    <td [attr.data-label]="'admin.users.view.plan' | transloco">{{ row.plan }}</td>
+                    <td [attr.data-label]="(ended() ? 'admin.free_plans.ended_on' : 'admin.free_plans.until') | transloco">
+                        <span>{{ (ended() ? row.endedAt : row.until) | arcTime: 'date' : 'site' }}@if (ended()) {<span class="why">{{ whyKey(row) | transloco }}</span>}</span>
+                    </td>
+                    <td [attr.data-label]="'admin.free_plans.given_by' | transloco"><span>{{ row.givenBy || '-' }}<span class="why">{{ row.from | arcTime: 'date' : 'site' }}</span></span></td>
+                    <td [attr.data-label]="'admin.free_plans.note' | transloco" class="note">{{ row.note || '-' }}</td>
+                </tr>
+                }
+            </tbody>
+        </table>
+        } @else if (!failed()) {
+        <p class="empty">{{ (ended() ? 'admin.free_plans.none_ended' : 'admin.free_plans.none_running') | transloco }}</p>
+        }
+
+        @if (failed() === 'index') {
+        <div class="alert alert-warning mb-0" role="status">{{ 'admin.free_plans.index_needed' | transloco }}</div>
+        } @else if (failed()) {
+        <div class="alert alert-danger failed mb-0" role="alert">
+            <span><strong>{{ 'common.table.load_failed_title' | transloco }}.</strong> {{ 'common.table.load_failed_text' | transloco }}</span>
+            <button type="button" class="btn btn-sm btn-outline-danger" (click)="load(rows().length > 0)">{{ 'common.table.retry' | transloco }}</button>
+        </div>
+        } @else if (next()) {
+        <button type="button" class="btn btn-outline-secondary btn-sm more" data-more [disabled]="loadingMore()" [attr.aria-busy]="loadingMore()" (click)="load(true)">{{ 'admin.free_plans.more' | transloco }}</button>
+        }
+    </section>
+</div>

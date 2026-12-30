@@ -3,6 +3,7 @@ import { logger } from 'firebase-functions/v2';
 import { db } from '../init.js';
 import { DodoWebhookData, ProductDoc, UserEntitlement, PAYMENT_PROVIDER } from './types.js';
 import { isBlank } from '../shared/blank.js';
+import { closeRecord, freePlanIdOf, freePlanNoteRef, holdsFreePlan, withoutFreePlan, type FreePlanNote } from './freePlans.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -45,8 +46,12 @@ export function holdsProduct(current: Record<string, unknown>, product: ProductD
   return current['isPro'] === true && current['premiumType'] === product.premiumType;
 }
 
-/** Whether a running plan ranks above this Product, which then gives the person nothing. */
+/**
+ * Whether a running plan ranks above this Product, which then gives the person nothing.
+ * A free plan never does: a payment takes its place whatever the ranks.
+ */
 export function outranks(current: Record<string, unknown>, product: ProductDoc): boolean {
+  if (holdsFreePlan(current)) return false;
   const rank = typeof current['premiumTierRank'] === 'number' ? current['premiumTierRank'] : -1;
   return current['isPro'] === true && (product.tierRank ?? 0) < rank;
 }
@@ -71,9 +76,27 @@ function mapStatus(rawStatus?: string, isTrial?: boolean): UserEntitlement['prem
 }
 
 /**
- * Grant (or upgrade) a user's entitlement. Single active tier — highest rank
+ * Credits bought once beside a free plan that ranks higher: the buyer gets the credits and
+ * keeps the free plan, as beside a paid one. On a plan for someone else the credits go to the
+ * account, so there it is a plan like any other.
+ */
+function onlyCredits(current: Record<string, unknown>, product: ProductDoc, opts: { subscriptionId?: string; planFor?: unknown }): boolean {
+  const rank = typeof current['premiumTierRank'] === 'number' ? current['premiumTierRank'] : -1;
+  return !opts.planFor && !opts.subscriptionId && product.type === 'one_time' && (product.creditsGranted ?? 0) > 0 && (product.tierRank ?? 0) < rank;
+}
+
+/**
+ * What became of a payment: `granted`; `skipped`, as an old event, or one whose product gives
+ * nothing beside the plan held; or `before-free-plan`: made before the free plan the person has
+ * was given, and not known then, so it gives nothing and someone must look at it.
+ */
+export type GrantOutcome = 'granted' | 'skipped' | 'before-free-plan';
+
+/**
+ * Grant (or upgrade) a user's entitlement. One plan at a time, and the highest rank
  * wins: an entitlement is only overwritten when the new product's tierRank is
- * greater than or equal to the user's current rank, OR the user is not pro.
+ * greater than or equal to the user's current rank, OR the user is not pro, OR what they
+ * have is a free plan, which any newer payment replaces.
  */
 export async function grantEntitlement(
   userRef: DocumentReference,
@@ -94,16 +117,29 @@ export async function grantEntitlement(
     /** A plan for someone the account looks after: who, and the buyer's uid (memberPlans.ts). */
     planFor?: { id: string; uid: string };
   },
-): Promise<void> {
-  await db.runTransaction(async (tx) => {
+): Promise<GrantOutcome> {
+  return db.runTransaction(async (tx) => {
     const snap = await tx.get(userRef);
-    const current = snap.data() ?? {};
+    const held = snap.data() ?? {};
+    const freePlan = freePlanIdOf(held);
+    const givenOver = freePlan && opts.subscriptionId ? ((await tx.get(freePlanNoteRef(userRef, freePlan))).data() as FreePlanNote | undefined) : undefined;
+    // The stopped subscription a free plan was given over, telling again of days already paid for.
+    const known = !!opts.subscriptionId && givenOver?.replacedSubscriptionId === opts.subscriptionId;
 
     // Discard events that predate the last one we applied (out-of-order delivery).
-    if (isStaleEvent(current, opts.eventAt)) {
-      logger.info('Skipping entitlement grant — stale (out-of-order) event', { eventAt: opts.eventAt });
-      return;
+    if (isStaleEvent(held, opts.eventAt)) {
+      logger.info('Skipping entitlement grant: stale (out-of-order) event', { eventAt: opts.eventAt, freePlan });
+      return freePlan && !known ? 'before-free-plan' : 'skipped';
     }
+    if (known && holdsFreePlan(held) && !paysNewDays(givenOver, opts.nextBillingDate)) {
+      logger.info('Skipping entitlement grant: the subscription a free plan was given over says nothing new', { subscriptionId: opts.subscriptionId, freePlan });
+      return 'skipped';
+    }
+    if (holdsFreePlan(held) && onlyCredits(held, product, opts)) {
+      logger.info('Credits bought beside a free plan of a higher rank, which stays', { freePlan });
+      return 'skipped';
+    }
+    const current = freePlan ? withoutFreePlan(held) : held;
 
     const newRank = product.tierRank ?? 0;
     // Don't downgrade an active higher tier from a lower-tier purchase. The same
@@ -112,7 +148,7 @@ export async function grantEntitlement(
     const sameSubscription = !!opts.subscriptionId && current['providerSubscriptionId'] === opts.subscriptionId;
     if (outranks(current, product) && !sameSubscription) {
       logger.info('Skipping entitlement grant — user holds a higher tier', { newRank, currentRank: current['premiumTierRank'] });
-      return;
+      return 'skipped';
     }
 
     const entitlement: Omit<UserEntitlement, 'premiumExpiresAt'> = {
@@ -138,6 +174,8 @@ export async function grantEntitlement(
       userRef,
       {
         ...entitlement,
+        // The payment sets its own end date: the free plan's never stays behind.
+        ...(freePlan ? { premiumFreePlan: FieldValue.delete(), premiumExpiresAt: FieldValue.delete() } : {}),
         ...expiresAtPatch(product, current, opts),
         ...updatesUntilPatch(product, current, opts.eventAt),
         ...eventAtPatch(current, opts.eventAt),
@@ -148,7 +186,16 @@ export async function grantEntitlement(
       },
       { merge: true },
     );
+    if (freePlan && holdsFreePlan(held)) closeRecord(tx, userRef, freePlan, 'paid', Timestamp.now());
+    return 'granted';
   });
+}
+
+/** Whether an event of the subscription a free plan was given over is about days not paid for then. */
+function paysNewDays(note: FreePlanNote | undefined, nextBillingDate?: string): boolean {
+  const next = nextBillingDate ? Date.parse(nextBillingDate) : NaN;
+  const paidUntil = note?.replacedPaidUntil;
+  return Number.isFinite(next) && (!(paidUntil instanceof Timestamp) || next > paidUntil.toMillis() + DAY_MS);
 }
 
 /**
@@ -303,6 +350,12 @@ export async function revokeEntitlement(
     const snap = await tx.get(userRef);
     const current = snap.data() ?? {};
 
+    // Nothing the gateway says about an older purchase ends or changes a free plan.
+    if (freePlanIdOf(current)) {
+      logger.info('Skipping revoke: the plan was given, not paid for', { ending: subscriptionId });
+      return;
+    }
+
     // If the user's active subscription differs from the one ending, leave it.
     if (otherSubscription(current, subscriptionId)) {
       logger.info('Skipping revoke — different active subscription', {
@@ -352,8 +405,8 @@ export async function markPastDue(
     const snap = await tx.get(userRef);
     const current = snap.data() ?? {};
 
-    // A first payment that fails is not a plan whose renewal failed.
-    if (current['isPro'] !== true) return;
+    // A first payment that fails is not a plan whose renewal failed, and a free plan has no renewal.
+    if (current['isPro'] !== true || freePlanIdOf(current)) return;
 
     if (otherSubscription(current, subscriptionId)) {
       logger.info('Skipping past-due — different active subscription', {

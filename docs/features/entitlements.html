@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Premium entitlements | Arc CMS docs</title>
   <meta name="description" content="Check whether a person has paid and which plan they hold, lock pages and features by plan, and read the plan from another app.">
-  <meta name="docs:sources" content="functions/src/dodo-payments/entitlements.ts, functions/src/dodo-payments/types.ts, functions/src/dodo-payments/credits.ts, functions/src/dodo-payments/consumeCredits.ts, functions/src/dodo-payments/scanExpiredEntitlements.ts, src/app/pages/user/entitlement.service.ts, src/app/pages/user/if-entitled.directive.ts, src/app/pages/user/user.guards.ts, src/app/pages/user/premium, src/app/pages/payments-ui/membership.service.ts, src/app/pages/admin/users/user.model.ts, firestore.rules">
+  <meta name="docs:sources" content="functions/src/dodo-payments/entitlements.ts, functions/src/dodo-payments/types.ts, functions/src/dodo-payments/credits.ts, functions/src/dodo-payments/consumeCredits.ts, functions/src/dodo-payments/scanExpiredEntitlements.ts, functions/src/dodo-payments/memberPlans.ts, functions/src/dodo-payments/freePlans.ts, functions/src/dodo-payments/freePlanDates.ts, functions/src/dodo-payments/adminFreePlans.ts, functions/src/custom/plans.ts, src/app/pages/admin/(free-plans), src/app/pages/admin/users/(user-plans), src/app/pages/payments-ui/free-plan-history.component.ts, src/app/pages/user/entitlement.service.ts, src/app/pages/user/if-entitled.directive.ts, src/app/pages/user/user.guards.ts, src/app/pages/user/premium, src/app/pages/payments-ui/membership.service.ts, src/app/pages/admin/users/user.model.ts, firestore.rules">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="features/entitlements.html">
@@ -43,11 +43,12 @@
     <table>
       <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td><code>isPro</code></td><td><code>true</code> while the person holds a paid plan. Missing or <code>false</code>: a free user.</td></tr>
+        <tr><td><code>isPro</code></td><td><code>true</code> while the person holds a plan, paid or given. Missing or <code>false</code>: no plan.</td></tr>
         <tr><td><code>premiumType</code></td><td>The plan's key, such as <code>gold</code>. <code>null</code> when not a member.</td></tr>
         <tr><td><code>premiumTierRank</code></td><td>The plan's rank. <code>null</code> when not a member.</td></tr>
         <tr><td><code>premiumStatus</code></td><td><code>active</code>, <code>trialing</code>, <code>past_due</code>, <code>cancelled</code> or <code>expired</code>.</td></tr>
-        <tr><td><code>premiumExpiresAt</code></td><td>Subscriptions: the end of the paid period or trial. Absent for one-time purchases, which never end.</td></tr>
+        <tr><td><code>premiumExpiresAt</code></td><td>Subscriptions: the end of the paid period or trial. <a href="#free-plans">Free plans</a>: the last moment of their last day. Absent for one-time purchases, which never end.</td></tr>
+        <tr><td><code>premiumFreePlan</code></td><td>Only on a plan an admin gave without a payment: the id of its record in <code>freePlans</code>. It stays after the free plan ends and goes when a payment takes over. See <a href="#free-plans">Free plans</a>.</td></tr>
         <tr><td><code>premiumCancelAtEnd</code></td><td>Subscriptions: <code>true</code> when it ends at <code>premiumExpiresAt</code> instead of renewing.</td></tr>
         <tr><td><code>updatesUntil</code></td><td>One-time purchases: the end of the free-updates window. It never ends access.</td></tr>
         <tr><td><code>creditBalance</code></td><td>Prepaid credits left.</td></tr>
@@ -59,11 +60,11 @@
 
     <h3>How the plan changes</h3>
     <ul>
-      <li><strong>One plan at a time.</strong> A purchase replaces the current plan only when its rank is the same or higher; buying a lower plan while holding a higher one leaves the higher one. <code>createCheckoutSession</code> refuses a checkout that would be paid for nothing: the subscription they already have, or one that ranks below a plan that still runs. Someone whose renewal failed may buy the same plan again.</li>
+      <li><strong>One plan at a time.</strong> A purchase replaces the current plan only when its rank is the same or higher; buying a lower plan while holding a higher one leaves the higher one. <code>createCheckoutSession</code> refuses a checkout that would be paid for nothing: the subscription they already have, or one that ranks below a plan that still runs. Someone whose renewal failed may buy the same plan again, and someone with a <a href="#free-plans">free plan</a> may buy any.</li>
       <li><strong>Two subscriptions on one account:</strong> when both were paid all the same, such as from two tabs, one gives the plan, the other is set to stop renewing, and the admins are told, as its payment may need a refund. A payment that arrives for an account that was deleted or joined to another stops its subscription and tells the admins too.</li>
       <li><strong>A failed renewal</strong> sets <code>premiumStatus</code> to <code>past_due</code> and keeps <code>isPro</code> <code>true</code>.</li>
       <li><strong>Cancelled, expired or fully refunded</strong> (a refund only of the payment or subscription that gives the plan): <code>isPro</code> becomes <code>false</code>, <code>premiumType</code> and <code>premiumTierRank</code> become <code>null</code>, and <code>premiumStatus</code> becomes <code>cancelled</code> or <code>expired</code> (a full refund sets <code>expired</code>, and stops the subscription from renewing; the admins are told if it could not be stopped).</li>
-      <li><strong>A missed webhook:</strong> every morning a subscription whose <code>premiumExpiresAt</code> is more than 3 days past is set to <code>expired</code>.</li>
+      <li><strong>A missed webhook:</strong> every morning a subscription whose <code>premiumExpiresAt</code> is more than 3 days past is set to <code>expired</code>. A free plan ends at the first of these runs after its last day.</li>
       <li>The plan is not in the ID token. Arc CMS puts no plan claims on accounts, so always read the record.</li>
     </ul>
 
@@ -82,9 +83,68 @@ export const PLAN_HOOKS: PlanHooks = {
       <li>Listen to the plan's document. The payment webhook writes it a few seconds after the payment, and every renewal, failed payment, cancellation and refund after that. The account's owner and admins may read it; only the server writes it.</li>
     </ol>
     <p>If two checkouts for one person were opened side by side and both were paid, the newer subscription gives the plan, the older one is set to stop renewing, and the admins are told, as its payment may need a refund. A subscription left on hold is stopped the same way once the person's plan is bought again. Credits (<code>creditsGranted</code>) always go to the account. The <code>trial_ending_email</code> is sent for an account's own plan only.</p>
+    <h3 id="free-plans">Free plans</h3>
+    <p>An admin can give a person a plan without a payment: a tester, a prize, a favour. It is an ordinary plan on the same fields, so everything that reads the plan works, with <code>premiumFreePlan</code> as its marker. It always has a last day, at most 2 years ahead, and it is not a payment: no transaction, no buyer counted, no credits, no receipt, no email.</p>
+    <p><strong>In the admin.</strong> Admin, Users, a person's details list their own plan and, when your app names them, the plan of each person they look after. <strong>Give a free plan</strong> asks who gets it (a tick each), which plan and until when. Choosing the plan fills in the end date, one month for a monthly product and one year for a yearly one or one bought once, and it can be changed before saving. A private note is for admins only. While it runs, <strong>Change end date</strong> moves the end either way and <strong>End now</strong> takes the plan away at once, asked first. Admin, <strong>Free plans</strong> lists everyone who has one, soonest end first, and the ended ones apart.</p>
+    <p><strong>Its last day</strong> is a day of the <a href="../app/clock-and-zones.html">site's time zone</a>, and the plan runs to the end of it. The daily check at 08:00 then closes it, so <code>isPro</code> can stay <code>true</code> for some hours after: code that must stop on the minute also checks <code>premiumExpiresAt</code>, as <a href="#read-the-plan-from-another-app">the example below</a> does.</p>
+    <p><strong>A payment always wins.</strong> A free plan never blocks a checkout, whatever the plan's rank. The purchase takes its place at once, the marker goes, and free days left are not kept or added. A product bought once that only adds credits to a lower plan leaves the free plan alone. Late events of an older subscription, and the refund of an older payment, never end a free plan. A subscription payment taken before the plan was given but told after it gives no plan: that subscription is stopped and the admins get an <code>admin_payment_check</code> to refund it.</p>
+    <p><strong>Who cannot get one,</strong> with the reason shown instead of a tick:</p>
+    <ul>
+      <li>Someone whose subscription renews or has a failed payment, as it could still charge them. Stop it renewing first; the free plan must then run to at least the end of what they paid for, and the date starts from there. It cannot be ended or shortened to before those paid days.</li>
+      <li>Someone who bought a plan with no end, or who has a free plan already (change its end instead).</li>
+      <li>Someone your app says needs none, or no longer names.</li>
+    </ul>
+    <p>Each person ticked is given theirs apart, so when one is refused the others still get it, and the panel says who did not and why.</p>
+    <p><strong>What the person sees.</strong> <code>/account</code> and <code>/user/payments</code> say the plan is free and until when instead of when it renews, and <code>/account</code> lists every free plan the account was given: what, for whom, each change of the end date and how it ended. Never the private note, nor which admin did it. <code>EntitlementService</code> has <code>isFreePlan()</code> for your own pages.</p>
+    <h4>Name the people an account looks after</h4>
+    <p>Without this an admin can give a plan to the account itself only. In <code>functions/src/custom/plans.ts</code>:</p>
+    <pre><code>export const PLAN_HOOKS: PlanHooks = {
+    mayBuyFor: /* as above */,
+    peopleOf: async ({ userId }) =&gt; {
+        const seats = await db.collection(`users/${userId}/seats`).get();
+        return seats.docs.map((seat) =&gt; ({
+            id: seat.id,                    // the planFor of their plan
+            name: seat.get('name'),
+            detail: seat.get('team'),       // optional, a line to tell two people apart
+            noFreePlan: seat.get('covered') ? 'Covered by the team plan.' : undefined, // optional
+        }));
+    },
+};</code></pre>
+    <p>It runs on the server when an admin opens a person and again before a plan is given, and only the people it names can be given one. <code>noFreePlan</code> is the reason, in words an admin reads, why this person needs none. If it fails, the account's own plan still works.</p>
+    <h4>Tell a free plan apart</h4>
+    <table>
+      <thead><tr><th>On the plan's document</th><th>Means</th></tr></thead>
+      <tbody>
+        <tr><td><code>isPro</code> <code>true</code>, <code>premiumFreePlan</code> set</td><td>A free plan runs, until <code>premiumExpiresAt</code>.</td></tr>
+        <tr><td><code>isPro</code> <code>false</code>, <code>premiumFreePlan</code> set</td><td>The plan that ended was free. <code>premiumStatus</code> is <code>expired</code>, never <code>cancelled</code>, and <code>premiumExpiresAt</code> is when it ended.</td></tr>
+        <tr><td>No <code>premiumFreePlan</code></td><td>The plan is, or was, paid for.</td></tr>
+      </tbody>
+    </table>
+    <p>In your Cloud Functions, <code>holdsFreePlan(plan)</code> and <code>freePlanIdOf(plan)</code> from the app kit read the same. <code>holdsLivePlan()</code> is <code>true</code> for a free plan too. <code>premiumCancelAtEnd</code> is never set by a free plan. An <a href="app-audience.html">email rule</a> of yours on <code>isPro</code> becoming <code>true</code> or <code>false</code> fires for a free plan too.</p>
+    <h4>The records</h4>
+    <table>
+      <thead><tr><th>Document</th><th>Holds</th><th>Read</th></tr></thead>
+      <tbody>
+        <tr><td><code>users/{record id}/freePlans/{id}</code></td><td><code>planFor</code> and <code>forName</code> (<code>null</code> for the account itself), <code>productId</code>, <code>plan</code> (its name), <code>premiumType</code>, <code>from</code>, <code>until</code>, <code>state</code> (<code>running</code> or <code>ended</code>), <code>changes</code> (<code>{ at, from, to }</code>), <code>endedAt</code>, <code>endedWhy</code> (<code>ran-out</code>, <code>ended</code> by an admin, or <code>paid</code>), and <code>paidUntil</code> when it was given over paid days</td><td>The account and admins</td></tr>
+        <tr><td><code>users/{record id}/freePlanNotes/{id}</code></td><td><code>note</code>, <code>givenBy</code> (<code>{ uid, name }</code>), <code>changes</code> with who made each, <code>endedBy</code>, <code>replacedSubscriptionId</code>, <code>replacedPaidUntil</code></td><td>Admins only</td></tr>
+      </tbody>
+    </table>
+    <p>Only the server writes them, and both go when the account is deleted. The app kit has the types <code>FreePlanRecord</code>, <code>FreePlanEnd</code> and <code>PlanPerson</code>, and the name <code>FREE_PLANS</code>.</p>
+    <h4>The callables</h4>
+    <p>Admins only, all taking <code>userId</code>, the id of the record in <code>users</code>, and <code>planFor</code> as an id or <code>null</code> for the account itself. A refusal carries its reason in <code>details.reason</code>.</p>
+    <table>
+      <thead><tr><th>Callable</th><th>Takes</th><th>Answers</th></tr></thead>
+      <tbody>
+        <tr><td><code>adminReadPlans</code></td><td><code>{ userId }</code></td><td>The account's own plan, one row per person, the products to give and the days allowed</td></tr>
+        <tr><td><code>adminGiveFreePlan</code></td><td><code>{ userId, people, productId, until, note }</code>: <code>people</code> a list of <code>planFor</code>, <code>until</code> a day such as <code>2027-01-30</code></td><td><code>{ results }</code>, for each person <code>given</code> with <code>freePlanId</code>, or a <code>reason</code></td></tr>
+        <tr><td><code>adminSetFreePlanEnd</code></td><td><code>{ userId, planFor, freePlanId, until }</code></td><td></td></tr>
+        <tr><td><code>adminEndFreePlan</code></td><td><code>{ userId, planFor, freePlanId }</code></td><td></td></tr>
+        <tr><td><code>adminListFreePlans</code></td><td><code>{ ended, after }</code></td><td><code>{ rows, next }</code>, 50 at a time</td></tr>
+      </tbody>
+    </table>
     <h3 id="renewal">Stop a subscription, or let it run on</h3>
     <p>The <code>setPlanRenewal</code> callable takes <code>{ renews }</code>, and <code>planFor</code> for another person's plan. With <code>renews: false</code> the subscription ends at its next billing date: the plan stays until then, and <code>premiumCancelAtEnd</code> becomes <code>true</code>. <code>renews: true</code> takes that back while it still runs. Stopping also works for a subscription on hold whose plan has already closed, as it could still charge. It fails with <code>failed-precondition</code> when there is no subscription to change, and with <code>unavailable</code> when the payment provider refuses: the subscription still renews, though a plan change that was waiting may have been taken back. A change made in the provider's own customer portal sets the same field.</p>
-        <p>An admin can do the same for anyone: Admin, Users, a person's details show their plan with <strong>Stop renewing</strong> (asked first) or, once stopped, <strong>Renew again</strong>. It calls the admins-only <code>adminSetPlanRenewal</code> callable, which takes <code>{ userId, renews }</code>, where <code>userId</code> is the id of their record in <code>users</code>, and <code>planFor</code> for a plan they hold for someone else. Your app's own Cloud Functions call <code>setPlanRenews(userId, renews, { planFor })</code> from the app kit, which fails the same ways.</p>
+        <p>An admin can do the same for anyone: Admin, Users, a person's details show their plan, and those of the people your app names, with <strong>Stop renewing</strong> (asked first) or, once stopped, <strong>Renew again</strong>. It calls the admins-only <code>adminSetPlanRenewal</code> callable, which takes <code>{ userId, renews }</code>, where <code>userId</code> is the id of their record in <code>users</code>, and <code>planFor</code> for a plan they hold for someone else. Your app's own Cloud Functions call <code>setPlanRenews(userId, renews, { planFor })</code> from the app kit, which fails the same ways.</p>
 <h3 id="change-plan">Change to another plan at the next renewal</h3>
     <p>The <code>changePlanAtRenewal</code> callable takes <code>{ productId }</code>, such as the yearly product for someone who pays monthly, and <code>planFor</code> for another person's plan. Nothing is charged today and no paid day is lost: the new product's price, with the discount a new buyer would get, is charged on the next billing date. <code>premiumNextProductId</code> on the plan names the product until then, and <code>premiumExpiresAt</code> is the day. <code>productId: null</code> takes the change back, and so does stopping the renewal. If the payment fails that day, the old plan stays.</p>
     <p>It fails with <code>failed-precondition</code> (reason <code>not-renewing</code>) for a subscription that is set to end or has a failed payment, with <code>already-exists</code> for the plan they have, with <code>permission-denied</code> when <code>PLAN_HOOKS.mayBuyFor</code> does not allow it, and with <code>unavailable</code> when the payment provider refuses. Test one change in the provider's test mode before you offer it: the amount and the date come from the provider.</p>
@@ -105,7 +165,7 @@ export const PLAN_HOOKS: PlanHooks = {
     <p>A visitor who is not signed in goes to <code>/signup</code> and comes back after signing in; a signed-in person without a plan goes to <code>/pricing</code>. <code>/user/premium</code> is Arc CMS's own example of such a page. See <a href="../app/pages-and-routes.html">Add pages and routes</a>.</p>
 
     <h3>Read the plan in code</h3>
-    <p><code>EntitlementService</code> (<code>src/app/pages/user/entitlement.service.ts</code>) has the signals <code>isPro()</code>, <code>premiumType()</code>, <code>premiumStatus()</code>, <code>tierRank()</code>, <code>creditBalance()</code> and <code>entitlement()</code> (the whole record), and <code>hasTier(minRank)</code>. It reads the record once each time <code>load()</code> is subscribed to: the member area's shell and <code>entitledGuard</code> do it, and you call <code>load().subscribe()</code> again after something changes, such as spending credits.</p>
+    <p><code>EntitlementService</code> (<code>src/app/pages/user/entitlement.service.ts</code>) has the signals <code>isPro()</code>, <code>premiumType()</code>, <code>premiumStatus()</code>, <code>tierRank()</code>, <code>creditBalance()</code>, <code>isFreePlan()</code> and <code>entitlement()</code> (the whole record), and <code>hasTier(minRank)</code>. It reads the record once each time <code>load()</code> is subscribed to: the member area's shell and <code>entitledGuard</code> do it, and you call <code>load().subscribe()</code> again after something changes, such as spending credits.</p>
     <div class="note"><p>The directive, the guard and <code>hasTier()</code> check <code>isPro</code> and the rank only. A <code>past_due</code> subscription still passes until it expires. If a feature must stop at the first failed payment, check <code>premiumStatus()</code> as well.</p></div>
 
     <h3>Read the plan from another app</h3>
@@ -151,7 +211,9 @@ function isUnlocked(user, minRank) {
       <thead><tr><th>Action</th><th>Who</th></tr></thead>
       <tbody>
         <tr><td>Read a record's plan fields</td><td>The person themselves, and admins</td></tr>
-        <tr><td>Change the plan or credit fields</td><td>Cloud Functions. The rules refuse a person changing their own; admins are not blocked by the rules, but no admin screen edits them.</td></tr>
+        <tr><td>Change the plan or credit fields</td><td>Cloud Functions. The rules refuse a person changing their own; admins are not blocked by the rules, but the admin screens change them through callables only.</td></tr>
+        <tr><td>Give, change and end a <a href="#free-plans">free plan</a></td><td>Admins, through the callables</td></tr>
+        <tr><td>Read <code>freePlans</code> records</td><td>The account they belong to, and admins. <code>freePlanNotes</code>: admins only</td></tr>
         <tr><td>Read <code>CreditLedger</code> entries</td><td>The person they belong to, and admins</td></tr>
         <tr><td>Spend credits</td><td>The signed-in person, through <code>consumeCredits</code></td></tr>
       </tbody>
@@ -164,6 +226,8 @@ function isUnlocked(user, minRank) {
         <tr><td>Paid, but <code>isPro</code> is still false</td><td>The webhook has not been processed. See <a href="payments.html#troubleshooting">Payments troubleshooting</a>.</td></tr>
         <tr><td>Bought a lower plan and nothing changed</td><td>A higher-ranked plan is still active; the higher one wins. The checkout of a lower subscription is refused for this, unless it brings credits.</td></tr>
         <tr><td>A page still shows locked content after purchase</td><td><code>EntitlementService</code> reads once. Call <code>load().subscribe()</code> again, or reopen the page.</td></tr>
+        <tr><td>Free plans says it needs a database index</td><td>The two <code>freePlans</code> indexes in <code>firestore.indexes.json</code> are not deployed yet, or still building. See <a href="../operations/deploy.html">Deploy</a>.</td></tr>
+        <tr><td>Someone you want to give a free plan has no tick</td><td>Your app does not name them: see <code>PLAN_HOOKS.peopleOf</code> under <a href="#free-plans">Free plans</a>.</td></tr>
         <tr><td>A plan is unknown to your app</td><td>Someone typed a different premium type on a product. Treat unknown types as the lowest rank and fix the product.</td></tr>
         <tr><td>Another app gets "permission denied" reading the record</td><td>It is reading a different record, or a different Firestore database. A person can read only their own record.</td></tr>
       </tbody>

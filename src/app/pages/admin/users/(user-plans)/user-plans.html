@@ -1,0 +1,104 @@
+<h6 class="label">{{ (several() ? 'admin.free_plans.plans' : 'admin.users.view.plan') | transloco }}</h6>
+
+@if (plans(); as read) {
+<ul class="rows">
+    @for (row of rows(); track row.planFor) {
+    <li class="row-item" [attr.data-plan-row]="row.planFor ?? 'own'">
+        @if (several()) {
+        <div class="who">{{ nameOf(row) }}@if (row.detail) {<span class="detail">{{ row.detail }}</span>}</div>
+        }
+        <div class="state">
+            @if (row.plan && (row.state === 'free' || row.state === 'paid')) {<strong>{{ row.plan }}</strong>}
+            @if (row.state === 'free') {<span class="badge free">{{ 'admin.free_plans.free' | transloco }}</span>}
+            <span>{{ stateText(row) }}</span>
+        </div>
+        @if (row.notNeeded && row.state !== 'free') {<div class="hint">{{ row.notNeeded }}</div>}
+        @if (!row.listed) {<div class="hint">{{ 'admin.free_plans.not_listed_hint' | transloco }}</div>}
+
+        @if (row.state === 'free' && changing() === (row.planFor ?? '')) {
+        <form class="form" (submit)="$event.preventDefault(); saveEnd(row)">
+            <label class="form-label" [attr.for]="'new-end-' + (row.planFor ?? 'own')">{{ 'admin.free_plans.end_date' | transloco }}</label>
+            <input type="date" class="form-control form-control-sm" data-new-end [id]="'new-end-' + (row.planFor ?? 'own')" [min]="firstEnd(row)" [max]="read.lastDay" [value]="newEnd()" (input)="newEnd.set($any($event.target).value)">
+            <p class="hint">{{ (row.paidUntil ? 'admin.free_plans.date_range_paid' : 'admin.free_plans.date_range') | transloco: { first: day(firstEnd(row)), last: day(read.lastDay) } }}</p>
+            <div class="actions">
+                <button type="submit" class="btn btn-primary btn-sm" data-save-end [disabled]="busy() || !endAllowed(row)" [attr.aria-busy]="busy()">{{ 'common.actions.save' | transloco }}</button>
+                <button type="button" class="btn btn-light btn-sm" [disabled]="busy()" (click)="closeForms()">{{ 'common.actions.cancel' | transloco }}</button>
+            </div>
+        </form>
+        } @else {
+        <div class="actions">
+            @if (row.state === 'free') {
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-change-end [disabled]="busy()" (click)="openChange(row)">{{ 'admin.free_plans.change_end' | transloco }}</button>
+            @if (!row.paidUntil) {
+            <button type="button" class="btn btn-outline-danger btn-sm" data-end-now [disabled]="busy()" (click)="endNow(row)">{{ 'admin.free_plans.end_now' | transloco }}</button>
+            }
+            }
+            @if (canStop(row)) {
+            <button type="button" class="btn btn-outline-danger btn-sm" data-plan-stop [disabled]="busy()" (click)="setRenews(row, false)">{{ 'admin.users.view.plan_stop' | transloco }}</button>
+            } @else if (canRenew(row)) {
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-plan-renew [disabled]="busy()" (click)="setRenews(row, true)">{{ 'admin.users.view.plan_renew' | transloco }}</button>
+            }
+        </div>
+        }
+    </li>
+    }
+</ul>
+@if (read.peopleFailed) {<p class="hint" role="status">{{ 'admin.free_plans.people_failed' | transloco }}</p>}
+
+@for (line of notGiven(); track line) {<p class="problem" role="alert" data-not-given>{{ line }}</p>}
+
+@if (giving()) {
+<form class="form give" data-give-form (submit)="$event.preventDefault(); give()">
+    <h6 class="give-title">{{ 'admin.free_plans.give' | transloco }}</h6>
+    @if (!read.products.length) {
+    <p class="hint">{{ 'admin.free_plans.no_products' | transloco }} <a routerLink="/admin/products">{{ 'admin.nav.products' | transloco }}</a></p>
+    <div class="actions"><button type="button" class="btn btn-light btn-sm" (click)="closeForms()">{{ 'common.actions.close' | transloco }}</button></div>
+    } @else {
+    @if (several()) {
+    <fieldset class="people">
+        <legend class="form-label">{{ 'admin.free_plans.who' | transloco }}</legend>
+        @for (row of rows(); track row.planFor) {
+        @if (row.listed) {
+        <label class="person" [class.off]="row.refusal !== null">
+            <input type="checkbox" class="form-check-input" [attr.data-tick]="row.planFor ?? 'own'" [checked]="isTicked(row)" [disabled]="row.refusal !== null || busy()" (change)="tick(row, $any($event.target).checked)">
+            <span>{{ nameOf(row) }}@if (row.detail) {<span class="detail">{{ row.detail }}</span>}@if (row.refusal !== null) {<span class="why">{{ refusalText(row) }}</span>}</span>
+        </label>
+        }
+        }
+    </fieldset>
+    }
+    <label class="form-label" for="give-plan">{{ 'admin.users.view.plan' | transloco }}</label>
+    <select id="give-plan" class="form-select form-select-sm" data-give-plan [value]="productId()" (change)="choosePlan($any($event.target).value)">
+        <option value="" disabled [selected]="!productId()">{{ 'admin.free_plans.choose_plan' | transloco }}</option>
+        @for (product of read.products; track product.id) {<option [value]="product.id" [selected]="product.id === productId()">{{ product.name }}</option>}
+    </select>
+
+    <label class="form-label" for="give-until">{{ 'admin.free_plans.end_date' | transloco }}</label>
+    <input id="give-until" type="date" class="form-control form-control-sm" data-give-until [min]="earliest()" [max]="read.lastDay" [value]="until()" (input)="typeDate($any($event.target).value)">
+    <p class="hint">{{ (paidUntil() ? 'admin.free_plans.date_range_paid' : 'admin.free_plans.date_range') | transloco: { first: day(earliest()), last: day(read.lastDay) } }}</p>
+
+    <label class="form-label" for="give-note">{{ 'admin.free_plans.note' | transloco }}</label>
+    <textarea id="give-note" class="form-control form-control-sm" rows="2" maxlength="500" data-give-note [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
+    <p class="hint">{{ 'admin.free_plans.note_hint' | transloco }}</p>
+
+    @if (error()) {<p class="problem" role="alert">{{ error() }}</p>}
+    <div class="actions">
+        <button type="submit" class="btn btn-primary btn-sm" data-give-save [disabled]="busy() || !ready()" [attr.aria-busy]="busy()">{{ (busy() ? 'admin.free_plans.giving' : 'admin.free_plans.give') | transloco }}</button>
+        <button type="button" class="btn btn-light btn-sm" [disabled]="busy()" (click)="closeForms()">{{ 'common.actions.cancel' | transloco }}</button>
+    </div>
+    }
+</form>
+} @else {
+@if (error()) {<p class="problem" role="alert">{{ error() }}</p>}
+@if (canGive()) {
+<button type="button" class="btn btn-outline-primary btn-sm" data-give-open [disabled]="busy()" (click)="openGive()">{{ 'admin.free_plans.give' | transloco }}</button>
+} @else if (rows()[0].refusal === 'renews' || rows()[0].refusal === 'past-due') {
+<p class="hint">{{ 'admin.free_plans.renews_first' | transloco }}</p>
+}
+}
+} @else if (loadFailed()) {
+<p class="problem" role="alert">{{ 'admin.free_plans.load_failed' | transloco }}</p>
+<button type="button" class="btn btn-outline-secondary btn-sm" (click)="load()">{{ 'common.table.retry' | transloco }}</button>
+} @else {
+<p class="hint" role="status">{{ 'common.state.loading' | transloco }}</p>
+}

@@ -32,7 +32,7 @@ export const FEATURE_URLS: Record<FeatureId, readonly string[]> = {
     ],
     sms: ['admin/sms-logs/**', 'admin/settings/sms'],
     payments: [
-        'admin/products/**', 'admin/transactions/**', 'admin/settings/payments', 'admin/payments/**',
+        'admin/products/**', 'admin/transactions/**', 'admin/free-plans/**', 'admin/settings/payments', 'admin/payments/**',
         'pricing/**', 'account/**', 'user/premium/**', 'user/payments/**',
         'checkout/**', 'checkout-success/**', 'checkout-cancel/**',
     ],

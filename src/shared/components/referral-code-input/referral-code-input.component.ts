@@ -54,7 +54,7 @@ export const CODE_CHECK_PAUSE_MS = 400;
         }
     `,
     styles: [`:host { display: block; } .code-status { min-height: 1.25rem; } input:not(:placeholder-shown) { text-transform: uppercase; }
-        .code-link { display: block; margin: 0 auto; padding: 10px 12px; min-height: 44px; border: 0; background: none; font: inherit; color: var(--arc-sign-in-link-color, var(--bs-link-color, #0d6efd)); }
+        .code-link { display: block; margin: 0 auto; padding: 10px 12px; min-height: 44px; border: 0; background: none; font: inherit; color: var(--arc-sign-in-link-color, var(--bs-link-color)); }
         .code-link:hover { text-decoration: underline; }
         .code-link:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 6px; }`],
 })

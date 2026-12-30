@@ -22,6 +22,7 @@ import { formatMoney } from '../../payments-ui/pricing-utils';
 import { arcCallable } from '../../../core/config/arc-functions';
 import { injectT } from '../../../core/i18n/inject-t';
 import { memberLocaleNow } from '../../../core/i18n/member-language-now';
+import { ArcTime } from '../../../core/time/arc-time.service';
 
 export const routeMeta: RouteMeta = {
     title: 'Payments',
@@ -85,7 +86,11 @@ interface ActivityItem {
                         <div class="tile-content">
                             @if (entitlements.isPro()) {
                                 <span class="tile-value value-pro">{{ entitlements.premiumType() || ('user.pro' | transloco) }}</span>
+                                @if (entitlements.isFreePlan()) {
+                                    <span class="tile-sub" data-free-plan>{{ 'user.free_plans.until' | transloco: { date: freeUntil() } }}</span>
+                                } @else {
                                 <span class="tile-sub badge-active">{{ entitlements.premiumStatus() || ('user.active' | transloco) }}</span>
+                                }
                             } @else {
                                 <span class="tile-value">{{ 'user.payments.free_tier' | transloco }}</span>
                                 <a class="tile-action-link" routerLink="/pricing">{{ 'user.payments.upgrade_plan' | transloco }}</a>
@@ -138,7 +143,7 @@ interface ActivityItem {
                 <!-- Compact membership detail (members only) -->
                 @if (entitlements.isPro()) {
                     <mat-card class="mdetail">
-                        <div class="md"><span class="k">{{ 'user.dashboard.renews' | transloco }}</span><span class="v">{{ fmtDate(entitlement()?.premiumExpiresAt) }}</span></div>
+                        <div class="md"><span class="k">{{ (entitlements.isFreePlan() ? 'user.free_plans.until_label' : 'user.dashboard.renews') | transloco }}</span><span class="v">{{ entitlements.isFreePlan() ? freeUntil() : fmtDate(entitlement()?.premiumExpiresAt) }}</span></div>
                         <div class="md"><span class="k">{{ 'user.dashboard.updates_until' | transloco }}</span><span class="v">{{ fmtDate(entitlement()?.updatesUntil) }}</span></div>
                         <div class="md"><span class="k">{{ 'user.dashboard.deal' | transloco }}</span><span class="v">{{ entitlement()?.premiumTierLabel || '-' }}</span></div>
                         <div class="md"><span class="k">{{ 'user.dashboard.discount' | transloco }}</span><span class="v mono">{{ entitlement()?.premiumDiscountCode || '-' }}</span></div>
@@ -636,6 +641,7 @@ export default class UserPaymentsComponent implements OnInit {
     private transactionsService = inject(TransactionsService);
     private creditLedger = inject(CreditLedgerService);
     private functions = inject(Functions);
+    private arcTime = inject(ArcTime);
     private readonly t = injectT();
 
     private recentTxns = signal<ITransaction[]>([]);
@@ -729,6 +735,11 @@ export default class UserPaymentsComponent implements OnInit {
         } finally {
             this.spending.set(false);
         }
+    }
+
+    /** The last day of a free plan: a day of the site's calendar, as it was given. */
+    freeUntil(): string {
+        return this.arcTime.format(this.entitlement()?.premiumExpiresAt, 'date', 'site');
     }
 
     private txnIcon(status: string): string {

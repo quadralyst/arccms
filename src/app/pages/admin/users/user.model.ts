@@ -71,6 +71,8 @@ export interface IUser extends IBaseModel {
     /** Subscriptions: it ends at `premiumExpiresAt` instead of renewing. */
     premiumCancelAtEnd?: boolean;
     providerCustomerId?: string;
+    /** The plan was given by an admin, not paid for: its record's id (docs/features/entitlements.html#free-plans). */
+    premiumFreePlan?: string;
     /** Set once a trial-ending reminder email has been sent. */
     premiumTrialReminderSent?: boolean;
 }

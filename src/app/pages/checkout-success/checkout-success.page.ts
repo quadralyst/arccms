@@ -110,7 +110,8 @@ export default class CheckoutSuccessPageComponent implements OnInit, OnDestroy {
         this.membership.getById(uid).subscribe({
             next: (user) => {
                 this.entitlement.set(user);
-                if (user?.isPro) {
+                // A free plan is what they had before: the payment takes its place in a moment.
+                if (user?.isPro && !user.premiumFreePlan) {
                     this.phase.set('confirmed');
                     this.clearTimer();
                     return;

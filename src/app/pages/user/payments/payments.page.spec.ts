@@ -10,6 +10,7 @@ import { AuthState } from '../../(auth)/auth.store';
 import { MembershipService } from '../../payments-ui/membership.service';
 import { TransactionsService } from '../../admin/(transactions)/transactions.service';
 import { CreditLedgerService } from '../../payments-ui/credit-ledger.service';
+import { ArcZones } from '../../../core/time/arc-zones.service';
 
 describe('UserPaymentsComponent', () => {
     let fixture: ComponentFixture<UserPaymentsComponent>;
@@ -36,6 +37,7 @@ describe('UserPaymentsComponent', () => {
                 { provide: TransactionsService, useValue: mockTransactions },
                 { provide: CreditLedgerService, useValue: mockLedger },
                 { provide: Functions, useValue: {} },
+                { provide: ArcZones, useValue: { member: () => 'UTC', site: () => 'Asia/Kolkata', device: () => 'UTC' } },
             ],
         }).compileComponents();
         fixture = TestBed.createComponent(UserPaymentsComponent);
@@ -47,6 +49,17 @@ describe('UserPaymentsComponent', () => {
         mockMembership.getById.mockReturnValue(of({ uid: 'u1', isPro: false }));
         mockTransactions.getAll.mockReturnValue(of({ collectionData: [] }));
         mockLedger.getAll.mockReturnValue(of({ collectionData: [] }));
+    });
+
+    it.each([true, false])('says a plan is free and until which day of the site, or that it renews (free: %s)', async (free) => {
+        // 11 PM on 30 January in the site's zone.
+        const plan = { uid: 'u1', isPro: true, premiumType: 'gold', premiumStatus: 'active', premiumExpiresAt: new Date('2027-01-30T17:30:00Z') };
+        mockMembership.getById.mockReturnValue(of(free ? { ...plan, premiumFreePlan: 'f1' } : plan));
+        await setup();
+        const text = fixture.nativeElement.textContent as string;
+        expect(text.includes('Free until')).toBe(free);
+        expect(text.includes('Renews')).toBe(!free);
+        if (free) expect(fixture.nativeElement.querySelector('[data-free-plan]')!.textContent).toMatch(/^Free until .*30.*2027/);
     });
 
     it('is titled Payments', async () => {

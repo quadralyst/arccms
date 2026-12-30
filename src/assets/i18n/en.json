@@ -452,7 +452,8 @@
       "version": "Version {{ version }}",
       "sign_ups": "Sign-ups",
       "more_pages": "More Pages",
-      "referrals": "Referrals"
+      "referrals": "Referrals",
+      "free_plans": "Free plans"
     },
     "settings": {
       "localization": {
@@ -4657,6 +4658,79 @@
       "still_failed": "That did not work. See the reason beside the reward.",
       "status_changed": "This reward had already changed.",
       "action_failed": "That did not work. Try again."
+    },
+    "free_plans": {
+      "title": "Free plans",
+      "subtitle": "Plans you gave without a payment.",
+      "plans": "Plans",
+      "running": "Running",
+      "ended": "Ended",
+      "free": "Free",
+      "give": "Give a free plan",
+      "giving": "Giving the plan...",
+      "given": "Free plan given.",
+      "who": "Who gets it",
+      "the_account": "The account itself",
+      "choose_plan": "Choose a plan",
+      "end_date": "End date",
+      "date_range": "From {{ first }} to {{ last }}.",
+      "date_range_paid": "From {{ first }}, when what they paid for ends, to {{ last }}.",
+      "note": "Private note",
+      "note_hint": "Only admins can see it.",
+      "no_products": "There is no product to give yet. Add one first:",
+      "not_given": "{{ name }}: no plan given. {{ reason }}",
+      "change_end": "Change end date",
+      "end_changed": "End date changed.",
+      "end_now": "End now",
+      "end_title": "End the free plan?",
+      "end_message": "{{ name }} loses {{ plan }} at once.",
+      "ended_toast": "The free plan has ended.",
+      "stop_message": "{{ name }} is not charged again.",
+      "renews_first": "To give a free plan, stop the renewal first.",
+      "people_failed": "The people this account looks after could not be read. Please try again later.",
+      "not_listed_hint": "The app no longer lists this person.",
+      "load_failed": "The plans could not be read.",
+      "person": "Person",
+      "for": "For",
+      "until": "Until",
+      "ended_on": "Ended on",
+      "given_by": "Given by",
+      "no_name": "No name",
+      "more": "Show more",
+      "none_running": "Nobody has a free plan. Give one from a person's details in Users.",
+      "none_ended": "No free plan has ended yet.",
+      "index_needed": "This list needs a database index that has not been created yet. It comes with the next deploy of the indexes.",
+      "state": {
+        "none": "No plan.",
+        "free": "Until {{ date }}.",
+        "past_due": "The last payment failed.",
+        "on_hold": "The plan has ended, but its last subscription could still charge.",
+        "lifetime": "Bought once, with no end.",
+        "ended": "Ended on {{ date }}.",
+        "ended_no_date": "Ended.",
+        "ended_free": "A free plan, ended on {{ date }}."
+      },
+      "why": {
+        "ran_out": "Reached its end date",
+        "ended": "Ended by an admin",
+        "paid": "A payment took its place"
+      },
+      "refused": {
+        "renews": "They pay for a subscription that renews. Stop it renewing first.",
+        "past_due": "Their subscription has a failed payment and could still charge. Stop it renewing first.",
+        "on_hold": "Their last subscription could still charge. Stop it renewing first.",
+        "lifetime": "They bought a plan with no end.",
+        "has_free_plan": "Has a free plan already.",
+        "before_paid_end": "What they paid for runs longer than that. Choose a later date.",
+        "not_listed": "The app does not list this person.",
+        "not_needed": "No free plan needed.",
+        "gone": "This account no longer exists.",
+        "gateway": "The payment provider could not be asked about their last subscription. Please try again.",
+        "failed": "Something went wrong. Please try again.",
+        "bad_date": "Choose a day from today to two years ahead.",
+        "no_product": "This product cannot be given any more.",
+        "not_running": "This free plan is not running any more."
+      }
     }
   },
   "user": {
@@ -4787,7 +4861,20 @@
     },
     "member": "Member",
     "pro": "Pro",
-    "active": "active"
+    "active": "active",
+    "free_plans": {
+      "title": "Free plans",
+      "free": "Free",
+      "until": "Free until {{ date }}",
+      "until_label": "Free until",
+      "note": "This plan was given to you for free. To keep it after that day, choose a plan.",
+      "for": "for {{ name }}",
+      "given": "Given on {{ date }}.",
+      "changed": "On {{ date }} the end moved from {{ from }} to {{ to }}.",
+      "ran_out": "Ended on {{ date }}, its last day.",
+      "ended": "Ended on {{ date }}.",
+      "paid": "Ended on {{ date }}, when a payment took its place."
+    }
   },
   "member": {
     "auth": {

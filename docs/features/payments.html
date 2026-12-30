@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Payments | Arc CMS docs</title>
   <meta name="description" content="Sell one-time purchases and subscriptions through Dodo Payments: products, pricing tiers, checkout, transactions, credits and payment emails.">
-  <meta name="docs:sources" content="functions/src/dodo-payments, functions/src/features/payments.ts, src/app/pages/admin/(products), src/app/pages/admin/(transactions), src/app/pages/admin/(settings)/payments, src/app/pages/pricing, src/app/pages/checkout-success, src/app/pages/checkout-cancel, src/app/pages/account, src/app/pages/user/payments, src/app/pages/user/premium, src/app/pages/payments-ui, src/app/core/features/feature-routes.ts, firestore.rules">
+  <meta name="docs:sources" content="functions/src/dodo-payments, functions/src/features/payments.ts, src/app/pages/admin/(products), src/app/pages/admin/(transactions), src/app/pages/admin/(free-plans), src/app/pages/admin/(settings)/payments, src/app/pages/pricing, src/app/pages/checkout-success, src/app/pages/checkout-cancel, src/app/pages/account, src/app/pages/user/payments, src/app/pages/user/premium, src/app/pages/payments-ui, src/app/core/features/feature-routes.ts, firestore.rules">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="features/payments.html">
@@ -18,6 +18,7 @@
     <ul>
       <li><strong>Products</strong> (admin): a mirror of your Dodo products, with the plan each one grants, pricing tiers and credits.</li>
       <li><strong>Transactions</strong> (admin): every payment, failure and refund Dodo reports.</li>
+      <li><strong>Free plans</strong> (admin): who has a plan you gave without a payment, and until when. See <a href="entitlements.html#free-plans">Free plans</a>.</li>
       <li><strong>A pricing page</strong> at <code>/pricing</code>, checkout through Dodo, and return pages at <code>/checkout/success</code> and <code>/checkout/cancel</code>.</li>
       <li><strong>Member pages</strong>: Payments (<code>/user/payments</code>), Membership and billing (<code>/account</code>), and a members-only example page (<code>/user/premium</code>).</li>
       <li><strong>Prepaid credits</strong>: a balance per person, granted by purchases and spent by your app.</li>
@@ -32,8 +33,8 @@
 };</code></pre>
     <p>When it is off:</p>
     <ul>
-      <li>Every payments URL shows the not-found page: <code>/pricing</code>, <code>/checkout/...</code>, <code>/account</code>, <code>/user/payments</code>, <code>/user/premium</code>, <code>/admin/products</code>, <code>/admin/transactions</code> and <code>/admin/settings/payments</code>.</li>
-      <li>Products and Transactions leave the admin menu, and the Payments card leaves Settings.</li>
+      <li>Every payments URL shows the not-found page: <code>/pricing</code>, <code>/checkout/...</code>, <code>/account</code>, <code>/user/payments</code>, <code>/user/premium</code>, <code>/admin/products</code>, <code>/admin/transactions</code>, <code>/admin/free-plans</code> and <code>/admin/settings/payments</code>.</li>
+      <li>Products, Transactions and Free plans leave the admin menu, and the Payments card leaves Settings.</li>
       <li>The member area hides its Payments, Account, Premium and Plans links and does not load the plan.</li>
       <li>The payment Cloud Functions are not built, so a full functions deploy deletes them.</li>
     </ul>
@@ -121,7 +122,7 @@
     <table>
       <thead><tr><th>Scheduled task</th><th>When (UTC)</th><th>What</th></tr></thead>
       <tbody>
-        <tr><td><code>scanExpiredEntitlements</code></td><td>08:00</td><td>Ends any subscription whose paid period ended more than 3 days ago, in case the cancel or expiry webhook never came.</td></tr>
+        <tr><td><code>scanExpiredEntitlements</code></td><td>08:00</td><td>Ends any subscription whose paid period ended more than 3 days ago, in case the cancel or expiry webhook never came, and every <a href="entitlements.html#free-plans">free plan</a> whose last day has passed.</td></tr>
         <tr><td><code>scanTrialEndings</code></td><td>09:00</td><td>Sends Trial ending soon to trials that end in the next 3 days, once each.</td></tr>
         <tr><td><code>scanUpdatesEnding</code></td><td>09:30</td><td>Sends the free-updates reminder 14 days before <code>updatesUntil</code>, once each.</td></tr>
       </tbody>
@@ -150,10 +151,11 @@
         <tr><td><code>CountedBuyers</code></td><td>One marker per counted buyer, so a buyer is counted once.</td></tr>
         <tr><td><code>users/{docId}</code></td><td>The plan and credit fields: see <a href="entitlements.html#what-it-stores">Premium entitlements</a>.</td></tr>
         <tr><td><code>users/{docId}/memberPlans</code></td><td>The plans the account holds for other people: see <a href="entitlements.html#member-plans">Premium entitlements</a>.</td></tr>
+        <tr><td><code>users/{docId}/freePlans</code>, <code>freePlanNotes</code></td><td>The plans the account was given without a payment, and the admins' private notes on them: see <a href="entitlements.html#free-plans">Free plans</a>.</td></tr>
         <tr><td><code>EmailTemplate</code></td><td>The payment email templates.</td></tr>
       </tbody>
     </table>
-    <p>Payments stores no files. Its Cloud Functions, built only when the feature is on: <code>createCheckoutSession</code>, <code>createTestCheckoutLink</code>, <code>moveProductCodes</code>, <code>testDodoConnection</code>, <code>setPlanRenewal</code>, <code>adminSetPlanRenewal</code>, <code>changePlanAtRenewal</code>, <code>consumeCredits</code> (callables), <code>dodoWebhook</code> (HTTP), <code>handlePaymentEvent</code> (runs on each new <code>WebhookEvents</code> document), and the three daily scans above. All are listed in <a href="../reference/cloud-functions.html">Cloud Functions</a>; the collections in <a href="../reference/data-model.html">Data model</a>.</p>
+    <p>Payments stores no files. Its Cloud Functions, built only when the feature is on: <code>createCheckoutSession</code>, <code>createTestCheckoutLink</code>, <code>moveProductCodes</code>, <code>testDodoConnection</code>, <code>setPlanRenewal</code>, <code>adminSetPlanRenewal</code>, <code>changePlanAtRenewal</code>, <code>adminReadPlans</code>, <code>adminGiveFreePlan</code>, <code>adminSetFreePlanEnd</code>, <code>adminEndFreePlan</code>, <code>adminListFreePlans</code>, <code>consumeCredits</code> (callables), <code>dodoWebhook</code> (HTTP), <code>handlePaymentEvent</code> (runs on each new <code>WebhookEvents</code> document), and the three daily scans above. All are listed in <a href="../reference/cloud-functions.html">Cloud Functions</a>; the collections in <a href="../reference/data-model.html">Data model</a>.</p>
 
     <h2>Who can do what</h2>
     <table>

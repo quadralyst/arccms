@@ -38,7 +38,8 @@ export const backfillContacts = onCall(async (request) => {
     for (const doc of usersSnap.docs) {
       const u = doc.data();
       if (!u['email']) continue;
-      const isCustomer = !!u['premiumType'] || u['premiumStatus'] === 'active' || u['premiumStatus'] === 'trialing';
+      // A free plan (dodo-payments/freePlans.ts) was given, not bought.
+      const isCustomer = !u['premiumFreePlan'] && (!!u['premiumType'] || u['premiumStatus'] === 'active' || u['premiumStatus'] === 'trialing');
       const lists: string[] = [SYSTEM_LISTS.ALL_USERS];
       if (isCustomer) {
         lists.push(SYSTEM_LISTS.ALL_CUSTOMERS);

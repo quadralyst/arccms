@@ -26,6 +26,7 @@ export const MEMBER_SCREEN_FILES = [
     'src/app/pages/user/premium/premium.page.ts',
     'src/app/pages/user/payments/payments.page.ts',
     'src/app/pages/account/account.page.ts',
+    'src/app/pages/payments-ui/free-plan-history.component.ts',
     'src/shared/components/install-prompt/install-prompt.component.ts',
     'src/shared/components/install-prompt/update-bar.component.ts',
     'src/shared/components/feedback/feedback.component.ts',

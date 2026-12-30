@@ -14,7 +14,8 @@ import { toMajorUnits } from './money.js';
 import { DodoWebhookPayload, DodoWebhookData, ProductDoc, TransactionDoc, TransactionStatus, PAYMENT_PROVIDER, providerProductId } from './types.js';
 import type { DocumentReference } from 'firebase-admin/firestore';
 import { isAdminTestCheckout } from './testCheckouts.js';
-import { stopRenewal } from './stopRenewal.js';
+import { stopRenewal, subscriptionIsOver } from './stopRenewal.js';
+import { holdsFreePlan } from './freePlans.js';
 import { planRefFor } from './memberPlans.js';
 import { getDodoClient } from './dodoClient.js';
 import { arcDocument } from '../arc-config.js';
@@ -529,7 +530,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
   if (userRef && planRef && product && check === 'paid') {
     await settleSecondSubscription(planRef, planRef === userRef, product, data, eventType, eventAt, created);
     const isTrial = (data.trial_period_days ?? 0) > 0 && eventType === 'subscription.active';
-    await grantEntitlement(planRef, product, {
+    const outcome = await grantEntitlement(planRef, product, {
       subscriptionId: data.subscription_id,
       customerId: data.customer?.customer_id,
       rawStatus: data.status,
@@ -542,6 +543,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
       cancelAtEnd: data.cancel_at_next_billing_date,
       ...(planRef === userRef ? {} : { planFor: { id: planRef.id, uid: userId } }),
     });
+    if (outcome === 'before-free-plan') await settlePaidBeforeFreePlan(data, eventType, created);
 
     // Prepaid credits: grant the allowance once per charge (initial + each renewal).
     const plan = creditGrantPlan(data, eventType);
@@ -747,6 +749,27 @@ async function settleSecondSubscription(
   });
 }
 
+/**
+ * Paid just before an admin gave a free plan, and told after it: the payment gives nothing
+ * (grantEntitlement), and its subscription would go on charging with nobody able to stop it
+ * in the app. It is set to stop renewing, and the admins are told once.
+ */
+async function settlePaidBeforeFreePlan(data: DodoWebhookData, eventType: string, tell: boolean): Promise<void> {
+  const id = data.subscription_id;
+  // One purchase sends more than one event: when the first has settled it, the renewal says nothing new.
+  if (id && eventType === 'subscription.renewed' && (await subscriptionIsOver(id).catch(() => false))) return;
+  let stopped = false;
+  if (id) {
+    await stopRenewal(id).then(() => { stopped = true; }).catch((error: unknown) => {
+      logger.error('A subscription paid for before a free plan could not be stopped', { subscriptionId: id, error });
+    });
+  }
+  logger.warn('A payment from before a free plan was given arrived after it', { subscriptionId: id, paymentId: data.payment_id, stopped });
+  if (!tell) return;
+  const then = !id ? '' : stopped ? ` The subscription, ${id}, will not renew.` : ` End the subscription, ${id}, in Dodo: it could still renew.`;
+  await tellPaymentCheck(data, (who) => `${who} paid just before they were given a free plan, so the payment gave nothing.${then} Refund it in Dodo.`);
+}
+
 /** Asks the admins to look at a payment. */
 async function tellPaymentCheck(data: DodoWebhookData, body: (who: string) => string): Promise<void> {
   await notifyAdmins('admin_payment_check', { title: 'Payment to check', body: body(data.customer?.email || 'A customer'), link: '/admin/transactions' });
@@ -827,7 +850,8 @@ export function refundEndsAccess(
   refund: { paymentId?: string; subscriptionId?: string },
   charge: TransactionDoc | null,
 ): boolean {
-  if (current['isPro'] !== true) return false;
+  // A free plan was not paid for, so no refund is of it.
+  if (current['isPro'] !== true || holdsFreePlan(current)) return false;
   const heldSub = current['providerSubscriptionId'];
   if (refund.subscriptionId && heldSub === refund.subscriptionId) return true;
   const heldPayment = current['premiumPaymentId'];

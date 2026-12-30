@@ -470,7 +470,7 @@ service cloud.firestore {
                        'premiumExpiresAt', 'provider', 'providerSubscriptionId', 'providerCustomerId',
                        'premiumTrialReminderSent', 'premiumEventAt', 'updatesUntil',
                        'premiumTierLabel', 'premiumDiscountCode', 'premiumProductId', 'premiumPaymentId',
-                       'premiumCancelAtEnd', 'premiumCancelNoteAt', 'premiumNextProductId',
+                       'premiumCancelAtEnd', 'premiumCancelNoteAt', 'premiumNextProductId', 'premiumFreePlan',
                        'creditBalance', 'adminPasswordAt', 'username', 'usernameLower', 'termsAccepted'])
          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['emailVerified'])
              || request.resource.data.emailVerified == false)
@@ -486,6 +486,19 @@ service cloud.firestore {
       // memberPlans.ts): written by the payment webhook only, so nobody can grant one.
       match /memberPlans/{planFor} {
         allow read: if isAdmin() || ownsUserRecord(userId);
+        allow write: if false;
+      }
+
+      // Plans an admin gave without a payment (functions/src/dodo-payments/freePlans.ts):
+      // what was given and every change, for the account to see, written by the server only.
+      match /freePlans/{freePlanId} {
+        allow read: if isAdmin() || ownsUserRecord(userId);
+        allow write: if false;
+      }
+
+      // The admin's private note on a free plan, and which admin acted: never the owner's to read.
+      match /freePlanNotes/{freePlanId} {
+        allow read: if isAdmin();
         allow write: if false;
       }
 

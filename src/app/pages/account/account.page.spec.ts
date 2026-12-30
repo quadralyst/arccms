@@ -10,6 +10,7 @@ import { AuthState } from '../(auth)/auth.store';
 import { MembershipService } from '../payments-ui/membership.service';
 import { TransactionsService } from '../admin/(transactions)/transactions.service';
 import { CreditLedgerService } from '../payments-ui/credit-ledger.service';
+import { ArcZones } from '../../core/time/arc-zones.service';
 
 describe('AccountPageComponent', () => {
     let fixture: ComponentFixture<AccountPageComponent>;
@@ -32,6 +33,7 @@ describe('AccountPageComponent', () => {
                 { provide: TransactionsService, useValue: mockTransactions },
                 { provide: CreditLedgerService, useValue: mockLedger },
                 { provide: Functions, useValue: {} },
+                { provide: ArcZones, useValue: { member: () => 'UTC', site: () => 'Asia/Kolkata', device: () => 'UTC' } },
             ],
         }).compileComponents();
         fixture = TestBed.createComponent(AccountPageComponent);
@@ -52,6 +54,16 @@ describe('AccountPageComponent', () => {
         expect(component.uid()).toBeNull();
         expect(mockMembership.getById).not.toHaveBeenCalled();
         expect(fixture.nativeElement.textContent).toContain('Please sign in');
+    });
+
+    it.each([true, false])('says a plan is free, until when, and how to keep it, and nothing of it for a paid one (free: %s)', async (free) => {
+        mockAuthState.currentUser.mockReturnValue({ uid: 'u1', email: 'qa@example.com' });
+        const plan = { uid: 'u1', isPro: true, premiumType: 'gold', premiumStatus: 'active', premiumExpiresAt: new Date('2027-01-30T17:30:00Z') };
+        mockMembership.getById.mockReturnValue(of(free ? { ...plan, premiumFreePlan: 'f1' } : plan));
+        await setup();
+        const text = fixture.nativeElement.textContent as string;
+        for (const said of ['Free until', 'given to you for free', 'View plans']) expect(text.includes(said), said).toBe(free);
+        expect(fixture.nativeElement.querySelector('[data-plan-until]')!.textContent).toMatch(/2027/);
     });
 
     it('loads entitlement and transactions for the signed-in user', async () => {

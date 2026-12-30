@@ -28,6 +28,16 @@ export async function stopRenewal(subscriptionId: string): Promise<void> {
   }
 }
 
+/** Whether a subscription can charge no more: over, set to end, or not there. Throws when the gateway cannot be asked. */
+export async function subscriptionIsOver(subscriptionId: string): Promise<boolean> {
+  const { client } = await getDodoClient();
+  const now = await client.subscriptions.retrieve(subscriptionId).catch((error: unknown) => {
+    if (statusOf(error) === 404) return null;
+    throw error;
+  });
+  return !now || OVER.has(now.status) || now.cancel_at_next_billing_date === true;
+}
+
 const YEAR_AND_A_MONTH_MS = 400 * 24 * 60 * 60 * 1000;
 const isRecent = (payment: Record<string, unknown>) => {
   const at = (payment['createdAt'] as { toMillis?: () => number } | undefined)?.toMillis?.();

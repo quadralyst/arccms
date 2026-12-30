@@ -26,6 +26,17 @@ export interface PlanForRequest {
   productId: string;
 }
 
+/** Someone an account looks after, as an app names them for the admin (Admin, Users, a person's details). */
+export interface PlanPerson {
+  /** The app's own id for them: the `planFor` of their plan. */
+  id: string;
+  name: string;
+  /** A short line under the name, to tell two people apart, such as a class or a team. */
+  detail?: string;
+  /** Why this person needs no free plan, in words an admin reads: they are then given none. */
+  noFreePlan?: string;
+}
+
 /** What an app puts in functions/src/custom/plans.ts. */
 export interface PlanHooks {
   /**
@@ -33,6 +44,12 @@ export interface PlanHooks {
    * time; without it, or on anything but `true`, the checkout is refused.
    */
   mayBuyFor?(request: PlanForRequest): boolean | Promise<boolean>;
+  /**
+   * The people this account looks after, so an admin can see their plans and give them a
+   * free one (freePlans.ts). Asked on the server each time, also just before one is given:
+   * an id it does not name is refused. Without it only the account's own plan can be given.
+   */
+  peopleOf?(request: { userId: string }): PlanPerson[] | Promise<PlanPerson[]>;
 }
 
 const PLAN_FOR = /^[A-Za-z0-9_-]{1,128}$/;
@@ -66,7 +83,10 @@ export function planRefFor(userRef: DocumentReference, data: DodoWebhookData): D
 
 const ENDED = new Set(['cancelled', 'expired']);
 
-/** Whether a plan document still has a subscription that renews or is paid for. */
+/**
+ * Whether a plan document holds a plan that still runs: a subscription that renews or is paid
+ * for, one bought once, or a free plan (tell that one apart with holdsFreePlan, freePlans.ts).
+ */
 export function holdsLivePlan(plan: Record<string, unknown> | undefined): boolean {
   return plan?.['isPro'] === true && !ENDED.has(String(plan['premiumStatus'] ?? ''));
 }

@@ -53,6 +53,14 @@ describe('CheckoutSuccessPageComponent', () => {
         expect(text).toContain('Your gold is ready to use.');
     });
 
+    it('waits for the payment while the plan on record is still the free one', async () => {
+        mockAuthState.currentUser.mockReturnValue({ uid: 'u1', email: 'qa@example.com' });
+        mockMembership.getById.mockReturnValue(of({ uid: 'u1', isPro: true, premiumType: 'gold', premiumFreePlan: 'f1' }));
+        await setup();
+        expect(component.phase()).not.toBe('confirmed');
+        fixture.destroy();
+    });
+
     it('writes the renewal date in the member\'s locale now, not the one the app started in (RF6 review)', async () => {
         memberLocale.mockReturnValue('de-DE');
         const when = new Date('2027-03-04T12:00:00Z');

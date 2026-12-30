@@ -21,6 +21,8 @@ export class EntitlementService {
     isPro = computed(() => this._entitlement()?.isPro === true);
     premiumType = computed(() => this._entitlement()?.premiumType ?? null);
     premiumStatus = computed(() => this._entitlement()?.premiumStatus ?? null);
+    /** The plan was given for free, not paid for (docs/features/entitlements.html#free-plans). */
+    isFreePlan = computed(() => this.isPro() && !!this._entitlement()?.premiumFreePlan);
     tierRank = computed(() => this._entitlement()?.premiumTierRank ?? -1);
     creditBalance = computed(() => this._entitlement()?.creditBalance ?? 0);
 

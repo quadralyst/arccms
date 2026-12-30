@@ -57,6 +57,7 @@ export function coreAdminItems(): MenuItem[] {
         { id: 'referrals', icon: 'fa-solid fa-gift', label: 'Referrals', labelKey: 'admin.nav.referrals', route: '/admin/referrals', allowRoles: [ADMIN], feature: 'referrals' },
         { id: 'products', icon: 'fa-solid fa-box-open', label: 'Products', labelKey: 'admin.nav.products', route: '/admin/products', allowRoles: [ADMIN], feature: 'payments' },
         { id: 'transactions', icon: 'fa-solid fa-receipt', label: 'Transactions', labelKey: 'admin.nav.transactions', route: '/admin/transactions', allowRoles: [ADMIN], feature: 'payments' },
+        { id: 'free-plans', icon: 'fa-solid fa-hand-holding-heart', label: 'Free plans', labelKey: 'admin.nav.free_plans', route: '/admin/free-plans', allowRoles: [ADMIN], feature: 'payments' },
         {
             id: 'data',
             icon: 'fa-solid fa-database',

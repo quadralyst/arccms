@@ -1672,6 +1672,71 @@ export type TranslationKey =
     | 'admin.forms.tags.save_failed'
     | 'admin.forms.tags.title'
     | 'admin.forms.title'
+    | 'admin.free_plans.change_end'
+    | 'admin.free_plans.choose_plan'
+    | 'admin.free_plans.date_range'
+    | 'admin.free_plans.date_range_paid'
+    | 'admin.free_plans.end_changed'
+    | 'admin.free_plans.end_date'
+    | 'admin.free_plans.end_message'
+    | 'admin.free_plans.end_now'
+    | 'admin.free_plans.end_title'
+    | 'admin.free_plans.ended'
+    | 'admin.free_plans.ended_on'
+    | 'admin.free_plans.ended_toast'
+    | 'admin.free_plans.for'
+    | 'admin.free_plans.free'
+    | 'admin.free_plans.give'
+    | 'admin.free_plans.given'
+    | 'admin.free_plans.given_by'
+    | 'admin.free_plans.giving'
+    | 'admin.free_plans.index_needed'
+    | 'admin.free_plans.load_failed'
+    | 'admin.free_plans.more'
+    | 'admin.free_plans.no_name'
+    | 'admin.free_plans.no_products'
+    | 'admin.free_plans.none_ended'
+    | 'admin.free_plans.none_running'
+    | 'admin.free_plans.not_given'
+    | 'admin.free_plans.not_listed_hint'
+    | 'admin.free_plans.note'
+    | 'admin.free_plans.note_hint'
+    | 'admin.free_plans.people_failed'
+    | 'admin.free_plans.person'
+    | 'admin.free_plans.plans'
+    | 'admin.free_plans.refused.bad_date'
+    | 'admin.free_plans.refused.before_paid_end'
+    | 'admin.free_plans.refused.failed'
+    | 'admin.free_plans.refused.gateway'
+    | 'admin.free_plans.refused.gone'
+    | 'admin.free_plans.refused.has_free_plan'
+    | 'admin.free_plans.refused.lifetime'
+    | 'admin.free_plans.refused.no_product'
+    | 'admin.free_plans.refused.not_listed'
+    | 'admin.free_plans.refused.not_needed'
+    | 'admin.free_plans.refused.not_running'
+    | 'admin.free_plans.refused.on_hold'
+    | 'admin.free_plans.refused.past_due'
+    | 'admin.free_plans.refused.renews'
+    | 'admin.free_plans.renews_first'
+    | 'admin.free_plans.running'
+    | 'admin.free_plans.state.ended'
+    | 'admin.free_plans.state.ended_free'
+    | 'admin.free_plans.state.ended_no_date'
+    | 'admin.free_plans.state.free'
+    | 'admin.free_plans.state.lifetime'
+    | 'admin.free_plans.state.none'
+    | 'admin.free_plans.state.on_hold'
+    | 'admin.free_plans.state.past_due'
+    | 'admin.free_plans.stop_message'
+    | 'admin.free_plans.subtitle'
+    | 'admin.free_plans.the_account'
+    | 'admin.free_plans.title'
+    | 'admin.free_plans.until'
+    | 'admin.free_plans.who'
+    | 'admin.free_plans.why.ended'
+    | 'admin.free_plans.why.paid'
+    | 'admin.free_plans.why.ran_out'
     | 'admin.hold.added'
     | 'admin.hold.card_elsewhere'
     | 'admin.hold.card_everywhere'
@@ -2119,6 +2184,7 @@ export type TranslationKey =
     | 'admin.nav.export_files'
     | 'admin.nav.feedback'
     | 'admin.nav.fields'
+    | 'admin.nav.free_plans'
     | 'admin.nav.import_data'
     | 'admin.nav.import_files'
     | 'admin.nav.lists'
@@ -4848,6 +4914,17 @@ export type TranslationKey =
     | 'user.dashboard.welcome'
     | 'user.dashboard.welcome_no_name'
     | 'user.free'
+    | 'user.free_plans.changed'
+    | 'user.free_plans.ended'
+    | 'user.free_plans.for'
+    | 'user.free_plans.free'
+    | 'user.free_plans.given'
+    | 'user.free_plans.note'
+    | 'user.free_plans.paid'
+    | 'user.free_plans.ran_out'
+    | 'user.free_plans.title'
+    | 'user.free_plans.until'
+    | 'user.free_plans.until_label'
     | 'user.member'
     | 'user.nav.account'
     | 'user.nav.close_menu'
@@ -6554,6 +6631,71 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.forms.tags.save_failed',
     'admin.forms.tags.title',
     'admin.forms.title',
+    'admin.free_plans.change_end',
+    'admin.free_plans.choose_plan',
+    'admin.free_plans.date_range',
+    'admin.free_plans.date_range_paid',
+    'admin.free_plans.end_changed',
+    'admin.free_plans.end_date',
+    'admin.free_plans.end_message',
+    'admin.free_plans.end_now',
+    'admin.free_plans.end_title',
+    'admin.free_plans.ended',
+    'admin.free_plans.ended_on',
+    'admin.free_plans.ended_toast',
+    'admin.free_plans.for',
+    'admin.free_plans.free',
+    'admin.free_plans.give',
+    'admin.free_plans.given',
+    'admin.free_plans.given_by',
+    'admin.free_plans.giving',
+    'admin.free_plans.index_needed',
+    'admin.free_plans.load_failed',
+    'admin.free_plans.more',
+    'admin.free_plans.no_name',
+    'admin.free_plans.no_products',
+    'admin.free_plans.none_ended',
+    'admin.free_plans.none_running',
+    'admin.free_plans.not_given',
+    'admin.free_plans.not_listed_hint',
+    'admin.free_plans.note',
+    'admin.free_plans.note_hint',
+    'admin.free_plans.people_failed',
+    'admin.free_plans.person',
+    'admin.free_plans.plans',
+    'admin.free_plans.refused.bad_date',
+    'admin.free_plans.refused.before_paid_end',
+    'admin.free_plans.refused.failed',
+    'admin.free_plans.refused.gateway',
+    'admin.free_plans.refused.gone',
+    'admin.free_plans.refused.has_free_plan',
+    'admin.free_plans.refused.lifetime',
+    'admin.free_plans.refused.no_product',
+    'admin.free_plans.refused.not_listed',
+    'admin.free_plans.refused.not_needed',
+    'admin.free_plans.refused.not_running',
+    'admin.free_plans.refused.on_hold',
+    'admin.free_plans.refused.past_due',
+    'admin.free_plans.refused.renews',
+    'admin.free_plans.renews_first',
+    'admin.free_plans.running',
+    'admin.free_plans.state.ended',
+    'admin.free_plans.state.ended_free',
+    'admin.free_plans.state.ended_no_date',
+    'admin.free_plans.state.free',
+    'admin.free_plans.state.lifetime',
+    'admin.free_plans.state.none',
+    'admin.free_plans.state.on_hold',
+    'admin.free_plans.state.past_due',
+    'admin.free_plans.stop_message',
+    'admin.free_plans.subtitle',
+    'admin.free_plans.the_account',
+    'admin.free_plans.title',
+    'admin.free_plans.until',
+    'admin.free_plans.who',
+    'admin.free_plans.why.ended',
+    'admin.free_plans.why.paid',
+    'admin.free_plans.why.ran_out',
     'admin.hold.added',
     'admin.hold.card_elsewhere',
     'admin.hold.card_everywhere',
@@ -7001,6 +7143,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.nav.export_files',
     'admin.nav.feedback',
     'admin.nav.fields',
+    'admin.nav.free_plans',
     'admin.nav.import_data',
     'admin.nav.import_files',
     'admin.nav.lists',
@@ -9730,6 +9873,17 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'user.dashboard.welcome',
     'user.dashboard.welcome_no_name',
     'user.free',
+    'user.free_plans.changed',
+    'user.free_plans.ended',
+    'user.free_plans.for',
+    'user.free_plans.free',
+    'user.free_plans.given',
+    'user.free_plans.note',
+    'user.free_plans.paid',
+    'user.free_plans.ran_out',
+    'user.free_plans.title',
+    'user.free_plans.until',
+    'user.free_plans.until_label',
     'user.member',
     'user.nav.account',
     'user.nav.close_menu',

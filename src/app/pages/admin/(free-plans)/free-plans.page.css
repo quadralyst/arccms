@@ -1,0 +1,27 @@
+.free-plans-page { padding: 24px; }
+.lists { margin-bottom: 1rem; }
+
+.panel { padding: 1rem; border: 1px solid light-dark(#dee2e6, #33383c); border-radius: 8px; background: light-dark(#fff, #1e2124); }
+
+.plans { width: 100%; border-collapse: collapse; }
+.plans th { padding: 0.5rem 0.75rem; text-align: start; font-size: 0.8rem; font-weight: 600; color: light-dark(#5c636a, #919aa1); }
+.plans td { padding: 0.75rem; vertical-align: top; border-top: 1px solid light-dark(#eef0f2, #292d30); overflow-wrap: anywhere; }
+.plans a { color: var(--arc-admin-accent); font-weight: 600; }
+.why { display: block; font-size: 0.8rem; color: light-dark(#5c636a, #919aa1); }
+.note { max-width: 20rem; white-space: pre-line; }
+
+.empty { margin: 0; color: light-dark(#5c636a, #919aa1); }
+.failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.more { margin-top: 1rem; }
+
+/* On a phone each free plan is a card: the column's name beside its value. */
+@media (max-width: 767.98px) {
+    .free-plans-page { padding: 16px; }
+    .plans thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .plans, .plans tbody, .plans tr, .plans td { display: block; }
+    .plans tr { padding: 0.75rem 0; border-top: 1px solid light-dark(#dee2e6, #33383c); }
+    .plans tr:first-child { padding-top: 0; border-top: 0; }
+    .plans td { display: flex; gap: 0.75rem; padding: 0.2rem 0; border: 0; }
+    .plans td::before { content: attr(data-label); flex: 0 0 6.5rem; font-size: 0.85rem; color: light-dark(#5c636a, #919aa1); }
+    .note { max-width: none; }
+}

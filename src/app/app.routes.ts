@@ -745,6 +745,20 @@ export const routes: Routes = [
           },
         ],
       },
+      // Plans given without a payment (docs/features/entitlements.html#free-plans)
+      {
+        path: 'free-plans',
+        title: 'Free plans',
+        canActivate: [roleGuard],
+        data: { titleKey: 'admin.nav.free_plans', allowedRoles: ['admin'] },
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./pages/admin/(free-plans)/free-plans.page').then((m) => m.default),
+          },
+        ],
+      },
       // Admin Notifications Route (nests under the admin shell for the sidebar;
       // the same page component also renders standalone at /notifications for
       // signed-in members, self-wrapping in the user shell there).

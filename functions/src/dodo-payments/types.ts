@@ -245,7 +245,8 @@ export interface UserEntitlement {
    */
   premiumPaymentId?: string | null;
   /**
-   * Timestamp of the webhook event that last drove this entitlement. Used to
+   * Timestamp of the webhook event that last drove this entitlement, or of the moment a
+   * free plan was given. Used to
    * discard out-of-order deliveries (e.g. a delayed `active` arriving after a
    * `cancelled`). Null when no ordered event has been applied yet.
    */
@@ -256,6 +257,11 @@ export interface UserEntitlement {
   premiumCancelNoteAt?: Timestamp;
   /** Subscriptions: the Product it changes to at `premiumExpiresAt` (changePlanAtRenewal.ts); gone once that day has passed. */
   premiumNextProductId?: string;
+  /**
+   * The plan was given by an admin, not paid for: the id of its record (freePlans.ts). It stays
+   * after the free plan ended and goes when a payment takes the plan over.
+   */
+  premiumFreePlan?: string;
   /**
    * One-time purchases only: the end of the included free-updates window
    * (purchase date + product.updatesYears/updatesDays). Access is lifetime; this

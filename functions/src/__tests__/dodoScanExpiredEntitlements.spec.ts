@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { mockSource, mockGet, mockStartAfter, mockBatchSet, mockBatchCommit, FakeTimestamp } = vi.hoisted(() => {
   class FakeTimestamp {
     constructor(public ms: number) {}
+    toMillis() { return this.ms; }
     static fromDate(d: Date) {
       return new FakeTimestamp(d.getTime());
     }

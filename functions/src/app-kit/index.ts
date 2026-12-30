@@ -101,7 +101,11 @@ export type { ConnectPaymentAccountInput, PaymentAlert, PaymentAlertType, Paymen
 // such a plan is kept (docs/features/entitlements.html#member-plans)
 export { MEMBER_PLANS, memberPlanRef, holdsLivePlan } from '../dodo-payments/memberPlans.js';
 export { setPlanRenews } from '../dodo-payments/setPlanRenewal.js';
-export type { PlanForRequest, PlanHooks } from '../dodo-payments/memberPlans.js';
+export type { PlanForRequest, PlanHooks, PlanPerson } from '../dodo-payments/memberPlans.js';
+// Plans an admin gave without a payment: telling one apart, and where its history is kept
+// (docs/features/entitlements.html#free-plans)
+export { FREE_PLANS, freePlanIdOf, holdsFreePlan } from '../dodo-payments/freePlans.js';
+export type { FreePlanEnd, FreePlanRecord } from '../dodo-payments/freePlans.js';
 
 // People inviting people: the kinds of reward an app gives, in functions/src/custom/referrals.ts,
 // and the one call that says a referred person now counts (docs/app/referrals.html)

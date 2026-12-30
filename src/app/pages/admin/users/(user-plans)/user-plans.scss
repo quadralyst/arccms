@@ -1,0 +1,40 @@
+:host { display: block; }
+
+.label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: light-dark(#6c757d, #838c95);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.rows { list-style: none; margin: 0; padding: 0; }
+
+.row-item { padding: 8px 0; }
+.row-item + .row-item { border-top: 1px solid light-dark(#eef0f2, #292d30); }
+
+.who { font-weight: 600; overflow-wrap: anywhere; }
+.detail { margin-inline-start: 6px; font-weight: 400; font-size: 0.85rem; color: light-dark(#5c636a, #919aa1); }
+
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 0.95rem; color: light-dark(#1f2937, #a4b4cc); }
+.badge.free { background: light-dark(#d1e7dd, #1f3d30); color: light-dark(#0f5132, #8de2ba); font-size: 0.75rem; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.actions:empty { display: none; }
+
+.hint { margin: 4px 0 0; font-size: 0.8rem; color: light-dark(#5c636a, #919aa1); }
+.problem { margin: 8px 0 0; font-size: 0.85rem; color: light-dark(#b02a37, #ea868f); }
+
+.form { margin-top: 8px; }
+.form .form-label { display: block; margin: 12px 0 4px; font-size: 0.85rem; font-weight: 600; }
+
+.give { padding: 12px; border: 1px solid light-dark(#dee2e6, #33383c); border-radius: 8px; }
+.give-title { margin: 0; font-size: 1rem; }
+
+.people { margin: 0; padding: 0; border: 0; min-width: 0; }
+.people legend { float: none; width: auto; }
+.person { display: flex; gap: 8px; padding: 4px 0; cursor: pointer; }
+.person input { flex: none; margin-top: 3px; }
+.person.off { cursor: default; color: light-dark(#5c636a, #919aa1); }
+.why { display: block; font-size: 0.8rem; }

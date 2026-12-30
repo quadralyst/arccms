@@ -284,6 +284,7 @@ describe('the app kit\'s exports', () => {
         'APP_EMAIL_EVENTS', 'adminEmailAddresses', 'siteLink',
         'sendAppSms', 'captureAppSms', 'MAX_SMS_BLANK',
         'MEMBER_PLANS', 'memberPlanRef', 'holdsLivePlan', 'setPlanRenews', 'countReferral',
+        'FREE_PLANS', 'freePlanIdOf', 'holdsFreePlan',
         'connectPaymentAccount', 'switchPaymentMode', 'disconnectPaymentAccount', 'readPaymentAccount', 'paymentConnectors',
         'startPayment', 'readPayment', 'endPayment', 'refundPayment', 'settleRefund', 'resolveHeldPayment', 'capturePaymentHooks', 'pretendPayment',
         'askAi', 'captureAiAsks', 'aiUsage', 'allowanceUsed', 'aiBudget', 'setAiBudget', 'aiMonthReport', 'aiAllowanceReached', 'aiAllowances', 'aiTestFailure', 'AI_FAILURE_REASONS', 'AI_TIERS',

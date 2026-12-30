@@ -247,6 +247,46 @@ describe('users: plans held for other people (docs/features/entitlements.html#me
     });
 });
 
+describe('users: free plans an admin gave (docs/features/entitlements.html#free-plans)', () => {
+    const owner = () => env.authenticatedContext(ALICE, { arccms_uid: 'alice-doc' }).firestore();
+    const kept = (db: ReturnType<typeof alice>, name: string) => doc(db, 'users', 'alice-doc', name, 'free1');
+
+    beforeEach(() => env.withSecurityRulesDisabled(async (ctx) => {
+        await setDoc(kept(ctx.firestore() as never, 'freePlans'), { state: 'running', planFor: null });
+        await setDoc(kept(ctx.firestore() as never, 'freePlanNotes'), { note: 'Early tester', givenBy: { uid: 'x', name: 'An admin' } });
+    }));
+
+    it('lets the account read its history, one by one and as a list, and nobody else but admins', async () => {
+        await assertSucceeds(getDoc(kept(owner(), 'freePlans')));
+        await assertSucceeds(getDocs(collection(owner(), 'users', 'alice-doc', 'freePlans')));
+        await assertSucceeds(getDoc(kept(admin(), 'freePlans')));
+        await assertFails(getDoc(kept(env.authenticatedContext(BOB, { arccms_uid: 'bob-doc' }).firestore(), 'freePlans')));
+        await assertFails(getDoc(kept(editor(), 'freePlans')));
+        await assertFails(getDoc(kept(anon(), 'freePlans')));
+    });
+
+    it('keeps the private note from the account it is about', async () => {
+        await assertSucceeds(getDoc(kept(admin(), 'freePlanNotes')));
+        for (const db of [owner(), editor(), anon()]) await assertFails(getDoc(kept(db, 'freePlanNotes')));
+        await assertFails(getDocs(collection(owner(), 'users', 'alice-doc', 'freePlanNotes')));
+    });
+
+    it('are written by no browser, an admin\'s neither', async () => {
+        for (const db of [owner(), admin()]) {
+            for (const name of ['freePlans', 'freePlanNotes']) {
+                await assertFails(setDoc(kept(db, name), { state: 'running' }));
+                await assertFails(updateDoc(kept(db, name), { state: 'ended' }));
+                await assertFails(deleteDoc(kept(db, name)));
+            }
+        }
+    });
+
+    it('nobody marks their own plan as given, or takes the mark away', async () => {
+        await assertFails(updateDoc(doc(owner(), 'users', 'alice-doc'), { premiumFreePlan: 'free1' }));
+        await assertFails(updateDoc(doc(alice(), 'users', 'alice-doc'), { premiumFreePlan: 'free1' }));
+    });
+});
+
 describe('visit details scope (Settings/site-usage.visitScope, docs/features/visit-details.html#scope)', () => {
     it('lets only an admin choose it, and every visitor read it, as published pages must', async () => {
         await assertSucceeds(setDoc(doc(admin(), 'Settings', 'site-usage'), { visitScope: 'support', visitGroups: ['device'] }, { merge: true }));

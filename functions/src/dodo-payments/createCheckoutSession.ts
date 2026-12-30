@@ -7,6 +7,7 @@ import { loadProductCodes, tierDiscountCode } from './productCodes.js';
 import { ProductDoc, providerProductId } from './types.js';
 import { cleanPlanFor, holdsLivePlan, memberPlanRef } from './memberPlans.js';
 import { holdsProduct } from './entitlements.js';
+import { holdsFreePlan } from './freePlans.js';
 import { USER_RECORD_CLAIM } from '../users/claims.js';
 import { PLAN_HOOKS } from '../custom/plans.js';
 
@@ -150,12 +151,13 @@ export function siteUrl(path: string, configured: string | undefined): string | 
  * already and will renew (`same-plan`; not after a failed renewal, where buying again is a way out), or a lower one beside a higher plan that still runs
  * (`higher-plan`; changePlanAtRenewal moves down). A higher or equal plan may be bought: it
  * takes over, and the old subscription is stopped when it is paid (handlePaymentEvent.ts).
+ * A free plan refuses nothing: the payment takes its place.
  */
 async function refusePaidForNothing(uid: string, product: ProductDoc & { id: string }): Promise<void> {
   if (product.type !== 'subscription') return;
   const found = await db.collection('users').where('uid', '==', uid).limit(1).get();
   const plan = found.empty ? undefined : found.docs[0].data();
-  if (!plan || !holdsLivePlan(plan)) return;
+  if (!plan || !holdsLivePlan(plan) || holdsFreePlan(plan)) return;
   if (plan['providerSubscriptionId'] && plan['premiumCancelAtEnd'] !== true && plan['premiumStatus'] !== 'past_due' && holdsProduct(plan, product)) {
     throw new HttpsError('already-exists', 'You already have this plan.', { reason: 'same-plan' });
   }
@@ -166,7 +168,7 @@ async function refusePaidForNothing(uid: string, product: ProductDoc & { id: str
   }
 }
 
-/** The app allows this account to buy for this person, who holds no plan that still runs. */
+/** The app allows this account to buy for this person, who holds no paid plan that still runs. */
 async function requirePlanFor(userId: unknown, planFor: string, productId: string): Promise<void> {
   if (typeof userId !== 'string' || !userId) {
     throw new HttpsError('failed-precondition', 'Sign in again to buy this plan.');
@@ -175,7 +177,7 @@ async function requirePlanFor(userId: unknown, planFor: string, productId: strin
     throw new HttpsError('permission-denied', 'You cannot buy a plan for this person.');
   }
   const held = await memberPlanRef(db.collection('users').doc(userId), planFor).get();
-  if (holdsLivePlan(held.data())) {
+  if (holdsLivePlan(held.data()) && !holdsFreePlan(held.data())) {
     // A second subscription would charge twice for the same person.
     throw new HttpsError('already-exists', 'This person already has a plan.');
   }
