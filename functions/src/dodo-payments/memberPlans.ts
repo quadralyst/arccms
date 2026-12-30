@@ -50,6 +50,13 @@ export interface PlanHooks {
    * an id it does not name is refused. Without it only the account's own plan can be given.
    */
   peopleOf?(request: { userId: string }): PlanPerson[] | Promise<PlanPerson[]>;
+  /**
+   * Why no free plan is given to an account itself, in words an admin reads, such as "Plans
+   * are for each person on the team." Set it when a plan on the account opens nothing in the
+   * app: an admin then gives one only to the people `peopleOf` names, and the server refuses
+   * the account's own (`not-needed`). A free plan it has already can still be changed or ended.
+   */
+  noOwnFreePlan?: string;
 }
 
 const PLAN_FOR = /^[A-Za-z0-9_-]{1,128}$/;

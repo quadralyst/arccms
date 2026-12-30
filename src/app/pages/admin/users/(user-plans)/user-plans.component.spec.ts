@@ -104,6 +104,38 @@ describe('UserPlansComponent', () => {
         expect(find('[data-not-given]')!.textContent).toContain('One: no plan given.');
     });
 
+    describe('an app that gives plans only to the people an account looks after', () => {
+        const noOwn = (over: Partial<PlanRow> = {}) => row({ refusal: 'not-needed', notNeeded: 'Plans are for each person.', ...over });
+
+        it('leaves out the account that never had a plan, and names the one person there is', async () => {
+            await open(answer(noOwn(), [row({ planFor: 'p1', name: 'One' })]));
+            expect(find('[data-plan-row="own"]')).toBeNull();
+            expect(find('[data-plan-row="p1"]')!.textContent).toContain('One');
+            await press('[data-give-open]');
+            expect(find('[data-tick="own"]')).toBeNull();
+            expect(find<HTMLInputElement>('[data-tick="p1"]')!.checked).toBe(true);
+        });
+
+        it('keeps the row, without a tick to press, when the account has or had a plan', async () => {
+            await open(answer(noOwn({ state: 'ended', until: '2026-12-01' }), [row({ planFor: 'p1', name: 'One' })]));
+            await press('[data-give-open]');
+            expect(find<HTMLInputElement>('[data-tick="own"]')!.disabled).toBe(true);
+            expect(find('[data-give-form]')!.textContent).toContain('Plans are for each person.');
+        });
+
+        it('says why when there is nobody to give one to', async () => {
+            await open(answer(noOwn()));
+            expect(find('[data-plan-row="own"]')!.textContent).toContain('Plans are for each person.');
+            expect(find('[data-give-open]')).toBeNull();
+        });
+
+        it('says to stop the renewal first when that is all that is in the way', async () => {
+            await open(answer(noOwn(), [paid({ planFor: 'p1', name: 'One' })]));
+            expect(find('[data-give-open]')).toBeNull();
+            expect(el().textContent).toContain('stop the renewal first');
+        });
+    });
+
     it('counts the date from the end of what was paid for, until the admin types one', async () => {
         await open(answer(row(), [paid({ planFor: 'p1', name: 'One', renewal: 'stopped', refusal: null, paidUntil: '2027-03-31' })]));
         await press('[data-give-open]');

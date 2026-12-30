@@ -200,7 +200,7 @@ export const adminReadPlans = onCall(async (request) => {
   const others = [...plans].filter(([id, plan]) => !listed.has(id) && (plan['isPro'] === true || !['none', 'stopped'].includes(renewalOf(plan))));
   const today = dayIn(zone, new Date(now));
   return {
-    own: await row({ planFor: null, name: '', detail: '', listed: true, notNeeded: '' }, user.data()),
+    own: await row({ planFor: null, name: '', detail: '', listed: true, notNeeded: text(PLAN_HOOKS.noOwnFreePlan) }, user.data()),
     people: await Promise.all([
       ...people.map((p) => row({ planFor: p.id, name: p.name, detail: p.detail ?? '', listed: true, notNeeded: p.noFreePlan ?? '' }, plans.get(p.id))),
       ...others.map(([id, plan]) => row({ planFor: id, name: id, detail: '', listed: false, notNeeded: '' }, plan)),
@@ -235,7 +235,7 @@ class Refused extends Error {
 
 /** Gives the plan to one person, or throws Refused. */
 async function giveOne(userRef: DocumentReference, person: PlanPerson | null, product: Product, until: Timestamp, note: string, by: FreePlanActor): Promise<string> {
-  if (person?.noFreePlan) throw new Refused('not-needed');
+  if (person ? person.noFreePlan : text(PLAN_HOOKS.noOwnFreePlan)) throw new Refused('not-needed');
   const planRef = person ? memberPlanRef(userRef, person.id) : userRef;
   // A subscription left on a plan that has closed could still charge: the gateway knows.
   const before = (await planRef.get()).data();

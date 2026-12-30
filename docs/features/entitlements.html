@@ -110,7 +110,7 @@ export const PLAN_HOOKS: PlanHooks = {
         }));
     },
 };</code></pre>
-    <p>It runs on the server when an admin opens a person and again before a plan is given, and only the people it names can be given one. <code>noFreePlan</code> is the reason, in words an admin reads, why this person needs none. If it fails, the account's own plan still works.</p>
+    <p>It runs on the server when an admin opens a person and again before a plan is given, and only the people it names can be given one. <code>noFreePlan</code> is the reason, in words an admin reads, why this person needs none. When a plan on the account itself opens nothing in your app, set <code>noOwnFreePlan</code> beside <code>peopleOf</code> to the reason, such as <code>noOwnFreePlan: 'Plans are for each person on the team.'</code>: the account then gets no tick, the server refuses it (<code>not-needed</code>), and its row is left out when it never had a plan. If <code>peopleOf</code> fails, the account's own plan still works.</p>
     <h4>Tell a free plan apart</h4>
     <table>
       <thead><tr><th>On the plan's document</th><th>Means</th></tr></thead>

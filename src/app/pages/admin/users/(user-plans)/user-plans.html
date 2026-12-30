@@ -92,7 +92,7 @@
 @if (error()) {<p class="problem" role="alert">{{ error() }}</p>}
 @if (canGive()) {
 <button type="button" class="btn btn-outline-primary btn-sm" data-give-open [disabled]="busy()" (click)="openGive()">{{ 'admin.free_plans.give' | transloco }}</button>
-} @else if (rows()[0].refusal === 'renews' || rows()[0].refusal === 'past-due') {
+} @else if (renewsFirst()) {
 <p class="hint">{{ 'admin.free_plans.renews_first' | transloco }}</p>
 }
 }

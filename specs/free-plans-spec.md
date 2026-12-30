@@ -32,6 +32,7 @@ An admin could not give anyone a plan without a payment. Writing the plan fields
 | Status after the end | `expired`, never `cancelled` | An app may honour the days a payer who cancelled had left |
 | Private note and which admin | A document of its own, `freePlanNotes`, admins only | A rule cannot hide one field of a document |
 | The people an account looks after | `PLAN_HOOKS.peopleOf`, asked again on the server before a plan is given | Core does not know them |
+| An app that sells only for those people | `PLAN_HOOKS.noOwnFreePlan`, the reason the account itself gets none; refused on the server too (`not-needed`), its row left out when it never had a plan | A plan on the account would open nothing there |
 | Customers list | Someone with a free plan is not counted as a customer by `backfillContacts` | They bought nothing |
 
 ## Files

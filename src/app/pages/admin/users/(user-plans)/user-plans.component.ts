@@ -44,8 +44,17 @@ export class UserPlansComponent {
     readonly busy = signal(false);
     readonly error = signal('');
 
-    readonly rows = computed(() => { const plans = this.plans(); return plans ? [plans.own, ...plans.people] : []; });
-    readonly several = computed(() => this.rows().length > 1);
+    /** The account's own row, unless the app gives plans only to its people and it never had one. */
+    readonly rows = computed(() => {
+        const plans = this.plans();
+        if (!plans) return [];
+        const { own, people } = plans;
+        const noPlace = own.refusal === 'not-needed' && own.state === 'none' && own.renewal === 'none';
+        return noPlace && people.length ? people : [own, ...people];
+    });
+    /** Rows say whose they are, unless the account's own is the only one. */
+    readonly several = computed(() => this.rows().some((row) => row.planFor !== null));
+    readonly renewsFirst = computed(() => this.rows().some((row) => row.refusal === 'renews' || row.refusal === 'past-due'));
     readonly canGive = computed(() => this.rows().some((row) => row.refusal === null));
 
     /** The row whose end date is being changed, and the day typed. */

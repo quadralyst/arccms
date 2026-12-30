@@ -162,6 +162,16 @@ describe('giving a free plan', () => {
     expect(planOf('stranger')).toBeUndefined();
   });
 
+  it('gives the account itself none when the app says a plan on it opens nothing', async () => {
+    hooks.PLAN_HOOKS.noOwnFreePlan = 'Plans are for each person.';
+    const { results } = await give({ people: [null, 'p1'] });
+    expect(results).toEqual([{ planFor: null, given: false, reason: 'not-needed' }, { planFor: 'p1', given: true, freePlanId: expect.any(String) }]);
+    expect(own()).toEqual({ uid: 'uid1', name: 'Pat', email: 'p@site.test' });
+    const read = await call(adminReadPlans, { userId: 'rec1' });
+    expect(read.own).toMatchObject({ state: 'none', refusal: 'not-needed', notNeeded: 'Plans are for each person.' });
+    expect(read.people[1]).toMatchObject({ planFor: 'p2', refusal: null });
+  });
+
   it('gives only the account\'s own plan while the app names nobody', async () => {
     hooks.PLAN_HOOKS = {};
     expect((await give({ people: ['p1'] })).results).toEqual([{ planFor: 'p1', given: false, reason: 'not-listed' }]);
