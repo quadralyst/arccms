@@ -27,6 +27,7 @@
       <thead><tr><th>Check</th><th>Where</th></tr></thead>
       <tbody>
         <tr><td>[ ] A real provider is active (not the Debug Provider, which only logs; leaving it also turns off Show password reset codes on screen), the connection test passed, and the sender name and address are yours.</td><td>Settings, <strong>Email sending</strong></td></tr>
+        <tr><td>[ ] <strong>Site address</strong> is your real domain, so links in emails open there.</td><td>Settings, <strong>Email sending</strong></td></tr>
         <tr><td>[ ] Logo, colors, footer text and physical address are set for Composer and broadcast emails, and each signup form's two emails carry your logo and address too.</td><td><strong>Brand kit</strong>, under Email + SMS (or Email); each form's <strong>Email templates</strong></td></tr>
         <tr><td>[ ] The provider reports bounces and complaints to the <code>handleEmailWebhook</code> function, so an address that bounced is not mailed again. Without it a bounce stays unknown.</td><td>The provider's own webhook settings (see <a href="../features/email.html">Email engine</a>)</td></tr>
         <tr><td>[ ] A test email arrives in an inbox, not in spam.</td><td>Settings, Email sending, <strong>Send a test email</strong>; then <strong>Email logs</strong></td></tr>

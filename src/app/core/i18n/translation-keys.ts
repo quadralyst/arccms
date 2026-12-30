@@ -1993,13 +1993,16 @@ export type TranslationKey =
     | 'admin.messages.empty_hint'
     | 'admin.messages.empty_new'
     | 'admin.messages.filter'
+    | 'admin.messages.item_missing'
     | 'admin.messages.load_more'
     | 'admin.messages.mark_done'
     | 'admin.messages.mark_new'
     | 'admin.messages.move_failed'
     | 'admin.messages.not_spam'
+    | 'admin.messages.one_item'
     | 'admin.messages.reply'
     | 'admin.messages.sent_from'
+    | 'admin.messages.show_all'
     | 'admin.messages.spam_hint'
     | 'admin.messages.subtitle'
     | 'admin.messages.tab_done'
@@ -3212,6 +3215,10 @@ export type TranslationKey =
     | 'admin.settings.email.show_key'
     | 'admin.settings.email.show_reset_links'
     | 'admin.settings.email.show_reset_links_hint'
+    | 'admin.settings.email.site_address'
+    | 'admin.settings.email.site_address_hint'
+    | 'admin.settings.email.site_address_invalid'
+    | 'admin.settings.email.site_address_use'
     | 'admin.settings.email.smtp_title'
     | 'admin.settings.email.subtitle'
     | 'admin.settings.email.test_before_save'
@@ -3698,12 +3705,15 @@ export type TranslationKey =
     | 'admin.transactions.col_plan'
     | 'admin.transactions.failed'
     | 'admin.transactions.index_needed'
+    | 'admin.transactions.item_missing'
     | 'admin.transactions.mismatch_badge'
     | 'admin.transactions.mismatch_badge_hint'
     | 'admin.transactions.none'
     | 'admin.transactions.none_match'
+    | 'admin.transactions.one_item'
     | 'admin.transactions.pending'
     | 'admin.transactions.refunded'
+    | 'admin.transactions.show_all'
     | 'admin.transactions.subtitle'
     | 'admin.transactions.succeeded'
     | 'admin.transactions.test_badge'
@@ -6865,13 +6875,16 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.messages.empty_hint',
     'admin.messages.empty_new',
     'admin.messages.filter',
+    'admin.messages.item_missing',
     'admin.messages.load_more',
     'admin.messages.mark_done',
     'admin.messages.mark_new',
     'admin.messages.move_failed',
     'admin.messages.not_spam',
+    'admin.messages.one_item',
     'admin.messages.reply',
     'admin.messages.sent_from',
+    'admin.messages.show_all',
     'admin.messages.spam_hint',
     'admin.messages.subtitle',
     'admin.messages.tab_done',
@@ -8084,6 +8097,10 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.email.show_key',
     'admin.settings.email.show_reset_links',
     'admin.settings.email.show_reset_links_hint',
+    'admin.settings.email.site_address',
+    'admin.settings.email.site_address_hint',
+    'admin.settings.email.site_address_invalid',
+    'admin.settings.email.site_address_use',
     'admin.settings.email.smtp_title',
     'admin.settings.email.subtitle',
     'admin.settings.email.test_before_save',
@@ -8570,12 +8587,15 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.transactions.col_plan',
     'admin.transactions.failed',
     'admin.transactions.index_needed',
+    'admin.transactions.item_missing',
     'admin.transactions.mismatch_badge',
     'admin.transactions.mismatch_badge_hint',
     'admin.transactions.none',
     'admin.transactions.none_match',
+    'admin.transactions.one_item',
     'admin.transactions.pending',
     'admin.transactions.refunded',
+    'admin.transactions.show_all',
     'admin.transactions.subtitle',
     'admin.transactions.succeeded',
     'admin.transactions.test_badge',

@@ -1,5 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_EMAIL_SETTINGS, suggestedSender } from './email-setting.model';
+import { DEFAULT_EMAIL_SETTINGS, siteAddress, suggestedSender } from './email-setting.model';
+
+describe('the site address links in emails open on', () => {
+    it('is saved as a full https address with no slash at the end', () => {
+        expect(siteAddress(' example.com/ ')).toBe('https://example.com');
+        expect(siteAddress('https://Example.com')).toBe('https://example.com');
+        expect(siteAddress('https://example.com/app/')).toBe('https://example.com/app');
+        expect(siteAddress('localhost:5173')).toBe('https://localhost:5173');
+        expect(siteAddress('http://localhost:5173/')).toBe('http://localhost:5173');
+    });
+
+    it('may be left empty', () => {
+        expect(siteAddress('')).toBe('');
+        expect(siteAddress('  ')).toBe('');
+        expect(siteAddress(undefined)).toBe('');
+    });
+
+    it('refuses what would open nothing, or something else', () => {
+        for (const wrong of ['http://example.com', 'my site', 'example', 'javascript:alert(1)', 'mailto:a@example.com', 'https://a:b@example.com', 'https://example.com/?x=1', 'https://example.com/#top']) {
+            expect(siteAddress(wrong), wrong).toBeNull();
+        }
+    });
+});
 
 describe('the name emails come from', () => {
     const site = { name: 'Acme Studio', arc: false };

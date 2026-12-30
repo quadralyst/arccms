@@ -523,6 +523,27 @@ describe('handlePaymentEvent — one receipt per charge', () => {
     expect(mockSendEmail).toHaveBeenCalledTimes(1);
     expect(mockSendEmail.mock.calls[0][0]).toBe('payment_failed_email');
   });
+
+  it('keeps why a payment failed, in the gateway\'s words, and tells the admins with a link to it', async () => {
+    const data = { payment_id: 'payF', total_amount: 90000, currency: 'INR', ...PAID, error_code: 'INSUFFICIENT_FUNDS', error_message: ' Not enough\nmoney ', metadata: { productId: 'p1', userId: 'u1' }, customer: { email: 'a@b.com' } };
+    await (handlePaymentEvent as any)(makeEvent({ type: 'payment.failed', data }).event);
+
+    expect(mockTxnAdd.mock.calls[0][0]).toMatchObject({ status: 'failed', failureReason: 'Not enough money' });
+    expect(mockNotifyAdmins).toHaveBeenCalledWith('admin_payment_failed', {
+      title: 'Payment failed', body: 'a@b.com had a payment of INR 900 fail. Reason: Not enough money', link: '/admin/transactions?item=t1',
+    });
+  });
+
+  it('writes no reason when the gateway gives none, nor on a payment that worked', async () => {
+    const data = { payment_id: 'payF', ...PAID, error_code: null, error_message: null, metadata: { productId: 'p1', userId: 'u1' }, customer: { email: 'a@b.com' } };
+    await (handlePaymentEvent as any)(makeEvent({ type: 'payment.failed', data }).event);
+    expect(mockTxnAdd.mock.calls[0][0]).not.toHaveProperty('failureReason');
+    expect(mockNotifyAdmins.mock.calls[0][1]).toMatchObject({ body: 'a@b.com had a payment fail.' });
+
+    await (handlePaymentEvent as any)(makeEvent({ type: 'payment.succeeded', data: { ...data, error_message: 'old', total_amount: 4999, currency: 'USD' } }).event);
+    expect(mockTxnAdd.mock.calls[1][0]).not.toHaveProperty('failureReason');
+    expect(mockNotifyAdmins).toHaveBeenLastCalledWith('admin_payment_received', { title: 'Payment received', body: 'a@b.com paid USD 49.99.', link: '/admin/transactions?item=t1' });
+  });
 });
 
 describe('handlePaymentEvent — retry semantics', () => {
@@ -787,7 +808,7 @@ describe('handlePaymentEvent — the product paid for', () => {
 
     expect(mockTxnAdd).toHaveBeenCalledTimes(1);
     expect(mockTxnAdd.mock.calls[0][0]).toMatchObject({ productId: 'p1', status: 'succeeded', providerPaymentId: 'payX', productMismatch: true });
-    expect(mockNotifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ link: '/admin/transactions' }));
+    expect(mockNotifyAdmins).toHaveBeenCalledWith('admin_payment_check', expect.objectContaining({ link: '/admin/transactions?item=t1' }));
     expect(mockNotifyAdmins).not.toHaveBeenCalledWith('admin_payment_received', expect.anything());
     expect(mockGrant).not.toHaveBeenCalled();
     expect(mockGrantCredits).not.toHaveBeenCalled();

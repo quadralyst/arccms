@@ -155,7 +155,7 @@ export interface IEmailSettings {
     showResetLinks?: boolean;
     /** Open-tracking pixel base URL (moved out of source). */
     trackingPixelUrl?: string;
-    /** Public base URL for unsubscribe/preferences links. */
+    /** The site's public address, which every link in an email opens on. Empty: the Hosting address. */
     liveUrl?: string;
 }
 
@@ -223,6 +223,25 @@ export function suggestedSender(value: string | null | undefined, site: { name: 
     const siteName = site && !site.arc ? site.name.trim() : '';
     const name = value?.trim() ?? '';
     return siteName && (!name || name === 'Arc CMS') ? siteName : '';
+}
+
+/**
+ * The site address as it is saved: `example.com/` becomes `https://example.com`. Empty stays
+ * empty; null when it is not an address people can open, such as one with a space or with
+ * http, which mail apps warn about.
+ */
+export function siteAddress(value: string | null | undefined): string | null {
+    const typed = value?.trim() ?? '';
+    if (!typed) return '';
+    try {
+        const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[^/]+:\d/.test(typed) ? typed : `https://${typed}`);
+        const local = url.hostname === 'localhost';
+        const ok = (url.protocol === 'https:' && url.hostname.includes('.')) || (local && /^https?:$/.test(url.protocol));
+        if (!ok || url.username || url.password || url.search || url.hash) return null;
+        return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+    } catch {
+        return null;
+    }
 }
 
 /**

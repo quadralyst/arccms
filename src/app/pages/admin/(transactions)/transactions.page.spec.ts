@@ -8,10 +8,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import TransactionsPageComponent from './transactions.page';
+import { TransactionsService } from './transactions.service';
 import { TransactionsStore } from './transactions.store';
 import { ITransaction } from './transaction.model';
 import { headerTestProviders } from '../../../../test/header-test-providers';
@@ -38,7 +39,12 @@ describe('TransactionsPageComponent', () => {
     let items: ReturnType<typeof signal<ITransaction[]>>;
     let mockStore: { items: unknown; isLoading: unknown; limit: unknown; error: ReturnType<typeof signal<string>>; getAll: ReturnType<typeof vi.fn> };
 
+    const address = new BehaviorSubject(convertToParamMap({}));
+    const getById = vi.fn();
+
     beforeEach(async () => {
+        address.next(convertToParamMap({}));
+        getById.mockReset();
         items = signal<ITransaction[]>([]);
         mockStore = { items, isLoading: signal(false), limit: signal(50), error: signal(''), getAll: vi.fn() };
 
@@ -48,13 +54,14 @@ describe('TransactionsPageComponent', () => {
                 provideRouter([]),
                 // The page header's language menu reaches AuthState → AuthService → Firestore.
                 ...headerTestProviders(),
-                // BaseComponent injects ActivatedRoute; the page itself reads none of it.
+                { provide: TransactionsService, useValue: { getById } },
                 {
                     provide: ActivatedRoute,
                     useValue: {
                         snapshot: { params: {}, paramMap: { get: () => null } },
                         paramMap: of({ get: () => null, keys: [] }),
                         queryParams: of({}),
+                        queryParamMap: address,
                     },
                 },
             ],
@@ -86,6 +93,56 @@ describe('TransactionsPageComponent', () => {
         expect(rows()[0]).toContain('a@b.com');
         // The status in the admin's language, not the stored word.
         expect(rows()[0]).toContain('Succeeded');
+    });
+
+    it('shows why a payment failed, when the gateway said', () => {
+        items.set([txn({ status: 'failed', failureReason: 'Insufficient funds' })]);
+        fixture.detectChanges();
+        expect(rows()[0]).toContain('Insufficient funds');
+    });
+
+    describe('opened from a link to one transaction', () => {
+        const open = async () => {
+            address.next(convertToParamMap({ item: 't1' }));
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+        };
+        const text = () => fixture.nativeElement.textContent as string;
+
+        it('shows that one, with a way to all of them', async () => {
+            items.set([txn(), txn()]);
+            getById.mockReturnValue(of(txn({ userEmail: 'one@b.com' })));
+            await open();
+            expect(getById).toHaveBeenCalledWith('t1');
+            expect(mockStore.getAll).not.toHaveBeenCalled();
+            expect(rows()).toHaveLength(1);
+            expect(rows()[0]).toContain('one@b.com');
+            expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
+            expect(fixture.nativeElement.querySelector('.tx-one a').getAttribute('href')).toBe('/admin/transactions');
+
+            address.next(convertToParamMap({}));
+            fixture.detectChanges();
+            expect(mockStore.getAll).toHaveBeenCalled();
+            expect(rows()).toHaveLength(2);
+        });
+
+        it('says when it is not there', async () => {
+            getById.mockReturnValue(of(null));
+            await open();
+            expect(text()).toContain('This transaction is not here any more.');
+        });
+
+        it('offers Retry when it did not load', async () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            getById.mockReturnValue(throwError(() => new Error('offline')));
+            await open();
+            getById.mockReturnValue(of(txn()));
+            (fixture.nativeElement.querySelector('.alert-danger button') as HTMLButtonElement).click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(1);
+        });
     });
 
     it('marks an admin test charge with a test badge', () => {

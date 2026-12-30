@@ -772,6 +772,10 @@
         "reply_to_hint": "When someone replies to your email, it goes here instead",
         "bcc": "BCC email (optional)",
         "bcc_hint": "Secretly receive a copy of every email sent",
+        "site_address": "Site address (optional)",
+        "site_address_hint": "Links in emails open here. Blank: the address Firebase gave your site.",
+        "site_address_use": "Use {{ address }}",
+        "site_address_invalid": "Enter your site's https address, such as https://yoursite.com.",
         "rate_hint": "Controls how fast emails are sent to avoid hitting provider limits",
         "per_second": "Per second",
         "per_second_hint": "Max emails sent per second",
@@ -3145,6 +3149,9 @@
       "test_badge_hint": "Admin test checkout: granted no access or credits",
       "mismatch_badge": "not granted",
       "mismatch_badge_hint": "The product paid for is not the one this sale names, so no access or credits were given",
+      "one_item": "You are looking at one transaction.",
+      "show_all": "Show all transactions",
+      "item_missing": "This transaction is not here any more.",
       "none_match": "No transactions match this filter."
     },
     "products": {
@@ -3456,7 +3463,10 @@
       "load_more": "Load more",
       "delete_confirm": "Delete this message? This cannot be undone.",
       "delete_failed": "Could not delete the message. Try again.",
-      "move_failed": "That did not save. Try again."
+      "move_failed": "That did not save. Try again.",
+      "one_item": "You are looking at one message.",
+      "show_all": "Show all messages",
+      "item_missing": "This message is not here any more. It may have been deleted."
     },
     "forms": {
       "delete_confirm": "Delete the form <strong>{{ name }}</strong>? Its {{ count }} sign-ups and its tags are deleted too. This cannot be undone.",

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { roleGuard } from '../../../../guards/role.guard';
 
@@ -25,7 +25,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { BaseComponent } from '../../../../../shared/components/base/base.component';
 import { EmailSettingService } from './email-setting.service';
 import { TestConnectionDialogComponent } from './test-connection-dialog.component';
-import { DEFAULT_EMAIL_FEATURES, EMAIL_FEATURE_META, EMAIL_PROVIDERS, EmailProvider, IEmailProviderInfo, IEmailSettings, PROVIDER_DEFAULT_LIMITS, suggestedSender } from './email-setting.model';
+import { DEFAULT_EMAIL_FEATURES, EMAIL_FEATURE_META, EMAIL_PROVIDERS, EmailProvider, IEmailProviderInfo, IEmailSettings, PROVIDER_DEFAULT_LIMITS, siteAddress, suggestedSender } from './email-setting.model';
 import type { TranslationKey } from '../../../../core/i18n/translation-keys';
 import { SiteBrandService } from '../../../../core/brand/site-brand';
 import { LoaderComponent } from '../../../../../shared/components/loader/loader.component';
@@ -61,6 +61,13 @@ export default class EmailSettingPageComponent extends BaseComponent implements 
     private siteBrand = inject(SiteBrandService);
     /** The site's name, offered while the sender field is blank or still says "Arc CMS". */
     private readonly senderValue = signal('');
+    private savedAddress = '';
+    private readonly addressValue = signal('');
+    /** The address this page is open on, offered while the field is blank. Never a local one. */
+    readonly addressSuggestion = computed(() => {
+        const here = typeof window === 'undefined' ? '' : window.location.origin;
+        return !this.addressValue().trim() && /^https:\/\/[^/:]*\./.test(here) ? here : '';
+    });
     readonly senderSuggestion = computed(() => suggestedSender(this.senderValue(), this.siteBrand.brand()));
     private emailSettingService = inject(EmailSettingService);
     private dialog = inject(MatDialog);
@@ -151,7 +158,7 @@ export default class EmailSettingPageComponent extends BaseComponent implements 
             requireSignupVerification: [false],
             showResetLinks: [false],
             trackingPixelUrl: [''],
-            liveUrl: [''],
+            liveUrl: ['', (control: AbstractControl) => (siteAddress(control.value) === null ? { siteAddress: true } : null)],
         });
     }
 
@@ -165,6 +172,7 @@ export default class EmailSettingPageComponent extends BaseComponent implements 
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
                 this.senderValue.set(this.emailForm.get('senderName')?.value ?? '');
+                this.addressValue.set(this.emailForm.get('liveUrl')?.value ?? '');
                 if (this.testPassed()) {
                     this.testPassed.set(false);
                 }
@@ -214,6 +222,7 @@ export default class EmailSettingPageComponent extends BaseComponent implements 
                     liveUrl: settings.liveUrl ?? '',
                 });
 
+                this.savedAddress = settings.liveUrl ?? '';
                 this.emailEnabled.set(settings.isEnabled);
 
                 // Set Gmail lock if Gmail is the active provider
@@ -277,6 +286,12 @@ export default class EmailSettingPageComponent extends BaseComponent implements 
         const sender = this.emailForm.get('senderName');
         sender?.setValue(this.senderSuggestion());
         sender?.markAsDirty();
+        this.emailForm.markAsDirty();
+    }
+
+    /** Take the address the site address field offers. */
+    useSuggestedAddress(): void {
+        this.emailForm.patchValue({ liveUrl: this.addressSuggestion() });
         this.emailForm.markAsDirty();
     }
 
@@ -373,6 +388,8 @@ export default class EmailSettingPageComponent extends BaseComponent implements 
             ...this.emailForm.value,
             // Never saved blank: an email's From line needs a name, and the field offers this one.
             senderName: this.emailForm.value.senderName?.trim() || this.siteBrand.name(),
+            // A switch saved while the address is half typed keeps the one that was there.
+            liveUrl: siteAddress(this.emailForm.value.liveUrl) ?? this.savedAddress,
             smtp: this.providerFormCache['smtp'] ?? {},
             gmail: this.providerFormCache['gmail'] ?? {},
             resend: this.providerFormCache['resend'] ?? {},
@@ -385,6 +402,12 @@ export default class EmailSettingPageComponent extends BaseComponent implements 
         if (this.emailForm.get('isEnabled')?.value && !this.isProviderConfigValid()) {
             this.emailForm.patchValue({ isEnabled: false });
             this.emailEnabled.set(false);
+        }
+
+        if (!type && this.emailForm.get('liveUrl')?.invalid) {
+            this.emailForm.get('liveUrl')?.markAsTouched();
+            this.notify.warning('admin.settings.email.site_address_invalid');
+            return;
         }
 
         // The simulated Debug Provider has no connection to test: never gate its save.
@@ -408,6 +431,7 @@ export default class EmailSettingPageComponent extends BaseComponent implements 
         try {
             const settings: IEmailSettings = this.buildSettings();
             await this.emailSettingService.saveEmailSettings(settings);
+            this.savedAddress = settings.liveUrl ?? '';
             this.enableOnSave.set(false);
             this.notify.success(turnsOn ? 'admin.settings.email.saved_on' : 'common.messages.saved');
             this.emailForm.markAsPristine();

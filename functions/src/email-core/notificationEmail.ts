@@ -10,6 +10,17 @@ const GENERIC_TEMPLATE_TYPE = 'notification_generic_email';
 
 type Template = EmailTemplateData & { isActive?: boolean };
 
+/** Alerts about something that stopped, or waits for an admin: their emails say so first. */
+const NEEDS_ACTION: ReadonlySet<string> = new Set([
+  'admin_payment_check', 'admin_sign_in_setup', 'admin_sms_limit', 'admin_ai_budget', 'admin_ai_balance', 'admin_ai_credit',
+  'admin_referral_reward', 'admin_webhook_failure',
+]);
+
+/** A notification's title as its email's subject. The bell keeps the short one. */
+export function notificationEmailTitle(type: string, title: string): string {
+  return NEEDS_ACTION.has(type) ? `Action needed: ${title}` : title;
+}
+
 /** The template a notification type is emailed with, or null when its own template is gone. */
 export interface NotificationTemplate {
   type: string;

@@ -146,6 +146,8 @@ export interface TransactionDoc {
    * and the admins were alerted (handlePaymentEvent.ts). Absent otherwise.
    */
   productMismatch?: boolean;
+  /** Why the gateway says the payment failed, in its words. Only on a failed payment, when it said. */
+  failureReason?: string;
   /**
    * Stable dedup key, always scoped by event type: `ref:<refund_id>:<eventType>`
    * for refunds (whose payload repeats the ORIGINAL payment id), else
@@ -206,6 +208,9 @@ export interface DodoWebhookData {
   refund_id?: string;
   amount?: number;
   is_partial?: boolean;
+  /** Failed payments: the gateway's code and words for what went wrong. */
+  error_code?: string | null;
+  error_message?: string | null;
   [key: string]: unknown;
 }
 

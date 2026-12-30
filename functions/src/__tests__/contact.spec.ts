@@ -27,7 +27,7 @@ vi.mock('../email-core/adminAlerts', () => ({ notifyAdmins: (...a: unknown[]) =>
 import {
     countLinks, looksAutomated, MESSAGES_PER_HOUR, readContactMessage, submitContactMessage,
 } from '../contact/submitContactMessage.js';
-import { contactSummary, onContactMessageCreated } from '../contact/onContactMessageCreated.js';
+import { contactEmail, contactSummary, onContactMessageCreated } from '../contact/onContactMessageCreated.js';
 
 const submit = submitContactMessage as unknown as (request: { data: unknown }) => Promise<unknown>;
 const created = onContactMessageCreated as unknown as (event: unknown) => Promise<void>;
@@ -105,8 +105,17 @@ describe('onContactMessageCreated', () => {
         await created(event({ name: 'Asha', message: 'Do you deliver to Pune?', status: 'new' }));
         expect(mockConsume).toHaveBeenCalledWith('contact-alerts', 10, 3600000, 'Too many');
         expect(mockNotify).toHaveBeenCalledWith('admin_contact_message', {
-            title: 'New message', body: 'Asha: Do you deliver to Pune?', link: '/admin/messages',
+            title: 'New message', body: 'Asha: Do you deliver to Pune?', link: '/admin/messages?item=m1',
+            email: expect.objectContaining({ title: 'Message from Asha', link: '/admin/messages?item=m1', key: 'contact-m1' }), followSwitch: true,
         });
+    });
+
+    it('emails the whole message, how to answer first', () => {
+        const message = `Hello\n${'x'.repeat(4000)} end`;
+        const email = contactEmail('m1', { name: 'Asha', email: 'asha@example.com', phone: '0000000000', subject: 'Prices', page: '/contact', message }, '/l');
+        expect(email.title).toBe('Message from Asha: Prices');
+        expect(email.body).toBe(`From: Asha\nEmail: asha@example.com\nPhone: 0000000000\nPage: /contact\nSubject: Prices\n\n${message}`);
+        expect(contactEmail('m2', { email: 'a@b.c', message: 'Hi' }, '/l').title).toBe('Message from a@b.c');
     });
 
     it('raises nothing for possible spam, or past the hourly cap', async () => {

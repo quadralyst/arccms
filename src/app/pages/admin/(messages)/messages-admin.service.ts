@@ -1,6 +1,6 @@
 import { inject, Injectable, Injector, runInInjectionContext, signal } from '@angular/core';
 import {
-    Firestore, QueryConstraint, QueryDocumentSnapshot, Timestamp, collection, deleteDoc, doc, getDocs,
+    Firestore, QueryConstraint, QueryDocumentSnapshot, Timestamp, collection, deleteDoc, doc, getDoc, getDocs,
     limit, orderBy, query, startAfter, updateDoc, where,
 } from '@angular/fire/firestore';
 
@@ -100,10 +100,23 @@ export class MessagesAdminService {
         }
     }
 
-    /** Moves a message to another status; it leaves the list being shown. */
-    async setStatus(item: ContactMessageItem, status: MessageStatus): Promise<void> {
+    /** One message by its id, as an alert's link asks for it; an empty list when it is gone. */
+    async loadOne(id: string): Promise<void> {
+        this.loading.set(true);
+        try {
+            // An id with a slash is no id, and doc() would throw on it.
+            const snap = id.includes('/') ? null : await this.run(() => getDoc(doc(this.firestore, CONTACT_MESSAGES, id)));
+            this.hasMore.set(false);
+            this.items.set(snap?.exists() ? [toContactMessage(snap.id, snap.data() as Record<string, any>)] : []);
+        } finally {
+            this.loading.set(false);
+        }
+    }
+
+    /** Moves a message to another status; it leaves the list being shown, unless it was opened on its own (`stay`). */
+    async setStatus(item: ContactMessageItem, status: MessageStatus, stay = false): Promise<void> {
         await this.run(() => updateDoc(doc(this.firestore, CONTACT_MESSAGES, item.id), { status }));
-        this.items.set(this.items().filter((i) => i.id !== item.id));
+        this.items.set(stay ? this.items().map((i) => (i.id === item.id ? { ...i, status } : i)) : this.items().filter((i) => i.id !== item.id));
     }
 
     async remove(item: ContactMessageItem): Promise<void> {

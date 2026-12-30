@@ -59,7 +59,7 @@
     </ul>
     <h3>Read and answer messages</h3>
     <p>Under <strong>Messages</strong>, messages are in three tabs: <strong>New</strong>, <strong>Done</strong> and <strong>Possible spam</strong>. Each shows who wrote, when, and the page they sent it from. <strong>Reply</strong> opens your email client with the message quoted. <strong>Mark done</strong>, <strong>Move to new</strong>, <strong>Not spam</strong> and <strong>Delete</strong> do what they say.</p>
-    <p>Every admin gets a bell alert and an email (the <code>admin_contact_message</code> notification, see <a href="notifications.html">Notifications</a>), at most ten an hour: beyond that, messages are still saved, without an alert.</p>
+    <p>Every admin gets a bell alert and an email (the <code>admin_contact_message</code> notification, see <a href="notifications.html">Notifications</a>), at most ten an hour: beyond that, messages are still saved, without an alert. The email has the whole message and how to answer it. Both open that message by itself, at <code>/admin/messages?item=</code> and its id; <strong>Show all messages</strong> goes back to the tabs.</p>
 
     <h2>Extend it</h2>
     <p>Style the form with your site's CSS; the thank-you is <code>.arc-contact-sent</code>, an error <code>.arc-contact-error</code> and the privacy line <code>.arc-contact-notice</code>. Its text can be translated through <code>strings/{lang}.json</code> with the <code>contact_*</code> keys. To word the privacy line your way in each language, with your own links, write it in <code>src/custom/notices.ts</code> (see <a href="../app/sign-up-notice.html">Word the sign-up notice</a>).</p>

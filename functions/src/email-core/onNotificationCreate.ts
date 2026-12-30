@@ -3,7 +3,7 @@ import { logger } from 'firebase-functions/v2';
 import { db } from '../init.js';
 import type { EmailSettings } from '../types.js';
 import { getNotificationTypeConfig } from './notifications.js';
-import { loadNotificationTemplate, queueNotificationEmail } from './notificationEmail.js';
+import { loadNotificationTemplate, notificationEmailTitle, queueNotificationEmail } from './notificationEmail.js';
 import { computeEmailHash } from './unsubscribeToken.js';
 import { arcDocument } from '../arc-config.js';
 
@@ -68,7 +68,7 @@ export const onNotificationCreate = onDocumentCreated(arcDocument('Notifications
       template,
       toEmail: email,
       role: user?.['role'],
-      title: notif['title'],
+      title: notificationEmailTitle(type, notif['title']),
       body: notif['body'],
       link: notif['link'],
       settings,

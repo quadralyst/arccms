@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Write your own admin emails | Arc CMS docs</title>
+  <meta name="description" content="Replace the short emails admins get about signups and payments with your app's own, and say more about who sent feedback.">
+  <meta name="docs:sources" content="functions/src/email-core/adminEmailHooks.ts, functions/src/email-core/adminAlerts.ts, functions/src/custom/admin-emails.ts">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="app/admin-emails.html">
+  <main>
+    <h1>Write your own admin emails</h1>
+    <p class="lead">Arc CMS emails every admin when someone signs up or pays. It can only say what every site has in common: "Asha just signed up." Your app knows more, such as the shop they opened or the class their child is in. Send that email yourself, and tell Arc CMS not to send its own.</p>
+
+    <h2 id="replace">Take over an alert's email</h2>
+    <p>Arc CMS ships <code>functions/src/custom/admin-emails.ts</code> empty and never edits it again. Name the alerts your app emails itself in <code>ownEmails</code>:</p>
+    <pre><code>import type { AdminEmailHooks } from '../app-kit/index.js';
+
+export const ADMIN_EMAIL_HOOKS: AdminEmailHooks = {
+  ownEmails: ['admin_new_signup', 'admin_payment_received', 'admin_payment_failed'],
+};</code></pre>
+    <p>The bell still rings for them; only Arc CMS's email stops. The types are the <code>admin_</code> ones in <a href="../features/notifications.html">Notifications</a>. A type spelled wrong replaces nothing, so admins would get both emails. For <code>admin_new_feedback</code> it stops the summary emails too.</p>
+
+    <h2 id="send">Send yours</h2>
+    <p>Send it from a trigger of your own, at the moment that suits your app:</p>
+    <pre><code>import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { adminEmailAddresses, arcDocument, escapeEmailHtml, sendAppEmail, siteLink } from '../app-kit/index.js';
+
+export const onShopOpened = onDocumentCreated(arcDocument('shops/{id}'), async (event) =&gt; {
+  const to = await adminEmailAddresses();
+  if (!to.length) return;
+  const shop = event.data?.data() ?? {};
+  const link = await siteLink(`/admin/users?view=${shop['ownerId']}`);
+  await sendAppEmail({
+    to,
+    subject: `New shop: ${shop['name']}, ${shop['city']}`,
+    html: `&lt;h1&gt;${escapeEmailHtml(shop['name'])}&lt;/h1&gt;${link ? `&lt;p&gt;&lt;a href="${link}"&gt;Open the owner&lt;/a&gt;&lt;/p&gt;` : ''}`,
+    dedupeKey: `shop-opened-${event.params.id}`,
+  });
+});</code></pre>
+    <ul>
+      <li><code>adminEmailAddresses()</code> gives the address of every admin who has one and is not blocked. It is empty while <strong>Admin alerts</strong> is off in Settings, Email sending, so check it before you send.</li>
+      <li><code>siteLink(path)</code> gives a page's full address, which an email needs, on the <strong>Site address</strong> in Settings, Email sending (see <a href="../features/email.html#set-it-up">Email engine</a>). It is empty when no address is known.</li>
+    </ul>
+    <p>These emails are sent with <code>sendAppEmail</code>, so <strong>App emails</strong> must be on. The rest is in <a href="app-email.html">Send email from your app</a>.</p>
+
+    <h3 id="links">Links that open the right place</h3>
+    <table>
+      <thead><tr><th>To open</th><th>Link to</th></tr></thead>
+      <tbody>
+        <tr><td>A person</td><td><code>/admin/users?view=</code> and the id of their <code>users</code> record</td></tr>
+        <tr><td>A payment</td><td><code>/admin/transactions?item=</code> and the id in <code>Transactions</code></td></tr>
+        <tr><td>A contact form message</td><td><code>/admin/messages?item=</code> and the id in <code>ContactMessages</code></td></tr>
+        <tr><td>Feedback</td><td><code>/admin/feedback?item=</code> and the id in <code>Feedback</code></td></tr>
+      </tbody>
+    </table>
+    <p>An admin who is signed out signs in first, and then sees that page.</p>
+
+    <h2 id="feedback">Say who sent feedback</h2>
+    <p>The email about new feedback (<a href="../features/feedback.html#emails">Feedback button</a>) names the sender. Add what your app knows about them with <code>aboutSender</code>, which gets the id of their <code>users</code> record:</p>
+    <pre><code>export const ADMIN_EMAIL_HOOKS: AdminEmailHooks = {
+  aboutSender: async (userDocId) =&gt; {
+    const user = (await db.doc(`users/${userDocId}`).get()).data();
+    return [`Plan: ${user?.['premiumType'] ?? 'none'}`];
+  },
+};</code></pre>
+    <p>Each line is plain text, up to 200 characters, and up to five lines are shown, under the sender's name. If it fails, the email goes without them.</p>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

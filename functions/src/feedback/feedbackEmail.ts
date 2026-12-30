@@ -75,8 +75,11 @@ function files(data: Data): string {
     ].filter(Boolean).join(' and ');
 }
 
-/** One item's email. What the server knows comes first, so a message cannot pass its own lines off as ours. */
-export function itemEmail(id: string, data: Data, sender: Data): AdminEmail {
+/**
+ * One item's email. What the server knows comes first, so a message cannot pass its own lines
+ * off as ours. `about`: the app's lines on the sender (adminEmailHooks.ts).
+ */
+export function itemEmail(id: string, data: Data, sender: Data, about: string[] = []): AdminEmail {
     const page = pageLine(data);
     const attached = files(data);
     const message = typeof data['message'] === 'string' ? data['message'].trim().slice(0, MESSAGE_MAX) : '';
@@ -84,6 +87,7 @@ export function itemEmail(id: string, data: Data, sender: Data): AdminEmail {
         title: `New feedback from ${senderName(sender)}`,
         body: [
             `From: ${senderLine(sender)}`,
+            ...about,
             ...(page ? [`Page: ${page}`] : []),
             ...(attached ? [`With: ${attached}, in the inbox`] : []),
             '',

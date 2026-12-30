@@ -1,9 +1,12 @@
 /**
  * Admin, Messages: what people sent with the site's contact form
  * (specs/site-sections-spec.md, SS5), newest first, in three tabs: New, Done and
- * Possible spam. Reply opens the admin's own email client; Arc CMS sends nothing.
+ * Possible spam. `?item=<id>` opens one message, as the alerts' links do. Reply opens the admin's own email client; Arc CMS sends nothing.
  */
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import { ArcTimePipe } from '../../../core/time/arc-time.pipe';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -19,13 +22,19 @@ import { isSitePath } from '../../../../shared/utils/site-path';
 @Component({
     selector: 'arc-messages-inbox',
     standalone: true,
-    imports: [LoaderComponent, ArcTimePipe, MatButtonModule, MatButtonToggleModule, TranslocoPipe, PageHeaderComponent],
+    imports: [LoaderComponent, ArcTimePipe, MatButtonModule, MatButtonToggleModule, RouterLink, TranslocoPipe, PageHeaderComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { ngSkipHydration: 'true' },
     template: `
         <div class="content-area">
             <arc-page-header [title]="'admin.messages.title' | transloco" [subtitle]="'admin.messages.subtitle' | transloco"></arc-page-header>
 
+            @if (itemId()) {
+                <div class="msg-one" role="status">
+                    <span>@if (inbox.items().length) { {{ 'admin.messages.one_item' | transloco }} }</span>
+                    <a mat-stroked-button routerLink="/admin/messages">{{ 'admin.messages.show_all' | transloco }}</a>
+                </div>
+            } @else {
             <mat-button-toggle-group class="mb-3" [value]="status()" (change)="setStatus($event.value)"
                 [attr.aria-label]="'admin.messages.filter' | transloco">
                 <mat-button-toggle value="new">{{ 'admin.messages.tab_new' | transloco }}</mat-button-toggle>
@@ -35,6 +44,7 @@ import { isSitePath } from '../../../../shared/utils/site-path';
 
             @if (status() === 'spam') {
                 <p class="text-muted small">{{ 'admin.messages.spam_hint' | transloco }}</p>
+            }
             }
 
             @if (loadError() && !inbox.loading()) {
@@ -46,8 +56,8 @@ import { isSitePath } from '../../../../shared/utils/site-path';
             } @else if (!inbox.loading() && !inbox.items().length) {
                 <div class="msg-empty" data-testid="messages-empty">
                     <i class="fa-regular fa-envelope" aria-hidden="true"></i>
-                    <p>{{ (status() === 'new' ? 'admin.messages.empty_new' : 'admin.messages.empty') | transloco }}</p>
-                    @if (status() === 'new') {
+                    <p>{{ (itemId() ? 'admin.messages.item_missing' : status() === 'new' ? 'admin.messages.empty_new' : 'admin.messages.empty') | transloco }}</p>
+                    @if (status() === 'new' && !itemId()) {
                         <p class="text-muted">{{ 'admin.messages.empty_hint' | transloco }}</p>
                     }
                 </div>
@@ -106,6 +116,7 @@ import { isSitePath } from '../../../../shared/utils/site-path';
         </div>
     `,
     styles: [`
+        .msg-one { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; }
         .msg-empty { text-align: center; padding: 3rem 1rem; color: var(--bs-secondary-color, light-dark(#6c757d, #838c95)); }
         .msg-empty i { font-size: 2rem; margin-bottom: 0.75rem; }
         .msg-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
@@ -127,21 +138,27 @@ import { isSitePath } from '../../../../shared/utils/site-path';
         .msg-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     `],
 })
-export default class MessagesInboxPage implements OnInit {
+export default class MessagesInboxPage {
     readonly inbox = inject(MessagesAdminService);
     readonly isSitePath = isSitePath;
     private t = injectT();
     private confirmDialog = inject(ConfirmService);
     private notify = inject(NotifyService);
 
+    /** The one message asked for (`?item=`), or null for the whole inbox. */
+    readonly itemId = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map((params) => params.get('item'))), { initialValue: null });
     readonly status = signal<MessageStatus>('new');
     /** The list did not load: the page says so with Retry, not "no messages". */
     readonly loadError = signal(false);
     /** Whether the read that failed was a Load more, so Retry asks for the same page. */
     private retryMore = false;
 
-    ngOnInit(): void {
-        void this.load();
+    constructor() {
+        // The first list, and the next one when the address changes between one message and all.
+        effect(() => {
+            this.itemId();
+            untracked(() => void this.load());
+        });
     }
 
     setStatus(status: MessageStatus): void {
@@ -149,11 +166,12 @@ export default class MessagesInboxPage implements OnInit {
         void this.load();
     }
 
-    /** The first page for the tab, or the next one with `more`. */
+    /** The message asked for, else the first page for the tab, or the next one with `more`. */
     async load(more = false): Promise<void> {
         this.loadError.set(false);
         try {
-            await this.inbox.load(this.status(), more);
+            const one = this.itemId();
+            await (one ? this.inbox.loadOne(one) : this.inbox.load(this.status(), more));
         } catch (err) {
             console.error('Messages:', err);
             this.retryMore = more;
@@ -177,7 +195,7 @@ export default class MessagesInboxPage implements OnInit {
 
     async move(item: ContactMessageItem, status: MessageStatus): Promise<void> {
         try {
-            await this.inbox.setStatus(item, status);
+            await this.inbox.setStatus(item, status, !!this.itemId());
         } catch (err) {
             console.error('Moving the message failed:', err);
             this.notify.error('admin.messages.move_failed');

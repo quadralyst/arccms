@@ -98,7 +98,7 @@ export async function alertOnBudget(month: string, settings?: AiSettings): Promi
     const spent = due.spent.toFixed(2);
     await notifyAdmins('admin_ai_budget', due.level === '100'
         ? { title: 'AI budget spent', body: `AI calls cost ${spent} USD this month, the whole budget of ${budget} USD. Live calls stop until next month or until the budget is raised in Settings, AI.`, link: '/admin/settings/ai' }
-        : { title: 'AI budget at 80%', body: `AI calls cost ${spent} USD this month, 80% of the budget of ${budget} USD.`, link: '/admin/settings/ai' });
+        : { title: 'AI budget at 80%', body: `AI calls cost ${spent} USD this month, 80% of the budget of ${budget} USD. At 100% live calls stop, unless you raise the budget in Settings, AI.`, link: '/admin/settings/ai' });
 }
 
 /**

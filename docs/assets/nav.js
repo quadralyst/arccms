@@ -67,6 +67,7 @@ window.ARC_DOCS_NAV = [
       { path: "app/member-area.html", title: "Build the member area" },
       { path: "app/functions.html", title: "Write your own Cloud Functions" },
       { path: "app/app-email.html", title: "Send email from your app" },
+      { path: "app/admin-emails.html", title: "Write your own admin emails" },
       { path: "app/app-sms.html", title: "Send text messages from your app" },
       { path: "app/ai.html", title: "Use AI in your app" },
       { path: "app/sign-up-notice.html", title: "Word the sign-up notice" },

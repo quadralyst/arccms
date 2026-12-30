@@ -274,12 +274,12 @@ async function recordTransaction(
   eventAt?: Date,
   isTest = false,
   productMismatch = false,
-): Promise<{ created: boolean; idempotencyKey: string }> {
+): Promise<{ created: boolean; idempotencyKey: string; link: string }> {
   const idempotencyKey = buildIdempotencyKey(data, eventType, eventAt);
   const existing = await db.collection('Transactions').where('idempotencyKey', '==', idempotencyKey).limit(1).get();
   if (!existing.empty) {
     logger.info(`Transaction for ${idempotencyKey} already recorded; skipping.`);
-    return { created: false, idempotencyKey };
+    return { created: false, idempotencyKey, link: transactionLink(existing.docs?.[0]?.id) };
   }
 
   const txn: TransactionDoc = {
@@ -305,12 +305,27 @@ async function recordTransaction(
     // Omitted rather than written false, so real transactions stay unchanged.
     ...(isTest ? { isTest: true } : {}),
     ...(productMismatch ? { productMismatch: true } : {}),
+    ...(status === 'failed' && failureReason(data) ? { failureReason: failureReason(data) } : {}),
     createdAt: Timestamp.now(),
     ...(data.payment_id ? { providerPaymentId: data.payment_id } : {}),
     ...(data.subscription_id ? { providerSubscriptionId: data.subscription_id } : {}),
   };
-  await db.collection('Transactions').add(txn);
-  return { created: true, idempotencyKey };
+  const added = await db.collection('Transactions').add(txn);
+  return { created: true, idempotencyKey, link: transactionLink(added?.id) };
+}
+
+/** The page of one transaction in the admin, for an alert to open. */
+const transactionLink = (id?: string): string => (id ? `/admin/transactions?item=${encodeURIComponent(id)}` : '/admin/transactions');
+
+/** Why the gateway says a payment failed, in its words; '' when it does not say. */
+function failureReason(data: DodoWebhookData): string {
+  const said = [data.error_message, data.error_code].find((text) => typeof text === 'string' && text.trim());
+  return said ? said.trim().replace(/\s+/g, ' ').slice(0, 300) : '';
+}
+
+/** "INR 900", or '' when the event carries no amount. */
+function amountText(data: DodoWebhookData): string {
+  return data.total_amount && data.currency ? `${data.currency} ${toMajorUnits(data.total_amount, data.currency)}` : '';
 }
 
 /**
@@ -450,6 +465,7 @@ async function alertProductMismatch(
   outcome: 'refused' | 'plan-changed' | 'relinked',
   product: LoadedProduct,
   data: DodoWebhookData,
+  link: string,
 ): Promise<void> {
   const who = data.customer?.email || 'A customer';
   const name = product.name || product.premiumType || product.id;
@@ -458,7 +474,7 @@ async function alertProductMismatch(
     : outcome === 'plan-changed'
       ? `${who}'s subscription is now billed as ${name} in Dodo, so it now gives ${name}.`
       : `${who}'s subscription to ${name} renewed under a Dodo product that ${name} is no longer linked to. Access continues.`;
-  await notifyAdmins('admin_payment_check', { title: 'Payment to check', body, link: '/admin/transactions' });
+  await notifyAdmins('admin_payment_check', { title: 'Payment to check', body, link });
 }
 
 async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?: Date): Promise<void> {
@@ -483,7 +499,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
     : decision?.product ?? named;
   const mismatch = check === 'mismatch';
 
-  const { created, idempotencyKey } = await recordTransaction(data, eventType, 'succeeded', product, userId, eventAt, false, mismatch);
+  const { created, idempotencyKey, link } = await recordTransaction(data, eventType, 'succeeded', product, userId, eventAt, false, mismatch);
 
   if (product && (mismatch || decision?.note)) {
     logger.warn(mismatch
@@ -497,7 +513,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
       userId,
     });
     // Once per event: a redelivery finds its Transaction already written.
-    if (created) await alertProductMismatch(mismatch ? 'refused' : decision!.note!, product, data);
+    if (created) await alertProductMismatch(mismatch ? 'refused' : decision!.note!, product, data, link);
   }
   if (mismatch) return;
 
@@ -575,7 +591,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
     userId
       ? createNotification({ userId, type: 'payment_succeeded', title: 'Payment received', body: 'Thank you! Your payment was successful.', createdBy: 'system' })
       : Promise.resolve(''),
-    notifyAdmins('admin_payment_received', { title: 'Payment received', body: `${customerEmail || 'A customer'} paid.`, link: '/admin/transactions' }),
+    notifyAdmins('admin_payment_received', { title: 'Payment received', body: `${customerEmail || 'A customer'} paid${amountText(data) && ` ${amountText(data)}`}.`, link }),
     emitAppEvent('payment.succeeded', { userId, contactEmail: customerEmail }),
   ]);
   const recipient = { email: data.customer?.email || '', name: data.customer?.name };
@@ -607,7 +623,7 @@ async function handleSuccess(eventType: string, data: DodoWebhookData, eventAt?:
 async function handleFailure(eventType: string, data: DodoWebhookData, eventAt?: Date): Promise<void> {
   const product = await loadProduct(data);
   const userId = data.metadata?.userId || '';
-  const { idempotencyKey } = await recordTransaction(data, eventType, 'failed', product, userId, eventAt);
+  const { idempotencyKey, link } = await recordTransaction(data, eventType, 'failed', product, userId, eventAt);
   const recipient = { email: data.customer?.email || '', name: data.customer?.name };
 
   if (eventType === 'subscription.failed') {
@@ -631,7 +647,7 @@ async function handleFailure(eventType: string, data: DodoWebhookData, eventAt?:
     userId
       ? createNotification({ userId, type: 'payment_failed', title: 'Payment failed', body: 'We could not process your payment. Please update your payment method.', createdBy: 'system' })
       : Promise.resolve(''),
-    notifyAdmins('admin_payment_failed', { title: 'Payment failed', body: `${data.customer?.email || 'A customer'} had a payment fail.`, link: '/admin/transactions' }),
+    notifyAdmins('admin_payment_failed', { title: 'Payment failed', body: `${data.customer?.email || 'A customer'} had a payment${amountText(data) && ` of ${amountText(data)}`} fail.${failureReason(data) && ` Reason: ${failureReason(data)}`}`, link }),
     emitAppEvent('payment.failed', { userId, contactEmail: data.customer?.email || '' }),
   ]);
 }

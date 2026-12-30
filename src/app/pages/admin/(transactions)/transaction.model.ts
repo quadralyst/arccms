@@ -27,4 +27,6 @@ export interface ITransaction extends IBaseModel {
     isTest?: boolean;
     /** The product paid for was not the one this sale names: nothing was granted (handlePaymentEvent). */
     productMismatch?: boolean;
+    /** Why the gateway says the payment failed, when it said. */
+    failureReason?: string;
 }

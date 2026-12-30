@@ -49,6 +49,10 @@ export { APP_EMAIL_EVENTS } from '../email-core/appEmailOutcome.js';
 export type { AppEmailEvent } from '../email-core/appEmailOutcome.js';
 export type { AppEmailTemplate, AccountEmailLanguages, EmailLanguageVersion } from '../email-core/emailLanguages.js';
 export type { AppTagValue } from '../email-core/queueEmail.js';
+// The app's own emails to the admins: who they go to, a page's full address, and which of
+// Arc CMS's they replace, in functions/src/custom/admin-emails.ts (docs/app/admin-emails.html)
+export { adminEmailAddresses, siteLink } from '../email-core/adminAlerts.js';
+export type { AdminEmailHooks } from '../email-core/adminEmailHooks.js';
 
 // Sending the app's own text messages: the ones it declared in src/custom/sms-texts.ts, with
 // their blanks filled, and a capture for its unit tests (docs/app/app-sms.html)

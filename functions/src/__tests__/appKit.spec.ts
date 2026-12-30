@@ -281,7 +281,7 @@ describe('the app kit\'s exports', () => {
         'signInWithMemberPin',
         'pinTooEasy', 'signInStrength',
         'sendAppEmail', 'captureAppEmails', 'escapeEmailHtml', 'MAX_APP_EMAIL_RECIPIENTS', 'MAX_ATTACHMENTS', 'MAX_ATTACHMENT_BYTES',
-        'APP_EMAIL_EVENTS',
+        'APP_EMAIL_EVENTS', 'adminEmailAddresses', 'siteLink',
         'sendAppSms', 'captureAppSms', 'MAX_SMS_BLANK',
         'MEMBER_PLANS', 'memberPlanRef', 'holdsLivePlan', 'setPlanRenews', 'countReferral',
         'connectPaymentAccount', 'switchPaymentMode', 'disconnectPaymentAccount', 'readPaymentAccount', 'paymentConnectors',

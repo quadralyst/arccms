@@ -293,6 +293,41 @@ describe('EmailSettingPageComponent', () => {
         expect(mockEmailSettingService.saveEmailSettings).toHaveBeenCalled();
     });
 
+    describe('the site address', () => {
+        const type = (value: string) => component.emailForm.patchValue({ liveUrl: value });
+
+        it('has a field, and is saved as a full address', async () => {
+            component.startConfiguring();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('input[formControlName="liveUrl"]')).not.toBeNull();
+            type('example.com/');
+            component.testPassed.set(true);
+            await component.onSubmit();
+            expect(mockEmailSettingService.saveEmailSettings.mock.calls[0][0].liveUrl).toBe('https://example.com');
+        });
+
+        it('does not save one that opens nothing', async () => {
+            type('http://example.com');
+            component.testPassed.set(true);
+            await component.onSubmit();
+            expect(mockEmailSettingService.saveEmailSettings).not.toHaveBeenCalled();
+            expect(component.emailForm.get('liveUrl')?.touched).toBe(true);
+        });
+
+        it('keeps the saved one when a switch is saved while another is half typed', async () => {
+            type('https://example.com');
+            component.testPassed.set(true);
+            await component.onSubmit();
+            type('https://exam ple');
+            await component.onSubmit(true);
+            expect(mockEmailSettingService.saveEmailSettings.mock.calls[1][0].liveUrl).toBe('https://example.com');
+        });
+
+        it('offers the address the page is open on only when that is a public one', () => {
+            expect(component.addressSuggestion()).toBe('');
+        });
+    });
+
     it('should build settings with all provider cache data on save', async () => {
         component.providerFormCache = {
             smtp: { host: 'smtp.test.com', user: 'u', password: 'p', port: 587, secure: false },

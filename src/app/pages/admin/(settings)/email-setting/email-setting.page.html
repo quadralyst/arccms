@@ -190,6 +190,23 @@
                         </mat-form-field>
                     </div>
                 </div>
+
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+                            <mat-label>{{ 'admin.settings.email.site_address' | transloco }}</mat-label>
+                            <input matInput type="url" inputmode="url" autocomplete="off" formControlName="liveUrl"
+                                placeholder="https://yoursite.com">
+                            <mat-hint>
+                                {{ 'admin.settings.email.site_address_hint' | transloco }}
+                                @if (addressSuggestion(); as address) {
+                                <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="useSuggestedAddress()">{{ 'admin.settings.email.site_address_use' | transloco: { address } }}</button>
+                                }
+                            </mat-hint>
+                            <mat-error>{{ 'admin.settings.email.site_address_invalid' | transloco }}</mat-error>
+                        </mat-form-field>
+                    </div>
+                </div>
             </mat-card-content>
         </mat-card>
 

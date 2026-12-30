@@ -3,6 +3,8 @@
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import MessagesInboxPage from './messages.page';
@@ -18,15 +20,17 @@ describe('MessagesInboxPage', () => {
     const items = signal<ContactMessageItem[]>([]);
     const service = {
         items, loading: signal(false), hasMore: signal(false),
-        load: vi.fn(async () => undefined), setStatus: vi.fn(async () => undefined), remove: vi.fn(async () => undefined),
+        load: vi.fn(async () => undefined), loadOne: vi.fn(async () => undefined), setStatus: vi.fn(async () => undefined), remove: vi.fn(async () => undefined),
     };
 
+    const address = new BehaviorSubject(convertToParamMap({}));
     const confirmDialog = { ask: vi.fn(async () => true) };
     const notify = { error: vi.fn(), success: vi.fn() };
 
     beforeEach(async () => {
         vi.clearAllMocks();
         items.set([ITEM]);
+        address.next(convertToParamMap({}));
         await TestBed.configureTestingModule({
             imports: [MessagesInboxPage, NoopAnimationsModule],
             providers: [
@@ -34,6 +38,7 @@ describe('MessagesInboxPage', () => {
                 { provide: ConfirmService, useValue: confirmDialog },
                 { provide: NotifyService, useValue: notify },
                 ...headerTestProviders(),
+                { provide: ActivatedRoute, useValue: { queryParamMap: address } },
             ],
         }).compileComponents();
         fixture = TestBed.createComponent(MessagesInboxPage);
@@ -53,6 +58,24 @@ describe('MessagesInboxPage', () => {
         expect((message.querySelector('[data-testid="reply"]') as HTMLAnchorElement).getAttribute('href')).toMatch(/^mailto:asha@example\.com\?subject=Re%3A%20Delivery/);
     });
 
+    it('opens the one message a link asks for, without the tabs, and says when it is gone', () => {
+        address.next(convertToParamMap({ item: 'm1' }));
+        fixture.detectChanges();
+        expect(service.loadOne).toHaveBeenCalledWith('m1');
+        expect(root().querySelector('mat-button-toggle-group')).toBeNull();
+        expect(root().textContent).toContain('You are looking at one message.');
+        expect(root().querySelector('.msg-one a')!.getAttribute('href')).toBe('/admin/messages');
+
+        items.set([]);
+        fixture.detectChanges();
+        expect(root().textContent).toContain('This message is not here any more.');
+        expect(root().textContent).not.toContain('No new messages.');
+
+        address.next(convertToParamMap({}));
+        fixture.detectChanges();
+        expect(service.load).toHaveBeenLastCalledWith('new', false);
+    });
+
     it('switches tabs', () => {
         fixture.componentInstance.setStatus('spam');
         expect(service.load).toHaveBeenLastCalledWith('spam', false);
@@ -61,7 +84,7 @@ describe('MessagesInboxPage', () => {
     it('marks a message done, and deletes only after asking', async () => {
         const done = Array.from(root().querySelectorAll('button')).find((b) => b.textContent?.includes('Mark done'))!;
         done.click();
-        expect(service.setStatus).toHaveBeenCalledWith(ITEM, 'done');
+        expect(service.setStatus).toHaveBeenCalledWith(ITEM, 'done', false);
 
         const nativeConfirm = vi.spyOn(window, 'confirm');
         confirmDialog.ask.mockResolvedValueOnce(false).mockResolvedValueOnce(true);

@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- **The site address for links in emails has a field.** Settings, Email sending, **Site address**: every link in an email opens on it. It offers the address the admin is open on. Before, it could only be set as `liveUrl` in the Firebase console. See docs/features/email.html.
+- **An app writes its own admin emails.** The new starter `functions/src/custom/admin-emails.ts` (`ADMIN_EMAIL_HOOKS`) names the admin alerts the app emails itself, so admins do not get two, and adds lines about who sent feedback. The app kit gives `adminEmailAddresses()` and `siteLink(path)`. See docs/app/admin-emails.html.
+- **Alerts open what they are about.** The bell and the email of a payment or a contact form message open that one, at `/admin/transactions?item=` and `/admin/messages?item=`. A contact form email has the whole message, a payment alert says the amount, and an alert that waits for an admin starts its subject with "Action needed".
+- **Why a payment failed.** A failed transaction keeps Dodo's reason in `failureReason`, and Admin, Transactions shows it.
+
+  **Upgrade note:** deploy the functions and the website together.
 - **SMS logs show the provider's message id.** A new **Message ID** column shows the id the provider gave each text (`providerMessageId`, MSG91's request id), to search for in the provider's own logs when a text says **Sent** but never arrives. The column and the provider's name work for any provider: a new one returns its own id, and a provider the page does not know yet shows its id instead of a wrong name.
 
 - **Admins can stop a subscription.** Admin, Users, a person's details show their plan, with **Stop renewing** (asked first) or **Renew again**, through the new admins-only `adminSetPlanRenewal` callable. Apps get `setPlanRenews(userId, renews, { planFor })` in the app kit to do the same from their own functions.

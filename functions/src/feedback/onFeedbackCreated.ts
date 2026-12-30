@@ -17,6 +17,7 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { db } from '../init.js';
 import { arcDocument } from '../arc-config.js';
 import { notifyAdmins } from '../email-core/adminAlerts.js';
+import { aboutSender } from '../email-core/adminEmailHooks.js';
 import { consumeRateLimit } from '../auth/accounts.js';
 import {
     emailRoom, emailsAdmins, FEEDBACK, FEEDBACK_ALERTS_PER_HOUR, FEEDBACK_NOTIFICATION, FEEDBACK_WINDOW_MS, feedbackLimitKey, INBOX, itemEmail,
@@ -62,6 +63,6 @@ export const onFeedbackCreated = onDocumentCreated(arcDocument(`${FEEDBACK}/{id}
         title: 'New feedback',
         body: feedbackSummary(senderName(sender), data['message'], typeof data['voicePath'] === 'string'),
         link: INBOX,
-        ...(!room ? { noEmail: true } : emailAdmins ? { email: itemEmail(snap.id, data, sender) } : {}),
+        ...(!room ? { noEmail: true } : emailAdmins ? { email: itemEmail(snap.id, data, sender, await aboutSender(userDocId)) } : {}),
     });
 });
