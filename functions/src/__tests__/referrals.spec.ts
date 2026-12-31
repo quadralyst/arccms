@@ -36,7 +36,8 @@ vi.mock('../custom/referrals.js', () => ({ get REFERRAL_HOOKS() { return project
 import { countReferral, rewardId } from '../referrals/count.js';
 import { cleanCode, codeFor, newCode } from '../referrals/join.js';
 import { checkKinds } from '../referrals/kinds.js';
-import { accountSince, markContactChange, oneInbox } from '../referrals/people.js';
+import { accountSince, markContactChange } from '../referrals/people.js';
+import { oneInbox } from '../shared/one-inbox.js';
 import { settleReward, RETRY_MINUTES } from '../referrals/settle.js';
 import { settleReferralRewards } from '../referrals/task.js';
 import { eraseReferrals } from '../referrals/erase.js';

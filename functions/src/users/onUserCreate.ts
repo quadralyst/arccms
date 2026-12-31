@@ -16,6 +16,7 @@ import { arcDocument } from '../arc-config.js';
 import { maskPhone } from '../auth/phoneNumber.js';
 import { arccmsOwnsAuthAccount } from './authOwner.js';
 import { emailForLog } from '../auth/logSafe.js';
+import type { TeamMember } from './team.js';
 
 const EMAIL_LOOKUP_COLLECTION = 'email_lookup';
 
@@ -67,9 +68,12 @@ export const onUserCreated = onDocumentCreated(
         // An account an app created (staff, by: 'app', docs/app/app-accounts.html) did not sign up:
         // no "just signed up" alert for the admins, but the event still goes out for automations.
         const appAccount = createdData.by === 'app';
+        // Nor is a developer or tester news (docs/features/team.html). When the list cannot be read,
+        // they are taken for a real person: better one alert too many.
+        const team = appAccount ? null : await teamMemberOf(event.params?.docId ?? '', createdData);
         await Promise.allSettled([
             emitAppEvent('user.signed_up', { userId: createdData.uid, ...(email ? { contactEmail: email } : {}) }),
-            ...(appAccount ? [] : [notifyAdmins('admin_new_signup', {
+            ...(appAccount || team?.leaveOut ? [] : [notifyAdmins('admin_new_signup', {
                 title: 'New signup',
                 body: `${who} just signed up.`,
                 link: '/admin/users',
@@ -77,6 +81,17 @@ export const onUserCreated = onDocumentCreated(
         ]);
     }
 );
+
+/** The team member this new account belongs to, now on their list, or null. Never throws. */
+async function teamMemberOf(userDocId: string, record: Record<string, unknown>): Promise<TeamMember | null> {
+    try {
+        const { rememberTeamAccount } = await import('./team.js');
+        return await rememberTeamAccount(userDocId, record);
+    } catch (err) {
+        console.error('Could not check whether a new account is on the team:', err);
+        return null;
+    }
+}
 
 /** Write HAS_MEMBERS_DOC once; a later sign-up finds it there. Never throws. */
 async function markHasMembers(): Promise<void> {

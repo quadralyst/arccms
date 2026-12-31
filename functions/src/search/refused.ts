@@ -51,6 +51,7 @@ export const REFUSED_COLLECTIONS: Readonly<Record<string, string>> = {
     referral_codes: 'referral codes, no text to search',
     referral_seen: 'scrambled numbers, no text to search',
     admin_deletes: 'which deletes were an admin\'s, no text to search',
+    team_members: 'the developers\' and testers\' numbers and emails',
     AiPacing: 'AI providers\' pacing, no text to search',
 };
 

@@ -50,12 +50,18 @@ export const onShopOpened = onDocumentCreated(arcDocument('shops/{id}'), async (
       <thead><tr><th>To open</th><th>Link to</th></tr></thead>
       <tbody>
         <tr><td>A person</td><td><code>/admin/users?view=</code> and the id of their <code>users</code> record</td></tr>
+        <tr><td>"Add them to the team?"</td><td><code>/admin/users/team?add=</code> and the id of their <code>users</code> record</td></tr>
         <tr><td>A payment</td><td><code>/admin/transactions?item=</code> and the id in <code>Transactions</code></td></tr>
         <tr><td>A contact form message</td><td><code>/admin/messages?item=</code> and the id in <code>ContactMessages</code></td></tr>
         <tr><td>Feedback</td><td><code>/admin/feedback?item=</code> and the id in <code>Feedback</code></td></tr>
       </tbody>
     </table>
     <p>An admin who is signed out signs in first, and then sees that page.</p>
+
+    <h2 id="team">Leave your testers out</h2>
+    <p>Developers and testers use the live site too. Put them on the <a href="../features/team.html">Team</a>, and skip your email about them:</p>
+    <pre><code>if ((await teamMember({ userDocId }))?.leaveOut) return;</code></pre>
+    <p>For a daily summary, <code>teamAccounts()</code> gives every account to leave out. See <a href="../features/team.html#app">Team, In your app</a>.</p>
 
     <h2 id="feedback">Say who sent feedback</h2>
     <p>The email about new feedback (<a href="../features/feedback.html#emails">Feedback button</a>) names the sender. Add what your app knows about them with <code>aboutSender</code>, which gets the id of their <code>users</code> record:</p>

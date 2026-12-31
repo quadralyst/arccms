@@ -86,6 +86,30 @@ describe('ViewUserComponent', () => {
         fixture.detectChanges();
     });
 
+    describe('The team (docs/features/team.html)', () => {
+        const button = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-team]');
+
+        it('offers to add them, asking on the Team page, and says when they are on it', () => {
+            expect(button()).toBeNull();
+            fixture.componentRef.setInput('onTeam', false);
+            fixture.detectChanges();
+            button()!.click();
+            expect(mockRouter.navigate).toHaveBeenLastCalledWith(['/admin/users/team'], { queryParams: { add: 'user-1' } });
+            fixture.componentRef.setInput('onTeam', true);
+            fixture.detectChanges();
+            expect(button()!.textContent).toContain('On the team');
+            button()!.click();
+            expect(mockRouter.navigate).toHaveBeenLastCalledWith(['/admin/users/team'], {});
+        });
+
+        it('is not for an app\'s own account', () => {
+            mockUserStore.currentItem.set({ ...mockUser, by: 'app' });
+            fixture.componentRef.setInput('onTeam', false);
+            fixture.detectChanges();
+            expect(button()).toBeNull();
+        });
+    });
+
     describe('Initialization', () => {
         it('should create the component', () => {
             expect(component).toBeTruthy();

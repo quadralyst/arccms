@@ -628,6 +628,28 @@ describe('phone and email sign-in fields (item 1: Google and phone sign-in)', ()
         }
     });
 
+    it('shows the team to admins only, and takes it from nobody: a team member cannot read it, or put anyone on it', async () => {
+        const member = { name: 'Dev', phones: ['+919811111111'], accounts: [{ userDocId: 'alice-doc', uid: ALICE }], active: true };
+        await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'team_members', 'm1'), member));
+        const alice = () => env.authenticatedContext(ALICE, { arccms_uid: 'alice-doc', arccms_role: 'user' }).firestore();
+        await assertSucceeds(getDoc(doc(admin(), 'team_members', 'm1')));
+        await assertSucceeds(getDocs(collection(admin(), 'team_members')));
+        for (const db of [alice(), anon()]) {
+            await assertFails(getDoc(doc(db, 'team_members', 'm1')));
+            await assertFails(getDocs(collection(db, 'team_members')));
+        }
+        for (const db of [admin(), alice(), anon()]) {
+            await assertFails(setDoc(doc(db, 'team_members', 'm2'), member));
+            await assertFails(updateDoc(doc(db, 'team_members', 'm1'), { leaveOut: false }));
+            await assertFails(deleteDoc(doc(db, 'team_members', 'm1')));
+        }
+        // Being on the team opens nothing: other people's records stay closed to them.
+        for (const [name, id] of [['users', 'someone-else'], ['Transactions', 't-other'], ['EmailLogs', 'e1'], ['Settings', 'sms']]) {
+            await assertFails(getDoc(doc(alice(), name, id)));
+        }
+        await assertFails(getDocs(collection(alice(), 'users')));
+    });
+
     it('keeps who deleted an account from every browser: nobody can say an admin deleted theirs', async () => {
         const alice = () => env.authenticatedContext(ALICE, { arccms_uid: 'alice-doc' }).firestore();
         for (const db of [admin(), alice(), anon()]) {

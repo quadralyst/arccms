@@ -43,6 +43,16 @@
         </div>
         }
 
+        @if (canBeOnTeam()) {
+        <!-- Developers and testers, left out of emails and numbers (docs/features/team.html) -->
+        <div class="detail-row">
+            <h6 class="detail-label">{{ 'admin.team.view_label' | transloco }}</h6>
+            <p class="detail-value">
+                <button type="button" class="btn btn-link p-0" data-team (click)="openTeam()">{{ (onTeam() ? 'admin.team.view_yes' : 'admin.team.view_add') | transloco }}</button>
+            </p>
+        </div>
+        }
+
         <!-- Status -->
         <div class="detail-row">
             <h6 class="detail-label">{{ 'admin.users.view.status' | transloco }}</h6>

@@ -256,6 +256,7 @@ describe('every callable that reads the caller\'s own record has been reviewed f
         'users/adminSetPhone.ts': 'admin only; refuses a locked app account (app-managed)',
         'users/adminUserAccess.ts': 'admin only; reads the caller\'s record to require an active admin, refuses app-managed',
         'users/fillAccountSources.ts': 'admin only',
+        'users/teamCallables.ts': 'admin only; changes no users record',
         'email-core/announcements.ts': 'admin only',
         'email-core/adminContactFields.ts': 'admin only',
         'email-core/backfillPendingContacts.ts': 'admin only',

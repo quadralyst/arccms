@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- **Your team, left out of emails and numbers.** Users, **Team** lists the developers and testers who use the live site: tick many at once from the users, or add someone by number or email before they sign up. Admins get no alert when one signs up, the Users list labels them, and they are known again after deleting an account and signing up anew, by a number or email that was proven theirs. It is not a role: it gives no access to anything. An app leaves them out of its own emails and counts with `teamMember()` and `teamAccounts()` in the app kit. See docs/features/team.html.
+
+  **Upgrade note:** deploy the functions, the Firestore rules (a new collection, `team_members`) and the website.
 - **A person an admin deletes can sign up again as new.** After Delete under Users, the person's phone number and email count as new again for referrals, and an app can clear its own records in the new starter `functions/src/custom/accounts.ts` (`ACCOUNT_HOOKS.onDeletedByAdmin`). Whoever invited them before is not rewarded for them twice. A person who deletes their own account stays "used before", as until now. The Users delete popup says so and, with payments on, that a subscription stops renewing and nothing is refunded. See docs/app/account-contract.html#sign-up-again.
 
   **Upgrade note:** deploy the functions, the Firestore rules (a new closed collection, `admin_deletes`) and the website. Accounts deleted before this stay as they are.

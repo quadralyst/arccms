@@ -7,6 +7,7 @@ import { Timestamp, type DocumentReference, type DocumentSnapshot, type Query, t
 import { db } from '../init.js';
 import { pinPepper } from '../auth/accounts.js';
 import { isBlank } from '../shared/blank.js';
+import { oneInbox } from '../shared/one-inbox.js';
 import { MAX_PERSON_REWARDS, REFERRAL_PEOPLE, REFERRAL_SEEN, REFERRALS, type PersonDoc, type PersonReward, type ReferralDoc, type RewardDoc, type SeenDoc } from './types.js';
 
 export const personRef = (userDocId: string) => db.collection(REFERRAL_PEOPLE).doc(userDocId);
@@ -45,16 +46,6 @@ export function accountSince(snap: DocumentSnapshot): number {
     const said = (snap.data()?.['createdAt'] as { toMillis?: () => number } | undefined)?.toMillis?.();
     const times = [made, said].filter((ms): ms is number => typeof ms === 'number' && ms > 0);
     return times.length ? Math.min(...times) : 0;
-}
-
-/** One address for every spelling that reaches the same inbox: capitals, a +tag, and Gmail's dots. */
-export function oneInbox(email: string): string {
-    const clean = email.trim().toLowerCase();
-    const at = clean.lastIndexOf('@');
-    if (at < 1) return '';
-    const domain = clean.slice(at + 1) === 'googlemail.com' ? 'gmail.com' : clean.slice(at + 1);
-    const name = clean.slice(0, at).split('+')[0];
-    return `${domain === 'gmail.com' ? name.replace(/\./g, '') : name}@${domain}`;
 }
 
 /**

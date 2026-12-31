@@ -7,7 +7,7 @@
         <arc-edit-user [role]="role" [id]="currentId()" [action]="currentAction()" (close)="closeDrawer()">
         </arc-edit-user>
         } @else if(currentAction() === 'view') {
-        <arc-view-user [id]="currentId()" [action]="currentAction()" (close)="closeDrawer()"></arc-view-user>
+        <arc-view-user [id]="currentId()" [onTeam]="onTeam(currentId())" [action]="currentAction()" (close)="closeDrawer()"></arc-view-user>
         } @else {
         <div class="alert alert-danger m-3">{{ 'admin.users.invalid_action' | transloco }}</div>
         }
@@ -22,6 +22,10 @@
                 <!-- Content Area -->
                 <div class="content-area">
                     <arc-page-header [title]="'admin.users.page_title' | transloco" [subtitle]="'admin.users.page_subtitle' | transloco">
+                        <button mat-stroked-button data-team (click)="openTeam()">
+                            <mat-icon aria-hidden="true">groups</mat-icon>
+                            {{ 'admin.team.title' | transloco }}
+                        </button>
                         <button mat-stroked-button (click)="toggleDetached()"
                             [attr.aria-pressed]="showDetached()"
                             [title]="'admin.users.detached_hint' | transloco">

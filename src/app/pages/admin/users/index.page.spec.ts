@@ -17,6 +17,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import UsersComponent from './index.page';
 import { UserStore } from './user.store';
 import { UserService } from './user.service';
+import { TeamService } from './(team)/team.service';
 import { ToastService } from '../../../../shared/services/toast.service';
 import { ConstantVariables } from '../../../../shared/constants';
 import { AuthService } from '../../(auth)/auth.service';
@@ -64,6 +65,8 @@ describe('UsersComponent', () => {
         deleteUser: vi.fn(),
         setBlocked: vi.fn(),
     };
+
+    const mockTeam = { list: vi.fn().mockResolvedValue([]) };
 
     const mockToastService = {
         success: vi.fn(),
@@ -119,6 +122,7 @@ describe('UsersComponent', () => {
             })
             .overrideProvider(UserStore, { useValue: mockUserStore })
             .overrideProvider(UserService, { useValue: mockUserService })
+            .overrideProvider(TeamService, { useValue: mockTeam })
             .overrideProvider(AuthService, { useValue: mockAuthService })
             .overrideProvider(AuthState, { useValue: mockAuthStore })
             .overrideProvider(ToastService, { useValue: mockToastService })
@@ -141,6 +145,31 @@ describe('UsersComponent', () => {
             expect(email.transformFn!({ by: 'phone', email: '' })).toBe('');
             expect(email.transformFn!({ by: 'admin', email: 'a@b.co' })).toBe('a@b.co');
             expect(email.classFn!({ by: 'admin', email: 'a@b.co' })).toBe('');
+        });
+    });
+
+    describe('The team (docs/features/team.html)', () => {
+        const role = () => component.tableColumns.find((c) => c.key === 'role')!.transformFn!;
+
+        it('labels its accounts, and leaves everyone else\'s role as it is', async () => {
+            mockTeam.list.mockResolvedValue([{ accountIds: ['user-1', 'gone'] }]);
+            component.ngOnInit();
+            expect(component.onTeam('user-1')).toBeNull();
+            await vi.waitFor(() => expect(component.onTeam('user-1')).toBe(true));
+            expect(role()({ id: 'user-1', role: 'user' })).toBe('User, team');
+            expect(role()({ id: 'user-2', role: 'user' })).toBe('User');
+            component.openTeam();
+            expect(mockRouter.navigate).toHaveBeenLastCalledWith(['/admin/users/team']);
+            mockTeam.list.mockResolvedValue([]);
+        });
+
+        it('shows the list without labels when the team cannot be read', async () => {
+            const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            mockTeam.list.mockRejectedValueOnce(new Error('down'));
+            component.ngOnInit();
+            await vi.waitFor(() => expect(quiet).toHaveBeenCalled());
+            expect(role()({ id: 'user-1', role: 'user' })).toBe('User');
+            quiet.mockRestore();
         });
     });
 

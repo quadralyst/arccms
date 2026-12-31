@@ -36,6 +36,7 @@ import { UserService } from './user.service';
 import { isOn } from '../../../core/features/features';
 import { injectT } from '../../../core/i18n/inject-t';
 import { UserStore } from './user.store';
+import { TeamService } from './(team)/team.service';
 import { roleGuard } from '../../../guards/role.guard';
 import { AuthState } from '../../(auth)/auth.store';
 import { escapeHtml } from '../../../../shared/utils/escape-html';
@@ -152,6 +153,24 @@ export default class UsersComponent implements AfterViewInit, OnDestroy {
         // A record not found by the drawer leaves an error with isSuccess true: the list itself is fine.
         return this.userStore.error() && !this.userStore.isSuccess() ? true : null;
     });
+    private readonly teamService = inject(TeamService);
+    /** The accounts of the team (docs/features/team.html), or null while it is not read: then no label shows. */
+    private readonly teamIds = signal<ReadonlySet<string> | null>(null);
+    /** Whether this account is on the team; null when that is not known. */
+    readonly onTeam = (id: string): boolean | null => this.teamIds()?.has(id) ?? null;
+
+    openTeam(): void {
+        this.router.navigate(['/admin/users/team']);
+    }
+
+    private async readTeam(): Promise<void> {
+        try {
+            this.teamIds.set(new Set((await this.teamService.list()).flatMap((member) => member.accountIds)));
+        } catch (error) {
+            console.error('The team was not read, so the list shows no Team label:', error);
+        }
+    }
+
     readonly roleName = (role: string) => roleLabel(role, (key) => this.t(key));
 
     // Table Config
@@ -199,6 +218,7 @@ export default class UsersComponent implements AfterViewInit, OnDestroy {
 
         this.initColumns();
         this.fetchData();
+        void this.readTeam();
     }
 
     /**
@@ -583,7 +603,10 @@ export default class UsersComponent implements AfterViewInit, OnDestroy {
                 key: 'role',
                 header: 'common.table.role',
                 type: 'text',
-                transformFn: (row: IUser) => (row.role ? this.roleName(row.role) : ''),
+                transformFn: (row: IUser) => {
+                    const role = row.role ? this.roleName(row.role) : '';
+                    return this.onTeam(row.id) ? this.t('admin.team.label', { role }) : role;
+                },
             },
             {
                 key: 'isActive',

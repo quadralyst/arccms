@@ -107,6 +107,11 @@ export type { PlanForRequest, PlanHooks, PlanPerson } from '../dodo-payments/mem
 export { FREE_PLANS, freePlanIdOf, holdsFreePlan } from '../dodo-payments/freePlans.js';
 export type { FreePlanEnd, FreePlanRecord } from '../dodo-payments/freePlans.js';
 
+// The team, developers and testers on the live site: whether an account is one of theirs, for an
+// email, and every account to leave out, for a count (docs/features/team.html#app)
+export { teamAccounts, teamMember } from '../users/team.js';
+export type { TeamAccounts, TeamKind, TeamMember } from '../users/team.js';
+
 // What the app does when an admin deletes an account, in functions/src/custom/accounts.ts, so
 // the person can sign up again as new (docs/app/account-contract.html#sign-up-again)
 export type { AccountHooks, DeletedAccount } from '../users/accountHooks.js';

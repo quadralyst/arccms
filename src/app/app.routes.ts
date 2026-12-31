@@ -710,6 +710,15 @@ export const routes: Routes = [
           // lead back to the list: the old addresses still work (docs/features/users-and-roles.html).
           { path: 'edit/:userId', redirectTo: ({ params }) => usersPanelUrl('edit', params['userId']) },
           { path: 'view/:userId', redirectTo: ({ params }) => usersPanelUrl('view', params['userId']) },
+          // Developers and testers, left out of emails and numbers (docs/features/team.html).
+          // Before ':role', which would take it for a role.
+          {
+            path: 'team',
+            title: 'Team',
+            data: { titleKey: 'admin.team.title' },
+            loadComponent: () =>
+              import('./pages/admin/users/(team)/team.page').then((m) => m.default),
+          },
           {
             path: ':role',
             loadComponent: () =>

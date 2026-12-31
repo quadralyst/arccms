@@ -928,6 +928,12 @@ service cloud.firestore {
     match /admin_deletes/{userDocId} {
       allow read, write: if false;
     }
+    // The team (users/team.ts): developers and testers left out of emails and numbers. It gives
+    // nobody access. Admins read it; the Team page saves through its callables, which check it.
+    match /team_members/{memberId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     // Arc's own cache of files a model made, and each connection's pacing counter
     // (specs/ai-media-spec.md, AM-D15, AM-D16): only the functions read and write them.
     match /AiCache/{hash} {

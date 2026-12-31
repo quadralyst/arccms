@@ -1,0 +1,124 @@
+<div class="team-page">
+    <arc-page-header [title]="'admin.team.title' | transloco" [subtitle]="'admin.team.subtitle' | transloco" [showBack]="true" (back)="back()">
+        <button type="button" class="btn btn-outline-secondary" data-choose (click)="choose()">{{ 'admin.team.choose' | transloco }}</button>
+        <button type="button" class="btn btn-primary" data-add (click)="edit()">{{ 'admin.team.add' | transloco }}</button>
+    </arc-page-header>
+
+    @if (asked(); as person) {
+    <section class="panel ask" data-asked role="region" [attr.aria-label]="'admin.team.title' | transloco">
+        <p><strong>{{ 'admin.team.ask' | transloco: { name: person.name } }}</strong><br>{{ 'admin.team.ask_hint' | transloco }}</p>
+        @if (error() && !panel()) { <p class="problem" role="alert">{{ error() }}</p> }
+        <div class="buttons">
+            <button type="button" class="btn btn-light" [disabled]="busy()" (click)="skipAsked()">{{ 'common.actions.cancel' | transloco }}</button>
+            <button type="button" class="btn btn-primary" data-ask-yes [disabled]="busy()" (click)="addAsked()">{{ 'admin.team.ask_yes' | transloco }}</button>
+        </div>
+    </section>
+    }
+
+    @if (panel() === 'choose') {
+    <section class="panel" data-choose-panel>
+        <h2>{{ 'admin.team.choose_title' | transloco }}</h2>
+        <p class="hint">{{ 'admin.team.choose_hint' | transloco: { max: maxCandidates } }}</p>
+        @if (candidates(); as people) {
+        @if (people.length) {
+        <label class="person all"><input type="checkbox" data-all [checked]="allChosen()" (change)="toggleAll()"> <span>{{ 'admin.team.choose_all' | transloco: { count: people.length } }}</span></label>
+        <ul class="people">
+            @for (person of people; track person.id) {
+            <li><label class="person">
+                <input type="checkbox" data-person [checked]="chosen().has(person.id)" (change)="toggle(person.id)">
+                <span class="who">{{ person.name }}@if (person.contact !== person.name) {<span class="detail">{{ person.contact }}</span>}</span>
+                @if (person.joined) { <span class="detail">{{ person.joined | arcTime: 'date' : 'site' }}</span> }
+            </label></li>
+            }
+        </ul>
+        } @else {
+        <p class="empty">{{ 'admin.team.choose_none' | transloco }}</p>
+        }
+        } @else if (!error()) {
+        <arc-loader kind="rows"></arc-loader>
+        }
+        @if (error()) { <p class="problem" role="alert">{{ error() }}</p> }
+        <div class="buttons">
+            <button type="button" class="btn btn-light" [disabled]="busy()" (click)="close()">{{ 'common.actions.cancel' | transloco }}</button>
+            <button type="button" class="btn btn-primary" data-add-chosen [disabled]="busy() || !chosen().size" (click)="addChosen()">{{ 'admin.team.add_chosen' | transloco: { count: chosen().size } }}</button>
+        </div>
+    </section>
+    }
+
+    @if (panel() === 'form') {
+    <form class="panel" data-form (ngSubmit)="save()">
+        <h2>{{ (draft.id ? 'admin.team.edit_title' : 'admin.team.add') | transloco }}</h2>
+        <div class="fields">
+            <div>
+                <label for="team-name">{{ 'admin.users.form.name' | transloco }}</label>
+                <input id="team-name" name="name" class="form-control" maxlength="100" autocomplete="off" [(ngModel)]="draft.name">
+            </div>
+            <div>
+                <label for="team-kind">{{ 'admin.team.kind' | transloco }}</label>
+                <select id="team-kind" name="kind" class="form-select" [(ngModel)]="draft.kind">
+                    <option value="developer">{{ 'admin.team.kinds.developer' | transloco }}</option>
+                    <option value="tester">{{ 'admin.team.kinds.tester' | transloco }}</option>
+                </select>
+            </div>
+            <div>
+                <label for="team-phones">{{ 'admin.team.phones' | transloco }}</label>
+                <input id="team-phones" name="phones" class="form-control" autocomplete="off" aria-describedby="team-contacts-hint" [(ngModel)]="draft.phones">
+            </div>
+            <div>
+                <label for="team-emails">{{ 'admin.team.emails' | transloco }}</label>
+                <input id="team-emails" name="emails" class="form-control" autocomplete="off" aria-describedby="team-contacts-hint" [(ngModel)]="draft.emails">
+            </div>
+        </div>
+        <p id="team-contacts-hint" class="hint">{{ 'admin.team.contacts_hint' | transloco }}</p>
+        <label class="person"><input type="checkbox" name="leaveOut" [(ngModel)]="draft.leaveOut"> <span>{{ 'admin.team.leave_out' | transloco }}<span class="hint">{{ 'admin.team.leave_out_hint' | transloco }}</span></span></label>
+        @if (draft.id) {
+        <label class="person"><input type="checkbox" name="active" [(ngModel)]="draft.active"> <span>{{ 'admin.team.active' | transloco }}<span class="hint">{{ 'admin.team.active_hint' | transloco }}</span></span></label>
+        }
+        @if (error()) { <p class="problem" role="alert">{{ error() }}</p> }
+        <div class="buttons">
+            <button type="button" class="btn btn-light" [disabled]="busy()" (click)="close()">{{ 'common.actions.cancel' | transloco }}</button>
+            <button type="submit" class="btn btn-primary" data-save [disabled]="busy()">{{ 'common.actions.save' | transloco }}</button>
+        </div>
+    </form>
+    }
+
+    <section class="panel">
+        @if (loading()) {
+        <arc-loader kind="rows"></arc-loader>
+        } @else if (failed()) {
+        <div class="alert alert-danger failed mb-0" role="alert">
+            <span><strong>{{ 'common.table.load_failed_title' | transloco }}.</strong> {{ 'common.table.load_failed_text' | transloco }}</span>
+            <button type="button" class="btn btn-sm btn-outline-danger" (click)="load()">{{ 'common.table.retry' | transloco }}</button>
+        </div>
+        } @else {
+        <ul class="members">
+            @for (member of members(); track member.id) {
+            <li data-member>
+                <div class="about">
+                    <p class="who">{{ member.name }}
+                        <span class="chip">{{ (member.kind === 'developer' ? 'admin.team.kinds.developer' : 'admin.team.kinds.tester') | transloco }}</span>
+                        @if (!member.active) { <span class="chip off">{{ 'admin.team.left' | transloco }}</span> }
+                        @if (!member.leaveOut) { <span class="chip off">{{ 'admin.team.counted' | transloco }}</span> }
+                    </p>
+                    @if (member.phones.length || member.emails.length) { <p class="detail">{{ member.phones.concat(member.emails).join(', ') }}</p> }
+                    @if (accounts()[member.id]; as now) {
+                    <p class="detail">
+                        @for (account of now; track account.id) {
+                        <a routerLink="/admin/users" [queryParams]="{ view: account.id }">{{ account.name || ('admin.team.account' | transloco) }}</a>
+                        @if (account.admin) { <span class="chip warn" data-also-admin [title]="'admin.team.also_admin_hint' | transloco">{{ 'admin.team.also_admin' | transloco }}</span> }
+                        } @empty { {{ 'admin.team.no_account' | transloco }} }
+                    </p>
+                    }
+                </div>
+                <div class="buttons">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-edit [disabled]="busy()" (click)="edit(member)" [attr.aria-label]="('common.actions.edit' | transloco) + ' ' + member.name">{{ 'common.actions.edit' | transloco }}</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-remove [disabled]="busy()" (click)="remove(member)" [attr.aria-label]="('common.actions.remove' | transloco) + ' ' + member.name">{{ 'common.actions.remove' | transloco }}</button>
+                </div>
+            </li>
+            } @empty {
+            <li class="empty">{{ 'admin.team.empty' | transloco }}</li>
+            }
+        </ul>
+        }
+    </section>
+</div>

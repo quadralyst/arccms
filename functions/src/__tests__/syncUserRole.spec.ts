@@ -71,6 +71,8 @@ vi.mock('../init', () => ({
 const referrals = vi.hoisted(() => ({ on: false, markContactChange: vi.fn() }));
 vi.mock('../feature-flags.js', () => ({ isFeatureOn: () => referrals.on }));
 vi.mock('../referrals/people.js', () => ({ markContactChange: referrals.markContactChange }));
+const team = vi.hoisted(() => ({ rememberTeamAccount: vi.fn() }));
+vi.mock('../users/team.js', async (actual) => ({ ...(await actual<object>()), rememberTeamAccount: team.rememberTeamAccount }));
 vi.mock('firebase-functions/v2/firestore', () => ({
     onDocumentWrittenWithAuthContext: vi.fn((_path: string, handler: Function) => handler),
 }));
@@ -161,6 +163,26 @@ describe('setRoleClaim', () => {
 // ─── onUserRoleChange ─────────────────────────────────────────────────────────
 
 describe('onUserRoleChange', () => {
+    it('looks at the team list only for a newly proven number or email, and never lets that stop the claims', async () => {
+        const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const before = { uid: 'bob', role: 'user', phone: '1', phoneVerified: true };
+        const run = (after: Record<string, unknown>, from: Record<string, unknown> | null = before) =>
+            trigger({ ...makeEvent(from, after, 'service_account', 'sa@x.iam').event, params: { docId: 'bob-doc' } });
+        await run({ ...before, name: 'Bob' });
+        await run({ ...before, phone: '2', phoneVerified: false });
+        await run(before, null);
+        expect(team.rememberTeamAccount).not.toHaveBeenCalled();
+
+        claimsByUid['bob'] = {};
+        mockSetCustomUserClaims.mockClear();
+        team.rememberTeamAccount.mockRejectedValueOnce(new Error('down'));
+        const after = { ...before, phone: '2', role: 'admin' };
+        await run(after);
+        expect(team.rememberTeamAccount).toHaveBeenCalledWith('bob-doc', after);
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('bob', { arccms_role: 'admin', arccms_uid: 'bob-doc' });
+        quiet.mockRestore();
+    });
+
     it('tells referrals about a changed contact, only with the feature, and never lets that stop the claims', async () => {
         const [before, after] = [{ uid: 'bob', role: 'user', phone: '1' }, { uid: 'bob', role: 'admin', phone: '2' }];
         await trigger(makeEvent(before, after, 'service_account', 'sa@x.iam').event);

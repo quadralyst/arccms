@@ -15,7 +15,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { ArcTime } from '../../../../core/time/arc-time.service';
 import { BaseComponent } from '../../../../../shared/components/base/base.component';
 import { UserStore } from '../user.store';
-import { IUser, roleLabel, signInOffByApp } from '../user.model';
+import { IUser, isAppAccount, roleLabel, signInOffByApp } from '../user.model';
 import type { TranslationKey } from '../../../../core/i18n/translation-keys';
 import { VisitDetailsComponent } from '../../../../core/visit/visit-details.component';
 import { readSignupVisit } from '../../../../core/visit/signup-visit';
@@ -55,6 +55,13 @@ export default class ViewUserComponent extends BaseComponent {
     readonly siteName = inject(SiteBrandService).name;
     @Output() close = new EventEmitter<void>();
     action = input('view');
+    /** Whether the person is on the team (docs/features/team.html); null when that is not known. */
+    readonly onTeam = input<boolean | null>(null);
+
+    openTeam(): void {
+        void this.router.navigate(['/admin/users/team'], this.onTeam() ? {} : { queryParams: { add: this.id } });
+    }
+
 
     userStore = inject(UserStore);
     private arcTime = inject(ArcTime);
@@ -93,6 +100,9 @@ export default class ViewUserComponent extends BaseComponent {
     notFound(): boolean {
         return !this.currentItem && !!this.id && this.userStore.missingId() === this.id;
     }
+
+    /** An app's own account belongs to nobody, so it is on no team. */
+    readonly canBeOnTeam = () => this.onTeam() !== null && !isAppAccount(this.currentItem);
 
     readonly roleName = (role: string) => roleLabel(role, (key) => this.t(key));
 

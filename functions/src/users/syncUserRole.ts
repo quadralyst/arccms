@@ -134,6 +134,16 @@ export const onUserRoleChange = onDocumentWrittenWithAuthContext(
                 .catch((error) => console.error('Referrals: a number or email was not marked as used:', error));
         }
 
+        // The team: an account that now has a number or email of theirs. A new account's is
+        // onUserCreate's. Never in the way of the claims.
+        if (beforeData && (beforeData['phone'] !== afterData['phone'] || beforeData['email'] !== afterData['email']
+            || beforeData['phoneVerified'] !== afterData['phoneVerified'] || beforeData['emailVerified'] !== afterData['emailVerified'])) {
+            await import('./team.js')
+                .then(({ contactsChanged, rememberTeamAccount }) =>
+                    contactsChanged(beforeData, afterData) ? rememberTeamAccount(afterSnap.id || event.params?.docId || '', afterData) : null)
+                .catch((error) => console.error('Team: a changed number or email was not checked:', error));
+        }
+
         const uid = afterData.uid;
         if (!uid) return;
 

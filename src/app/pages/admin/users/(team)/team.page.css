@@ -1,0 +1,39 @@
+.team-page { padding: 24px; }
+
+.panel { margin-bottom: 1rem; padding: 1rem; border: 1px solid light-dark(#dee2e6, #33383c); border-radius: 8px; background: light-dark(#fff, #1e2124); }
+.panel h2 { margin: 0 0 0.25rem; font-size: 1.1rem; }
+.panel p { margin: 0 0 0.75rem; }
+
+.hint { display: block; font-size: 0.85rem; color: light-dark(#5c636a, #919aa1); }
+.empty { margin: 0; color: light-dark(#5c636a, #919aa1); }
+.panel .problem { margin: 0.75rem 0 0; color: light-dark(#b02a37, #ea868f); }
+.buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+form .buttons, [data-choose-panel] .buttons { margin-top: 1rem; }
+
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.75rem; margin: 0.75rem 0 0.25rem; }
+.fields label { display: block; margin-bottom: 0.25rem; font-size: 0.85rem; font-weight: 600; }
+
+.people, .members { list-style: none; margin: 0; padding: 0; }
+.people { max-height: 22rem; overflow-y: auto; }
+.people li { border-top: 1px solid light-dark(#eef0f2, #292d30); }
+.person { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.5rem 0.25rem; cursor: pointer; }
+.person input { flex: none; margin-top: 0.3rem; }
+.person > .detail { margin-inline-start: auto; flex: none; }
+.person .who { min-width: 0; }
+.person .who .detail { display: block; }
+.all { font-weight: 600; }
+
+.members li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 0; }
+.members li + li { border-top: 1px solid light-dark(#eef0f2, #292d30); }
+.about { flex: 1 1 14rem; min-width: 0; }
+.panel .about p { margin: 0; }
+.who { font-weight: 600; overflow-wrap: anywhere; }
+.detail { font-size: 0.85rem; font-weight: 400; color: light-dark(#5c636a, #919aa1); overflow-wrap: anywhere; }
+.detail a { margin-inline-end: 0.5rem; color: var(--arc-admin-accent); }
+
+.chip { display: inline-block; margin-inline-end: 0.25rem; padding: 0.1rem 0.5rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 600; background: light-dark(#e2e3ff, #2b2d52); color: light-dark(#2e2a63, #c5c7ff); }
+.chip.off { background: light-dark(#e9ecef, #33383c); color: light-dark(#495057, #ced4da); }
+.chip.warn { background: light-dark(#fff3cd, #4a3b0a); color: light-dark(#664d03, #ffe08a); }
+.failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+
+@media (max-width: 767.98px) { .team-page { padding: 16px; } }

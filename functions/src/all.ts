@@ -63,6 +63,8 @@ export * from './users/adminSetPassword.js';
 export * from './users/adminUserAccess.js';
 // Edit user: an admin changes a member's phone number (a lost phone).
 export * from './users/adminSetPhone.js';
+// Users, Team: the developers and testers left out of emails and numbers (docs/features/team.html).
+export * from './users/teamCallables.js';
 // The account's own: claim refresh and deleting it (docs/app/account-contract.html).
 export * from './users/accountCallables.js';
 // A fresh code before a sensitive action, for an app's own functions (docs/app/fresh-code.html).

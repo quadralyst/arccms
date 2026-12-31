@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team | Arc CMS docs</title>
+  <meta name="description" content="Mark the developers and testers who use your live site, so emails and numbers are about real people only.">
+  <meta name="docs:sources" content="functions/src/users/team.ts, functions/src/users/teamCallables.ts, src/app/pages/admin/users/(team), firestore.rules">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="features/team.html">
+  <main>
+    <h1>Team</h1>
+    <p class="lead">Developers and testers use the live site too. Mark them as your team, and the emails about new people and your app's own numbers can leave them out, so what you read is about real people.</p>
+
+    <h2>What it is</h2>
+    <p>A list of people, under <strong>Users</strong>, <strong>Team</strong> (<code>/admin/users/team</code>), of the developers and testers who have accounts on the live site.</p>
+    <div class="note"><p>Being on the team is <strong>not a role</strong>. It gives no access to anything: a tester stays a User, sees what every member sees, and is refused on the admin pages. Someone whose role is Admin shows <strong>Also an admin</strong> beside their name, because their role lets them in, not the list.</p></div>
+    <table>
+      <thead><tr><th>For someone on the team</th><th>What happens</th></tr></thead>
+      <tbody>
+        <tr><td>They sign up</td><td>No bell and no email to the admins. The welcome email and the <code>user.signed_up</code> event still go out, so they test what a member gets</td></tr>
+        <tr><td>Your app's own emails and numbers</td><td>Your app leaves them out, with two calls: see <a href="#app">In your app</a></td></tr>
+        <tr><td>They pay</td><td>Arc CMS's own payment alerts and totals still count it. The payment is real money</td></tr>
+        <tr><td>They send feedback</td><td>You hear about it as from anyone</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Turn it on or off</h2>
+    <p>It is core and always on, and does nothing until you add someone.</p>
+
+    <h2>Set it up</h2>
+    <p>Add your testers before they start: open <strong>Users</strong>, <strong>Team</strong>, then <strong>Choose from users</strong> or <strong>Add person</strong>. An account deleted before its person was on the team cannot be recognised later.</p>
+
+    <h2>Use it</h2>
+    <ul>
+      <li><strong>Choose from users</strong> lists the newest 100 users, without admins, app accounts and people already on the team. Tick them, or <strong>Choose all</strong> and untick the real ones, and add them in one go.</li>
+      <li><strong>Add person</strong> takes a name and their phone numbers and emails, before or after they sign up.</li>
+      <li><strong>Leave out of emails and numbers</strong> is on for everyone. Turn it off for one person to test those emails, then on again.</li>
+      <li><strong>On the team</strong>, when you change someone, is for when they leave. Turned off, their old accounts stay left out, and a new account with their number counts as a real person.</li>
+      <li><strong>Remove</strong> is for someone added by mistake: they count as a real person again, with every payment they made.</li>
+    </ul>
+    <p>The Users list says <strong>User, team</strong> in the role column, and a person's details have <strong>Add to the team</strong>. That link is <code>/admin/users/team?add=</code> and the id of their <code>users</code> record: put it in your app's emails about someone. It asks first, and adds nobody by itself.</p>
+
+    <h3 id="again">When they delete an account and sign up again</h3>
+    <p>Testers do this all day. Each person keeps a list of every account they had, so a deleted one stays left out. A new account joins the list by itself when it has one of their numbers or emails, and a code or a Google sign-in proved it is theirs. An email with a tag, such as <code>name+3@example.com</code>, is the same person, and a number is the same however it is written: <code>98111 11111</code>, <code>098111 11111</code> and <code>+91 98111-11111</code> are one on a site whose default country is India (Settings, Text messages).</p>
+    <p>An address someone only typed is not enough: anyone could type a tester's. Such an account counts as a real person until its email is verified. One you ticked in <strong>Choose from users</strong> is on the team either way.</p>
+
+    <h2>Extend it</h2>
+    <h3 id="app">In your app</h3>
+    <p>Two calls from the <a href="../app/app-kit.html">app kit</a>, for the functions in <code>functions/src/custom/</code>:</p>
+    <pre><code>import { teamAccounts, teamMember } from '../app-kit/index.js';
+
+// An email about one person: null for everyone who is not on the team.
+const tester = await teamMember({ userDocId });          // or { uid }, as a payment has it
+if (tester?.leaveOut) return;
+
+// A count: every account to leave out, deleted ones too, read once.
+const team = await teamAccounts();
+const real = payments.filter((p) =&gt; !team.has({ uid: p.userId }));</code></pre>
+    <ul>
+      <li><code>teamMember()</code> also gives <code>id</code>, <code>name</code> and <code>kind</code> (<code>developer</code> or <code>tester</code>). When the list cannot be read it logs that and answers <code>null</code>: an email too many is better than none about a real person.</li>
+      <li><code>teamAccounts()</code> throws when the list cannot be read, so a total is never quietly wrong. Someone with <strong>Leave out</strong> off is not in it.</li>
+      <li>Say what you left out, such as "Left out: 6 team accounts, 2 payments", so a total never looks wrong.</li>
+    </ul>
+
+    <h2>What it stores</h2>
+    <p><code>team_members/{id}</code>, one record for each person: <code>name</code>, <code>kind</code>, <code>phones</code>, <code>emails</code>, <code>accounts</code> (each with the <code>users</code> id and the Auth uid), <code>leaveOut</code>, <code>active</code>, and who added them and when. Admins read it, and only the server writes it. At most 200 people. The <code>users</code> records are not changed.</p>
+    <p>The numbers and emails stay when a tester deletes their account, since that is what knows them again. Remove the person to delete them.</p>
+    <table>
+      <thead><tr><th>Function</th><th>Does</th></tr></thead>
+      <tbody>
+        <tr><td><code>adminAddToTeam</code></td><td>Callable, admins: Choose from users, and the link in an email</td></tr>
+        <tr><td><code>adminSaveTeamMember</code></td><td>Callable, admins: Add person and Edit. Finds the accounts they have now</td></tr>
+        <tr><td><code>adminRemoveTeamMember</code></td><td>Callable, admins: Remove</td></tr>
+        <tr><td><code>onUserCreated</code>, <code>onUserRoleChange</code></td><td>Put a new account, and one whose number or email changed, on its person's list</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Who can do what</h2>
+    <table>
+      <thead><tr><th>Action</th><th>Who</th></tr></thead>
+      <tbody>
+        <tr><td>Read the list, add, change and remove people</td><td>Admins</td></tr>
+        <tr><td>Anything on the admin pages</td><td>Nobody because of the list: only a role gives that</td></tr>
+        <tr><td>See that they are on the list</td><td>Not the person themselves</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Troubleshooting</h2>
+    <table>
+      <thead><tr><th>Symptom</th><th>Cause and fix</th></tr></thead>
+      <tbody>
+        <tr><td>An email still came about a tester</td><td>They used a number or email that is not on their list, or an email they never verified. Open the person and press <strong>Add to the team</strong>, or add the number to their entry.</td></tr>
+        <tr><td>"… already has that number or email."</td><td>Someone else on the list has it. Change that person instead.</td></tr>
+        <tr><td>A real person is left out</td><td>One of a tester's numbers was mistyped and is theirs. Take it off the tester's entry: the account goes with it.</td></tr>
+      </tbody>
+    </table>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

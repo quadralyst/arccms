@@ -3745,6 +3745,55 @@ export type TranslationKey =
     | 'admin.sms_logs.status_all'
     | 'admin.sms_logs.subtitle'
     | 'admin.sms_logs.title'
+    | 'admin.team.account'
+    | 'admin.team.active'
+    | 'admin.team.active_hint'
+    | 'admin.team.add'
+    | 'admin.team.add_chosen'
+    | 'admin.team.added'
+    | 'admin.team.already'
+    | 'admin.team.also_admin'
+    | 'admin.team.also_admin_hint'
+    | 'admin.team.ask'
+    | 'admin.team.ask_hint'
+    | 'admin.team.ask_yes'
+    | 'admin.team.choose'
+    | 'admin.team.choose_all'
+    | 'admin.team.choose_hint'
+    | 'admin.team.choose_none'
+    | 'admin.team.choose_title'
+    | 'admin.team.contacts_hint'
+    | 'admin.team.counted'
+    | 'admin.team.edit_title'
+    | 'admin.team.emails'
+    | 'admin.team.empty'
+    | 'admin.team.errors.contact'
+    | 'admin.team.errors.email'
+    | 'admin.team.errors.failed'
+    | 'admin.team.errors.full'
+    | 'admin.team.errors.gone'
+    | 'admin.team.errors.listed'
+    | 'admin.team.errors.name'
+    | 'admin.team.errors.number'
+    | 'admin.team.errors.too_many'
+    | 'admin.team.kind'
+    | 'admin.team.kinds.developer'
+    | 'admin.team.kinds.tester'
+    | 'admin.team.label'
+    | 'admin.team.leave_out'
+    | 'admin.team.leave_out_hint'
+    | 'admin.team.left'
+    | 'admin.team.no_account'
+    | 'admin.team.phones'
+    | 'admin.team.remove_message'
+    | 'admin.team.remove_title'
+    | 'admin.team.removed'
+    | 'admin.team.saved'
+    | 'admin.team.subtitle'
+    | 'admin.team.title'
+    | 'admin.team.view_add'
+    | 'admin.team.view_label'
+    | 'admin.team.view_yes'
     | 'admin.titles.contact_fields'
     | 'admin.titles.contact_tags'
     | 'admin.titles.edit_content_type'
@@ -8706,6 +8755,55 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.sms_logs.status_all',
     'admin.sms_logs.subtitle',
     'admin.sms_logs.title',
+    'admin.team.account',
+    'admin.team.active',
+    'admin.team.active_hint',
+    'admin.team.add',
+    'admin.team.add_chosen',
+    'admin.team.added',
+    'admin.team.already',
+    'admin.team.also_admin',
+    'admin.team.also_admin_hint',
+    'admin.team.ask',
+    'admin.team.ask_hint',
+    'admin.team.ask_yes',
+    'admin.team.choose',
+    'admin.team.choose_all',
+    'admin.team.choose_hint',
+    'admin.team.choose_none',
+    'admin.team.choose_title',
+    'admin.team.contacts_hint',
+    'admin.team.counted',
+    'admin.team.edit_title',
+    'admin.team.emails',
+    'admin.team.empty',
+    'admin.team.errors.contact',
+    'admin.team.errors.email',
+    'admin.team.errors.failed',
+    'admin.team.errors.full',
+    'admin.team.errors.gone',
+    'admin.team.errors.listed',
+    'admin.team.errors.name',
+    'admin.team.errors.number',
+    'admin.team.errors.too_many',
+    'admin.team.kind',
+    'admin.team.kinds.developer',
+    'admin.team.kinds.tester',
+    'admin.team.label',
+    'admin.team.leave_out',
+    'admin.team.leave_out_hint',
+    'admin.team.left',
+    'admin.team.no_account',
+    'admin.team.phones',
+    'admin.team.remove_message',
+    'admin.team.remove_title',
+    'admin.team.removed',
+    'admin.team.saved',
+    'admin.team.subtitle',
+    'admin.team.title',
+    'admin.team.view_add',
+    'admin.team.view_label',
+    'admin.team.view_yes',
     'admin.titles.contact_fields',
     'admin.titles.contact_tags',
     'admin.titles.edit_content_type',
