@@ -3,6 +3,7 @@
  * `firebase deploy` for this install (specs/coexistence-spec.md, CO-D14, CO3.2).
  *
  * With no arguments it runs the guided deploy (arc-deploy-menu.mjs, docs/operations/deploy.html).
+ * With --help, -h or help it prints the options and deploys nothing (asksForHelp).
  * Otherwise it passes every argument through to `firebase deploy`, and:
  *
  * - picks the project the way the Firebase CLI does (--project, else the one
@@ -130,6 +131,31 @@ export const QUOTA_BATCH_WAIT_MS = 30_000;
 /** The generated Firebase CLI config for a project. */
 export function generatedConfigPath(projectId) {
     return resolve(ROOT, `firebase.${projectId}.json`);
+}
+
+/**
+ * Whether the arguments ask for the options instead of a deploy. Checked before anything
+ * else: --help used to go on to a plain deploy, which builds and deploys everything.
+ */
+export function asksForHelp(args) {
+    return args[0] === 'help' || args.some((a) => a === '--help' || a === '-h');
+}
+
+/** The options of `npm run deploy`, for --help and for the guided deploy off a terminal. */
+export function deployOptions() {
+    return [
+        '  npm run deploy                                                     asks what to deploy (in a terminal)',
+        '  npm run deploy -- --only functions:arccms --project default        every function',
+        '  npm run deploy -- --only functions:arccms:arccms.<name> --project default   one function',
+        '  npm run deploy -- --only firestore --project default               database rules and indexes',
+        '  npm run deploy -- --only storage --project default                 storage rules',
+        '  npm run deploy -- --only hosting --project default                 the website',
+        '  npm run deploy -- --changed --project default                     only what changed since the last deploy (--plan to list it)',
+        'Without --only or --changed, any other option deploys everything.',
+        'The callables a deploy creates are checked afterwards; add --probe to check every one.',
+        'A project marked production also needs --confirm-production=<project id>.',
+        'Every option: docs/operations/deploy.html',
+    ].join('\n');
 }
 
 /** The `--project` / `-P` value in firebase arguments, or '' when absent. */
@@ -1257,7 +1283,9 @@ async function deployWebsite(projectId, configPath, firebaseConfig, redirects = 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const args = process.argv.slice(2);
-    if (args.length === 0) {
+    if (asksForHelp(args)) {
+        console.log(`npm run deploy: what to pass it. Nothing was deployed.\n${deployOptions()}`);
+    } else if (args.length === 0) {
         // No options: the guided deploy, or the list of options off a terminal. Its
         // own process: the menu imports this module, which is still loading here.
         const menu = spawnSync(process.execPath, [resolve(ROOT, 'scripts/arc-deploy-menu.mjs')], { stdio: 'inherit' });

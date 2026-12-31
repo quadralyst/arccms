@@ -23,7 +23,7 @@ import {
     DEFAULT_DATABASE_ID, ROOT, configForProject, hasInstallSettings, isMarkedProduction, readArcInstallConfig, readFirebaseAliases,
 } from './arc-install-config.mjs';
 import {
-    checkFunctionsRegion, cliActiveProject, generatedConfigPath, runDeploy,
+    checkFunctionsRegion, cliActiveProject, deployOptions, generatedConfigPath, runDeploy,
 } from './arc-deploy.mjs';
 import { DEFAULT_FUNCTIONS_REGION } from './arc-region.mjs';
 import { deployedParts, readState, recordDeploy, writeState } from './arc-deploy-state.mjs';
@@ -267,23 +267,9 @@ export async function askSetup(rl, projectId) {
 // The menu
 // ---------------------------------------------------------------------------
 
-function optionHelp() {
-    return [
-        'npm run deploy with no options asks what to deploy; this is not a terminal, so pass them:',
-        '  npm run deploy -- --only functions:arccms --project default        every function',
-        '  npm run deploy -- --only functions:arccms:arccms.<name> --project default   one function',
-        '  npm run deploy -- --only firestore --project default               database rules and indexes',
-        '  npm run deploy -- --only storage --project default                 storage rules',
-        '  npm run deploy -- --only hosting --project default                 the website (build it first)',
-        '  npm run deploy -- --changed --project default                     only what changed since the last deploy (--plan to list it)',
-        'The callables a deploy creates are checked afterwards; add --probe to check every one.',
-        'A project marked production also needs --confirm-production=<project id>.',
-    ].join('\n');
-}
-
 export async function runMenu({ input = process.stdin, output = process.stdout } = {}) {
     if (!input.isTTY) {
-        console.log(optionHelp());
+        console.log(`npm run deploy with no options asks what to deploy; this is not a terminal, so pass them:\n${deployOptions()}`);
         return 1;
     }
     const rl = createInterface({ input, output });

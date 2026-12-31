@@ -142,6 +142,25 @@ globalThis.fetch = async (url, init = {}) => {
         expect(log.some((c) => c.cmd === 'fetch' && c.method === 'POST' && c.url.includes('/releases'))).toBe(true);
     }, 60_000);
 
+    it.each([
+        ['--help'], ['-h'], ['help'], ['--only', 'functions:arccms', '--project', 'staging', '--help'], ['--changed', '--help'],
+    ])('asked for help (%s %s), prints the options and builds and deploys nothing', (...args) => {
+        expect(recreate('--functions-region=asia-south1').status).toBe(0);
+        const before = calls().length;
+        const help = ci('arc-deploy.mjs', ...args);
+        expect(help.status, help.output).toBe(0);
+        expect(help.output).toContain('Nothing was deployed');
+        expect(help.output).toContain('npm run deploy -- --only hosting --project default');
+        expect(calls().slice(before)).toEqual([]);
+    }, 60_000);
+
+    it('with no options and no terminal, prints the options and deploys nothing', () => {
+        const menu = ci('arc-deploy.mjs');
+        expect(menu.status, menu.output).toBe(1);
+        expect(menu.output).toContain('npm run deploy -- --only hosting --project default');
+        expect(calls()).toEqual([]);
+    }, 60_000);
+
     it('with the region recreated too, deploys without changing anything', () => {
         expect(recreate('--functions-region=asia-south1').status).toBe(0);
         const deploy = ci('arc-deploy.mjs', '--project', 'staging', '--non-interactive', '--force');
