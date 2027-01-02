@@ -573,6 +573,10 @@
           "payments": "Payments",
           "connections": "Connections",
           "data": "Data"
+        },
+        "assistants": {
+          "label": "AI assistants",
+          "description": "Work on this site from Claude"
         }
       },
       "about": {
@@ -4263,7 +4267,8 @@
       "form_sign_ups": "Form sign-ups",
       "form_tags": "Form tags",
       "new_tag": "New tag",
-      "edit_tag": "Edit tag"
+      "edit_tag": "Edit tag",
+      "assistant_permission": "Connect an assistant"
     },
     "preview": {
       "strip": "Draft preview, updating live",
@@ -4787,6 +4792,67 @@
         "bad_date": "Choose a day from today to two years ahead.",
         "no_product": "This product cannot be given any more.",
         "not_running": "This free plan is not running any more."
+      }
+    },
+    "assistants": {
+      "title": "AI assistants",
+      "intro": "Connect Claude or another assistant, and work on this site by talking to it.",
+      "address": "The address to give it",
+      "copied": "Copied",
+      "copy_failed": "Could not copy. Select the text and copy it yourself.",
+      "steps": {
+        "title": "Add it to Claude",
+        "one": "In Claude, open Connectors, then Add, then Add custom connector.",
+        "two": "Paste the address above, choose Continue, then Add. Leave the sign-in choices as they are.",
+        "three": "Sign in here if asked, and press Allow.",
+        "code": "For Claude Code"
+      },
+      "no_address": "The address is not known yet. Add your site's address in Settings, Site details, then come back.",
+      "what_it_can": "What an assistant can do here",
+      "connected": "Connected assistants",
+      "none": "None yet.",
+      "no_name": "An app on a computer",
+      "whose": "Connected by {{ person }}",
+      "last_used": "Last used {{ when }}",
+      "not_used": "Not used yet",
+      "can_write": "Can make changes",
+      "disconnect": "Disconnect",
+      "disconnect_name": "Disconnect {{ name }}",
+      "disconnect_sure": "Disconnect <strong>{{ name }}</strong>, connected by {{ person }}? It stops working at once.",
+      "disconnected": "Disconnected",
+      "failed": "That did not work. Please try again.",
+      "load_failed": "This could not be loaded.",
+      "tools": {
+        "list_content_types": "See the kinds of content and their fields"
+      },
+      "ask": {
+        "title": "{{ name }} wants to connect to {{ site }}",
+        "title_no_name": "An app on this computer wants to connect to {{ site }}",
+        "this_site": "this site",
+        "place": "Your answer goes to {{ place }}.",
+        "this_computer": "It runs on this computer.",
+        "only_if_you_started": "Allow this only if you started it yourself, just now.",
+        "it_can": "It will be able to",
+        "never": "It cannot publish or delete content.",
+        "allow": "Allow",
+        "refuse": "Do not allow",
+        "later": "You can disconnect it any time in Settings, AI assistants.",
+        "signed_in_as": "Signed in as {{ person }}.",
+        "full": "You have connected as many assistants as fit. Disconnect one in Settings, AI assistants first.",
+        "not_admin_title": "Only an admin can connect an assistant",
+        "not_admin_text": "Sign in with an admin's account to go on.",
+        "not_admin_as": "You are signed in as {{ person }}, who is not an admin of this site.",
+        "use_another": "Use another account",
+        "unknown_title": "This link does not work",
+        "unknown_text": "Go back to your assistant and connect it again.",
+        "failed_title": "Something went wrong",
+        "failed_text": "That did not work. Check your connection and try again.",
+        "framed_title": "Open this page by itself",
+        "framed_text": "It is shown inside another website, so nothing can be allowed here.",
+        "allowed_title": "Connected",
+        "allowed_text": "Go back to your assistant. You can close this page.",
+        "refused_title": "Not connected",
+        "refused_text": "Nothing was allowed. You can close this page."
       }
     }
   },

@@ -51,6 +51,7 @@ const CATEGORIES: SettingCategory[] = [
     { id: 'payments', group: 'payments', icon: 'fa-solid fa-credit-card', route: '/admin/settings/payments', feature: 'payments' },
     { id: 'analytics', group: 'connections', icon: 'fa-solid fa-chart-line', route: '/admin/settings/analytics', feature: 'analytics' },
     { id: 'ai', group: 'connections', icon: 'fa-solid fa-wand-magic-sparkles', route: '/admin/settings/ai', feature: 'ai' },
+    { id: 'assistants', group: 'connections', icon: 'fa-solid fa-comments', route: '/admin/settings/assistants', feature: 'mcp' },
     { id: 'integrations', group: 'connections', icon: 'fa-solid fa-plug', route: '/admin/settings/integrations' },
     { id: 'search', group: 'data', icon: 'fa-solid fa-magnifying-glass', route: '/admin/settings/search', feature: 'search' },
 ];

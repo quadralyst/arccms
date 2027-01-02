@@ -55,7 +55,8 @@ vi.mock('../init', () => ({
 const { mockSubscriptions, mockStop, mockAlert } = vi.hoisted(() => ({ mockSubscriptions: vi.fn(), mockStop: vi.fn(), mockAlert: vi.fn() }));
 vi.mock('../dodo-payments/stopRenewal.js', () => ({ subscriptionsOf: mockSubscriptions, stopRenewal: mockStop }));
 vi.mock('../email-core/adminAlerts.js', () => ({ notifyAdmins: mockAlert }));
-const { mockEraseReferrals } = vi.hoisted(() => ({ mockEraseReferrals: vi.fn() }));
+const { mockEraseReferrals, mockForgetAssistants } = vi.hoisted(() => ({ mockEraseReferrals: vi.fn(), mockForgetAssistants: vi.fn() }));
+vi.mock('../mcp/cleanup.js', () => ({ forgetAssistants: mockForgetAssistants }));
 vi.mock('../referrals/erase.js', () => ({ eraseReferrals: mockEraseReferrals }));
 vi.mock('../email-core/appEvents', () => ({ emitAppEvent: mockEmitAppEvent }));
 
@@ -102,6 +103,13 @@ describe('onUserDelete Cloud Function', () => {
         mockSetClaims.mockImplementation(async (_uid: string, claims: Record<string, unknown>) => { storedClaims = claims; });
         mockRevoke.mockResolvedValue(undefined);
         mockEmitAppEvent.mockResolvedValue('event-1');
+    });
+
+    it('ends the AI assistants the person connected, and tries again when that fails', async () => {
+        await HANDLER(makeEvent({ uid: 'u1' }));
+        expect(mockForgetAssistants).toHaveBeenCalledWith('u1');
+        mockForgetAssistants.mockRejectedValueOnce(new Error('busy'));
+        await expect(HANDLER(makeEvent({ uid: 'u1' }))).rejects.toThrow('AI assistants failed; will retry');
     });
 
     it('removes what referrals keep about the person, and tries again when that fails', async () => {

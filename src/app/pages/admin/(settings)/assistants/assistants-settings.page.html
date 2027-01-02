@@ -1,0 +1,83 @@
+<div class="settings-section">
+    <h3 class="mb-2">{{ 'admin.assistants.title' | transloco }}</h3>
+    <p class="text-muted mb-4">{{ 'admin.assistants.intro' | transloco }}</p>
+
+    @if (setupFailed()) {
+    <div class="alert alert-danger failed" role="alert">
+        <span>{{ 'admin.assistants.load_failed' | transloco }}</span>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-retry-setup (click)="load()">{{ 'common.table.retry' | transloco }}</button>
+    </div>
+    } @else if (setup(); as s) {
+    @if (s.address) {
+    <label class="form-label fw-semibold" for="assistant-address">{{ 'admin.assistants.address' | transloco }}</label>
+    <div class="address">
+        <input id="assistant-address" class="form-control" type="text" readonly [value]="s.address" (focus)="$any($event.target).select()">
+        <button type="button" class="btn btn-primary" data-copy (click)="copy(s.address)">{{ 'common.actions.copy' | transloco }}</button>
+    </div>
+
+    <h4 class="section">{{ 'admin.assistants.steps.title' | transloco }}</h4>
+    <ol class="steps">
+        <li>{{ 'admin.assistants.steps.one' | transloco }}</li>
+        <li>{{ 'admin.assistants.steps.two' | transloco }}</li>
+        <li>{{ 'admin.assistants.steps.three' | transloco }}</li>
+    </ol>
+    <details>
+        <summary>{{ 'admin.assistants.steps.code' | transloco }}</summary>
+        <div class="address mt-2">
+            <code class="command">{{ command() }}</code>
+            <button type="button" class="btn btn-outline-secondary" data-copy-command (click)="copy(command())">{{ 'common.actions.copy' | transloco }}</button>
+        </div>
+    </details>
+    } @else {
+    <div class="alert alert-warning" role="status">{{ 'admin.assistants.no_address' | transloco }}</div>
+    }
+    <details>
+        <summary>{{ 'admin.assistants.what_it_can' | transloco }}</summary>
+        <ul class="mt-2 mb-2">
+            @for (tool of tools(); track tool.name) {
+            <li>@if (toolKey(tool.name); as key) {{{ key | transloco }}} @else {{{ tool.title }}}</li>
+            }
+        </ul>
+        @if (s.arcTools.length) {
+        <p class="text-muted mb-0">{{ 'admin.assistants.ask.never' | transloco }}</p>
+        }
+    </details>
+    } @else {
+    <arc-loader kind="block" [count]="2"></arc-loader>
+    }
+
+    <h4 class="section">{{ 'admin.assistants.connected' | transloco }}</h4>
+    @if (listFailed()) {
+    <div class="alert alert-danger failed" role="alert">
+        <span>{{ 'admin.assistants.load_failed' | transloco }}</span>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-retry-list (click)="watch()">{{ 'common.table.retry' | transloco }}</button>
+    </div>
+    } @else if (connections(); as list) {
+    <ul class="connections">
+        @for (one of list; track one.id) {
+        <li data-connection>
+            <div class="about">
+                <strong>{{ nameOf(one) }}</strong>
+                @if (one.place && one.place !== one.name) {<span class="text-muted">{{ one.place }}</span>}
+                <span class="text-muted">{{ 'admin.assistants.whose' | transloco: { person: one.userName } }}</span>
+                <span class="text-muted">
+                    @if (one.lastUsedAt) { {{ 'admin.assistants.last_used' | transloco: { when: (one.lastUsedAt | arcTime: 'dateTime') } }} }
+                    @else { {{ 'admin.assistants.not_used' | transloco }} }
+                </span>
+            </div>
+            @if (hasChanges()) {
+            <div class="form-check form-switch">
+                <input #write class="form-check-input" type="checkbox" role="switch" [id]="'write-' + one.id" [checked]="one.canWrite" [disabled]="busy().has(one.id)" (change)="setWriting(one, write)">
+                <label class="form-check-label" [for]="'write-' + one.id">{{ 'admin.assistants.can_write' | transloco }}</label>
+            </div>
+            }
+            <button type="button" class="btn btn-sm btn-outline-danger" data-disconnect [disabled]="busy().has(one.id)" [attr.aria-label]="'admin.assistants.disconnect_name' | transloco: { name: nameOf(one) }" (click)="disconnect(one)">{{ 'admin.assistants.disconnect' | transloco }}</button>
+        </li>
+        } @empty {
+        <li class="empty text-muted">{{ 'admin.assistants.none' | transloco }}</li>
+        }
+    </ul>
+    } @else {
+    <arc-loader kind="rows"></arc-loader>
+    }
+</div>

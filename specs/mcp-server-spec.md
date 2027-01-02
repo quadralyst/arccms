@@ -1,6 +1,6 @@
 # Arc CMS MCP server: build spec (manage content from Claude)
 
-**Status:** agreed in outline 2027-01-02. Nothing built. Replaces
+**Status:** agreed 2027-01-02. Phase 1 built (section 8). Replaces
 `specs/content-pipeline-spec.md`, whose review and scheduling decisions are carried over here.
 **Checked against:** `dev` at 2c9ce589 (2026-12-31).
 **Branch:** `feat/mcp-server`, cut from `dev`, in a worktree `../arccms-mcp-server`.
@@ -33,14 +33,14 @@ invent reviews, ratings, quotes or statistics; set `updatedOn`.
 | MC-D2 | The feature | Id `mcp`, label "AI assistants (MCP)", `defaultOn: false`, `needs: []`. An app turns it on with `on: ['mcp']` in `src/custom/features.ts`. Off means no function is exported, no hosting routes, no settings page and no app tools loaded. Arc's content tools are offered only when `content` is on too; without it the address serves the app's tools alone. |
 | MC-D3 | Review and timed publishing belong to `content`, not `mcp` | They are useful for entries written by hand, so they work with `mcp` off. |
 | MC-D4 | One function, one address | `arccms-mcp` answers `/mcp`, the sign-in discovery addresses (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration`, each with and without a path after it) and `/mcp-sign-in/{register,token,revoke}`. Streamable HTTP without sessions, on the official `@modelcontextprotocol/server` package. Nothing is kept warm. |
-| MC-D5 | Hosting routes come and go with the feature | `firebase.json` today ends in `** → /__shell.html`, so `/mcp` and `/.well-known/...` answer 200 with a web page (seen on the dev site, 2027-01-02), which would confuse every client. The routes are added by `scripts/arc-configure.mjs` when it builds `firebase.<projectId>.json`, only when `mcp` is on, and before the `**` rule. A route to a function that does not exist must never ship, so functions deploy before hosting. An install on the plain `firebase.json` gets a generated one when the feature is on. Hosting serves a file before a route, so `mcp`, `mcp-sign-in` and `.well-known` are refused as static page names and redirect sources. `deploy --changed` counts `scripts/arc-configure.mjs` as part of the website from now on, or a change to the routes would not be deployed. |
+| MC-D5 | Hosting routes come and go with the feature | `firebase.json` today ends in `** → /__shell.html`, so `/mcp` and `/.well-known/...` answer 200 with a web page (seen on the dev site, 2027-01-02), which would confuse every client. The routes are added by `scripts/arc-mcp-routes.mjs` to the config the website deploy uploads, only when `mcp` is on, and before the `**` rule. That is one place for every install, with a generated config or without. A route to a function that does not exist must never ship, so functions deploy before hosting.  Hosting serves a file before a route, so `mcp`, `mcp-sign-in` and `assistant-permission` are refused as content type slugs, and with the `.well-known` sign-in addresses as redirect sources. Static pages live under `/pages/` and cannot clash. `deploy --changed` counts `arc-configure.mjs` and `arc-mcp-routes.mjs` as part of the website from now on, or a change to the routes would not be deployed. |
 | MC-D6 | Installs without hosting | With `ARC_HOSTING_SITE=none` the address is the function's own `run.app` address, whose root can serve the `.well-known` paths. Settings shows whichever address applies. |
 | MC-D7 | Which host the address is on | A site can answer on its own domain and on `{site}.web.app`, and the address in the discovery answer must equal the one the admin typed. The server uses the host the request came in on when it is one of the site's known hosts, and otherwise the Site address in Settings, Email sending, which `siteLink()` already reads. |
 | MC-D8 | Signing in | OAuth 2.1 with PKCE (S256), public clients only. The assistant opens Arc's own page `/assistant-permission`; the admin signs in as usual, sees who asks and what it will be able to do, and presses **Allow**. Somebody not signed in goes through `/signup?redirect=` and comes back with the whole request in the address; the admin pages' own guard is not used, because it keeps the way back in memory and a sign-in that leaves the page loses it. A code is good once, for 5 minutes. An access key lasts 1 hour; a renewal key is swapped on every use and the connection ends after 180 days unused. A renewal key used twice ends the connection, except within a minute, which is a client trying again. |
 | MC-D9 | How an assistant identifies itself | Both ways in use: a Client ID Metadata Document (the one the MCP revision of 2026-07-28 recommends) and dynamic registration (deprecated there, still used by clients). Neither proves anything; where the answer is sent does. Claude is called Claude only when the answer goes to Claude's own addresses. Anything else is shown with the site it asks from, and a name that borrows a known assistant's or the site's own is replaced by that site. Fetching a metadata document follows no redirect, uses https on a public host name, waits 5 seconds and reads at most 20 KB. |
 | MC-D10 | Keys at rest | Only SHA-256 fingerprints are stored, in collections no browser can read, admins included (the `AiKeys` and `AppKeys` rule). Keys never appear in a log or an address. |
 | MC-D11 | Who may use a key | Every call reads the connection and the person's user record again: `isActiveAdmin`, on the record whose `uid` is the key's now, since a record can move to another sign-in. Losing the role, being blocked or deleted, or **Disconnect** counts on the next call. At each renewal the account's sign-out-everywhere time is checked too, so a password reset or **Sign out everywhere** ends the connection within the hour. |
-| MC-D12 | Permissions | One switch per connection, **Can write drafts**, on by default; off means read only. No groups and no scopes beyond that in this version. The permission page lists what Arc's tools can do in plain words, then the app's tools by their titles, and always says: "It cannot publish or delete content." (the sentence covers Arc's tools; see MC-D22 for an app's). |
+| MC-D12 | Permissions | One switch per connection, **Can make changes** (one wording, whatever tools there are), on by default and shown only when a tool changes something; off means read only. The page always warns to allow it only if you started it yourself, for Claude too: a stranger can start from their own Claude and send an admin the link. No groups and no scopes beyond that in this version. The permission page lists what Arc's tools can do in plain words, then the app's tools by their titles, and always says: "It cannot publish or delete content." (the sentence covers Arc's tools; see MC-D22 for an app's). |
 | MC-D13 | The connected assistants page | Settings, **AI assistants**: the address with Copy, the steps for Claude, the connections (assistant, whose, last used, switch, Disconnect), and **What it changed** for the last 30 days with **Undo**. An admin sees every admin's connections and can disconnect any of them. No other settings. |
 | MC-D14 | Arc's tools | Eight, in section 2. Few on purpose: every save answers with the Checks result, so there is no separate check tool, and nobody has to remember to call one. |
 | MC-D15 | The text an assistant writes | A new entry's body is sent as Markdown. FAQ and key takeaways are fields of their own, and the server builds the page's form of them: FAQ rows go into the type's `faq` field, takeaways become `<section data-arc-block="takeaways">` after the opening paragraph, so the page still opens with the answer. A type with no `faq` field refuses FAQ rows and says so; the entry passes the `blocks` rule with takeaways. Arc never adds a field to a type on its own. |
@@ -110,27 +110,26 @@ the MCP code to that.
 
 ```ts
 // functions/src/custom/mcp.ts
-import { z, type ArcMcpTool } from '../app-kit/index.js';
+import { mcpTool, z, type ArcMcpTool } from '../app-kit/mcp.js';   // its own file: only this function loads zod
 
 export const CUSTOM_MCP_INSTRUCTIONS = '';
 
 export const CUSTOM_MCP_TOOLS: ArcMcpTool[] = [
-    {
+    mcpTool({
         name: 'see_orders',
         title: 'See orders',
         description: 'Orders of one day, newest first.',
         input: { day: z.string().describe('yyyy-mm-dd') },
         changes: false,
         run: async ({ day }, admin) => ordersOf(day, admin.zone),
-    },
+    }),
 ];
 ```
 
 - `run` gets the checked input and `{ uid, userId, name, zone }`. What it returns is sent as the
   answer; `throw new McpRefusal('...')` sends that sentence; any other error is logged and answered
   with a general one.
-- `changes: true` needs **Can write drafts** (shown as **Can make changes** when the app has such
-  tools), counts towards the daily limit, and is listed under What it changed with the sentence
+- `changes: true` needs **Can make changes**, counts towards the daily limit, and is listed under What it changed with the sentence
   `run` gives as `did`. Undo is for Arc's tools only.
 - Checked when the functions load, like `custom/ai.ts`: a name Arc uses, a name used twice, a bad
   name or no description stops the deploy with the reason.
@@ -249,4 +248,12 @@ Every collection marked admins is written by functions only. `Settings/publishin
 
 ## 8. Phase log
 
-Nothing built yet.
+**Phase 1, Connect: built 2027-01-02** on `feat/mcp-server`, not deployed. Server in `functions/src/mcp/`,
+permission page `src/app/pages/assistant-permission/`, settings page, hosting routes, rules, docs.
+
+- Review found and fixed: no warning on the page when Claude asked (a stranger's link); the site's
+  address read from the database on every call; a renewal key used up when Firebase could not be asked.
+- From Claude's help pages (2027-01-02): a tool's answer may be about 150,000 characters (Claude Code
+  25,000 tokens), sign-in addresses must answer within 10 seconds, a call within 240. Hosting itself
+  stops at 60 seconds.
+- Left for the deploy: section 7, items 1, 2 and 4, and connecting from claude.ai and Claude Code.

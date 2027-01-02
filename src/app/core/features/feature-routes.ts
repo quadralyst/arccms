@@ -51,6 +51,7 @@ export const FEATURE_URLS: Record<FeatureId, readonly string[]> = {
     // No pages: a panel on the dashboard.
     'setup-panel': [],
     referrals: ['admin/referrals/**'],
+    mcp: ['assistant-permission', 'admin/settings/assistants'],
 };
 
 /**

@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- **AI assistants (MCP).** The `mcp` feature (off by default): an admin connects Claude, or another assistant that speaks the Model Context Protocol, to the site's own address `/mcp`, and works on it by talking. They sign in as usual and press Allow on a page that says who is asking and what it will be able to do. Only admins can connect one, checked on every call, and keys are kept as fingerprints. Settings, AI assistants has the address, the steps for Claude, and every connection with Disconnect. The first tool lists the kinds of content. An app adds its own in the new starter `functions/src/custom/mcp.ts` (`CUSTOM_MCP_TOOLS`), with `functions/src/app-kit/mcp.ts`. See docs/features/mcp.html and docs/app/mcp-tools.html.
+
+  **Upgrade note:** nothing changes until an app turns the feature on; then deploy the Firestore rules, the functions and the website together. A content type can no longer take the slug `mcp`, `mcp-sign-in` or `assistant-permission`, and an app's redirect can no longer catch those addresses or the sign-in ones under `/.well-known/`. A type that already has such a slug keeps it; a redirect that does stops the build with a message.
 - **Your team, left out of emails and numbers.** Users, **Team** lists the developers and testers who use the live site: tick many at once from the users, or add someone by number or email before they sign up. Admins get no alert when one signs up, the Users list labels them, and they are known again after deleting an account and signing up anew, by a number or email that was proven theirs. It is not a role: it gives no access to anything. An app leaves them out of its own emails and counts with `teamMember()` and `teamAccounts()` in the app kit. See docs/features/team.html.
 
   **Upgrade note:** deploy the functions, the Firestore rules (a new collection, `team_members`) and the website.

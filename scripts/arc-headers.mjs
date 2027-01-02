@@ -47,7 +47,7 @@ export const SITE_WIDE = '^/(|[^_].*|_|_[^_].*|__|__[^/].*)$';
  * checkout, sign-in, the profile and account pages, and setup. firebase.json sends
  * `X-Robots-Tag: noindex` on them, a header that works before any script runs.
  */
-export const PRIVATE_PAGES = '^/(admin|user|checkout)(/.*)?$|^/(signup|profile|account|auth-checker|onboarding)/?$';
+export const PRIVATE_PAGES = '^/(admin|user|checkout)(/.*)?$|^/(signup|profile|account|auth-checker|onboarding|assistant-permission)/?$';
 
 /** Whether a rule of Arc CMS's applies to every address of the site. */
 const isSiteWide = (rule) => (rule.source === EVERY_ADDRESS && !('regex' in rule)) || rule.regex === SITE_WIDE;

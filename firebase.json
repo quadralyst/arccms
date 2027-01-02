@@ -169,7 +169,7 @@
                 ]
             },
             {
-                "regex": "^/(admin|user|checkout)(/.*)?$|^/(signup|profile|account|auth-checker|onboarding)/?$",
+                "regex": "^/(admin|user|checkout)(/.*)?$|^/(signup|profile|account|auth-checker|onboarding|assistant-permission)/?$",
                 "headers": [
                     {
                         "key": "X-Robots-Tag",

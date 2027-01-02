@@ -1,0 +1,127 @@
+/** Settings, AI assistants: the address, the connected assistants, the switch and Disconnect. */
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { translocoTestingModule } from '../../../../../test/transloco-test-providers';
+import { AssistantsService, type AssistantConnection } from '../../../../core/assistants/assistants.service';
+import { ConfirmService } from '../../../../../shared/components/confirmation-popup/confirm.service';
+import { NotifyService } from '../../../../../shared/services/notify.service';
+import { ArcTimePipe } from '../../../../core/time/arc-time.pipe';
+import { Pipe, type PipeTransform } from '@angular/core';
+import { AssistantsSettingsPage } from './assistants-settings.page';
+
+@Pipe({ name: 'arcTime', standalone: true })
+class TimeStub implements PipeTransform {
+    transform = (value: { toMillis(): number }) => `at ${value.toMillis()}`;
+}
+
+const at = (ms: number) => ({ toMillis: () => ms }) as AssistantConnection['connectedAt'];
+const CLAUDE: AssistantConnection = { id: 'c1', name: 'Claude', place: 'claude.ai', userName: 'Asha <b>', canWrite: true, connectedAt: at(2), lastUsedAt: at(5) };
+const SETUP = {
+    address: 'https://example.com/mcp', arcTools: [{ name: 'list_content_types', title: 'x', changes: false }], appTools: [{ name: 'water', title: 'Water a bed', changes: true }],
+};
+
+describe('AssistantsSettingsPage', () => {
+    let api: Record<'setup' | 'watch' | 'setWriting' | 'disconnect', ReturnType<typeof vi.fn>>;
+    let notify: Record<'success' | 'error', ReturnType<typeof vi.fn>>;
+    let ask: ReturnType<typeof vi.fn>;
+    let stop: ReturnType<typeof vi.fn>;
+
+    async function open(connections: AssistantConnection[] = [CLAUDE]) {
+        api.watch.mockImplementation((next: (list: AssistantConnection[]) => void) => { next(connections); return stop; });
+        TestBed.configureTestingModule({
+            imports: [AssistantsSettingsPage, translocoTestingModule()],
+            providers: [{ provide: AssistantsService, useValue: api }, { provide: NotifyService, useValue: notify }, { provide: ConfirmService, useValue: { ask } }],
+        }).overrideComponent(AssistantsSettingsPage, { remove: { imports: [ArcTimePipe] }, add: { imports: [TimeStub] } });
+        await TestBed.compileComponents();
+        const fixture = TestBed.createComponent(AssistantsSettingsPage);
+        fixture.detectChanges();
+        await fixture.componentInstance.load();
+        fixture.componentInstance.watch();
+        fixture.detectChanges();
+        const el: HTMLElement = fixture.nativeElement;
+        const settled = async () => { await new Promise((done) => setTimeout(done)); fixture.detectChanges(); };
+        return { fixture, page: fixture.componentInstance, el, settled };
+    }
+
+    beforeEach(() => {
+        api = { setup: vi.fn().mockResolvedValue(SETUP), watch: vi.fn(), setWriting: vi.fn().mockResolvedValue(undefined), disconnect: vi.fn().mockResolvedValue(undefined) };
+        notify = { success: vi.fn(), error: vi.fn() };
+        ask = vi.fn().mockResolvedValue(true);
+        stop = vi.fn();
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    it('shows the address to give, and copies it', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+        const { el, settled } = await open();
+        expect(el.querySelector<HTMLInputElement>('#assistant-address')!.value).toBe('https://example.com/mcp');
+        el.querySelector<HTMLButtonElement>('[data-copy]')!.click();
+        await settled();
+        expect(writeText).toHaveBeenCalledWith('https://example.com/mcp');
+        expect(notify.success).toHaveBeenCalledWith('admin.assistants.copied');
+        expect(el.textContent).toContain('claude mcp add --transport http website https://example.com/mcp');
+        vi.unstubAllGlobals();
+    });
+
+    it('lists each connection, whose it is and when it was last used', async () => {
+        const { el } = await open([CLAUDE, { ...CLAUDE, id: 'c2', name: '', place: '', lastUsedAt: undefined }]);
+        const [one, two] = [...el.querySelectorAll('[data-connection]')].map((li) => li.textContent!.replace(/\s+/g, ' '));
+        expect(one).toContain('Claude');
+        expect(one).toContain('Connected by Asha <b>');
+        expect(one).toContain('Last used at 5');
+        expect(two).toContain('An app on a computer');
+        expect(two).toContain('Not used yet');
+    });
+
+    it('says so when none is connected or the address is not known', async () => {
+        api.setup.mockResolvedValue({ ...SETUP, address: '' });
+        const { el } = await open([]);
+        expect(el.textContent).toContain('None yet.');
+        expect(el.textContent).toContain('The address is not known yet');
+        expect(el.querySelector('#assistant-address')).toBeNull();
+    });
+
+    it('turns changes off, and puts the switch back when that fails', async () => {
+        const { el, settled } = await open();
+        const input = el.querySelector<HTMLInputElement>('#write-c1')!;
+        input.click();
+        await settled();
+        expect(api.setWriting).toHaveBeenCalledWith('c1', false);
+        api.setWriting.mockRejectedValueOnce(new Error('offline'));
+        input.checked = true;
+        input.click();
+        await settled();
+        expect(input.checked).toBe(true);
+        expect(notify.error).toHaveBeenCalledWith('admin.assistants.failed');
+    });
+
+    it('has no switch when no tool changes anything', async () => {
+        api.setup.mockResolvedValue({ ...SETUP, appTools: [] });
+        expect((await open()).el.querySelector('#write-c1')).toBeNull();
+    });
+
+    it('disconnects after asking, with names shown as text', async () => {
+        const { el, settled } = await open();
+        ask.mockResolvedValueOnce(false);
+        el.querySelector<HTMLButtonElement>('[data-disconnect]')!.click();
+        await settled();
+        expect(api.disconnect).not.toHaveBeenCalled();
+        el.querySelector<HTMLButtonElement>('[data-disconnect]')!.click();
+        await settled();
+        expect(ask.mock.calls[1][0].dialogMessage).toContain('Asha &lt;b&gt;');
+        expect(api.disconnect).toHaveBeenCalledWith('c1');
+    });
+
+    it('offers to try again when something cannot be loaded, and stops watching when it closes', async () => {
+        api.setup.mockRejectedValue(new Error('offline'));
+        const { el, fixture } = await open();
+        expect(el.querySelector('[data-retry-setup]')).not.toBeNull();
+        api.watch.mockImplementation((_next: unknown, failed: (error: unknown) => void) => { failed(new Error('denied')); return stop; });
+        fixture.componentInstance.watch();
+        fixture.detectChanges();
+        expect(el.querySelector('[data-retry-list]')).not.toBeNull();
+        fixture.destroy();
+        expect(stop).toHaveBeenCalled();
+    });
+});

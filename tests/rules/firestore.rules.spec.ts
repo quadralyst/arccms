@@ -399,6 +399,36 @@ describe('site settings and email_lookup are admin write only (review S5)', () =
     });
 });
 
+describe('AI assistants (docs/features/mcp.html)', () => {
+    const KINDS = ['AssistantKeys', 'AssistantCodes', 'AssistantConnections'];
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            for (const name of KINDS) await setDoc(doc(ctx.firestore(), name, 'one'), { uid: 'alice', canWrite: false });
+        });
+    });
+
+    it('keeps keys and codes from every browser, admins included', async () => {
+        for (const db of [admin(), anon(), alice(), editor(), hostAdmin()]) {
+            for (const name of ['AssistantKeys', 'AssistantCodes']) {
+                await assertFails(getDoc(doc(db, name, 'one')));
+                await assertFails(getDocs(query(collection(db, name), limit(10))));
+            }
+        }
+    });
+
+    it('shows connections to admins only, and lets nobody change one from a browser', async () => {
+        await assertSucceeds(getDocs(query(collection(admin(), 'AssistantConnections'), limit(10))));
+        for (const db of [anon(), alice(), editor(), hostAdmin()]) await assertFails(getDoc(doc(db, 'AssistantConnections', 'one')));
+        for (const db of [admin(), alice(), editor()]) {
+            for (const name of KINDS) {
+                await assertFails(setDoc(doc(db, name, 'one'), { canWrite: true }, { merge: true }));
+                await assertFails(setDoc(doc(db, name, 'new'), { uid: 'alice' }));
+                await assertFails(deleteDoc(doc(db, name, 'one')));
+            }
+        }
+    });
+});
+
 describe('App keys: AppKeys, Settings/integrations and appKeyActivity (docs/app/app-keys.html)', () => {
     beforeEach(async () => {
         await env.withSecurityRulesDisabled(async (ctx) => {

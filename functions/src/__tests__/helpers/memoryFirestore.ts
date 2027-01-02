@@ -92,16 +92,24 @@ export class MemoryFirestore {
             where: (field: string, op: Op, value: unknown) => db.query(name, [[field, value, op]]),
             orderBy: (field: string) => db.query(name, [], Infinity, field),
             get: () => db.query(name, []).get(),
+            count: () => db.query(name, []).count(),
         };
     }
 
     private query(name: string, filters: Array<[string, unknown, Op?]>, max = Infinity, order?: string, after?: unknown) {
         const db = this;
-        const q = {
+        const q: any = {
             where: (field: string, op: Op, value: unknown) => db.query(name, [...filters, [field, value, op]], max, order, after),
             orderBy: (field: string) => db.query(name, filters, max, field, after),
             startAfter: (value: unknown) => db.query(name, filters, max, order, value),
             limit: (n: number) => db.query(name, filters, n, order, after),
+            /** The aggregate count: `(await q.count().get()).data().count`. */
+            count: () => ({
+                get: async () => {
+                    const { size } = await q.get();
+                    return { data: () => ({ count: size }) };
+                },
+            }),
             get: async () => {
                 let rows = [...db.coll(name).entries()].filter(([, data]) => filters.every(([f, v, op]) => matches(data[f], op ?? '==', v)));
                 if (order) rows = rows.sort(([, a], [, b]) => compare(a[order], b[order]));

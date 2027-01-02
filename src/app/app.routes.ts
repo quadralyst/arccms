@@ -219,6 +219,13 @@ export const routes: Routes = [
                   import('./pages/admin/(settings)/payments/payments-setting.page').then((m) => m.default),
               },
               {
+                path: 'assistants',
+                title: 'AI assistants',
+                data: { titleKey: 'admin.settings.hub.assistants.label' },
+                loadComponent: () =>
+                  import('./pages/admin/(settings)/assistants/assistants-settings.page').then((m) => m.AssistantsSettingsPage),
+              },
+              {
                 path: 'localization',
                 title: 'Languages',
                 data: { titleKey: 'admin.settings.hub.localization.label' },

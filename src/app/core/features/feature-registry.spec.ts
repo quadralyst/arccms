@@ -30,8 +30,8 @@ describe('feature registry', () => {
         for (const id of FEATURE_IDS) visit(id, []);
     });
 
-    it('has only the PWA, merchant payments, dark mode and referrals off by default', () => {
-        expect(FEATURE_IDS.filter((id) => !FEATURE_INFO[id].defaultOn)).toEqual(['pwa', 'merchant-payments', 'dark-mode', 'referrals']);
+    it('has only the PWA, merchant payments, dark mode, referrals and AI assistants off by default', () => {
+        expect(FEATURE_IDS.filter((id) => !FEATURE_INFO[id].defaultOn)).toEqual(['pwa', 'merchant-payments', 'dark-mode', 'referrals', 'mcp']);
     });
 });
 

@@ -109,6 +109,7 @@ import { enabledFeatures, usernameChoice } from './arc-features.mjs';
 import { channelDeployArgs, hostingSiteOf, releaseWebsite, withoutHosting } from './arc-hosting-release.mjs';
 import { APP_REDIRECTS, readAppRedirects, writeWebsiteConfig } from './arc-redirects.mjs';
 import { APP_HEADERS, readAppHeaders } from './arc-headers.mjs';
+import { mcpOn, withMcpRoutes } from './arc-mcp-routes.mjs';
 import {
     DEFAULT_FUNCTIONS_REGION, countArccms, databaseLocation, lookupDatabaseLocation, regionDecision, regionWarning,
 } from './arc-region.mjs';
@@ -932,10 +933,12 @@ export async function runDeploy(allArgs, options = {}) {
     // The app's redirects and headers, checked before anything is built or deployed.
     let redirects = [];
     let headers = [];
+    let assistants = false;
     if (website) {
         try {
             redirects = readAppRedirects(ROOT);
             headers = readAppHeaders(ROOT, firebaseConfig);
+            assistants = await mcpOn();
         } catch (error) {
             console.error(`${error.message}\nNothing was deployed.`);
             return { status: 1, created: [] };
@@ -1074,13 +1077,13 @@ export async function runDeploy(allArgs, options = {}) {
 
     const websiteConfigPath = generated ? generatedConfigPath(projectId) : null;
     if (website && dryRun) console.log('--dry-run: the website was built, and not uploaded or released.');
-    else if (website && status === 0) status = await (options.deployWebsite ?? deployWebsite)(projectId, websiteConfigPath, firebaseConfig, redirects, headers);
+    else if (website && status === 0) status = await (options.deployWebsite ?? deployWebsite)(projectId, websiteConfigPath, firebaseConfig, redirects, headers, assistants);
     else if (website && websiteDespiteFunctions({
         missing, mainStatus: deploy.status, mainOutput: deploy.output, explained: retry.explained, deleteFailed,
     })) {
         console.log(WEBSITE_DESPITE_FUNCTIONS);
         // The status stays the functions' failure; a website failure says its own.
-        await deployWebsite(projectId, websiteConfigPath, firebaseConfig, redirects, headers);
+        await deployWebsite(projectId, websiteConfigPath, firebaseConfig, redirects, headers, assistants);
     } else if (website) console.error(websiteSkippedMessage(projectId));
 
     // Every callable the deploy created can be called from a browser (arc-callable-access.mjs).
@@ -1250,11 +1253,14 @@ function readJsonFile(path) {
 /**
  * The website, keeping the published pages: the build to the deploy channel,
  * then one live release of the build and the published files. Returns the exit status.
- * With app redirects or headers, the channel deploy uses a copy of the project's config
- * with them in (writeWebsiteConfig), removed once the channel has it.
+ * With app redirects, headers or the addresses AI assistants connect to (arc-mcp-routes.mjs),
+ * the channel deploy uses a copy of the project's config with them in (writeWebsiteConfig),
+ * removed once the channel has it.
  */
-async function deployWebsite(projectId, configPath, firebaseConfig, redirects = [], headers = []) {
-    const websiteConfig = writeWebsiteConfig(projectId, firebaseConfig, redirects, ROOT, headers);
+async function deployWebsite(projectId, configPath, firebaseConfig, redirects = [], headers = [], assistants = false) {
+    const base = assistants ? withMcpRoutes(firebaseConfig) : firebaseConfig;
+    const websiteConfig = writeWebsiteConfig(projectId, base, redirects, ROOT, headers, assistants);
+    if (assistants) console.log('> the addresses AI assistants connect to (the mcp feature)');
     if (redirects.length) console.log(`> ${redirects.length} redirect(s) from ${APP_REDIRECTS}, ahead of Arc CMS's own`);
     if (headers.length) console.log(`> ${headers.length} header rule(s) from ${APP_HEADERS}`);
     const used = websiteConfig ?? configPath;

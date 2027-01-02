@@ -1,0 +1,65 @@
+<main class="ask">
+    <section class="card-box" aria-live="polite">
+        @switch (state()) {
+        @case ('loading') {
+        <arc-loader kind="block" [count]="2"></arc-loader>
+        }
+        @case ('framed') {
+        <h1>{{ 'admin.assistants.ask.framed_title' | transloco }}</h1>
+        <p>{{ 'admin.assistants.ask.framed_text' | transloco }}</p>
+        }
+        @case ('unknown') {
+        <h1>{{ 'admin.assistants.ask.unknown_title' | transloco }}</h1>
+        <p>{{ 'admin.assistants.ask.unknown_text' | transloco }}</p>
+        }
+        @case ('not-admin') {
+        <h1>{{ 'admin.assistants.ask.not_admin_title' | transloco }}</h1>
+        <p>{{ (signedInAs() ? 'admin.assistants.ask.not_admin_as' : 'admin.assistants.ask.not_admin_text') | transloco: { person: signedInAs() } }}</p>
+        <button type="button" class="btn btn-primary" data-another (click)="useAnother()">{{ 'admin.assistants.ask.use_another' | transloco }}</button>
+        }
+        @case ('failed') {
+        <h1>{{ 'admin.assistants.ask.failed_title' | transloco }}</h1>
+        <p>{{ 'admin.assistants.ask.failed_text' | transloco }}</p>
+        <button type="button" class="btn btn-primary" data-retry (click)="start()">{{ 'common.table.retry' | transloco }}</button>
+        }
+        @case ('done') {
+        <h1>{{ (allowed() ? 'admin.assistants.ask.allowed_title' : 'admin.assistants.ask.refused_title') | transloco }}</h1>
+        <p>{{ (allowed() ? 'admin.assistants.ask.allowed_text' : 'admin.assistants.ask.refused_text') | transloco }}</p>
+        }
+        @case ('asking') {
+        @if (asking(); as a) {
+        <h1>{{ (a.name ? 'admin.assistants.ask.title' : 'admin.assistants.ask.title_no_name') | transloco: { name: a.name, site: a.site || ('admin.assistants.ask.this_site' | transloco) } }}</h1>
+        <p class="who" data-place>{{ (a.place ? 'admin.assistants.ask.place' : 'admin.assistants.ask.this_computer') | transloco: { place: a.place } }}</p>
+        <!-- For Claude too: a stranger can start this from their own Claude and send an admin the link. -->
+        <p class="warn" role="note">{{ 'admin.assistants.ask.only_if_you_started' | transloco }}</p>
+
+        <h2>{{ 'admin.assistants.ask.it_can' | transloco }}</h2>
+        <ul class="tools">
+            @for (tool of tools(); track tool.name) {
+            <li>@if (toolKey(tool.name); as key) {{{ key | transloco }}} @else {{{ tool.title }}}</li>
+            }
+        </ul>
+        @if (a.arcTools.length) {
+        <p class="never">{{ 'admin.assistants.ask.never' | transloco }}</p>
+        }
+
+        @if (hasChanges()) {
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="ask-write" [checked]="canWrite()" [disabled]="!!busy()" (change)="canWrite.set($any($event.target).checked)">
+            <label class="form-check-label" for="ask-write">{{ 'admin.assistants.can_write' | transloco }}</label>
+        </div>
+        }
+
+        @if (problem()) {
+        <div class="alert alert-danger" role="alert">{{ (problem() === 'full' ? 'admin.assistants.ask.full' : 'admin.assistants.ask.failed_text') | transloco }}</div>
+        }
+        <div class="buttons">
+            <button type="button" class="btn btn-primary" data-allow [disabled]="!!busy()" [attr.aria-busy]="busy() === 'allow'" (click)="answer(true)">{{ 'admin.assistants.ask.allow' | transloco }}</button>
+            <button type="button" class="btn btn-outline-secondary" data-refuse [disabled]="!!busy()" [attr.aria-busy]="busy() === 'refuse'" (click)="answer(false)">{{ 'admin.assistants.ask.refuse' | transloco }}</button>
+        </div>
+        <p class="foot">{{ 'admin.assistants.ask.later' | transloco }}@if (signedInAs()) { {{ 'admin.assistants.ask.signed_in_as' | transloco: { person: signedInAs() } }}}</p>
+        }
+        }
+        }
+    </section>
+</main>

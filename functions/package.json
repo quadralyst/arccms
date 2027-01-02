@@ -19,6 +19,7 @@
   "type": "module",
   "main": "lib/index.js",
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
     "cheerio": "^1.2.0",
     "connect-sdk-nodejs": "8.3.3",
     "dodopayments": "^2.32.0",
@@ -26,7 +27,8 @@
     "firebase-functions": "^7.4.0",
     "google-auth-library": "^10.3.0",
     "googleapis": "^159.0.0",
-    "nodemailer": "^10.1.7"
+    "nodemailer": "^10.1.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "typescript": "^5.8.3"

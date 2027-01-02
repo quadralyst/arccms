@@ -3,6 +3,13 @@ import { collection, getCountFromServer, query, where, getDocs, getDocsFromServe
 import { DbService } from '../../../../../shared/services/db.service';
 import { ContentType } from './content-types.model';
 
+/**
+ * Addresses AI assistants use (docs/features/mcp.html). A published file is served
+ * before a route, so a type's list page at one of these would take it over. Treated as used
+ * by another type: the form says so and a free one is suggested.
+ */
+const TAKEN_SLUGS: readonly string[] = ['mcp', 'mcp-sign-in', 'assistant-permission'];
+
 @Injectable({
   providedIn: 'root',
 })
@@ -19,6 +26,7 @@ export class ContentTypesService extends DbService<ContentType> {
   async checkExistingSlugUrl(
     slug: string,
   ): Promise<{ exists: boolean; slug: string }> {
+    if (TAKEN_SLUGS.includes(slug)) return { exists: true, slug };
     try {
       const querySnapshot = await runInInjectionContext(this.injector, () => {
         const q = query(this.dbCollection, where('slug', '==', slug), limit(1));
@@ -47,7 +55,9 @@ export class ContentTypesService extends DbService<ContentType> {
     const snapshot = await runInInjectionContext(this.injector, () =>
       getDocsFromServer(query(this.dbCollection, where('slug', '==', slug))),
     );
-    return snapshot.docs.some((d) => d.id !== exceptId);
+    if (snapshot.docs.some((d) => d.id !== exceptId)) return true;
+    // A type that has such an address already keeps it.
+    return TAKEN_SLUGS.includes(slug) && !snapshot.docs.length;
   }
 
   /**

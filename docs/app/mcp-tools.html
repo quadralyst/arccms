@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Give AI assistants your own tools | Arc CMS docs</title>
+  <meta name="description" content="Add your app's own tools to the site's MCP address, so an admin's AI assistant such as Claude can use them: the file, a tool's fields, refusals, changes and testing.">
+  <meta name="docs:sources" content="functions/src/custom/mcp.ts, functions/src/app-kit/mcp.ts, functions/src/mcp/types.ts, functions/src/mcp/app-tools.ts, functions/src/mcp/server.ts">
+  <link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body data-root="../" data-page="app/mcp-tools.html">
+  <main>
+    <h1>Give AI assistants your own tools</h1>
+    <p class="lead">With the <code>mcp</code> feature on, an admin connects an assistant such as Claude to the site. Your app's tools are offered at the same address, beside Arc CMS's own. You write what each one does; Arc CMS does the sign-in, the permission, the limits and the protocol.</p>
+    <p>What the admin sees is in <a href="../features/mcp.html">AI assistants</a>.</p>
+
+    <h2 id="write">Write a tool</h2>
+    <ol class="steps">
+      <li><p>Add the feature in <code>src/custom/features.ts</code>: <code>on: ['mcp']</code>.</p></li>
+      <li><p>Put your tools in <code>functions/src/custom/mcp.ts</code>, which Arc CMS ships empty and never edits again.</p></li>
+      <li><p>Deploy the Firestore rules, the functions and the website.</p></li>
+    </ol>
+    <pre><code>import { McpRefusal, mcpTool, z, type ArcMcpTool } from '../app-kit/mcp.js';
+import { ordersOf } from './orders.js';
+
+export const CUSTOM_MCP_INSTRUCTIONS = 'Orders are packed from Monday to Friday.';
+
+export const CUSTOM_MCP_TOOLS: ArcMcpTool[] = [
+    mcpTool({
+        name: 'see_orders',
+        title: 'See orders',
+        description: 'The orders of one day, newest first. At most 60.',
+        input: { day: z.string().describe('yyyy-mm-dd') },
+        changes: false,
+        run: async ({ day }, admin) =&gt; {
+            if (!/^\d{4}-\d\d-\d\d$/.test(day)) throw new McpRefusal('Give the day as yyyy-mm-dd.');
+            return ordersOf(day, admin.zone);
+        },
+    }),
+];</code></pre>
+    <p>Import from <code>../app-kit/mcp.js</code>, not <code>../app-kit/index.js</code>: the input checker then loads only in the function that assistants talk to.</p>
+
+    <h2 id="fields">The fields</h2>
+    <table>
+      <thead><tr><th>Field</th><th>What it is</th></tr></thead>
+      <tbody>
+        <tr><td><code>name</code></td><td>Lower case letters, digits and <code>_</code>, starting with a letter. Not the name of one of Arc CMS's tools</td></tr>
+        <tr><td><code>title</code></td><td>What the admin reads on the page that asks for permission and in Settings</td></tr>
+        <tr><td><code>description</code></td><td>What the assistant reads to decide when to use it. Say what it answers, and its limits</td></tr>
+        <tr><td><code>input</code></td><td>Each field a <code>z</code> type with a <code>.describe()</code>. Checked before <code>run</code>. Leave it out for none</td></tr>
+        <tr><td><code>changes</code></td><td>Whether it changes anything. Such a tool needs <strong>Can make changes</strong> on for that connection, and counts towards its 200 changes a day</td></tr>
+        <tr><td><code>run(input, admin)</code></td><td>Does it. <code>admin</code> has <code>uid</code>, <code>userId</code> (the id of their <code>users</code> record), <code>name</code> and <code>zone</code> (the site's time zone)</td></tr>
+      </tbody>
+    </table>
+    <p><code>CUSTOM_MCP_INSTRUCTIONS</code> is a few sentences the assistant reads before it uses any tool. A mistake in this file stops the deploy, with every reason at once.</p>
+
+    <h2 id="answers">Answers and refusals</h2>
+    <p>What <code>run</code> returns is sent as the answer, as text or JSON. Keep it well under 100,000 characters: assistants cut long answers off, so give lists in pages. Throw <code>McpRefusal</code> to tell the assistant why it cannot, in one sentence that says what to do next. Any other error goes to the log, and the assistant gets a general sentence.</p>
+
+    <h2 id="safety">What to keep in mind</h2>
+    <ul>
+      <li>Only active admins reach your tools, checked on every call.</li>
+      <li>Arc CMS's own tools cannot publish or delete. Yours can do whatever you write, so leave out what should need a person.</li>
+      <li>What an assistant reads can contain text that tries to instruct it, such as a customer's message. Return only the fields it needs, and no secrets.</li>
+      <li>A new tool reaches the assistants already connected, so it is worth telling your admins about one that changes something.</li>
+    </ul>
+
+    <h2 id="test">Test it</h2>
+    <p>A tool is an object, so a spec calls <code>run</code> directly:</p>
+    <pre><code>const tool = CUSTOM_MCP_TOOLS.find((one) =&gt; one.name === 'see_orders')!;
+await tool.run({ day: '2027-01-05' }, { uid: 'u', userId: 'd', name: 'Asha', zone: 'UTC' });</code></pre>
+  </main>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/docs.js"></script>
+</body>
+</html>

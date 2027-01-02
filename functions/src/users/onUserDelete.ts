@@ -178,6 +178,11 @@ export const onUserDeleted = onDocumentDeleted(
         if (uid) {
             tasks.push(step('the PIN', () => db.collection(AUTH_PINS).doc(uid).delete()));
             tasks.push(step('the devices', () => db.collection(AUTH_DEVICES).doc(uid).delete()));
+            // The AI assistants they connected, and their keys (docs/features/mcp.html).
+            tasks.push(step('AI assistants', async () => {
+                const { forgetAssistants } = await import('../mcp/cleanup.js');
+                await forgetAssistants(uid);
+            }));
             // An app's own PINs for this person, and its gates' counts of wrong phone PINs,
             // in every namespace (docs/app/pin.html).
             for (const [name, collection] of [['app PINs', APP_PINS], ['phone PIN tries', PHONE_PIN_TRIES], ['fresh-code proofs', FRESH_PROOFS], ['member PIN tries', MEMBER_PIN_TRIES]] as const) {

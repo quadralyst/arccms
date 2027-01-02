@@ -26,6 +26,7 @@ export const FEATURE_IDS = [
     'dark-mode',
     'setup-panel',
     'referrals',
+    'mcp',
 ] as const;
 
 export type FeatureId = (typeof FEATURE_IDS)[number];

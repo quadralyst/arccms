@@ -43,6 +43,59 @@ export type TranslationKey =
     | 'admin.app_users.detail_failed'
     | 'admin.app_users.limit_note'
     | 'admin.app_users.load_failed'
+    | 'admin.assistants.address'
+    | 'admin.assistants.ask.allow'
+    | 'admin.assistants.ask.allowed_text'
+    | 'admin.assistants.ask.allowed_title'
+    | 'admin.assistants.ask.failed_text'
+    | 'admin.assistants.ask.failed_title'
+    | 'admin.assistants.ask.framed_text'
+    | 'admin.assistants.ask.framed_title'
+    | 'admin.assistants.ask.full'
+    | 'admin.assistants.ask.it_can'
+    | 'admin.assistants.ask.later'
+    | 'admin.assistants.ask.never'
+    | 'admin.assistants.ask.not_admin_as'
+    | 'admin.assistants.ask.not_admin_text'
+    | 'admin.assistants.ask.not_admin_title'
+    | 'admin.assistants.ask.only_if_you_started'
+    | 'admin.assistants.ask.place'
+    | 'admin.assistants.ask.refuse'
+    | 'admin.assistants.ask.refused_text'
+    | 'admin.assistants.ask.refused_title'
+    | 'admin.assistants.ask.signed_in_as'
+    | 'admin.assistants.ask.this_computer'
+    | 'admin.assistants.ask.this_site'
+    | 'admin.assistants.ask.title'
+    | 'admin.assistants.ask.title_no_name'
+    | 'admin.assistants.ask.unknown_text'
+    | 'admin.assistants.ask.unknown_title'
+    | 'admin.assistants.ask.use_another'
+    | 'admin.assistants.can_write'
+    | 'admin.assistants.connected'
+    | 'admin.assistants.copied'
+    | 'admin.assistants.copy_failed'
+    | 'admin.assistants.disconnect'
+    | 'admin.assistants.disconnect_name'
+    | 'admin.assistants.disconnect_sure'
+    | 'admin.assistants.disconnected'
+    | 'admin.assistants.failed'
+    | 'admin.assistants.intro'
+    | 'admin.assistants.last_used'
+    | 'admin.assistants.load_failed'
+    | 'admin.assistants.no_address'
+    | 'admin.assistants.no_name'
+    | 'admin.assistants.none'
+    | 'admin.assistants.not_used'
+    | 'admin.assistants.steps.code'
+    | 'admin.assistants.steps.one'
+    | 'admin.assistants.steps.three'
+    | 'admin.assistants.steps.title'
+    | 'admin.assistants.steps.two'
+    | 'admin.assistants.title'
+    | 'admin.assistants.tools.list_content_types'
+    | 'admin.assistants.what_it_can'
+    | 'admin.assistants.whose'
     | 'admin.audience.app_users.activity'
     | 'admin.audience.app_users.activity_none'
     | 'admin.audience.app_users.activity_status.disabled'
@@ -3324,6 +3377,8 @@ export type TranslationKey =
     | 'admin.settings.hub.analytics.label'
     | 'admin.settings.hub.app-audience.description'
     | 'admin.settings.hub.app-audience.label'
+    | 'admin.settings.hub.assistants.description'
+    | 'admin.settings.hub.assistants.label'
     | 'admin.settings.hub.automations.description'
     | 'admin.settings.hub.automations.label'
     | 'admin.settings.hub.discoverability.description'
@@ -3794,6 +3849,7 @@ export type TranslationKey =
     | 'admin.team.view_add'
     | 'admin.team.view_label'
     | 'admin.team.view_yes'
+    | 'admin.titles.assistant_permission'
     | 'admin.titles.contact_fields'
     | 'admin.titles.contact_tags'
     | 'admin.titles.edit_content_type'
@@ -5053,6 +5109,59 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.app_users.detail_failed',
     'admin.app_users.limit_note',
     'admin.app_users.load_failed',
+    'admin.assistants.address',
+    'admin.assistants.ask.allow',
+    'admin.assistants.ask.allowed_text',
+    'admin.assistants.ask.allowed_title',
+    'admin.assistants.ask.failed_text',
+    'admin.assistants.ask.failed_title',
+    'admin.assistants.ask.framed_text',
+    'admin.assistants.ask.framed_title',
+    'admin.assistants.ask.full',
+    'admin.assistants.ask.it_can',
+    'admin.assistants.ask.later',
+    'admin.assistants.ask.never',
+    'admin.assistants.ask.not_admin_as',
+    'admin.assistants.ask.not_admin_text',
+    'admin.assistants.ask.not_admin_title',
+    'admin.assistants.ask.only_if_you_started',
+    'admin.assistants.ask.place',
+    'admin.assistants.ask.refuse',
+    'admin.assistants.ask.refused_text',
+    'admin.assistants.ask.refused_title',
+    'admin.assistants.ask.signed_in_as',
+    'admin.assistants.ask.this_computer',
+    'admin.assistants.ask.this_site',
+    'admin.assistants.ask.title',
+    'admin.assistants.ask.title_no_name',
+    'admin.assistants.ask.unknown_text',
+    'admin.assistants.ask.unknown_title',
+    'admin.assistants.ask.use_another',
+    'admin.assistants.can_write',
+    'admin.assistants.connected',
+    'admin.assistants.copied',
+    'admin.assistants.copy_failed',
+    'admin.assistants.disconnect',
+    'admin.assistants.disconnect_name',
+    'admin.assistants.disconnect_sure',
+    'admin.assistants.disconnected',
+    'admin.assistants.failed',
+    'admin.assistants.intro',
+    'admin.assistants.last_used',
+    'admin.assistants.load_failed',
+    'admin.assistants.no_address',
+    'admin.assistants.no_name',
+    'admin.assistants.none',
+    'admin.assistants.not_used',
+    'admin.assistants.steps.code',
+    'admin.assistants.steps.one',
+    'admin.assistants.steps.three',
+    'admin.assistants.steps.title',
+    'admin.assistants.steps.two',
+    'admin.assistants.title',
+    'admin.assistants.tools.list_content_types',
+    'admin.assistants.what_it_can',
+    'admin.assistants.whose',
     'admin.audience.app_users.activity',
     'admin.audience.app_users.activity_none',
     'admin.audience.app_users.activity_status.disabled',
@@ -8334,6 +8443,8 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.settings.hub.analytics.label',
     'admin.settings.hub.app-audience.description',
     'admin.settings.hub.app-audience.label',
+    'admin.settings.hub.assistants.description',
+    'admin.settings.hub.assistants.label',
     'admin.settings.hub.automations.description',
     'admin.settings.hub.automations.label',
     'admin.settings.hub.discoverability.description',
@@ -8804,6 +8915,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.team.view_add',
     'admin.team.view_label',
     'admin.team.view_yes',
+    'admin.titles.assistant_permission',
     'admin.titles.contact_fields',
     'admin.titles.contact_tags',
     'admin.titles.edit_content_type',

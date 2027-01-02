@@ -25,6 +25,7 @@ export const FEATURE_IDS = [
     'dark-mode',
     'setup-panel',
     'referrals',
+    'mcp',
 ] as const;
 
 export type FeatureId = (typeof FEATURE_IDS)[number];
@@ -68,6 +69,9 @@ export const FEATURE_INFO: Record<FeatureId, FeatureInfo> = {
     // People invite people with a code or a link, and get rewards (docs/app/referrals.html).
     // Off, as a site with nobody to reward should not ask new people for a code.
     referrals: { label: 'Referrals', defaultOn: false, needs: [] },
+    // An admin connects an AI assistant such as Claude to the site (docs/features/mcp.html).
+    // Off, as it opens an address that answers strangers, if only to turn them away.
+    mcp: { label: 'AI assistants (MCP)', defaultOn: false, needs: [] },
 };
 
 /** What `src/custom/features.ts` exports. Empty: every feature on except the PWA and merchant payments. */

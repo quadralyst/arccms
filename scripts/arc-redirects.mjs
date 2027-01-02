@@ -57,6 +57,10 @@ export const RESERVED_PATHS = [
     { path: '/__/', samples: ['/__/auth/handler'] },
     { path: '/unsubscribe', samples: ['/unsubscribe'] },
     { path: '/email-preferences', samples: ['/email-preferences'] },
+    // AI assistants (scripts/arc-mcp-routes.mjs).
+    { path: '/mcp', samples: ['/mcp', '/mcp-sign-in/token'] },
+    { path: '/.well-known/', samples: ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration'] },
+    { path: '/assistant-permission', samples: ['/assistant-permission'] },
     { path: '/sitemap.xml', samples: ['/sitemap.xml'] },
     { path: '/robots.txt', samples: ['/robots.txt'] },
     { path: '/llms.txt', samples: ['/llms.txt'] },
@@ -223,10 +227,10 @@ export function websiteConfigPath(projectId, root = ROOT) {
  * Writes the config the website deploy uploads: `base` (the project's generated
  * firebase.<projectId>.json, else firebase.json) with the app's redirects first and
  * the app's headers in (withAppHeaders). Returns its path, or null when the app has
- * neither and `base`'s own file serves.
+ * neither and `base`'s own file serves. `changed` says `base` is no longer what that file holds.
  */
-export function writeWebsiteConfig(projectId, base, redirects, root = ROOT, headers = []) {
-    if (!redirects.length && !headers.length) return null;
+export function writeWebsiteConfig(projectId, base, redirects, root = ROOT, headers = [], changed = false) {
+    if (!redirects.length && !headers.length && !changed) return null;
     const path = websiteConfigPath(projectId, root);
     writeFileSync(path, `${JSON.stringify(withAppHeaders(withAppRedirects(base, redirects), headers), null, 4)}\n`);
     return path;

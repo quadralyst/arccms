@@ -37,6 +37,7 @@ export const SETTING_PANEL_URLS = {
     'payments': ['admin/settings/payments', 'admin/payments/payments-setting'],
     'analytics': ['admin/settings/analytics', 'admin/analytics-setting/analytics-setting'],
     'ai': ['admin/settings/ai'],
+    'assistants': ['admin/settings/assistants'],
     'integrations': ['admin/settings/integrations', 'admin/integrations-setting/integrations-setting'],
     'search': ['admin/settings/search', 'admin/search/search-settings'],
 } as const satisfies Record<string, readonly string[]>;

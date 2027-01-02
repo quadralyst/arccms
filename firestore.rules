@@ -876,6 +876,20 @@ service cloud.firestore {
     match /AiKeys/{connectionId} {
       allow read, write: if false;
     }
+    // AI assistants (docs/features/mcp.html). Their keys and one-time codes, kept as
+    // fingerprints: nobody reads or writes them from a browser, not even an admin.
+    match /AssistantKeys/{fingerprint} {
+      allow read, write: if false;
+    }
+    match /AssistantCodes/{fingerprint} {
+      allow read, write: if false;
+    }
+    // Which assistants are connected, whose they are and what they may do. Admins read them
+    // in Settings, AI assistants; only the functions write them.
+    match /AssistantConnections/{connectionId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     // Merchant payments (docs/app/merchant-payments.html). The providers' keys: nobody reads
     // or writes them from a browser, not even an admin. The same for a webhook address's
     // account, the events and the pretend provider's records: only the functions touch them.

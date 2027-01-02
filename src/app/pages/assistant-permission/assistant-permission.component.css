@@ -1,0 +1,14 @@
+/* A full screen page scrolls itself: on a short phone the buttons must stay within reach. */
+:host { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.ask { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px 16px; box-sizing: border-box; background: light-dark(#f6f7f8, #15181a); }
+.card-box { width: 100%; max-width: 30rem; padding: 1.5rem; box-sizing: border-box; border: 1px solid light-dark(#dee2e6, #33383c); border-radius: 12px; background: light-dark(#fff, #1e2124); overflow-wrap: anywhere; }
+h1 { margin: 0 0 0.5rem; font-size: 1.35rem; font-weight: 700; line-height: 1.3; }
+h2 { margin: 1.25rem 0 0.5rem; font-size: 0.95rem; font-weight: 600; }
+.who, .never, .foot { color: light-dark(#5c636a, #a5adb4); }
+.who { margin-bottom: 0.5rem; }
+.warn { margin: 0.75rem 0 0; padding: 0.6rem 0.75rem; border-radius: 8px; background: light-dark(#fff3cd, #3a3115); color: light-dark(#664d03, #ffe69c); font-size: 0.9rem; }
+.tools { margin: 0 0 0.75rem; padding-inline-start: 1.25rem; list-style: disc; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+.buttons .btn { min-height: 44px; flex: 1 1 9rem; }
+.foot { margin: 1rem 0 0; font-size: 0.85rem; }
+.form-switch { margin-top: 0.75rem; }

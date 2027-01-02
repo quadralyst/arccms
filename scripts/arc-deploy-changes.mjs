@@ -37,7 +37,7 @@ export const TARGET_PATHS = {
     website: [
         /^src\//, /^public\//, /^index\.html$/, /^vite\.config\.ts$/, /^package(-lock)?\.json$/, /^tsconfig[^/]*\.json$/,
         /^firebase\.json$/, /^arccms\.config\.json$/,
-        /^scripts\/(vite-[^/]+|pwa-workbox|arc-(environment|headers|install-config|redirects|site|version|website-build))\.(ts|mjs)$/,
+        /^scripts\/(vite-[^/]+|pwa-workbox|arc-(configure|environment|headers|install-config|mcp-routes|redirects|site|version|website-build))\.(ts|mjs)$/,
     ],
 };
 

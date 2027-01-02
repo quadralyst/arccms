@@ -22,6 +22,7 @@ vi.mock('../custom/email-templates.js', (actual) => starter('functions/src/custo
 vi.mock('../custom/admin-emails.js', (actual) => starter('functions/src/custom/admin-emails.ts', actual));
 vi.mock('../custom/ai.js', (actual) => starter('functions/src/custom/ai.ts', actual));
 vi.mock('../custom/fresh-code-purposes.js', (actual) => starter('functions/src/custom/fresh-code-purposes.ts', actual));
+vi.mock('../custom/mcp.js', (actual) => starter('functions/src/custom/mcp.ts', actual));
 vi.mock('../custom/payments.js', (actual) => starter('functions/src/custom/payments.ts', actual));
 vi.mock('../custom/plans.js', (actual) => starter('functions/src/custom/plans.ts', actual));
 vi.mock('../custom/referrals.js', (actual) => starter('functions/src/custom/referrals.ts', actual));
@@ -50,7 +51,7 @@ vi.mock('../sms-texts.gen.js', async (actual) => {
 });
 
 vi.mock('../enabled-features.gen.js', () => ({
-  ENABLED_FEATURES: ['content', 'search', 'seo', 'forms', 'audience', 'email-marketing', 'sms', 'payments', 'data', 'pwa', 'ai', 'merchant-payments', 'referrals'],
+  ENABLED_FEATURES: ['content', 'search', 'seo', 'forms', 'audience', 'email-marketing', 'sms', 'payments', 'data', 'pwa', 'ai', 'merchant-payments', 'referrals', 'mcp'],
 }));
 
 // Mock firebase-admin/app

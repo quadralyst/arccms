@@ -61,6 +61,15 @@ describe('ContentTypesService', () => {
             await expect(service.slugInUse('articles')).resolves.toBe(true);
         });
 
+        it('is true for an address AI assistants use, except for a type that has it already', async () => {
+            fs.getDocsFromServer.mockResolvedValue(types());
+            await expect(service.slugInUse('mcp')).resolves.toBe(true);
+            await expect(service.slugInUse('assistant-permission', 'ct-1')).resolves.toBe(true);
+            await expect(service.checkExistingSlugUrl('mcp')).resolves.toEqual({ exists: true, slug: 'mcp' });
+            fs.getDocsFromServer.mockResolvedValue(types('ct-1'));
+            await expect(service.slugInUse('mcp', 'ct-1')).resolves.toBe(false);
+        });
+
         it('throws when the server cannot answer, so a save never goes ahead unchecked', async () => {
             fs.getDocsFromServer.mockRejectedValue(new Error('offline'));
             await expect(service.slugInUse('articles')).rejects.toThrow('offline');
