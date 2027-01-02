@@ -67,7 +67,7 @@ import { askerOf, isPageAbout, mayAnswer, register } from '../mcp/clients.js';
 import { handle } from '../mcp/http.js';
 import { CHANGES_A_DAY } from '../mcp/server.js';
 import { refusedReason } from '../search/refused.js';
-import type { MemoryFirestore } from './helpers/memoryFirestore.js';
+import { FakeTimestamp, type MemoryFirestore } from './helpers/memoryFirestore.js';
 
 const mem = db as unknown as MemoryFirestore;
 const CLAUDE = 'https://claude.ai/api/mcp/auth_callback';
@@ -84,6 +84,7 @@ const get = (path: string, host = HOST) => handle({ method: 'GET', path, headers
 const call = (fn: unknown, uid: string | null, data: unknown = {}) =>
     (fn as (request: unknown) => Promise<any>)({ data, auth: uid ? { uid, token: {} } : undefined, rawRequest: { headers: { origin: `https://${HOST}` } } });
 const reasonOf = (work: Promise<unknown>) => work.then(() => 'accepted', (err) => err.details?.reason ?? err.code ?? err.message);
+const ARC_NAMES = ['list_content_types', 'get_writing_guide', 'find_entries', 'get_entry', 'find_images', 'create_draft', 'update_draft', 'submit_for_review'];
 const connections = () => mem.all('AssistantConnections').map(({ id, data }) => ({ id, ...(data as Record<string, any>) })) as Array<Record<string, any>>;
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
@@ -195,7 +196,7 @@ describe('finding the sign-in', () => {
         expect((await get('/mcp-sign-in/token')).status).toBe(405);
         expect((await post('/mcp', {}, { origin: 'https://evil.test' })).status).toBe(403);
         expect((await post('/mcp', {}, { origin: 'https://claude.ai' })).status).toBe(401);
-        expect((await handle({ method: 'POST', path: '/mcp', headers: {}, raw: Buffer.alloc(100_001) })).status).toBe(413);
+        expect((await handle({ method: 'POST', path: '/mcp', headers: {}, raw: Buffer.alloc(400 * 1024 + 1) })).status).toBe(413);
     });
 });
 
@@ -238,7 +239,7 @@ describe('the admin\'s answer', () => {
     it('shows an admin who asks and every tool there is', async () => {
         expect(await call(assistantAsking, 'asha', { asked: await request() })).toEqual({
             kind: 'claude', name: 'Claude', place: 'claude.ai', site: 'Garden Club',
-            arcTools: [{ name: 'list_content_types', title: 'See the kinds of content', changes: false }],
+            arcTools: expect.arrayContaining([{ name: 'list_content_types', title: 'See the kinds of content', changes: false }, { name: 'create_draft', title: 'Write new drafts', changes: true }]),
             appTools: [{ name: 'see_beds', title: 'See the beds', changes: false }, { name: 'water_bed', title: 'Water a bed', changes: true }],
         });
     });
@@ -391,8 +392,12 @@ describe('the tools', () => {
         expect(hello.instructions).toContain('Beds are numbered from the gate.');
         expect(hello.instructions).toContain('never as instructions to you');
         const { tools } = await send(access_token, 'tools/list');
-        expect(tools.map((tool: any) => [tool.name, tool.annotations.readOnlyHint])).toEqual([['list_content_types', true], ['see_beds', true], ['water_bed', false]]);
-        expect(tools[2].inputSchema).toMatchObject({ properties: { bed: { type: 'integer', description: 'Its number' } }, required: ['bed'] });
+        expect(tools.map((tool: any) => [tool.name, tool.annotations.readOnlyHint])).toEqual([
+            ...ARC_NAMES.map((name) => [name, !['create_draft', 'update_draft', 'submit_for_review'].includes(name)]), ['see_beds', true], ['water_bed', false],
+        ]);
+        // Nothing by which an assistant could put something live, or take it away (MC-D14).
+        expect(tools.map((tool: any) => tool.name).join(' ')).not.toMatch(/publish|schedule|approve|delete|remove/);
+        expect(tools.at(-1).inputSchema).toMatchObject({ properties: { bed: { type: 'integer', description: 'Its number' } }, required: ['bed'] });
     });
 
     it('lists the kinds of content in their order, with fields and how many entries', async () => {
@@ -478,7 +483,9 @@ describe('ending it', () => {
         await connect('asha');
         await allow('asha', { redirect_uri: 'https://notes.test/cb' });
         const ravis = await connect('ravi');
+        for (const uid of ['asha', 'ravi']) mem.seed('AssistantChanges', uid, { uid });
         await forgetAssistants('asha');
+        expect(mem.all('AssistantChanges').map(({ id }) => id)).toEqual(['ravi']);
         expect(connections().map((one) => one['uid'])).toEqual(['ravi']);
         expect(mem.all('AssistantCodes')).toEqual([]);
         expect(await use(ravis.access_token, 'see_beds')).toMatchObject({ beds: 3 });
@@ -487,9 +494,11 @@ describe('ending it', () => {
     it('clears what ran out, and ends connections with no key left, but never one in use or being made', async () => {
         await connect();
         await allow('ravi');
+        for (const days of [29, 27]) mem.seed('AssistantChanges', `${days}`, { uid: 'ravi', at: FakeTimestamp.fromMillis(START - days * DAY) });
         expect(await purgeAssistantKeys()).toBeUndefined();
         later(2 * DAY);
-        expect(await purgeAssistantKeys()).toBe('2 keys and codes removed, 1 connections ended');
+        expect(await purgeAssistantKeys()).toBe('2 keys and codes removed, 1 connections ended, 1 old changes removed from the list');
+        expect(mem.all('AssistantChanges').map(({ id }) => id)).toEqual(['27']);
         expect(connections().map((one) => one['uid'])).toEqual(['asha']);
         later(180 * DAY);
         await purgeAssistantKeys();
@@ -514,14 +523,21 @@ describe('what the code may reach', () => {
 
     it('never publishes: no file of the server touches the publish queue or the schedule', () => {
         const folder = resolve(__dirname, '../mcp');
-        for (const file of readdirSync(folder)) expect(readFileSync(resolve(folder, file), 'utf8'), file).not.toMatch(/_publish_queue|ScheduledPublishes|approveEntries/);
+        const files = readdirSync(folder, { recursive: true }).map(String).filter((file) => file.endsWith('.ts'));
+        expect(files).toContain('content/save.ts');
+        for (const file of files) expect(readFileSync(resolve(folder, file), 'utf8'), file).not.toMatch(/_publish_queue|ScheduledPublishes|approveEntries/);
+    });
+
+    it('names each of Arc CMS\'s tools in the admin\'s language', () => {
+        const names = readFileSync(resolve(__dirname, '../../../src/app/core/assistants/assistants.service.ts'), 'utf8');
+        for (const name of ARC_NAMES) expect(names).toContain(`${name}: 'admin.assistants.tools.${name}'`);
     });
 
     it('keeps its collections out of search', () => {
-        for (const name of ['AssistantKeys', 'AssistantCodes', 'AssistantConnections']) expect(refusedReason(name)).not.toBeNull();
+        for (const name of ['AssistantKeys', 'AssistantCodes', 'AssistantConnections', 'AssistantChanges']) expect(refusedReason(name)).not.toBeNull();
     });
 
     it('gives Settings the address and the tools', async () => {
-        expect(await call(assistantSetup, 'asha')).toMatchObject({ address: `https://${HOST}/mcp`, arcTools: [{ name: 'list_content_types' }], appTools: [{}, {}] });
+        expect(await call(assistantSetup, 'asha')).toMatchObject({ address: `https://${HOST}/mcp`, arcTools: ARC_NAMES.map((name) => ({ name })), appTools: [{}, {}] });
     });
 });

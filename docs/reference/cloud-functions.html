@@ -52,7 +52,7 @@
         <tr><td>Every 10 minutes</td><td><code>sendFeedbackSummaries</code></td><td>Core</td><td>Sends each admin one email about the feedback a person sent past the 10 an hour that are emailed one by one (see <a href="../features/feedback.html#emails">Feedback button</a>). One query when there is none.</td></tr>
         <tr><td>Every 15 minutes</td><td><code>processDripQueue</code></td><td><code>email-marketing</code></td><td>Sends the due step of each active sequence enrollment.</td></tr>
         <tr><td>Every 15 minutes</td><td><code>settleReferralRewards</code></td><td><code>referrals</code></td><td>Tries again the referral rewards that are due, and finishes friends whose count at sign-up was cut short.</td></tr>
-        <tr><td>Daily, 03:55</td><td><code>purgeAssistantKeys</code></td><td><code>mcp</code></td><td>Removes AI assistants' keys and codes that have run out, and connections with no key left.</td></tr>
+        <tr><td>Daily, 03:55</td><td><code>purgeAssistantKeys</code></td><td><code>mcp</code></td><td>Removes AI assistants' keys and codes that have run out, connections with no key left, and listed changes older than 30 days.</td></tr>
         <tr><td>Every hour, on the hour</td><td><code>sendAdminDigest</code></td><td>Core</td><td>Emails every admin a 24-hour summary when the digest is on, only in the hour the email settings choose.</td></tr>
         <tr><td>Daily, 02:00</td><td><code>scheduledPurgeEmailLogs</code></td><td>Core</td><td>Deletes email logs older than the retention in the email settings (60 days by default).</td></tr>
         <tr><td>Daily, 03:15</td><td><code>cleanUpAi</code></td><td><code>ai</code></td><td>Deletes records older than 60 days with their files, totals older than 24 months, spent allowance counters, and keys whose provider is gone; deletes files left in <code>ai-files/</code> past their purpose's days, test files after a day, and cache entries past their days; reads each provider's balance where its key can.</td></tr>
@@ -408,6 +408,7 @@
         <tr><td><code>assistantSetup</code></td><td>Callable</td><td>Admin</td><td>The address to give an assistant, and the tools there are.</td></tr>
         <tr><td><code>setAssistantWriting</code></td><td>Callable</td><td>Admin</td><td>Whether a connected assistant may make changes.</td></tr>
         <tr><td><code>disconnectAssistant</code></td><td>Callable</td><td>Admin</td><td>Ends a connection, anybody's.</td></tr>
+        <tr><td><code>undoAssistantChange</code></td><td>Callable</td><td>Admin</td><td>Puts an entry back to what it was before an assistant changed it.</td></tr>
       </tbody>
     </table>
 

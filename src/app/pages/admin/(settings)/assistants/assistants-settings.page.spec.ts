@@ -2,7 +2,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { translocoTestingModule } from '../../../../../test/transloco-test-providers';
-import { AssistantsService, type AssistantConnection } from '../../../../core/assistants/assistants.service';
+import { provideRouter } from '@angular/router';
+import { AssistantsService, type AssistantChange, type AssistantConnection } from '../../../../core/assistants/assistants.service';
 import { ConfirmService } from '../../../../../shared/components/confirmation-popup/confirm.service';
 import { NotifyService } from '../../../../../shared/services/notify.service';
 import { ArcTimePipe } from '../../../../core/time/arc-time.pipe';
@@ -21,16 +22,17 @@ const SETUP = {
 };
 
 describe('AssistantsSettingsPage', () => {
-    let api: Record<'setup' | 'watch' | 'setWriting' | 'disconnect', ReturnType<typeof vi.fn>>;
+    let api: Record<'setup' | 'watch' | 'watchChanges' | 'undo' | 'setWriting' | 'disconnect', ReturnType<typeof vi.fn>>;
     let notify: Record<'success' | 'error', ReturnType<typeof vi.fn>>;
     let ask: ReturnType<typeof vi.fn>;
     let stop: ReturnType<typeof vi.fn>;
 
-    async function open(connections: AssistantConnection[] = [CLAUDE]) {
+    async function open(connections: AssistantConnection[] = [CLAUDE], changes: AssistantChange[] = []) {
+        api.watchChanges.mockImplementation((next: (list: AssistantChange[]) => void) => { next(changes); return stop; });
         api.watch.mockImplementation((next: (list: AssistantConnection[]) => void) => { next(connections); return stop; });
         TestBed.configureTestingModule({
             imports: [AssistantsSettingsPage, translocoTestingModule()],
-            providers: [{ provide: AssistantsService, useValue: api }, { provide: NotifyService, useValue: notify }, { provide: ConfirmService, useValue: { ask } }],
+            providers: [provideRouter([]), { provide: AssistantsService, useValue: api }, { provide: NotifyService, useValue: notify }, { provide: ConfirmService, useValue: { ask } }],
         }).overrideComponent(AssistantsSettingsPage, { remove: { imports: [ArcTimePipe] }, add: { imports: [TimeStub] } });
         await TestBed.compileComponents();
         const fixture = TestBed.createComponent(AssistantsSettingsPage);
@@ -44,7 +46,7 @@ describe('AssistantsSettingsPage', () => {
     }
 
     beforeEach(() => {
-        api = { setup: vi.fn().mockResolvedValue(SETUP), watch: vi.fn(), setWriting: vi.fn().mockResolvedValue(undefined), disconnect: vi.fn().mockResolvedValue(undefined) };
+        api = { setup: vi.fn().mockResolvedValue(SETUP), watch: vi.fn(), watchChanges: vi.fn(), undo: vi.fn().mockResolvedValue(undefined), setWriting: vi.fn().mockResolvedValue(undefined), disconnect: vi.fn().mockResolvedValue(undefined) };
         notify = { success: vi.fn(), error: vi.fn() };
         ask = vi.fn().mockResolvedValue(true);
         stop = vi.fn();
@@ -111,6 +113,51 @@ describe('AssistantsSettingsPage', () => {
         await settled();
         expect(ask.mock.calls[1][0].dialogMessage).toContain('Asha &lt;b&gt;');
         expect(api.disconnect).toHaveBeenCalledWith('c1');
+    });
+
+    describe('what it changed', () => {
+        const change = (id: string, more: Partial<AssistantChange> = {}): AssistantChange => ({ id, userName: 'Asha', assistant: 'Claude', tool: 'update_draft', did: '', at: at(9), type: 'articles', docId: 'a', title: 'Roses <i>', version: '1', keptId: 'k', ...more });
+        const rows = (el: HTMLElement) => [...el.querySelectorAll('[data-change]')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+
+        it('is not there until something was changed', async () => {
+            expect((await open()).el.textContent).not.toContain('What it changed');
+        });
+
+        it('names each change, links the entry, and offers Undo on the last one of an entry that still stands', async () => {
+            const { el } = await open([CLAUDE], [
+                change('5', { tool: 'submit_for_review', version: undefined, keptId: undefined }), change('4', { undoneAt: at(10) }), change('3'), change('2', { tool: 'create_draft', keptId: undefined }),
+                change('1', { tool: 'water', did: 'Watered bed 2', type: undefined, docId: undefined, title: undefined, version: undefined, keptId: undefined }),
+            ]);
+            const shown = rows(el);
+            expect(shown[0]).toContain('Asked for a review: Roses <i>');
+            expect(shown[0]).toContain('Claude, connected by Asha, at 9');
+            expect(shown[1]).toContain('Undone');
+            expect(shown[4]).toMatch(/^Watered bed 2 ?Claude/);
+            expect(shown.map((text) => text.endsWith('Undo'))).toEqual([false, false, true, false, false]);
+            expect(el.querySelector('[data-change] a')!.getAttribute('href')).toBe('/admin/edit/articles/a');
+        });
+
+        it('undoes after asking, saying when that deletes a draft, and why it could not', async () => {
+            const { el, settled } = await open([CLAUDE], [change('2', { tool: 'create_draft', keptId: undefined })]);
+            api.undo.mockRejectedValueOnce({ details: { reason: 'undo-published' } });
+            el.querySelector<HTMLButtonElement>('[data-undo]')!.click();
+            await settled();
+            expect(ask.mock.calls[0][0].dialogMessage).toContain('Delete the draft <strong>Roses &lt;i&gt;</strong>');
+            expect(notify.error).toHaveBeenCalledWith('admin.assistants.undo_why.published');
+            el.querySelector<HTMLButtonElement>('[data-undo]')!.click();
+            await settled();
+            expect(api.undo).toHaveBeenLastCalledWith('2');
+            expect(notify.success).toHaveBeenCalledWith('admin.assistants.undone');
+        });
+
+        it('shows ten, and the rest on request', async () => {
+            const { el, settled } = await open([CLAUDE], Array.from({ length: 12 }, (_, n) => change(`${n}`, { docId: `${n}` })));
+            expect(rows(el)).toHaveLength(10);
+            el.querySelector<HTMLButtonElement>('[data-show-all]')!.click();
+            await settled();
+            expect(rows(el)).toHaveLength(12);
+            expect(el.querySelector('[data-show-all]')).toBeNull();
+        });
     });
 
     it('offers to try again when something cannot be loaded, and stops watching when it closes', async () => {

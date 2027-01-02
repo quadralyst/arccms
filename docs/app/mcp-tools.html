@@ -57,6 +57,8 @@ export const CUSTOM_MCP_TOOLS: ArcMcpTool[] = [
     <h2 id="answers">Answers and refusals</h2>
     <p>What <code>run</code> returns is sent as the answer, as text or JSON. Keep it well under 100,000 characters: assistants cut long answers off, so give lists in pages. Throw <code>McpRefusal</code> to tell the assistant why it cannot, in one sentence that says what to do next. Any other error goes to the log, and the assistant gets a general sentence.</p>
 
+    <p>What a tool with <code>changes: true</code> did is listed for 30 days in Settings, AI assistants. Answer with an object that has <code>did</code>, a short sentence such as <code>{ did: 'Marked order 12 as packed' }</code>, and the list shows that; without it, it shows the tool's title. Undo is for Arc CMS's own tools only.</p>
+
     <h2 id="safety">What to keep in mind</h2>
     <ul>
       <li>Only active admins reach your tools, checked on every call.</li>

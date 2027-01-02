@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ChecklistInput, evaluateDiscoverability } from './discoverability-checklist';
+import * as server from '../../../functions/src/shared/discoverability-checklist';
+import en from '../../assets/i18n/en.json';
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
 
@@ -73,5 +75,29 @@ describe('evaluateDiscoverability (D-D13)', () => {
         const rule = evaluateDiscoverability(GOOD).results[0];
         expect(rule.labelKey).toBe(`admin.contents.checklist.${rule.id}`);
         expect(rule.fixKey).toBe(`admin.contents.checklist.${rule.id}_fix`);
+    });
+});
+
+describe('the copy an AI assistant\'s drafts are measured by (functions/src/shared/discoverability-checklist.ts)', () => {
+    const empty: ChecklistInput = { title: '', bodyHtml: '', summary: '', metaDescription: '', coverImage: null, authorId: null, references: [], tags: [], publishedOn: null, updatedOn: null, siteOrigin: '' };
+    const inputs: Record<string, Partial<ChecklistInput>> = {
+        'a good entry': {},
+        'nothing at all': empty,
+        'an old entry': { publishedOn: '2020-01-02T00:00:00Z' },
+        'one updated since': { publishedOn: '2020-01-02T00:00:00Z', updatedOn: { seconds: Math.floor(Date.now() / 1000) } },
+        'takeaways, no FAQ': { faqCount: 0, bodyHtml: '<p></p><p>Short &amp; sweet</p><section data-arc-block="takeaways"><ul><li>x</li></ul></section><h3> Why? </h3>' },
+        'links of every kind': { bodyHtml: '<p><a href="#x">a</a><a href="mailto:a@b.c">b</a><a href="//other.example">c</a><a href="HTTPS://SITE.example/x">d</a><a href="/y">e</a></p>' },
+        'broken markup': { bodyHtml: '<p>One<h2>Two?<table><tr><td>x' },
+        'a long title': { title: words(20), metaDescription: words(60), references: [{ url: 'ftp://x' }], tags: ['', 'a'] },
+    };
+    it.each(Object.entries(inputs))('agrees on %s', (_name, more) => {
+        const app = evaluateDiscoverability({ ...GOOD, ...more });
+        const mirror = server.evaluateDiscoverability({ ...GOOD, ...more });
+        expect(mirror).toEqual({ ...app, results: app.results.map(({ id, ok, severity, detail }) => ({ id, ok, severity, detail })) });
+    });
+
+    it('calls each check what the panel calls it', () => {
+        const panel = en.admin.contents.checklist as Record<string, string>;
+        expect(server.CHECKS).toEqual(Object.fromEntries(evaluateDiscoverability(GOOD).results.map(({ id }) => [id, panel[id]])));
     });
 });

@@ -4568,7 +4568,8 @@
       "same_words": "Only formatting, a link or a picture changed.",
       "yes": "Yes",
       "no": "No",
-      "kept_address_taken": "The kept draft is back, at the address it has now: another entry uses its old one. Publish puts it on the site."
+      "kept_address_taken": "The kept draft is back, at the address it has now: another entry uses its old one. Publish puts it on the site.",
+      "kept_assistant": "kept before an AI assistant changed it"
     },
     "visit_details": {
       "title": "Visit details",
@@ -4823,7 +4824,35 @@
       "failed": "That did not work. Please try again.",
       "load_failed": "This could not be loaded.",
       "tools": {
-        "list_content_types": "See the kinds of content and their fields"
+        "list_content_types": "See the kinds of content and their fields",
+        "get_writing_guide": "Read how entries are written here",
+        "find_entries": "Find entries",
+        "get_entry": "Read an entry",
+        "find_images": "Find pictures in the media library",
+        "create_draft": "Write new drafts",
+        "update_draft": "Change drafts",
+        "submit_for_review": "Ask you to review an entry"
+      },
+      "did": {
+        "create_draft": "Wrote a draft",
+        "update_draft": "Changed a draft",
+        "submit_for_review": "Asked for a review"
+      },
+      "changed": "What it changed",
+      "changed_by": "{{ name }}, connected by {{ person }}",
+      "show_all": "Show all",
+      "undo": "Undo",
+      "undo_name": "Undo the change to {{ title }}",
+      "undone": "Undone",
+      "undo_sure": "Put <strong>{{ title }}</strong> back to what it was before this change?",
+      "undo_new_sure": "Delete the draft <strong>{{ title }}</strong>? It was written by an assistant and never published.",
+      "undo_why": {
+        "changed": "It was changed since. Open the entry and look in History instead.",
+        "held": "Somebody else has unpublished changes to it, so it was left alone.",
+        "gone": "The entry is not there any more.",
+        "published": "It is on the site now. Unpublish it first.",
+        "address": "Its old address is used by another entry now. Open the entry and change it there.",
+        "too_old": "What it was before is no longer kept. Look in History instead."
       },
       "ask": {
         "title": "{{ name }} wants to connect to {{ site }}",

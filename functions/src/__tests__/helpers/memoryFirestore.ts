@@ -9,22 +9,27 @@
 
 type Data = Record<string, unknown>;
 
-type Op = '==' | '<' | '<=' | '>' | '>=';
+type Op = '==' | '<' | '<=' | '>' | '>=' | 'array-contains' | 'in';
 
 let autoId = 0;
 
 function compare(a: unknown, b: unknown): number {
     if (a === b) return 0;
-    return (a as number) < (b as number) ? -1 : 1;
+    return (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
 }
 
 /** A filter as Firestore has it: a range only ever matches a document that has the field. */
 function matches(value: unknown, op: Op, wanted: unknown): boolean {
     if (op === '==') return value === wanted;
     if (value === undefined) return false;
+    if (op === 'array-contains') return Array.isArray(value) && value.includes(wanted);
+    if (op === 'in') return (wanted as unknown[]).includes(value);
     const order = compare(value, wanted);
     return op === '<' ? order < 0 : op === '<=' ? order <= 0 : op === '>' ? order > 0 : order >= 0;
 }
+
+/** A value by its field path (`customFields.colour`), as queries read it. */
+const at = (data: Data, path: string): unknown => path.split('.').reduce<unknown>((value, key) => (value as Data | undefined)?.[key], data);
 
 function isDeleteSentinel(value: unknown): boolean {
     return typeof value === 'object' && value !== null && (value as { _delete?: boolean })._delete === true;
@@ -55,6 +60,28 @@ function applyFields(target: Data, fields: Data): Data {
         else next[key] = value;
     }
     return next;
+}
+
+/** An update reads `a.b` as the field `b` inside `a`, and leaves what is beside it. */
+function updateFields(target: Data, fields: Data): Data {
+    let next = { ...target };
+    for (const [path, value] of Object.entries(fields)) {
+        const [first, ...rest] = path.split('.');
+        next = rest.length
+            ? { ...next, [first]: updateFields((next[first] ?? {}) as Data, { [rest.join('.')]: value }) }
+            : applyFields(next, { [first]: value });
+    }
+    return next;
+}
+
+interface Query {
+    filters: Array<[string, unknown, Op]>;
+    max?: number;
+    skip?: number;
+    order?: string;
+    descending?: boolean;
+    after?: unknown;
+    fields?: string[];
 }
 
 export class MemoryFirestore {
@@ -89,20 +116,20 @@ export class MemoryFirestore {
                 await ref.set(data);
                 return ref;
             },
-            where: (field: string, op: Op, value: unknown) => db.query(name, [[field, value, op]]),
-            orderBy: (field: string) => db.query(name, [], Infinity, field),
-            get: () => db.query(name, []).get(),
-            count: () => db.query(name, []).count(),
+            ...db.query(name, { filters: [] }),
         };
     }
 
-    private query(name: string, filters: Array<[string, unknown, Op?]>, max = Infinity, order?: string, after?: unknown) {
+    private query(name: string, asked: Query): any {
         const db = this;
+        const and = (more: Partial<Query>) => db.query(name, { ...asked, ...more });
         const q: any = {
-            where: (field: string, op: Op, value: unknown) => db.query(name, [...filters, [field, value, op]], max, order, after),
-            orderBy: (field: string) => db.query(name, filters, max, field, after),
-            startAfter: (value: unknown) => db.query(name, filters, max, order, value),
-            limit: (n: number) => db.query(name, filters, n, order, after),
+            where: (field: string, op: Op, value: unknown) => and({ filters: [...asked.filters, [field, value, op]] }),
+            orderBy: (field: string, direction?: 'asc' | 'desc') => and({ order: field, descending: direction === 'desc' }),
+            startAfter: (value: unknown) => and({ after: value }),
+            limit: (n: number) => and({ max: n }),
+            offset: (n: number) => and({ skip: n }),
+            select: (...fields: string[]) => and({ fields }),
             /** The aggregate count: `(await q.count().get()).data().count`. */
             count: () => ({
                 get: async () => {
@@ -111,18 +138,21 @@ export class MemoryFirestore {
                 },
             }),
             get: async () => {
-                let rows = [...db.coll(name).entries()].filter(([, data]) => filters.every(([f, v, op]) => matches(data[f], op ?? '==', v)));
-                if (order) rows = rows.sort(([, a], [, b]) => compare(a[order], b[order]));
-                if (order && after !== undefined) rows = rows.filter(([, data]) => compare(data[order], after) > 0);
-                const docs = rows.slice(0, max).map(([id]) => db.snapshot(name, id));
+                const { filters, order, descending, after, skip = 0, max = Infinity, fields } = asked;
+                let rows = [...db.coll(name).entries()].filter(([, data]) => filters.every(([f, v, op]) => matches(at(data, f), op, v)));
+                const turn = descending ? -1 : 1;
+                if (order) rows = rows.sort(([, a], [, b]) => turn * compare(at(a, order), at(b, order)));
+                if (order && after !== undefined) rows = rows.filter(([, data]) => turn * compare(at(data, order), after) > 0);
+                const docs = rows.slice(skip, skip + max).map(([id]) => db.snapshot(name, id, fields));
                 return { empty: docs.length === 0, size: docs.length, docs };
             },
         };
         return q;
     }
 
-    private snapshot(name: string, id: string) {
-        const data = this.coll(name).get(id);
+    private snapshot(name: string, id: string, fields?: string[]) {
+        const stored = this.coll(name).get(id);
+        const data = stored && fields ? Object.fromEntries(Object.entries(stored).filter(([key]) => fields.includes(key))) : stored;
         return { id, exists: data !== undefined, ref: this.doc(name, id), data: () => (data ? { ...data } : undefined), createTime: this.createTimes.get(`${name}/${id}`) };
     }
 
@@ -146,12 +176,18 @@ export class MemoryFirestore {
             update: async (data: Data) => {
                 const existing = db.coll(name).get(id);
                 if (!existing) throw Object.assign(new Error(`No document to update: ${name}/${id}`), { code: 5 });
-                db.coll(name).set(id, applyFields(existing, data));
+                db.coll(name).set(id, updateFields(existing, data));
             },
             delete: async () => {
                 db.coll(name).delete(id);
             },
         };
+    }
+
+    /** A document with everything under it. */
+    async recursiveDelete(ref: { path: string; delete: () => Promise<void> }): Promise<void> {
+        await ref.delete();
+        for (const name of [...this.store.keys()]) if (name.startsWith(`${ref.path}/`)) this.store.delete(name);
     }
 
     async runTransaction<T>(fn: (tx: any) => Promise<T>): Promise<T> {

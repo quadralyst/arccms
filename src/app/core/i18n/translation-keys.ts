@@ -72,9 +72,14 @@ export type TranslationKey =
     | 'admin.assistants.ask.unknown_title'
     | 'admin.assistants.ask.use_another'
     | 'admin.assistants.can_write'
+    | 'admin.assistants.changed'
+    | 'admin.assistants.changed_by'
     | 'admin.assistants.connected'
     | 'admin.assistants.copied'
     | 'admin.assistants.copy_failed'
+    | 'admin.assistants.did.create_draft'
+    | 'admin.assistants.did.submit_for_review'
+    | 'admin.assistants.did.update_draft'
     | 'admin.assistants.disconnect'
     | 'admin.assistants.disconnect_name'
     | 'admin.assistants.disconnect_sure'
@@ -87,13 +92,32 @@ export type TranslationKey =
     | 'admin.assistants.no_name'
     | 'admin.assistants.none'
     | 'admin.assistants.not_used'
+    | 'admin.assistants.show_all'
     | 'admin.assistants.steps.code'
     | 'admin.assistants.steps.one'
     | 'admin.assistants.steps.three'
     | 'admin.assistants.steps.title'
     | 'admin.assistants.steps.two'
     | 'admin.assistants.title'
+    | 'admin.assistants.tools.create_draft'
+    | 'admin.assistants.tools.find_entries'
+    | 'admin.assistants.tools.find_images'
+    | 'admin.assistants.tools.get_entry'
+    | 'admin.assistants.tools.get_writing_guide'
     | 'admin.assistants.tools.list_content_types'
+    | 'admin.assistants.tools.submit_for_review'
+    | 'admin.assistants.tools.update_draft'
+    | 'admin.assistants.undo'
+    | 'admin.assistants.undo_name'
+    | 'admin.assistants.undo_new_sure'
+    | 'admin.assistants.undo_sure'
+    | 'admin.assistants.undo_why.address'
+    | 'admin.assistants.undo_why.changed'
+    | 'admin.assistants.undo_why.gone'
+    | 'admin.assistants.undo_why.held'
+    | 'admin.assistants.undo_why.published'
+    | 'admin.assistants.undo_why.too_old'
+    | 'admin.assistants.undone'
     | 'admin.assistants.what_it_can'
     | 'admin.assistants.whose'
     | 'admin.audience.app_users.activity'
@@ -1809,6 +1833,7 @@ export type TranslationKey =
     | 'admin.hold.held'
     | 'admin.hold.is_new'
     | 'admin.hold.kept_address_taken'
+    | 'admin.hold.kept_assistant'
     | 'admin.hold.kept_discard'
     | 'admin.hold.kept_failed'
     | 'admin.hold.kept_of'
@@ -5138,9 +5163,14 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.assistants.ask.unknown_title',
     'admin.assistants.ask.use_another',
     'admin.assistants.can_write',
+    'admin.assistants.changed',
+    'admin.assistants.changed_by',
     'admin.assistants.connected',
     'admin.assistants.copied',
     'admin.assistants.copy_failed',
+    'admin.assistants.did.create_draft',
+    'admin.assistants.did.submit_for_review',
+    'admin.assistants.did.update_draft',
     'admin.assistants.disconnect',
     'admin.assistants.disconnect_name',
     'admin.assistants.disconnect_sure',
@@ -5153,13 +5183,32 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.assistants.no_name',
     'admin.assistants.none',
     'admin.assistants.not_used',
+    'admin.assistants.show_all',
     'admin.assistants.steps.code',
     'admin.assistants.steps.one',
     'admin.assistants.steps.three',
     'admin.assistants.steps.title',
     'admin.assistants.steps.two',
     'admin.assistants.title',
+    'admin.assistants.tools.create_draft',
+    'admin.assistants.tools.find_entries',
+    'admin.assistants.tools.find_images',
+    'admin.assistants.tools.get_entry',
+    'admin.assistants.tools.get_writing_guide',
     'admin.assistants.tools.list_content_types',
+    'admin.assistants.tools.submit_for_review',
+    'admin.assistants.tools.update_draft',
+    'admin.assistants.undo',
+    'admin.assistants.undo_name',
+    'admin.assistants.undo_new_sure',
+    'admin.assistants.undo_sure',
+    'admin.assistants.undo_why.address',
+    'admin.assistants.undo_why.changed',
+    'admin.assistants.undo_why.gone',
+    'admin.assistants.undo_why.held',
+    'admin.assistants.undo_why.published',
+    'admin.assistants.undo_why.too_old',
+    'admin.assistants.undone',
     'admin.assistants.what_it_can',
     'admin.assistants.whose',
     'admin.audience.app_users.activity',
@@ -6875,6 +6924,7 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.hold.held',
     'admin.hold.is_new',
     'admin.hold.kept_address_taken',
+    'admin.hold.kept_assistant',
     'admin.hold.kept_discard',
     'admin.hold.kept_failed',
     'admin.hold.kept_of',

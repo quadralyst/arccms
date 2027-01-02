@@ -80,4 +80,32 @@
     } @else {
     <arc-loader kind="rows"></arc-loader>
     }
+
+    @if (changes(); as list) {
+    @if (list.length) {
+    <h4 class="section">{{ 'admin.assistants.changed' | transloco }}</h4>
+    <ul class="connections">
+        @for (one of shownChanges(); track one.id) {
+        <li data-change>
+            <div class="about">
+                <span>
+                    @if (didKey(one.tool); as key) {{{ key | transloco }}} @else {{{ one.did }}}@if (one.docId) {: 
+                    @if (one.undoneAt && !one.keptId) {{{ one.title }}} @else {<a [routerLink]="['/admin/edit', one.type, one.docId]">{{ one.title }}</a>}
+                    }
+                </span>
+                <span class="text-muted">{{ 'admin.assistants.changed_by' | transloco: { name: one.assistant || ('admin.assistants.no_name' | transloco), person: one.userName } }}, {{ one.at | arcTime: 'dateTime' }}</span>
+            </div>
+            @if (one.undoneAt) {
+            <span class="text-muted">{{ 'admin.assistants.undone' | transloco }}</span>
+            } @else if (undoable().has(one.id)) {
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-undo [disabled]="busy().has(one.id)" [attr.aria-label]="'admin.assistants.undo_name' | transloco: { title: one.title }" (click)="undo(one)">{{ 'admin.assistants.undo' | transloco }}</button>
+            }
+        </li>
+        }
+    </ul>
+    @if (!showAll() && list.length > shownChanges().length) {
+    <button type="button" class="btn btn-link p-0" data-show-all (click)="showAll.set(true)">{{ 'admin.assistants.show_all' | transloco }}</button>
+    }
+    }
+    }
 </div>

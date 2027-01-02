@@ -15,8 +15,8 @@ export interface KeptDraft {
     /** Whose work it was. */
     name: string;
     by: string;
-    /** What made it: someone took over, or the changes were discarded. */
-    why: 'takeover' | 'discard';
+    /** What made it: someone took over, the changes were discarded, or an AI assistant changed it (docs/features/mcp.html). */
+    why: 'takeover' | 'discard' | 'assistant';
     keptAt?: unknown;
     data: Record<string, any>;
 }
@@ -173,7 +173,7 @@ export class HoldService {
             const published = live.data() as Record<string, any>;
             if (holdOf(draft)?.by !== me.uid || draft['publishedStatus'] !== true || !published['modifiedAt']) return null;
             if (entryChanges({ draft, published, fields }).length) return null;
-            tx.update(ref, { editing: deleteField(), changedOnPage: deleteField(), status: 'publish', modifiedAt: published['modifiedAt'] });
+            tx.update(ref, { editing: deleteField(), changedOnPage: deleteField(), review: deleteField(), status: 'publish', modifiedAt: published['modifiedAt'] });
             this.queueSearch(tx, firestore, ref.path);
             return published['modifiedAt'];
         }));
@@ -268,7 +268,7 @@ export class HoldService {
             const after = Object.fromEntries(Object.entries(translations).map(([lang, both]) => [lang, { ...both, draft: langs.get(lang) ?? both.draft }]));
             const release = entryChanges({ draft: next, published, fields, translations: after }).length === 0;
             const update: Record<string, unknown> = { modifiedAt: release ? published['modifiedAt'] ?? new Date() : new Date(), ...this.stamp(me, draft, release) };
-            if (release) Object.assign(update, { status: 'publish', publishedStatus: true, changedOnPage: deleteField() });
+            if (release) Object.assign(update, { status: 'publish', publishedStatus: true, changedOnPage: deleteField(), review: deleteField() });
             for (const change of todo) {
                 if (change.lang) continue;
                 const key = change.field.startsWith('cf:') ? 'customFields' : change.field;
@@ -313,7 +313,7 @@ export class HoldService {
             const hold = heldByOther(draft, me.uid);
             if (hold) throw new HeldError(hold);
             // Where the entry stands on the site, in its order and in the series is as it is now, not as it was then.
-            const stays = ['publishedOn', 'lastPublishedAt', 'publishedStatus', 'sortOrder', 'isFeatured', 'nextContent', 'previousContent', 'createdAt', 'createdBy', 'id'];
+            const stays = ['publishedOn', 'lastPublishedAt', 'publishedStatus', 'sortOrder', 'isFeatured', 'nextContent', 'previousContent', 'createdAt', 'createdBy', 'id', 'review'];
             const values: Record<string, any> = { ...kept.data };
             for (const key of stays) {
                 if (draft[key] === undefined) delete values[key];

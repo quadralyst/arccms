@@ -24,7 +24,7 @@ export interface Call {
 const PAGES = ['https://claude.ai', 'https://claude.com'];
 const mayCall = (origin: string) => PAGES.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
-const LARGEST = 100_000;
+const LARGEST = 400 * 1024;
 /** Calls a minute for one key, on one instance: a runaway chat stops here and not on the bill. */
 const MOST_A_MINUTE = 120;
 let minute = 0;

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { injectT } from '../../../core/i18n/inject-t';
+import type { TranslationKey } from '../../../core/i18n/translation-keys';
 import { ArcTimePipe } from '../../../core/time/arc-time.pipe';
 import { HoldService, type KeptDraft } from '../../../core/editing/hold.service';
 import { momentMillis } from '../../../core/editing/hold';
@@ -23,7 +24,7 @@ import { ConfirmService } from '../../../../shared/components/confirmation-popup
         <div class="kept-row">
             <div>
                 <div>{{ 'admin.hold.kept_of' | transloco: { name: draft.name || '?' } }}, {{ millis(draft) | arcTime: 'dateTime' }}</div>
-                <small class="text-muted">{{ (draft.why === 'takeover' ? 'admin.hold.kept_takeover' : 'admin.hold.kept_discard') | transloco }}</small>
+                <small class="text-muted">{{ whyKey[draft.why] | transloco }}</small>
             </div>
             <button type="button" class="btn btn-outline-secondary btn-sm" (click)="ask(draft)" [disabled]="locked()">{{ 'admin.hold.kept_restore' | transloco }}</button>
         </div>
@@ -47,6 +48,7 @@ export class KeptDraftsComponent {
     readonly again = input<unknown>(0);
     readonly restore = output<KeptDraft>();
     readonly kept = signal<KeptDraft[]>([]);
+    readonly whyKey: Record<KeptDraft['why'], TranslationKey> = { takeover: 'admin.hold.kept_takeover', discard: 'admin.hold.kept_discard', assistant: 'admin.hold.kept_assistant' };
 
     constructor() {
         effect(() => {

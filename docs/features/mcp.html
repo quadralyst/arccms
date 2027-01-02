@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI assistants | Arc CMS docs</title>
   <meta name="description" content="Connect Claude or another AI assistant to the site with the Model Context Protocol (MCP): the address, who may connect, what it can do, and how to disconnect it.">
-  <meta name="docs:sources" content="functions/src/mcp, functions/src/features/mcp.ts, functions/src/feature-tasks/mcp.ts, src/app/pages/assistant-permission, src/app/pages/admin/(settings)/assistants, src/app/core/assistants, scripts/arc-mcp-routes.mjs">
+  <meta name="docs:sources" content="functions/src/mcp, functions/src/features/mcp.ts, functions/src/feature-tasks/mcp.ts, functions/src/shared/discoverability-checklist.ts, functions/src/draftContent/entry-words.ts, src/app/pages/assistant-permission, src/app/pages/admin/(settings)/assistants, src/app/core/assistants, scripts/arc-mcp-routes.mjs">
   <link rel="stylesheet" href="../assets/docs.css">
 </head>
 <body data-root="../" data-page="features/mcp.html">
@@ -19,6 +19,13 @@
       <thead><tr><th>Tool</th><th>What it does</th><th>Changes anything</th></tr></thead>
       <tbody>
         <tr><td><code>list_content_types</code></td><td>The kinds of content, what each is for, its fields and how many entries it has</td><td>No</td></tr>
+        <tr><td><code>get_writing_guide</code></td><td>What an entry of one type needs: each field and what it takes, the checks, the authors, the tags in use, and what is published already, to link to</td><td>No</td></tr>
+        <tr><td><code>find_entries</code></td><td>Entries by words, type or status, 60 at a time. Words go through <a href="search.html">search</a>; with search off, titles only</td><td>No</td></tr>
+        <tr><td><code>get_entry</code></td><td>One entry as stored, what its checks say, and the reviewer's note</td><td>No</td></tr>
+        <tr><td><code>find_images</code></td><td>Pictures of the media library. With <a href="media.html#private-media">Private media per user</a> on, the admin's own</td><td>No</td></tr>
+        <tr><td><code>create_draft</code></td><td>Writes a new draft</td><td>Yes</td></tr>
+        <tr><td><code>update_draft</code></td><td>Changes the draft of an entry, in parts or as a whole. What visitors see stays</td><td>Yes</td></tr>
+        <tr><td><code>submit_for_review</code></td><td>Tells every admin that a draft is ready, with where each claim comes from</td><td>Yes</td></tr>
       </tbody>
     </table>
     <p>An app adds its own beside them: <a href="../app/mcp-tools.html">Give AI assistants your own tools</a>.</p>
@@ -43,6 +50,19 @@
     <p>It says who is asking, where your answer goes, and everything the assistant will be able to do. Nothing is allowed without a press. An assistant is called Claude only when the answer goes to Claude. Any other can call itself what it likes.</p>
     <div class="warn"><p>Allow it only if you started it yourself, just now. Anyone can begin connecting from their own Claude and send you the link, and your Allow would let <strong>their</strong> assistant in.</p></div>
     <p>When the site has tools that change something, a switch says whether this assistant may use them.</p>
+    <h3 id="writing">Ask it to write</h3>
+    <p>Say what you want in your own words, for example "Write an article on pruning roses, from these two pages" or "Update the opening hours in every article that mentions them". The assistant reads how your entries are written, writes a draft, puts right what the <a href="seo.html">checks</a> find, and asks for a review.</p>
+    <ul>
+      <li><strong>Drafts only.</strong> Nothing an assistant does reaches visitors. A person reads the entry and publishes it.</li>
+      <li><strong>Nobody's work is lost.</strong> A change is refused when the entry was saved since the assistant read it, or when somebody else has unpublished changes in it (<a href="content.html#one-editor">One person at a time</a>). The draft before each change is kept under <a href="content.html#kept-drafts">Kept drafts</a>.</li>
+      <li><strong>Text.</strong> It writes headings, lists, tables, quotes, code, links and pictures of the media library. HTML of any other kind, such as scripts and embeds, is refused. A text that holds a video, a file card, a placed field or its own colours is changed in parts, so these stay. Files, map locations and icons are set in the editor.</li>
+      <li><strong>Other languages.</strong> It writes the site's main language. Translations stay as they are, and it says when an entry has some.</li>
+      <li><strong>New tags</strong> are added to the type's list. An author has to be there already.</li>
+    </ul>
+    <h3 id="review">When it asks for a review</h3>
+    <p>The bell rings for every admin (<code>admin_content_review</code>, see <a href="notifications.html">Notifications</a>) with a link to the entry. The assistant cannot ask before the opening answer, a question as a heading, an FAQ or key takeaways, the meta description, an author, a source and every required field are there, or it has said why one cannot be. With the <code>seo</code> feature off, or for a type without pages, only required fields count. Text still to fill in, marked <code>[Replace:</code>, stops it too, as does a claim whose web source is not listed in the entry. If the assistant changes the entry again, it has to ask again.</p>
+    <h3 id="changed">What it changed</h3>
+    <p>Settings, <strong>AI assistants</strong> lists every change of the last 30 days: what was done, to which entry, by which assistant and for whom. An app's own tools are listed too. <strong>Undo</strong> puts an entry back to what it was, and deletes a draft the assistant wrote. It is there on the last change of each entry, and refuses, with the reason, when a person changed or published the entry since. The newest ten versions of an entry are kept.</p>
     <h3 id="connected">Connected assistants</h3>
     <p>Settings, <strong>AI assistants</strong> lists every connection: the assistant, who connected it and when it was last used. Any admin can switch <strong>Can make changes</strong> off, or press <strong>Disconnect</strong>, for anybody's. Both count from the assistant's next call.</p>
     <h3 id="ends">What ends a connection</h3>
@@ -59,7 +79,7 @@
     <p>An app registers its own tools in <code>functions/src/custom/mcp.ts</code>: <a href="../app/mcp-tools.html">Give AI assistants your own tools</a>.</p>
 
     <h2>What it stores</h2>
-    <p>Each connection is in <code>AssistantConnections</code>. Keys and the one-time codes that fetch them are in <code>AssistantKeys</code> and <code>AssistantCodes</code>, as fingerprints (SHA-256) only, which no browser can read. Deleting an account deletes all three for that person. A daily task removes what has run out.</p>
+    <p>Each connection is in <code>AssistantConnections</code>. Keys and the one-time codes that fetch them are in <code>AssistantKeys</code> and <code>AssistantCodes</code>, as fingerprints (SHA-256) only, which no browser can read. <code>AssistantChanges</code> lists what was changed, for 30 days. Deleting an account deletes all four for that person; the entries stay. A daily task removes what has run out. Where an entry stands in review is in <code>review</code> on its draft, which is never copied to the site.</p>
 
     <h2>Who can do what</h2>
     <table>
@@ -79,6 +99,8 @@
         <tr><td>The assistant says it cannot connect</td><td>The website was not deployed after the feature was turned on, or the address typed is not one the site knows. Use the address on the page, and add your domain as the site address in Settings</td></tr>
         <tr><td>"The address is not known yet"</td><td>The site has no address in Settings and is not published to Firebase Hosting</td></tr>
         <tr><td>"This link does not work"</td><td>The assistant asked in a way the site does not accept, or the page was opened by itself. Connect again from the assistant</td></tr>
+        <tr><td>The assistant says an entry was changed since it read it</td><td>Somebody saved it meanwhile. Ask the assistant to read it again</td></tr>
+        <tr><td>"The site could not do that just now"</td><td>Something failed on the server. The functions log has it under <code>mcp:</code></td></tr>
         <tr><td>The website deploy says it cannot find the function <code>arccms-mcp</code></td><td>Deploy the functions first, or everything together</td></tr>
         <tr><td>A content type cannot use the slug <code>mcp</code></td><td>Its list page would take over the address assistants use</td></tr>
       </tbody>

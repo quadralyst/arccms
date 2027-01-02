@@ -7,6 +7,7 @@
  *   assistantSetup        the address to give an assistant, and the tools there are
  *   setAssistantWriting   whether a connected assistant may make changes
  *   disconnectAssistant   ends a connection, one's own or another admin's
+ *   undoAssistantChange   puts an entry back to what it was before an assistant changed it
  */
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { requireOwnRecord } from '../auth/accounts.js';
@@ -19,6 +20,8 @@ import { APP_TOOLS } from './app-tools.js';
 import { arcTools } from './arc-tools.js';
 import { allow, readAsked, refusedAddress } from './sign-in.js';
 import { connectionRef, endConnection } from './store.js';
+import { undoChange } from './content/changes.js';
+import { McpRefusal } from './types.js';
 
 async function activeAdmin(request: CallableRequest): Promise<{ uid: string; userId: string; name: string }> {
     const { ref, data } = await requireOwnRecord(request);
@@ -76,5 +79,16 @@ export const setAssistantWriting = onCall(async (request) => {
 export const disconnectAssistant = onCall(async (request) => {
     await activeAdmin(request);
     await endConnection(textOf(request.data, 'connection'));
+    return { done: true };
+});
+
+export const undoAssistantChange = onCall(async (request) => {
+    const admin = await activeAdmin(request);
+    try {
+        await undoChange(textOf(request.data, 'change'), admin);
+    } catch (error) {
+        if (error instanceof McpRefusal) throw refuse('failed-precondition', error.message, 'This change cannot be undone any more.');
+        throw error;
+    }
     return { done: true };
 });

@@ -400,7 +400,7 @@ describe('site settings and email_lookup are admin write only (review S5)', () =
 });
 
 describe('AI assistants (docs/features/mcp.html)', () => {
-    const KINDS = ['AssistantKeys', 'AssistantCodes', 'AssistantConnections'];
+    const KINDS = ['AssistantKeys', 'AssistantCodes', 'AssistantConnections', 'AssistantChanges'];
     beforeEach(async () => {
         await env.withSecurityRulesDisabled(async (ctx) => {
             for (const name of KINDS) await setDoc(doc(ctx.firestore(), name, 'one'), { uid: 'alice', canWrite: false });
@@ -416,9 +416,11 @@ describe('AI assistants (docs/features/mcp.html)', () => {
         }
     });
 
-    it('shows connections to admins only, and lets nobody change one from a browser', async () => {
-        await assertSucceeds(getDocs(query(collection(admin(), 'AssistantConnections'), limit(10))));
-        for (const db of [anon(), alice(), editor(), hostAdmin()]) await assertFails(getDoc(doc(db, 'AssistantConnections', 'one')));
+    it('shows connections and what they changed to admins only, and lets nobody change one from a browser', async () => {
+        for (const name of ['AssistantConnections', 'AssistantChanges']) {
+            await assertSucceeds(getDocs(query(collection(admin(), name), limit(10))));
+            for (const db of [anon(), alice(), editor(), hostAdmin()]) await assertFails(getDoc(doc(db, name, 'one')));
+        }
         for (const db of [admin(), alice(), editor()]) {
             for (const name of KINDS) {
                 await assertFails(setDoc(doc(db, name, 'one'), { canWrite: true }, { merge: true }));

@@ -890,6 +890,11 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow write: if false;
     }
+    // What they changed, listed there with Undo.
+    match /AssistantChanges/{changeId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
     // Merchant payments (docs/app/merchant-payments.html). The providers' keys: nobody reads
     // or writes them from a browser, not even an admin. The same for a webhook address's
     // account, the events and the pretend provider's records: only the functions touch them.

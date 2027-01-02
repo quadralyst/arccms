@@ -10,8 +10,13 @@ export const ASSISTANT_KEYS = 'AssistantKeys';
 export const ASSISTANT_CODES = 'AssistantCodes';
 export const ASSISTANT_CONNECTIONS = 'AssistantConnections';
 
+/** What connected assistants changed (content/changes.ts). */
+export const ASSISTANT_CHANGES = 'AssistantChanges';
+
 export const MINUTE_MS = 60 * 1000;
 export const DAY_MS = 24 * 60 * MINUTE_MS;
+/** How long a change is listed, and can be undone. */
+export const CHANGES_KEPT_MS = 30 * DAY_MS;
 
 /** A connected assistant, `AssistantConnections/{id}`. Admins read these in Settings. */
 export interface Connection {

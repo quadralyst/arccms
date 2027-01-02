@@ -27,6 +27,7 @@
     "firebase-functions": "^7.4.0",
     "google-auth-library": "^10.3.0",
     "googleapis": "^159.0.0",
+    "marked": "^17.0.6",
     "nodemailer": "^10.1.7",
     "zod": "^4.6.7"
   },

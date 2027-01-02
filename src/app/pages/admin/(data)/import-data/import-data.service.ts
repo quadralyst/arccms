@@ -31,11 +31,12 @@ function isDraftPath(path: string): boolean {
     return /^arc_[^/]+_drafts$/.test(path) || path === 'SitePageTextDrafts';
 }
 
-/** Takes the hold off an imported draft: it named someone editing on another site, or at another time. */
+/** Takes the hold and the review off an imported draft: they name people of another site, or of another time. */
 export function leaveHoldBehind(data: unknown): void {
     if (!data || typeof data !== 'object') return;
     delete (data as Record<string, unknown>)['editing'];
     delete (data as Record<string, unknown>)['changedOnPage'];
+    delete (data as Record<string, unknown>)['review'];
 }
 
 @Injectable({ providedIn: 'root' })

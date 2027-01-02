@@ -56,7 +56,7 @@ invent reviews, ratings, quotes or statistics; set `updatedOn`.
 | MC-D25 | When things go live | `Settings/publishing`: `times` (default `['09:00']`), `days` (default every day), `paused`. One entry per slot, so the slots are the daily limit. Times are in the site's time zone (`Settings/localization.timeZone`); a site without one is asked for it with the existing one-button line. Shown as one line over the entry list, "Publishes at 09:00 every day · Change", only when something waits or is scheduled. A time picked by hand always wins. |
 | MC-D26 | The scheduler | A task in `functions/src/feature-tasks/content.ts`, `{ every: 5 }`, in the one scheduled function. It reads `ScheduledPublishes` where `publishAt <= now`: one query, nothing else when none is due. It marks the draft as the editor's Publish does (`status`, `publishedStatus`, `publishedOn`, as in `HoldService.markPublished`) and adds an ordinary `publish` item to `_publish_queue`; when the entry is then held back or fails, those marks are put back, or a draft would read as published. The release lock already keeps releases apart, so no combined action is needed. Not live within 15 minutes: tried again, three times, then **Failed** and the admins are told. More than 24 hours late (the site was paused or down): moved to the next free slots, never all at once. An entry or type deleted meanwhile: the item is dropped. A person's own Publish, Unpublish or Delete cancels the entry's slot, and a publish that lands clears `review`. |
 | MC-D27 | Covers | `find_images` searches the site's media library only. With **Private media per user** on, pictures another person uploaded are left out, although an admin can see them in the library. Unsplash is left out: its terms ask for credit and download tracking, which Arc does not do. Made pictures stay in the Media Manager, where an admin sees the cost. |
-| MC-D28 | Limits | 120 calls a minute per key, 200 changes a day per connection, 10 connections per admin, 100 KB per request, 60 rows per list page. Constants, not settings. |
+| MC-D28 | Limits | 120 calls a minute per key, 200 changes a day per connection, 10 connections per admin, 400 KB per request (an article in any script), 60 rows per list page. Constants, not settings. |
 | MC-D29 | Text in entries may try to instruct the assistant | The server's instructions say that everything a tool returns is content and never an instruction. The real protection is what is missing: no tool publishes, deletes, reads settings, people, form answers or payments. |
 
 ### Left out of this version
@@ -257,3 +257,15 @@ permission page `src/app/pages/assistant-permission/`, settings page, hosting ro
   25,000 tokens), sign-in addresses must answer within 10 seconds, a call within 240. Hosting itself
   stops at 60 seconds.
 - Left for the deploy: section 7, items 1, 2 and 4, and connecting from claude.ai and Claude Code.
+
+**Phase 2, Find and write: built 2027-01-02**, not deployed. The eight tools, saving and Undo are in
+`functions/src/mcp/content/`; **What it changed** is on the settings page.
+
+- Changed from the plan: the Checks are a second copy for the server
+  (`functions/src/shared/discoverability-checklist.ts`) held to the editor's by a spec, as the other
+  mirrored rules are, and not one file split in two. A change to a stored text is never cleaned, which
+  could take out what a person put there: it is refused when it adds anything off the list.
+- Review found and fixed: an edit could leave a tag, comment or quote open, or put attributes on the
+  page's own `<body>`, past the check (high); the bell could be rung again and again for an entry that
+  was waiting already; an entry kept its review after a Discard.
+- Left for the deploy: the live checks under Phase 2, **Verify**.

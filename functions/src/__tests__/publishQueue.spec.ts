@@ -1815,7 +1815,7 @@ describe('processPublishQueue: an entry published at a new address (RF4 4.6)', (
 describe('processPublishQueue: who holds a draft (VE-D76, VE-D78)', () => {
     const at = (seconds: number) => ({ seconds, nanoseconds: 0 });
     const HOLD = { by: 'priya-uid', name: 'Priya', since: at(1), at: at(10) };
-    const DRAFT = { title: 'A', urlSlug: 'a', modifiedAt: at(10), publishedOn: at(1), editing: HOLD, changedOnPage: 'home' };
+    const DRAFT = { title: 'A', urlSlug: 'a', modifiedAt: at(10), publishedOn: at(1), editing: HOLD, changedOnPage: 'home', review: { state: 'pending', byName: 'Priya' } };
     const stamps = () => mockUpdate.mock.calls.map(([data]) => data).filter((data) => 'lastPublishedAt' in data);
     /** The draft as it was read to be copied, then as it is when it is stamped. */
     const stored = (copied: Record<string, unknown>, later: Record<string, unknown> | null = copied) => {
@@ -1847,7 +1847,7 @@ describe('processPublishQueue: who holds a draft (VE-D76, VE-D78)', () => {
         await handler(createEvent(action, 'articles', 'doc1'));
         const written = [...mockBatchSet.mock.calls, ...mockBatchUpdate.mock.calls].map((call) => call[1]);
         expect(written.length).toBeGreaterThan(0);
-        expect(JSON.stringify(written)).not.toMatch(/priya|Priya|editing|changedOnPage/);
+        expect(JSON.stringify(written)).not.toMatch(/priya|Priya|editing|changedOnPage|review/);
     });
 
     it('update writes a published copy for the first time without them', async () => {
@@ -1860,7 +1860,7 @@ describe('processPublishQueue: who holds a draft (VE-D76, VE-D78)', () => {
     it.each(['publish', 'update'])('%s lets go of the draft once it is copied', async (action) => {
         stored(DRAFT);
         await handler(createEvent(action, 'articles', 'doc1'));
-        expect(stamps()).toEqual([{ lastPublishedAt: expect.anything(), editing: { _delete: true }, changedOnPage: { _delete: true } }]);
+        expect(stamps()).toEqual([{ lastPublishedAt: expect.anything(), editing: { _delete: true }, changedOnPage: { _delete: true }, review: { _delete: true } }]);
     });
 
     it('lets go when someone else published it, whoever held it', async () => {
@@ -1886,7 +1886,7 @@ describe('processPublishQueue: who holds a draft (VE-D76, VE-D78)', () => {
     it('let go to earlier words while later ones went out: it reads as not published, whatever its dates said', async () => {
         await clock(11, 20);
         // v1 is back in the draft, with v1's own time and said to be published; v2 is what is live now.
-        const { editing: _e, changedOnPage: _c, ...v1 } = DRAFT;
+        const { editing: _e, changedOnPage: _c, review: _r, ...v1 } = DRAFT;
         stored({ ...DRAFT, title: 'v2', status: 'publish' }, { ...v1, title: 'v1', status: 'publish', publishedStatus: true, modifiedAt: at(3) });
         await handler(createEvent('publish', 'articles', 'doc1'));
         expect(stamps()).toEqual([{ lastPublishedAt: at(11), modifiedAt: at(20), status: 'draft' }]);

@@ -105,6 +105,11 @@ export const DEFAULT_NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> 
     category: 'transactional', defaultChannels: { inApp: true, email: false },
     userConfigurable: false, enabled: true,
   },
+  admin_content_review: {
+    label: 'Entry to review (admin)', description: 'An AI assistant wrote or changed an entry and asks for a review.',
+    category: 'transactional', defaultChannels: { inApp: true, email: false },
+    userConfigurable: false, enabled: true,
+  },
   admin_new_feedback: {
     label: 'New feedback (admin)', description: 'Someone sent feedback with the feedback button.',
     category: 'transactional', defaultChannels: { inApp: true, email: false },

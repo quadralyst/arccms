@@ -45,3 +45,22 @@ export class McpRefusal extends Error {
 export function mcpTool<Input extends Shape>(tool: ArcMcpTool<Input>): ArcMcpTool {
     return tool;
 }
+
+// ── For Arc CMS's own tools ────────────────────────────────────────────────
+
+/** Who is calling, with the connection it comes through, which an app's tool is not told. */
+export interface McpCaller extends McpAdmin {
+    connection: string;
+    /** The assistant's name, '' when it gave none. */
+    assistant: string;
+}
+
+/** The answer of a tool that changed an entry, with what Settings, AI assistants lists of it. */
+export class Changed {
+    constructor(readonly answer: unknown, readonly change: { type: string; docId: string; title: string; version?: string; keptId?: string }) {}
+}
+
+/** One of Arc CMS's own tools, with `run` typed from its `input`. */
+export function arcTool<Input extends Shape>(tool: Omit<ArcMcpTool<Input>, 'run'> & { run: (input: { [Key in keyof Input]: z.output<Input[Key]> }, caller: McpCaller) => Promise<unknown> }): ArcMcpTool {
+    return tool as unknown as ArcMcpTool;
+}

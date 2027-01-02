@@ -8,11 +8,7 @@ import { ARC_TOOLS } from './arc-tools.js';
 import type { ArcMcpTool } from './types.js';
 
 const NAME = /^[a-z][a-z0-9_]{0,59}$/;
-/** The names Arc CMS's own tools have or will have, so an app's tool never meets one later. */
-const ARC_NAMES = new Set([
-    ...ARC_TOOLS.map((tool) => tool.name),
-    'get_writing_guide', 'find_entries', 'get_entry', 'create_draft', 'update_draft', 'find_images', 'submit_for_review',
-]);
+const ARC_NAMES = new Set(ARC_TOOLS.map((tool) => tool.name));
 
 /** What is wrong with an app's tools, one line each. */
 export function toolProblems(tools: unknown): string[] {

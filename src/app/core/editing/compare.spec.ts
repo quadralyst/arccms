@@ -12,7 +12,7 @@ describe('entryChanges', () => {
 
     it('is empty for the same words, whatever the dates, key order or empty values', () => {
         const draft = {
-            ...published, modifiedAt: { seconds: 99 }, sortOrder: 9, modifiedBy: 'u2', status: 'draft', editing: { by: 'u2' }, changedOnPage: 'home',
+            ...published, modifiedAt: { seconds: 99 }, sortOrder: 9, modifiedBy: 'u2', status: 'draft', editing: { by: 'u2' }, changedOnPage: 'home', review: { state: 'pending' },
             content: '<p>One  two</p>\n', seoTitle: '', references: [], canonicalUrl: null,
             customFields: { faq: [{ q: 'Q1', id: 'r1' }, { id: 'r2', q: 'Q2' }], price: 5, note: '', _ref_author: { id: '1', title: 'New' } },
         };

@@ -128,7 +128,7 @@ describe('HoldService', () => {
         it('everything, and lets go, as published', async () => {
             await holds.restorePublished('blog', 'd1', []);
             const data = last('update', DRAFT)!.data;
-            expect(data).toMatchObject({ title: 'Live', summary: 'S', customFields: { price: 5 }, tags: ['x'], tagsWithColors: ['tx'], status: 'publish', editing: 'DELETE', modifiedAt: 'M1', changedOnPage: 'DELETE' });
+            expect(data).toMatchObject({ title: 'Live', summary: 'S', customFields: { price: 5 }, tags: ['x'], tagsWithColors: ['tx'], status: 'publish', editing: 'DELETE', modifiedAt: 'M1', changedOnPage: 'DELETE', review: 'DELETE' });
         });
 
         it('a translation too: one never published goes, one changed returns', async () => {
@@ -182,7 +182,7 @@ describe('HoldService', () => {
             fire.docs[LIVE] = live;
             fire.docs[DRAFT] = mine;
             expect(await holds.letGo('blog', 'd1', [])).toBe('M1');
-            expect(last('update', DRAFT)!.data).toEqual({ editing: 'DELETE', changedOnPage: 'DELETE', status: 'publish', modifiedAt: 'M1' });
+            expect(last('update', DRAFT)!.data).toEqual({ editing: 'DELETE', changedOnPage: 'DELETE', review: 'DELETE', status: 'publish', modifiedAt: 'M1' });
         });
 
         it('not when something differs, someone else holds it, or it was unpublished', async () => {
