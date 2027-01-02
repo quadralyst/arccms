@@ -58,6 +58,14 @@ const { mockRecursiveDelete, mockQueueItems } = vi.hoisted(() => ({
     // What waits in the queue for one entry.
     mockQueueItems: vi.fn(async () => ({ docs: [] as any[] })),
 }));
+// The schedule has its own spec (scheduledPublishing.spec.ts): here, when it is asked and told.
+const schedule = vi.hoisted(() => ({
+    approvedDraft: vi.fn(async (..._args: unknown[]): Promise<any> => null),
+    forgetScheduled: vi.fn(async (..._args: unknown[]) => undefined),
+    scheduledLanded: vi.fn(async (..._args: unknown[]) => undefined),
+}));
+vi.mock('../publishQueue/schedule/schedule.js', () => schedule);
+
 vi.mock('../init', () => ({
     db: {
         collection: mockCollection,
@@ -1552,6 +1560,61 @@ describe('processPublishQueue', () => {
             // Queue doc should still be cleaned up
             expect(event.data.ref.delete).toHaveBeenCalled();
         });
+    });
+});
+
+describe('processPublishQueue: an entry the schedule sent (docs/features/content.html#schedule)', () => {
+    let handler: (event: any) => Promise<void>;
+    const scheduled = () => {
+        const event = createEvent('publish', 'articles', 'doc1');
+        const item = event.data.data();
+        event.data.data = () => ({ ...item, scheduled: 'words' }) as any;
+        return event;
+    };
+    beforeEach(async () => {
+        vi.clearAllMocks();
+        buildChain();
+        mockBatchCommit.mockResolvedValue(undefined);
+        mockDeployBatchToHosting.mockResolvedValue(true);
+        handler = (await import('../publishQueue/processPublishQueue.js')).processPublishQueue as unknown as (event: any) => Promise<void>;
+    });
+
+    it('is published as it was approved, and leaves the schedule once it is out', async () => {
+        schedule.approvedDraft.mockResolvedValueOnce({ exists: true, data: () => ({ title: 'As approved', urlSlug: 'a' }) });
+        await handler(scheduled());
+        expect(schedule.approvedDraft).toHaveBeenCalledWith('articles', 'doc1', 'words');
+        expect(mockBatchSet.mock.calls.some(([, data]) => data?.title === 'As approved')).toBe(true);
+        expect(schedule.scheduledLanded).toHaveBeenCalledWith('articles', 'doc1');
+        expect(schedule.forgetScheduled).not.toHaveBeenCalled();
+    });
+
+    it('is not published when it is not what was approved any more', async () => {
+        const event = scheduled();
+        await handler(event);
+        expect(mockBatchSet).not.toHaveBeenCalled();
+        expect(mockDeployBatchToHosting).not.toHaveBeenCalled();
+        expect(event.data.ref.delete).toHaveBeenCalled();
+    });
+
+    it('stays in the schedule, to be sent again, when its page or the release failed', async () => {
+        schedule.approvedDraft.mockResolvedValue({ exists: true, data: () => ({ title: 'As approved', urlSlug: 'a' }) });
+        mockGenerateDetailPage.mockRejectedValueOnce(new Error('no template'));
+        await handler(scheduled());
+        // A page was made, and the release did not go out.
+        mockGenerateDetailPage.mockImplementationOnce(async (_type: string, _id: string, batch: any) => batch.add('articles/a.html', 'x'));
+        mockDeployBatchToHosting.mockResolvedValueOnce(false);
+        await handler(scheduled());
+        expect(schedule.scheduledLanded).not.toHaveBeenCalled();
+        schedule.approvedDraft.mockResolvedValue(null);
+    });
+
+    it.each(['publish', 'update', 'unpublish', 'delete', 'purge-draft'])('a person\'s own %s takes the entry out of the schedule', async (action) => {
+        await handler(createEvent(action, 'articles', 'doc1'));
+        expect(schedule.forgetScheduled).toHaveBeenCalledWith('articles', 'doc1');
+    });
+    it('building a page again does not', async () => {
+        await handler(createEvent('redeploy', 'articles', 'doc1'));
+        expect(schedule.forgetScheduled).not.toHaveBeenCalled();
     });
 });
 

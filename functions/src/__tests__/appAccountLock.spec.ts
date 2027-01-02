@@ -249,6 +249,7 @@ describe('every callable that reads the caller\'s own record has been reviewed f
         'dodo-payments/setPlanRenewal.ts': 'ends or keeps a subscription the caller pays for; not a change to the account',
         'dodo-payments/adminFreePlans.ts': 'admin only',
         'mcp/callables.ts': 'guarded: requireOwnRecord, and admin only',
+        'publishQueue/schedule/approve.ts': 'guarded: requireOwnRecord, and admins and editors only',
         'email-core/notificationPrefs.ts': 'email preferences; an app account has no email, so there is nothing to change',
         'referrals/callables.ts': 'guarded: myReferralCode and useReferralCode use requireOwnRecord; the rest are admin only or before sign-in',
         'pwa/trackPwaEvent.ts': 'counts an install; not a change to the account',

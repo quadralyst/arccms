@@ -399,6 +399,32 @@ describe('site settings and email_lookup are admin write only (review S5)', () =
     });
 });
 
+describe('Entries approved for their time (docs/features/content.html#schedule)', () => {
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            await setDoc(doc(ctx.firestore(), 'ScheduledPublishes', 'articles~a'), { state: 'waiting' });
+            await setDoc(doc(ctx.firestore(), 'Settings', 'publishing'), { times: ['09:00'] });
+        });
+    });
+
+    it('lets no browser read or write the schedule, or put an approved item in the publish queue', async () => {
+        for (const db of [anon(), alice(), editor(), admin()]) {
+            await assertFails(getDoc(doc(db, 'ScheduledPublishes', 'articles~a')));
+            await assertFails(setDoc(doc(db, 'ScheduledPublishes', 'articles~b'), { state: 'waiting' }));
+        }
+        const item = { action: 'publish', contentTypeSlug: 'articles', docId: 'a', timestamp: new Date() };
+        await assertSucceeds(setDoc(doc(editor(), '_publish_queue', 'q1'), item));
+        await assertFails(setDoc(doc(editor(), '_publish_queue', 'q2'), { ...item, scheduled: 'words' }));
+    });
+
+    it('shows the publishing times to editors, and lets admins change them', async () => {
+        for (const db of [editor(), admin()]) await assertSucceeds(getDoc(doc(db, 'Settings', 'publishing')));
+        for (const db of [anon(), alice(), hostAdmin()]) await assertFails(getDoc(doc(db, 'Settings', 'publishing')));
+        await assertFails(setDoc(doc(editor(), 'Settings', 'publishing'), { times: ['10:00'] }));
+        await assertSucceeds(setDoc(doc(admin(), 'Settings', 'publishing'), { times: ['10:00'], days: [1], paused: false }));
+    });
+});
+
 describe('AI assistants (docs/features/mcp.html)', () => {
     const KINDS = ['AssistantKeys', 'AssistantCodes', 'AssistantConnections', 'AssistantChanges'];
     beforeEach(async () => {

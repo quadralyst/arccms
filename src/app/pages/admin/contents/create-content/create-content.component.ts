@@ -48,9 +48,12 @@ import { isOn } from '../../../../core/features/features';
 import { PreviewMessage } from '../../../../core/preview/preview-channel';
 import { layoutLabel, siteLayouts } from '../../../../core/site/site';
 import { EntryDraftSession, EntryDraftView, TranslatableValues, isEmptyFieldValue } from '../draft-content-store/entry-draft-session';
+import { hasReplacePrompt } from '../standard-pages/standard-pages';
 import { SiteLook, SiteLookService } from '../../../../core/site/site-look.service';
 import { EditStateComponent, PageStatusComponent } from '../../edit/page-status.component';
 import { HoldBarComponent } from '../../hold/hold-bar.component';
+import { ReviewBarComponent } from '../../schedule/review-bar.component';
+import { ScheduleDialogComponent, type ScheduleAnswer, type ScheduleData } from '../../schedule/schedule-dialog.component';
 import { KeptDraftsComponent } from '../../hold/kept-drafts.component';
 import { ReviewService, sameChanges } from '../../hold/review.service';
 import type { KeptDraft } from '../../../../core/editing/hold.service';
@@ -140,6 +143,7 @@ export const SLUG_CHECK_DELAY_MS = 300;
     PageStatusComponent,
     SharePreviewComponent,
     HoldBarComponent,
+    ReviewBarComponent,
     KeptDraftsComponent,
   ],
   // One entry's draft per editor (VE-D15).
@@ -2593,6 +2597,38 @@ export class CreateContentComponent extends BaseComponent {
   // ── Who holds the entry (VE-D79 to VE-D84) ───────────────────────────────
 
   private review = inject(ReviewService);
+  private scheduleAsked = false;
+
+  /**
+   * Review and schedule (docs/features/content.html#review): what is on screen is saved first,
+   * as what gets approved is what is stored. Publishing now goes the way of Publish.
+   */
+  async scheduleEntry(): Promise<void> {
+    if (this.scheduleAsked) return;
+    this.scheduleAsked = true;
+    try {
+      const hold = this.session.heldBy();
+      if (!hold && (this.hasUnsavedChanges() || !this.session.contentId)) {
+        await this.saveAsDraft();
+        if (this.hasUnsavedChanges() || !this.session.contentId) return;
+      }
+      this.runChecklist();
+      const problem = this.session.validateForPublish().errors[0]
+        ?? (hasReplacePrompt(this.session.buildDraftFormValues()) ? this.t('admin.schedule.why.unfinished') : '');
+      const answer = await firstValueFrom(this.dialog.open<ScheduleDialogComponent, ScheduleData, ScheduleAnswer>(ScheduleDialogComponent, {
+        width: '640px', maxWidth: '94vw', maxHeight: '90vh',
+        data: {
+          entry: { type: this.contentTypeSlug, id: this.session.contentId, version: this.session.savedVersion() },
+          title: this.pageTitle || '', review: this.session.review(), checks: this.checklist(), problem,
+        },
+      }).afterClosed(), { defaultValue: undefined });
+      if (!answer) return;
+      if (answer === 'publish') return hold ? await this.session.publishTheirs() : await this.directPublishContent();
+      this.notify.success(`admin.schedule.done.${answer}`);
+    } finally {
+      this.scheduleAsked = false;
+    }
+  }
 
   /** Review changes (VE-D80): someone else's, or this person's own. */
   async reviewChanges(): Promise<void> {

@@ -30,6 +30,7 @@ import { markPageTextLive, markPageTextUnreleased, pageOfPageTextId, publishedPa
 import { pageTextId } from '../shared/page-text.js';
 import type { RebuildCursor } from '../pages/items-from-type-pages.js';
 import type { ItemsFromTypeCache } from '../pages/published-entries.js';
+import { approvedDraft, forgetScheduled, scheduledLanded } from './schedule/schedule.js';
 import { publishableDraft, stableWords } from '../draftContent/entry-words.js';
 
 interface QueueItem {
@@ -37,6 +38,8 @@ interface QueueItem {
     contentTypeSlug: string;
     docId: string;
     timestamp: Timestamp;
+    /** Sent by the schedule, not by a person: the fingerprint of what was approved (schedule/schedule.ts). */
+    scheduled?: string;
 }
 
 /**
@@ -694,6 +697,19 @@ export const processPublishQueue = onDocumentCreated({
         return;
     }
 
+    // A person published, unpublished or deleted it themself: it waits for no time any more.
+    // One the schedule sent is published only as it was approved.
+    let approved: FirebaseFirestore.DocumentSnapshot | null = null;
+    if (queueData.scheduled) {
+        approved = await approvedDraft(contentTypeSlug, docId, queueData.scheduled);
+        if (!approved) {
+            if (queueDocRef) await queueDocRef.delete();
+            return;
+        }
+    } else if (['publish', 'update', 'unpublish', 'delete', 'purge-draft'].includes(action)) {
+        await forgetScheduled(contentTypeSlug, docId);
+    }
+
     // Everything this queue item touches — every language variant, the list
     // pages, the sitemap and the feeds — goes out as ONE Hosting release.
     // Deploying them one at a time raced: a later deploy could be built from
@@ -702,6 +718,8 @@ export const processPublishQueue = onDocumentCreated({
     const batch = new HostingBatch();
     /** Why this item's own page could not be built, if it could not (recordPageFailure). */
     let pageError: unknown = null;
+    /** The entry's words reached its published copy. */
+    let copiedOver = false;
     /** The list pages built into this release (buildListPage). */
     const listBuilds: ListBuilds = new Map();
     /** Pages left at an old address (moved-page.ts): not sent to IndexNow as new pages. */
@@ -980,7 +998,7 @@ export const processPublishQueue = onDocumentCreated({
             case 'publish': {
                 // Read the draft and copy it to the published collection
                 const readAt = Timestamp.now();
-                const draftDoc = await db.collection(draftCollection).doc(docId).get();
+                const draftDoc = approved ?? await db.collection(draftCollection).doc(docId).get();
                 if (!draftDoc.exists) {
                     console.warn(`Draft not found: ${draftCollection}/${docId}`);
                     break;
@@ -999,6 +1017,7 @@ export const processPublishQueue = onDocumentCreated({
                 publishBatch.set(publishedRef, { ...draftData, publishedOn, lastPublishedAt: publishedAt, id: docId });
                 publishBatch.set(publishedRef.collection('PublishedHistory').doc(), { ...draftData, publishedOn: publishedAt, lastPublishedAt: publishedAt });
                 await publishBatch.commit();
+                copiedOver = true;
                 console.log(`Published: ${publishedCollection}/${docId}`);
                 const translations = await syncTranslations(draftCollection, publishedCollection, docId);
                 await stampLastPublishedAt(draftCollection, docId, copied, readAt, translations, publishedOn);
@@ -1218,6 +1237,7 @@ export const processPublishQueue = onDocumentCreated({
     // Single release for the whole queue item. When the item's own page could
     // not be built, the rest (list page, sitemap, feeds) still goes out, but the
     // release must not stamp the item "deployed": its failure is recorded below.
+    let out = batch.isEmpty || !arcHostingSite();
     if (!batch.isEmpty) {
         try {
             // First argument is the Hosting *site*, not the collection — the
@@ -1230,6 +1250,7 @@ export const processPublishQueue = onDocumentCreated({
             // records a failure (or hosting being off) rather than throwing, so the
             // answer has to come from its return value.
             if (released) {
+                out = true;
                 console.log(`Released ${batch.size} file(s) for ${action} ${contentTypeSlug}/${docId}`);
                 if (isFeatureOn('seo')) {
                     await submitBatchToIndexNow(batch.files.map(f => f.path).filter((path) => !movedPaths.has(path)), batch.removedPaths);
@@ -1242,6 +1263,8 @@ export const processPublishQueue = onDocumentCreated({
 
     await rebuildListsChanged(listBuilds);
     if (pageError) await recordPageFailure(publishedCollection, docId, pageError);
+    // One that did not get out stays in the schedule, which sends it again.
+    else if (approved && copiedOver && out) await scheduledLanded(contentTypeSlug, docId);
 
     // The footer of every page lists the standard pages: when this one went live,
     // came down or changed its title, every page is republished, in a queue item

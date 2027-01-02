@@ -2684,6 +2684,84 @@ export type TranslationKey =
     | 'admin.referrals.who_both'
     | 'admin.referrals.who_friend'
     | 'admin.referrals.who_inviter'
+    | 'admin.schedule.approve'
+    | 'admin.schedule.approve_again'
+    | 'admin.schedule.approve_confirm'
+    | 'admin.schedule.approve_title'
+    | 'admin.schedule.approved_count'
+    | 'admin.schedule.assistant'
+    | 'admin.schedule.back'
+    | 'admin.schedule.back_label'
+    | 'admin.schedule.badge.approved'
+    | 'admin.schedule.badge.back'
+    | 'admin.schedule.badge.held'
+    | 'admin.schedule.badge.pending'
+    | 'admin.schedule.bar.approved'
+    | 'admin.schedule.bar.back'
+    | 'admin.schedule.bar.changed'
+    | 'admin.schedule.bar.failed'
+    | 'admin.schedule.bar.held_changed'
+    | 'admin.schedule.bar.held_unfinished'
+    | 'admin.schedule.bar.pending'
+    | 'admin.schedule.cancel'
+    | 'admin.schedule.change'
+    | 'admin.schedule.check_links'
+    | 'admin.schedule.checking'
+    | 'admin.schedule.checks'
+    | 'admin.schedule.claims'
+    | 'admin.schedule.claims_hint'
+    | 'admin.schedule.done.approved'
+    | 'admin.schedule.done.back'
+    | 'admin.schedule.done.cancelled'
+    | 'admin.schedule.gaps'
+    | 'admin.schedule.goes_live'
+    | 'admin.schedule.goes_live_column'
+    | 'admin.schedule.line.every_day'
+    | 'admin.schedule.line.paused'
+    | 'admin.schedule.line.publishes'
+    | 'admin.schedule.link.gone'
+    | 'admin.schedule.link.not_public'
+    | 'admin.schedule.link.opens'
+    | 'admin.schedule.link.silent'
+    | 'admin.schedule.link.unsure'
+    | 'admin.schedule.links_failed'
+    | 'admin.schedule.next'
+    | 'admin.schedule.now'
+    | 'admin.schedule.paused_note'
+    | 'admin.schedule.picked'
+    | 'admin.schedule.refused'
+    | 'admin.schedule.review'
+    | 'admin.schedule.schedule'
+    | 'admin.schedule.schedule_again'
+    | 'admin.schedule.schedule_title'
+    | 'admin.schedule.selected'
+    | 'admin.schedule.sensitive'
+    | 'admin.schedule.set_zone'
+    | 'admin.schedule.similar'
+    | 'admin.schedule.times.add'
+    | 'admin.schedule.times.days'
+    | 'admin.schedule.times.failed'
+    | 'admin.schedule.times.intro'
+    | 'admin.schedule.times.pause'
+    | 'admin.schedule.times.pause_hint'
+    | 'admin.schedule.times.times'
+    | 'admin.schedule.times.title'
+    | 'admin.schedule.title'
+    | 'admin.schedule.title_review'
+    | 'admin.schedule.when'
+    | 'admin.schedule.why.changed'
+    | 'admin.schedule.why.gone'
+    | 'admin.schedule.why.held'
+    | 'admin.schedule.why.no_such_time'
+    | 'admin.schedule.why.no_time'
+    | 'admin.schedule.why.not_a_publisher'
+    | 'admin.schedule.why.past'
+    | 'admin.schedule.why.publishing'
+    | 'admin.schedule.why.sensitive'
+    | 'admin.schedule.why.too_far'
+    | 'admin.schedule.why.unfinished'
+    | 'admin.schedule.why.unknown'
+    | 'admin.schedule.zone'
     | 'admin.search.count'
     | 'admin.search.empty'
     | 'admin.search.failed'
@@ -4416,6 +4494,8 @@ export type TranslationKey =
     | 'common.table.phone'
     | 'common.table.retry'
     | 'common.table.role'
+    | 'common.table.select_all'
+    | 'common.table.select_row'
     | 'common.table.showing_range'
     | 'common.table.showing_range_filtered'
     | 'common.table.slug'
@@ -7775,6 +7855,84 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'admin.referrals.who_both',
     'admin.referrals.who_friend',
     'admin.referrals.who_inviter',
+    'admin.schedule.approve',
+    'admin.schedule.approve_again',
+    'admin.schedule.approve_confirm',
+    'admin.schedule.approve_title',
+    'admin.schedule.approved_count',
+    'admin.schedule.assistant',
+    'admin.schedule.back',
+    'admin.schedule.back_label',
+    'admin.schedule.badge.approved',
+    'admin.schedule.badge.back',
+    'admin.schedule.badge.held',
+    'admin.schedule.badge.pending',
+    'admin.schedule.bar.approved',
+    'admin.schedule.bar.back',
+    'admin.schedule.bar.changed',
+    'admin.schedule.bar.failed',
+    'admin.schedule.bar.held_changed',
+    'admin.schedule.bar.held_unfinished',
+    'admin.schedule.bar.pending',
+    'admin.schedule.cancel',
+    'admin.schedule.change',
+    'admin.schedule.check_links',
+    'admin.schedule.checking',
+    'admin.schedule.checks',
+    'admin.schedule.claims',
+    'admin.schedule.claims_hint',
+    'admin.schedule.done.approved',
+    'admin.schedule.done.back',
+    'admin.schedule.done.cancelled',
+    'admin.schedule.gaps',
+    'admin.schedule.goes_live',
+    'admin.schedule.goes_live_column',
+    'admin.schedule.line.every_day',
+    'admin.schedule.line.paused',
+    'admin.schedule.line.publishes',
+    'admin.schedule.link.gone',
+    'admin.schedule.link.not_public',
+    'admin.schedule.link.opens',
+    'admin.schedule.link.silent',
+    'admin.schedule.link.unsure',
+    'admin.schedule.links_failed',
+    'admin.schedule.next',
+    'admin.schedule.now',
+    'admin.schedule.paused_note',
+    'admin.schedule.picked',
+    'admin.schedule.refused',
+    'admin.schedule.review',
+    'admin.schedule.schedule',
+    'admin.schedule.schedule_again',
+    'admin.schedule.schedule_title',
+    'admin.schedule.selected',
+    'admin.schedule.sensitive',
+    'admin.schedule.set_zone',
+    'admin.schedule.similar',
+    'admin.schedule.times.add',
+    'admin.schedule.times.days',
+    'admin.schedule.times.failed',
+    'admin.schedule.times.intro',
+    'admin.schedule.times.pause',
+    'admin.schedule.times.pause_hint',
+    'admin.schedule.times.times',
+    'admin.schedule.times.title',
+    'admin.schedule.title',
+    'admin.schedule.title_review',
+    'admin.schedule.when',
+    'admin.schedule.why.changed',
+    'admin.schedule.why.gone',
+    'admin.schedule.why.held',
+    'admin.schedule.why.no_such_time',
+    'admin.schedule.why.no_time',
+    'admin.schedule.why.not_a_publisher',
+    'admin.schedule.why.past',
+    'admin.schedule.why.publishing',
+    'admin.schedule.why.sensitive',
+    'admin.schedule.why.too_far',
+    'admin.schedule.why.unfinished',
+    'admin.schedule.why.unknown',
+    'admin.schedule.zone',
     'admin.search.count',
     'admin.search.empty',
     'admin.search.failed',
@@ -9507,6 +9665,8 @@ export const TRANSLATION_KEYS: readonly TranslationKey[] = [
     'common.table.phone',
     'common.table.retry',
     'common.table.role',
+    'common.table.select_all',
+    'common.table.select_row',
     'common.table.showing_range',
     'common.table.showing_range_filtered',
     'common.table.slug',

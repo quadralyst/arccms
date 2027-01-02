@@ -41,6 +41,8 @@ function fakeEditor() {
         entryRead: signal(true),
         heldBy: signal<any>(null),
         lostWords: signal(false),
+        review: signal<any>(null),
+        storedVersion: signal(''),
         nothing: false,
         nothingToPublish() { return this.nothing; },
         editState() {

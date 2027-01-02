@@ -287,3 +287,17 @@ code {
         flex: 0 0 auto;
     }
 }
+
+.select-cell {
+    width: 44px;
+    cursor: default;
+
+    // The whole cell ticks the row, so a finger does not open it by mistake.
+    label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 28px;
+        min-height: 28px;
+    }
+}

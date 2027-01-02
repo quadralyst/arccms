@@ -12,7 +12,9 @@
     overflow-x: auto; scrollbar-width: none;
 }
 .arc-ed-title { font-weight: 600; white-space: nowrap; }
-.arc-ed-name { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; }
+.arc-ed-name { max-width: 24ch; min-width: 8ch; overflow: hidden; text-overflow: ellipsis; }
+/* On a phone the strip scrolls sideways; nothing in it may be squeezed under the next. */
+.arc-ed-strip > arc-edit-state { flex: none; }
 .arc-ed-spacer { flex: 1 1 auto; }
 .arc-ed-group { display: inline-flex; gap: 2px; }
 .arc-ed-btn {

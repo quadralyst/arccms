@@ -8,7 +8,7 @@
  *   they chose one, kept on this device like the member language;
  * - a **place zone**, which the app passes for something it owns (a shop's `zone`).
  */
-import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal, untracked } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { LocalizationService, readStoredLocalization } from '../services/localization.service';
 import { canonicalZone, deviceZone, firstZone } from './zones';
@@ -73,7 +73,8 @@ export class ArcZones {
     site(): string {
         if (this.browser && !this.siteRequested) {
             this.siteRequested = true;
-            void this.localization.load();
+            // Often read while a page is drawn, where a load may not note that it began.
+            untracked(() => void this.localization.load());
         }
         return firstZone(this.siteChoice());
     }

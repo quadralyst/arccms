@@ -161,6 +161,33 @@ export class GlobalTableComponent implements DoCheck {
     @Output() cellClick = new EventEmitter<{ key: string, row: any }>();
     @Output() emptyActionClick = new EventEmitter<void>();
 
+    /** Rows can be ticked, for something done to many at once. Turned on by binding `selected`. */
+    @Input() selected: ReadonlySet<unknown> | null = null;
+    /** The rows ticked now, by what `trackByFn` names them. */
+    @Output() selectedChange = new EventEmitter<ReadonlySet<unknown>>();
+
+    private rowIds(): unknown[] {
+        return this.data.map((row, index) => this.trackByFn(index, row));
+    }
+
+    get allSelected(): boolean {
+        return this.data.length > 0 && this.rowIds().every((id) => this.selected?.has(id));
+    }
+
+    toggleRow(id: unknown): void {
+        const next = new Set(this.selected);
+        if (!next.delete(id)) next.add(id);
+        this.selectedChange.emit(next);
+    }
+
+    toggleAll(): void {
+        // Only the rows on screen: what is ticked on another page stays.
+        const next = new Set(this.selected);
+        const clear = this.allSelected;
+        for (const id of this.rowIds()) clear ? next.delete(id) : next.add(id);
+        this.selectedChange.emit(next);
+    }
+
     @Input() sortField: string = '';
     @Input() sortOrder: 'asc' | 'desc' = 'desc';
     @Output() sortChange = new EventEmitter<string>();

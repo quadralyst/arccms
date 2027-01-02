@@ -31,6 +31,39 @@ describe('GlobalTableComponent', () => {
         expect(component).toBeTruthy();
     });
 
+    describe('ticking rows', () => {
+        const boxes = () => Array.from(fixture.nativeElement.querySelectorAll('[data-testid="select-row"]')) as HTMLInputElement[];
+
+        beforeEach(() => {
+            component.columns = [{ key: 'title', header: 'Title' }];
+            component.data = [{ id: 'a', title: 'One' }, { id: 'b', title: 'Two' }];
+        });
+
+        it('has no boxes unless the page asks for them', () => {
+            fixture.detectChanges();
+            expect(boxes()).toHaveLength(0);
+        });
+
+        it('ticks a row without opening it, names it, and keeps what is ticked on another page', () => {
+            const ticked: ReadonlySet<unknown>[] = [];
+            component.selected = new Set(['elsewhere', 'b']);
+            component.selectedChange.subscribe((next) => ticked.push(next));
+            const clicked = vi.spyOn(component, 'onRowClick');
+            fixture.detectChanges();
+            expect(boxes().map((box) => box.checked)).toEqual([false, true]);
+            expect(boxes()[0].getAttribute('aria-label')).toContain('One');
+            boxes()[0].click();
+            expect(clicked).not.toHaveBeenCalled();
+            expect([...ticked[0]].sort()).toEqual(['a', 'b', 'elsewhere']);
+            component.toggleAll();
+            expect([...ticked[1]].sort()).toEqual(['a', 'b', 'elsewhere']);
+            component.selected = ticked[1];
+            expect(component.allSelected).toBe(true);
+            component.toggleAll();
+            expect([...ticked[2]]).toEqual(['elsewhere']);
+        });
+    });
+
     describe('default values', () => {
         beforeEach(() => {
             fixture.detectChanges();

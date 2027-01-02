@@ -24,6 +24,10 @@
         <table class="table mb-0">
             <thead>
                 <tr>
+                    @if (selected) {
+                    <th class="select-cell"><label><input type="checkbox" class="form-check-input" [checked]="allSelected" (change)="toggleAll()"
+                        [attr.aria-label]="'common.table.select_all' | transloco" data-testid="select-all"></label></th>
+                    }
                     <th *ngFor="let col of columns; let last = last" [class.sortable-header]="col.sortable"
                         [attr.aria-sort]="ariaSort(col)" [class.sticky-actions]="isStickyActions(col, last)"
                         [class.text-center]="col.type === 'actions'">
@@ -48,6 +52,10 @@
                 <tr *ngFor="let row of data; let i = index; trackBy: trackByFn"
                     [class.row-clickable]="!!rowClickAction(row)" [attr.tabindex]="rowClickAction(row) ? 0 : null"
                     (click)="onRowClick(row, $event)" (keydown)="onRowKeydown(row, $event)">
+                    @if (selected) {
+                    <td class="select-cell" (click)="$event.stopPropagation()"><label><input type="checkbox" class="form-check-input" [checked]="selected.has(trackByFn(i, row))"
+                        (change)="toggleRow(trackByFn(i, row))" [attr.aria-label]="'common.table.select_row' | transloco: { name: row.title || row.name || '' }" data-testid="select-row"></label></td>
+                    }
                     <td *ngFor="let col of columns; let last = last" [class.sticky-actions]="isStickyActions(col, last)"
                         [class.text-center]="col.type === 'actions' || col.type === 'icon'">
                         <!-- Icon Type -->

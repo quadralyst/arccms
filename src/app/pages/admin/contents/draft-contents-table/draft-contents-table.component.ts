@@ -58,6 +58,12 @@ import { isRepeaterType } from '../../../../../shared/models/repeater.model';
 import { escapeHtml } from '../../../../../shared/utils/escape-html';
 import { LoaderComponent } from '../../../../../shared/components/loader/loader.component';
 import { DraftContentsService } from '../draft-content-store/draft-contents.service';
+import { ConfirmService } from '../../../../../shared/components/confirmation-popup/confirm.service';
+import { ArcTime } from '../../../../core/time/arc-time.service';
+import { AuthState } from '../../../(auth)/auth.store';
+import { reasonKey, reviewBadge, reviewOf, TO_REVIEW, versionOf, type ReviewState } from '../../schedule/entry-review';
+import { PublishingTimesDialogComponent } from '../../schedule/publishing-times-dialog.component';
+import { EVERY_DAY, refusalOf, ScheduleService, type PublishingTimes } from '../../schedule/schedule.service';
 
 /** The page sizes a content list offers. */
 const PAGE_SIZES = [5, 10, 25, 50];
@@ -79,6 +85,22 @@ function compareValues(a: unknown, b: unknown): number {
   if (ta !== null || tb !== null) return (ta ?? 0) - (tb ?? 0);
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   return String(a ?? '').localeCompare(String(b ?? ''));
+}
+
+/** The status filters that read every match at once: what waits for a person, and what is approved. */
+const IN_REVIEW: Record<string, readonly ReviewState[]> = { to_review: TO_REVIEW, scheduled: ['approved'] };
+/** Scheduled entries open in the order they go live. */
+const PUBLISH_AT = 'review.publishAt';
+/** As many as one approval takes (functions/src/publishQueue/schedule/approve.ts). */
+const MOST_AT_ONCE = 50;
+
+const fieldOf = (item: any, path: string): unknown => path.split('.').reduce((value, key) => value?.[key], item);
+
+/** Whether an entry is one the status filter asks for. */
+function hasStatus(item: any, status: string): boolean {
+  if (!status) return true;
+  const states = IN_REVIEW[status];
+  return states ? states.includes(reviewOf(item)?.state as ReviewState) : !!item.publishedStatus === (status === 'published');
 }
 
 @Component({
@@ -133,7 +155,7 @@ export class DraftContentsTableComponent
   currentPageNum = signal<number>(0);
 
   // Filters
-  statusFilter = signal<string>(''); // '', 'published', 'draft'
+  statusFilter = signal<string>(''); // '', 'published', 'draft', 'to_review', 'scheduled'
   /**
    * The type has no index for filtering and sorting yet, or it is still building, so a
    * filtered list reads in record order and offers to create it.
@@ -261,6 +283,8 @@ export class DraftContentsTableComponent
   searchTerm = signal<string>('');
   /** Every entry of the type, read for the search; null until it is needed. */
   private searchPool = signal<any[] | null>(null);
+  /** The pool holds only what the status filter asks for, which a search needs more than. */
+  private poolIsPart = false;
   readonly searching = signal(false);
   readonly searchFailed = signal(false);
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -269,29 +293,31 @@ export class DraftContentsTableComponent
   private searchMatches = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     const pool = this.searchPool();
-    if (!term || !pool) return [];
+    if (!this.fromPool() || !pool) return [];
     const status = this.statusFilter();
     const field = this.sortField();
     const direction = this.sortOrder() === 'asc' ? 1 : -1;
     return pool
       .filter((item: any) => String(item.title || '').toLowerCase().includes(term))
-      .filter((item: any) => !status || !!item.publishedStatus === (status === 'published'))
-      .sort((a: any, b: any) => direction * compareValues(a?.[field], b?.[field]));
+      .filter((item: any) => hasStatus(item, status))
+      .sort((a: any, b: any) => direction * compareValues(fieldOf(a, field), fieldOf(b, field)));
   });
 
   /** A search is narrowing the list. */
   readonly isSearching = computed(() => !!this.searchTerm().trim());
+  /** The rows come from the pool, every match at once, not a page at a time from the server. */
+  readonly fromPool = computed(() => this.isSearching() || this.statusFilter() in IN_REVIEW);
 
   /** The rows on screen: the server's page, or a page of the search's matches. */
   public draftContentsData = computed(() => {
-    if (!this.isSearching()) return this.pageData();
+    if (!this.fromPool()) return this.pageData();
     const start = this.currentPageNum() * this.pageSizeSignal();
     return this.searchMatches().slice(start, start + this.pageSizeSignal());
   });
 
   /** The server's count of what the list holds, filtered or not; the matches while searching. */
   public filteredTotalRecords = computed(() =>
-    this.isSearching() ? this.searchMatches().length : this.draftContentStore.totalRecords());
+    this.fromPool() ? this.searchMatches().length : this.draftContentStore.totalRecords());
 
   /** The list did not load (RF5 5.1): a plain sentence in the table, the detail in the console. */
   readonly loadFailed = signal(false);
@@ -300,7 +326,7 @@ export class DraftContentsTableComponent
 
   /** The table's error state: the search's read, or the list's. */
   readonly listError = computed<boolean | null>(() =>
-    (this.isSearching() ? this.searchFailed() : this.loadFailed()) || null);
+    (this.fromPool() ? this.searchFailed() : this.loadFailed()) || null);
 
   /** Typing in the search box: matched after a short pause. */
   onSearchInput(value: string): void {
@@ -312,12 +338,19 @@ export class DraftContentsTableComponent
 
   /** Reads the type's entries for the search, once; Retry reads them again. */
   async loadSearchPool(force = false): Promise<void> {
-    if (!this.isSearching() || !this.contentTypeSlug) return;
-    if (this.searchPool() && !force) return;
+    if (!this.fromPool() || !this.contentTypeSlug) return;
+    const states = this.isSearching() ? null : IN_REVIEW[this.statusFilter()];
+    if (this.searchPool() && !force && !(this.poolIsPart && !states)) return;
     this.searching.set(true);
     this.searchFailed.set(false);
     try {
-      this.searchPool.set(await this.draftContentsService.listForSearch(this.contentTypeSlug));
+      const pool = states
+        ? await this.draftContentsService.listInReview(this.contentTypeSlug, states)
+        : await this.draftContentsService.listForSearch(this.contentTypeSlug);
+      // Another filter was chosen meanwhile: its own read follows.
+      if (states && states !== IN_REVIEW[this.statusFilter()] && !this.isSearching()) return;
+      this.searchPool.set(pool);
+      this.poolIsPart = !!states;
     } catch (error) {
       console.error('Reading the entries for the search failed:', error);
       this.searchFailed.set(true);
@@ -329,12 +362,13 @@ export class DraftContentsTableComponent
   /** The search's copy of the entries is read again after a change made here (RF4 review L9). */
   private refreshSearch(): void {
     this.searchPool.set(null);
-    if (this.isSearching()) void this.loadSearchPool();
+    void this.readCounts();
+    if (this.fromPool()) void this.loadSearchPool();
   }
 
   /** Retry in the table's error state. */
   retryLoad(): void {
-    if (this.isSearching()) void this.loadSearchPool(true);
+    if (this.fromPool()) void this.loadSearchPool(true);
     else this.fetchData();
   }
 
@@ -358,6 +392,24 @@ export class DraftContentsTableComponent
 
   private holds = inject(HoldService);
 
+  /** The columns, with the time each entry goes live beside its title while the scheduled ones are listed. */
+  columnsShown(): TableColumn[] {
+    if (this.statusFilter() !== 'scheduled') return this.tableColumns;
+    if (this.scheduledColumns?.of !== this.tableColumns) {
+      const [title, ...rest] = this.tableColumns;
+      this.scheduledColumns = { of: this.tableColumns, columns: [title, this.goesLive, ...rest] };
+    }
+    return this.scheduledColumns.columns;
+  }
+
+  // The same array while nothing changed: the table would be drawn again for a new one.
+  private scheduledColumns: { of: TableColumn[]; columns: TableColumn[] } | null = null;
+  private readonly goesLive: TableColumn = {
+    key: 'goesLive',
+    header: 'admin.schedule.goes_live_column',
+    transformFn: (row) => this.arcTime.format(reviewOf(row)?.publishAt, 'dateTime', 'site'),
+  };
+
   // Define standard end columns
   endColumns: TableColumn[] = [
     {
@@ -369,11 +421,16 @@ export class DraftContentsTableComponent
       // mode, leaving the tone to classFn.
       badgeConfig: {
         // Who holds it, when that is someone else (VE-D85).
-        textFn: (row) => this.transloco.translate(CONTENT_STATUS_LABEL_KEY[deriveContentStatus(row)])
+        textFn: (row) => this.transloco.translate(reviewBadge(row)?.key ?? CONTENT_STATUS_LABEL_KEY[deriveContentStatus(row)])
           + (this.holderOf(row) ? ` · ${this.transloco.translate('admin.hold.list_held', { name: this.holderOf(row) })}` : ''),
       },
-      classFn: (row) => CONTENT_STATUS_CLASS[deriveContentStatus(row)],
-      titleFn: (row) => this.transloco.translate(CONTENT_STATUS_TOOLTIP_KEY[deriveContentStatus(row)]),
+      classFn: (row) => reviewBadge(row)?.tone ?? CONTENT_STATUS_CLASS[deriveContentStatus(row)],
+      titleFn: (row) => {
+        const review = reviewOf(row);
+        return review?.state === 'approved'
+          ? this.transloco.translate('admin.schedule.goes_live', { time: this.arcTime.format(review.publishAt, 'dateTime', 'site') })
+          : this.transloco.translate(CONTENT_STATUS_TOOLTIP_KEY[deriveContentStatus(row)]);
+      },
     },
     {
       key: 'modifiedAt',
@@ -505,6 +562,7 @@ export class DraftContentsTableComponent
       .subscribe(lang => this.adminLang.set(lang));
     // Initial data fetch
     this.fetchData();
+    void this.readCounts();
   }
 
   onCellClick(event: { key: string, row: any }) {
@@ -520,7 +578,12 @@ export class DraftContentsTableComponent
       this.currentPageNum.set(0);
       this.orderPending.set(false);
       this.indexRequest.set('none');
+      this.counts.set({ toReview: 0, scheduled: 0 });
+      this.selected.set(new Set());
+      this.refused.set([]);
+      void this.readCounts();
       this.fetchData();
+      if (this.fromPool()) void this.loadSearchPool(true);
     }
   }
 
@@ -839,8 +902,8 @@ export class DraftContentsTableComponent
     this.currentPageNum.set(event.pageIndex);
     this.pageSizeSignal.set(event.pageSize);
     this.updateUrl();
-    // The search's matches are all here already; only the server's list reads a page.
-    if (!this.isSearching()) this.fetchData();
+    // The pool's matches are all here already; only the server's list reads a page.
+    if (!this.fromPool()) this.fetchData();
   }
 
   /**
@@ -848,6 +911,8 @@ export class DraftContentsTableComponent
    */
   clearFilters(): void {
     this.statusFilter.set('');
+    this.selected.set(new Set());
+    this.leavePublishOrder();
     this.searchTerm.set('');
     this.searchFailed.set(false);
     this.orderPending.set(false);
@@ -869,14 +934,106 @@ export class DraftContentsTableComponent
   onStatusFilterChange(event: any): void {
     const value = event.target.value;
     this.statusFilter.set(value);
+    this.selected.set(new Set());
     this.orderPending.set(false); // Tried again: the index may be ready by now
+    this.leavePublishOrder();
+    if (this.fromPool()) {
+      // In the order they go live. Not kept in the address: other lists cannot be read by it.
+      if (value === 'scheduled') {
+        this.sortField.set(PUBLISH_AT);
+        this.sortOrder.set('asc');
+      }
+      this.currentPageNum.set(0);
+      if (this.poolIsPart) this.searchPool.set(null);
+      void this.loadSearchPool();
+      return;
+    }
     // The one sort a filtered list has an index for.
     if (value && this.sortField() !== FILTERED_SORT_FIELD) {
       this.sortField.set(FILTERED_SORT_FIELD);
       this.updateUrl();
     }
     this.currentPageNum.set(0); // Reset to first page on filter change
-    if (!this.isSearching()) this.fetchData();
+    this.fetchData();
+  }
+
+  private leavePublishOrder(): void {
+    if (this.sortField() !== PUBLISH_AT) return;
+    this.sortField.set(FILTERED_SORT_FIELD);
+    this.sortOrder.set('desc');
+  }
+
+  // ── What waits for a review or its time (docs/features/content.html#review) ──
+  private schedule = inject(ScheduleService);
+  private confirm = inject(ConfirmService);
+  private arcTime = inject(ArcTime);
+  readonly counts = signal({ toReview: 0, scheduled: 0 });
+  /** When approved entries go live; read once something waits, and shown then only. */
+  readonly times = signal<PublishingTimes | null>(null);
+  readonly selected = signal<ReadonlySet<unknown>>(new Set());
+  readonly approving = signal(false);
+  /** The entries just refused, each with the reason. */
+  readonly refused = signal<{ title: string; why: string }[]>([]);
+  /** Only an admin may change the times (firestore.rules). */
+  readonly isAdmin = inject(AuthState).isAdmin;
+
+  /** "09:00 and 17:00 on Monday and Friday", in words of the reader's language. */
+  readonly timesText = computed(() => {
+    const times = this.times();
+    if (!times) return '';
+    const list = new Intl.ListFormat(this.adminLang(), { type: 'conjunction' });
+    const days = times.days.length === EVERY_DAY.length ? this.transloco.translate('admin.schedule.line.every_day') : list.format(times.days.map((day) => this.arcTime.format(Date.UTC(2027, 0, 3 + day, 12), 'EEEE', 'UTC')));
+    return this.transloco.translate(times.paused ? 'admin.schedule.line.paused' : 'admin.schedule.line.publishes', { times: list.format(times.times), days });
+  });
+
+  /** What waits, for the filter's numbers and the line over the list. The list works without it. */
+  private async readCounts(): Promise<void> {
+    const type = this.contentTypeSlug;
+    if (!type) return;
+    try {
+      const counts = await this.schedule.counts(type);
+      if (type !== this.contentTypeSlug) return;
+      this.counts.set(counts);
+      if ((counts.toReview || counts.scheduled) && !this.times()) this.times.set(await this.schedule.times());
+    } catch (error) {
+      console.warn('Could not count the entries that wait:', error);
+    }
+  }
+
+  changeTimes(): void {
+    const ref = this.dialogService.open<PublishingTimesDialogComponent, PublishingTimes, PublishingTimes>(PublishingTimesDialogComponent, { width: '480px', maxWidth: '94vw', data: this.times()! });
+    ref.afterClosed().subscribe((times) => times && this.times.set(times));
+  }
+
+  /** Approves the ticked entries for the next free times, which are shown first. */
+  async approveSelected(): Promise<void> {
+    const chosen = this.searchMatches().filter((row: any) => this.selected().has(row.id));
+    const rows = chosen.slice(0, MOST_AT_ONCE);
+    if (!rows.length || this.approving()) return;
+    this.approving.set(true);
+    this.refused.set([]);
+    try {
+      const { times } = await this.schedule.plan(rows.length);
+      const when = (ms: number) => escapeHtml(this.arcTime.format(ms, 'dateTime', 'site'));
+      const sure = await this.confirm.ask({
+        titleKey: 'admin.schedule.approve_title',
+        dialogMessage: `${this.transloco.translate('admin.schedule.approve_confirm')}<ul>${rows.map((row: any, index: number) => `<li>${escapeHtml(row.title || '')}: ${times[index] ? when(times[index]) : ''}</li>`).join('')}</ul>`,
+        btnText: this.transloco.translate('admin.schedule.approve'),
+      });
+      if (!sure) return;
+      const answers = await this.schedule.approve(rows.map((row: any) => ({ type: this.contentTypeSlug, id: row.id, version: versionOf(row) })));
+      const done = answers.filter((one) => 'at' in one).length;
+      if (done) this.notify.success('admin.schedule.approved_count', { count: done });
+      this.refused.set(answers.flatMap((one, index) => ('why' in one ? [{ title: rows[index].title || '', why: this.transloco.translate(reasonKey(one.why), { name: one.name }) }] : [])));
+      // More than one approval takes stay ticked for the next.
+      this.selected.set(new Set(chosen.slice(MOST_AT_ONCE).map((row: any) => row.id)));
+      this.refreshSearch();
+    } catch (error) {
+      console.error('The entries could not be approved:', error);
+      this.notify.error(reasonKey(refusalOf(error)));
+    } finally {
+      this.approving.set(false);
+    }
   }
 
   /**
@@ -915,7 +1072,7 @@ export class DraftContentsTableComponent
     this.currentPageNum.set(0); // Another order is another list, which opens on its first page
 
     this.updateUrl();
-    if (!this.isSearching()) this.fetchData();
+    if (!this.fromPool()) this.fetchData();
   }
 
   /**

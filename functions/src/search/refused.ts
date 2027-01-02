@@ -27,6 +27,7 @@ export const REFUSED_COLLECTIONS: Readonly<Record<string, string>> = {
     AssistantCodes: 'one-time codes',
     AssistantConnections: 'which AI assistants are connected',
     AssistantChanges: 'one document per change by an AI assistant',
+    ScheduledPublishes: 'which entries wait for their time, no text to search',
     appKeyActivity: 'one document per key change',
     aiBudgetActivity: 'one document per AI budget change',
     MerchantAccountKeys: 'providers\' keys',

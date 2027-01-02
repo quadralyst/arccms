@@ -252,6 +252,13 @@ export class DraftContentsService extends DbService<IDraftContents> {
         return snapshot.docs.map((d) => ({ ...(d.data() as unknown as Record<string, unknown>), id: d.id }) as IDraftContents);
     }
 
+    /** The type's entries whose review stands at one of `states` (docs/features/content.html#review). */
+    async listInReview(contentType: string, states: readonly string[]): Promise<IDraftContents[]> {
+        const snapshot = await runInInjectionContext(this.injector, () =>
+            getDocs(query(this.getCollectionRef(contentType), where('review.state', 'in', [...states]))));
+        return snapshot.docs.map((d) => ({ ...(d.data() as unknown as Record<string, unknown>), id: d.id }) as IDraftContents);
+    }
+
     /** How many entries of the type carry a tag (RF4 4.11). Throws when it cannot be counted. */
     async countWithTag(contentType: string, label: string): Promise<number> {
         const q = runInInjectionContext(this.injector, () =>

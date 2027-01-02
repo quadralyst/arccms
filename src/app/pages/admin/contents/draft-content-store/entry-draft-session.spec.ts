@@ -812,6 +812,27 @@ describe('EntryDraftSession', () => {
       expect(session.editState()).toBe('never');
     });
 
+    it('knows where the entry stands in its review, and the version on screen', () => {
+      loadStored();
+      expect(session.review()).toBeNull();
+      const at = new Date(42);
+      arrives({ modifiedAt: at, review: { state: 'pending', assistant: 'Claude' } });
+      expect(session.review()).toMatchObject({ state: 'pending', assistant: 'Claude' });
+      expect(session.storedVersion()).toBe('42');
+      arrives({ modifiedAt: at, editing: PRIYA });
+      expect(session.review()).toBeNull();
+      // What someone else holds is what is stored, not what was opened here.
+      expect(session.savedVersion()).toBe('42');
+    });
+
+    it('an entry that went live at its time is live here too, without a reload', () => {
+      loadStored({ publishedStatus: false, lastPublishedAt: null });
+      const live = () => Object.keys(holds.listeners).includes('arc_article/doc-1');
+      expect(live()).toBe(false);
+      arrives({ publishedStatus: true, lastPublishedAt: new Date(5) });
+      expect(live()).toBe(true);
+    });
+
     it('a mark the publish function moved, with no words changed, is not someone else\'s save', async () => {
       loadStored();
       arrives({ editing: { by: 'me', name: 'Me' } });

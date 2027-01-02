@@ -201,7 +201,7 @@ describe('the task list', () => {
         });
         expect(Object.fromEntries(Object.entries(FEATURES).map(([id, tasks]) => [id, timetables(tasks)]))).toEqual({
             ai: { checkAiJobs: { every: 1 }, cleanUpAi: { daily: '03:15' } },
-            content: { recoverPublishQueue: { every: 10 } },
+            content: { recoverPublishQueue: { every: 10 }, publishScheduled: { every: 5 } },
             'email-marketing': { processScheduledBroadcasts: { every: 5 }, processDripQueue: { every: 15 } },
             'merchant-payments': { sweepMerchantPayments: { every: 2 }, checkMerchantAccounts: { daily: '06:00' } },
             payments: { scanExpiredEntitlements: { daily: '08:00' }, scanTrialEndings: { daily: '09:00' }, scanUpdatesEnding: { daily: '09:30' } },

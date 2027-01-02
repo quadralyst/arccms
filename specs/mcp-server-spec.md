@@ -91,7 +91,7 @@ the MCP code to that.
 | Tool | What it does | Changes |
 |------|--------------|---------|
 | `list_content_types` | Each type with its description, fields and how many entries | no |
-| `get_writing_guide` | For one type: fields and rules, the gate in words, site name and description, authors and the default one, tags in use, up to 150 published titles with addresses (for links, and to avoid writing the same thing twice), today's date in the site's zone, the next free slots | no |
+| `get_writing_guide` | For one type: fields and rules, the gate in words, site name and description, authors and the default one, tags in use, up to 150 published titles with addresses (for links, and to avoid writing the same thing twice), today's date in the site's zone | no |
 | `find_entries` | By words, type and status (draft, to review, sent back, scheduled, published, edited). Uses the search index; with `search` off, matches titles | no |
 | `get_entry` | One entry as stored, its `version`, Checks result, review state and the reviewer's note | no |
 | `create_draft` | Title, Markdown body, summary, meta, tags, author, sources, takeaways, FAQ rows, cover, custom fields. Answers with the id, `version`, link to the editor, Checks result and likely duplicates | yes |
@@ -212,8 +212,8 @@ Review-by reminders · page text tools · media upload · members · translation
 | `AssistantConnections/{id}` | `uid`, `userId`, `name`, `kind`, `place`, `canWrite`, `grant`, `createdAt`, `lastUsedAt` | admins | 1 |
 | `AssistantChanges/{id}` | connection, tool, entry, a one-line summary, `keptId`, `undone`; 30 days | admins | 2 |
 | `arc_{type}_drafts.review` | `state` (pending, back, approved, held, failed), `by`, `at`, `note`, `claims`, `knownGaps`, `suggestedAt`, `sensitive`, `checks` | staff, never published | 2 |
-| `ScheduledPublishes/{type~id}` | `contentTypeSlug`, `docId`, `publishAt`, `fingerprint`, `approvedBy`, `state`, `tries` | admins | 3 |
-| `Settings/publishing` | `times`, `days`, `paused` | admins | 3 |
+| `ScheduledPublishes/{type~id}` | `contentTypeSlug`, `docId`, `publishAt`, `fingerprint`, `approvedBy`, `state`, `tries` | nobody | 3 |
+| `Settings/publishing` | `times`, `days`, `paused` | staff | 3 |
 
 Every collection marked admins is written by functions only. `Settings/publishing` is written by admins.
 
@@ -269,3 +269,18 @@ permission page `src/app/pages/assistant-permission/`, settings page, hosting ro
   page's own `<body>`, past the check (high); the bell could be rung again and again for an entry that
   was waiting already; an entry kept its review after a Discard.
 - Left for the deploy: the live checks under Phase 2, **Verify**.
+
+**Phase 3, Review and schedule: built 2027-01-02**, not deployed. Server in
+`functions/src/publishQueue/schedule/`, screens in `src/app/pages/admin/schedule/`, the filters and
+**Approve** in the entry list.
+
+- Changed from the plan: the writing guide does not tell the assistant the next free times, as no MCP
+  code may touch the schedule (the test behind "never publishes" holds it); nobody reads
+  `ScheduledPublishes` from a browser, the editors read `review` on the draft; an entry marked as a health,
+  legal or money topic cannot be approved in bulk; approving is refused when the entry changed since it
+  was read.
+- Review found and fixed: after approving a changed entry again, the bar still said it would not go
+  live; a refusal did not name who had changes in the entry; a link that was sent on many times could
+  outlast the whole check; an entry with a time stored as text could never be approved; the editor's
+  buttons covered its status on a laptop; a scheduled entry's time was not in the list.
+- Left for the deploy: the live checks under Phase 3, **Verify**.

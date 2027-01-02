@@ -14,6 +14,7 @@ import { GlobalService } from '../../../../../shared/services/global.service';
 import { ToastService } from '../../../../../shared/services/toast.service';
 import { DomSanitizer } from '@angular/platform-browser';
 import { Router } from '@angular/router';
+import { ScheduleService } from '../../schedule/schedule.service';
 import { Firestore } from '@angular/fire/firestore';
 import { ContentTypesService } from '../content-types/content-types.service';
 import { DatePipe } from '@angular/common';
@@ -95,6 +96,7 @@ describe('ContentsPage', () => {
                 { provide: ContentsStore, useValue: mockContentsStore },
                 { provide: ContentTypesStore, useValue: mockContentTypesStore },
                 { provide: Firestore, useValue: {} },
+                { provide: ScheduleService, useValue: { counts: async () => ({ toReview: 0, scheduled: 0 }) } },
                 { provide: Router, useValue: mockRouter },
                 {
                     provide: ActivatedRoute,

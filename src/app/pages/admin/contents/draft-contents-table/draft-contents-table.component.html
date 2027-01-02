@@ -116,6 +116,8 @@
                     <option value="">{{ 'common.filters.all' | transloco }}</option>
                     <option value="published">{{ 'common.status.published' | transloco }}</option>
                     <option value="draft">{{ 'common.status.draft' | transloco }}</option>
+                    <option value="to_review">{{ 'admin.schedule.badge.pending' | transloco }}{{ counts().toReview ? ' (' + counts().toReview + ')' : '' }}</option>
+                    <option value="scheduled">{{ 'admin.schedule.badge.approved' | transloco }}{{ counts().scheduled ? ' (' + counts().scheduled + ')' : '' }}</option>
                 </select>
             </div>
             @if(orderPending()) {
@@ -149,7 +151,26 @@
         </div>
     </div>
 
-    <app-global-table [data]="draftContentsData()" [columns]="tableColumns" [loading]="isSearching() ? searching() : draftContentStore.isLoading()"
+    @if (timesText() && (counts().toReview || counts().scheduled)) {
+    <p class="small text-muted mb-2" data-testid="publishing-line">{{ timesText() }}
+        @if (isAdmin()) { <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="changeTimes()" data-testid="publishing-change">{{ 'admin.schedule.change' | transloco }}</button> }
+    </p>
+    }
+    @if (statusFilter() === 'to_review' && selected().size) {
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2" role="status" data-testid="approve-bar">
+        <span>{{ 'admin.schedule.selected' | transloco: { count: selected().size } }}</span>
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="approving()" (click)="approveSelected()" data-testid="approve-selected">{{ 'admin.schedule.approve' | transloco }}</button>
+    </div>
+    }
+    @if (refused().length) {
+    <div class="alert alert-warning alert-dismissible text-start" role="alert" data-testid="approve-refused">
+        {{ 'admin.schedule.refused' | transloco }}
+        <ul class="mb-0">@for (one of refused(); track $index) { <li><b>{{ one.title }}</b>: {{ one.why }}</li> }</ul>
+        <button type="button" class="btn-close" (click)="refused.set([])" [attr.aria-label]="'common.actions.close' | transloco"></button>
+    </div>
+    }
+
+    <app-global-table [selected]="statusFilter() === 'to_review' ? selected() : null" (selectedChange)="selected.set($event)" [data]="draftContentsData()" [columns]="columnsShown()" [loading]="fromPool() ? searching() : draftContentStore.isLoading()"
         [sortField]="sortField()" [sortOrder]="sortOrder()" (sortChange)="setSortField($event)"
         [error]="listError()" (retry)="retryLoad()"
         [filtered]="hasActiveFilters()" (clearFilters)="clearFilters()"

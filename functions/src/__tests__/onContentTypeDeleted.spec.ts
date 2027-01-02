@@ -36,7 +36,11 @@ vi.mock('../init', () => ({
         collection: (name: string) => ({
             doc: (id: string) => ({ path: `${name}/${id}` }),
             where: (_field: string, _op: string, value: string) => ({
-                get: async () => ({ docs: m.types.filter((t) => t.slug === value).map((t) => ({ id: t.id })) }),
+                get: async () => ({
+                    docs: name === 'ScheduledPublishes'
+                        ? (m.docs[`scheduled:${value}`] ?? []).map((id) => ({ id, ref: { delete: async () => void m.deleted.push(`${name}/${id}`) } }))
+                        : m.types.filter((t) => t.slug === value).map((t) => ({ id: t.id })),
+                }),
             }),
             get: async () => {
                 const ids = m.docs[name] ?? [];
@@ -84,6 +88,13 @@ describe('onContentTypeDeleted', () => {
         ]);
         expect(m.removeCollectionEntries).toHaveBeenCalledWith('arc_articles');
         expect(m.removeCollectionEntries).toHaveBeenCalledWith('arc_articles_drafts');
+    });
+
+    it('takes its entries out of the schedule, and no other type\'s', async () => {
+        m.docs['scheduled:articles'] = ['articles~a1'];
+        m.docs['scheduled:notes'] = ['notes~n1'];
+        await handler(deleteEvent('ct-1', 'articles'));
+        expect(m.deleted.filter((path) => path.startsWith('ScheduledPublishes'))).toEqual(['ScheduledPublishes/articles~a1']);
     });
 
     it("deletes what editors changed on the type's list page, its draft, its published copy and their history", async () => {

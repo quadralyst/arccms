@@ -458,6 +458,7 @@ const submitForReview = arcTool({
         await setReview(slug, id, version, {
             state: 'pending', by: caller.uid, byName: caller.name, assistant: caller.assistant, at: Timestamp.now(), note: plain(note),
             claims, knownGaps: known_gaps, suggestedAt: at === null ? null : Timestamp.fromMillis(at), sensitive: sensitive === true,
+            similar: (await similarTo(slug, title, id)).map((one) => ({ id: one.id, title: one.title })),
             checks: { score: checks.score ?? null, failed: (checks.to_improve ?? []).map(({ check }) => check) },
         }, caller.uid);
         await notifyAdmins('admin_content_review', { title: `"${title.slice(0, 120)}" is ready for review`, body: `${caller.assistant || 'An AI assistant'}, connected by ${caller.name}, wrote it.`, link: `/admin/edit/${encodeURIComponent(slug)}/${encodeURIComponent(id)}` });

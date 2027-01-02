@@ -72,7 +72,9 @@
       "retry": "Retry",
       "no_match_title": "Nothing matches",
       "no_match_text": "Try other words, or clear the filters.",
-      "clear_filters": "Clear filters"
+      "clear_filters": "Clear filters",
+      "select_all": "Select all",
+      "select_row": "Select {{ name }}"
     },
     "yes": "Yes",
     "no": "No",
@@ -4883,6 +4885,100 @@
         "refused_title": "Not connected",
         "refused_text": "Nothing was allowed. You can close this page."
       }
+    },
+    "schedule": {
+      "title": "When should “{{ title }}” go live?",
+      "title_review": "Review: {{ title }}",
+      "schedule": "Schedule",
+      "schedule_title": "Publish this by itself at a later time",
+      "approve": "Approve",
+      "approve_again": "Approve again",
+      "schedule_again": "Schedule again",
+      "review": "Review",
+      "change": "Change",
+      "assistant": "The AI assistant",
+      "sensitive": "The assistant marked this as a health, legal or money topic. Read it with extra care.",
+      "claims": "Facts and where they come from",
+      "claims_hint": "Only you see these. A link that opens shows that the page exists, not that it says so.",
+      "check_links": "Check links",
+      "checking": "Checking",
+      "links_failed": "The links could not be checked. Try again.",
+      "link": {
+        "opens": "Opens",
+        "gone": "No such page",
+        "unsure": "Could not be checked. Open it yourself.",
+        "silent": "No answer",
+        "not_public": "Not a public address"
+      },
+      "gaps": "What is missing, and why",
+      "similar": "Entries about the same thing",
+      "checks": "Checks: {{ score }} of 100. To improve:",
+      "when": "When should it go live?",
+      "next": "At the next free time:",
+      "picked": "At this time",
+      "now": "Now",
+      "zone": "The site's time, {{ zone }}.",
+      "set_zone": "Set your site's time zone",
+      "paused_note": "Publishing is paused, so it waits until somebody turns it on again.",
+      "back": "Send back",
+      "back_label": "What should change? {{ name }} can read this.",
+      "cancel": "Take out of the schedule",
+      "bar": {
+        "approved": "Goes live by itself:",
+        "changed": "It was changed since it was approved, so it will not go live until it is approved again.",
+        "pending": "{{ name }}, connected by {{ by }}, asks for a review.",
+        "back": "Sent back to {{ name }}:",
+        "held_changed": "It did not go live: it was changed after it was approved.",
+        "held_unfinished": "It did not go live: it still has text to fill in, marked [Replace: ...].",
+        "failed": "It did not go live: its page could not be published, three times in a row."
+      },
+      "badge": {
+        "pending": "To review",
+        "back": "Sent back",
+        "approved": "Scheduled",
+        "held": "Not published"
+      },
+      "goes_live": "Goes live {{ time }}",
+      "why": {
+        "gone": "It was deleted.",
+        "held": "{{ name }} has unpublished changes in it.",
+        "changed": "It was changed since you opened it. Close this and look at it again.",
+        "unfinished": "It still has text to fill in, marked [Replace: ...].",
+        "sensitive": "It is about health, legal or money matters. Open it and approve it by itself.",
+        "publishing": "It is being published right now.",
+        "no_time": "No free time was found. Pick one yourself.",
+        "past": "That time has passed. Pick a later one.",
+        "too_far": "That is more than a year ahead.",
+        "no_such_time": "Pick a day and a time.",
+        "not_a_publisher": "Only an admin or an editor can do this.",
+        "unknown": "That did not work. Check your connection and try again."
+      },
+      "done": {
+        "approved": "It goes live by itself at its time",
+        "back": "Sent back",
+        "cancelled": "Taken out of the schedule"
+      },
+      "selected": "{{ count }} selected",
+      "approve_title": "Approve these?",
+      "approve_confirm": "They go live by themselves:",
+      "approved_count": "{{ count }} approved",
+      "refused": "Not approved:",
+      "line": {
+        "every_day": "every day",
+        "publishes": "Approved entries go live at {{ times }}, {{ days }}, one at a time.",
+        "paused": "Publishing is paused. Approved entries wait."
+      },
+      "times": {
+        "title": "Publishing times",
+        "intro": "One approved entry goes live at each of these times. They are the site's time, {{ zone }}.",
+        "times": "Times",
+        "add": "Add a time",
+        "days": "Days",
+        "pause": "Pause",
+        "pause_hint": "Approved entries wait. What was missed gets the next free times.",
+        "failed": "The times could not be saved. Try again."
+      },
+      "goes_live_column": "Goes live"
     }
   },
   "user": {

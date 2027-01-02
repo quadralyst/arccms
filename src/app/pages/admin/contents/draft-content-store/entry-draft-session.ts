@@ -18,6 +18,7 @@ import {
 } from '../../../../core/preview/preview-channel';
 import { entryChanges, type Change } from '../../../../core/editing/compare';
 import { HeldError, heldByOther, holdOf, isHeld, type EditingHold } from '../../../../core/editing/hold';
+import { reviewOf, versionOf, type EntryReview } from '../../schedule/entry-review';
 import { HoldService, type KeptDraft } from '../../../../core/editing/hold.service';
 import { LocalizationService } from '../../../../core/services/localization.service';
 import { AuthState } from '../../../(auth)/auth.store';
@@ -188,6 +189,10 @@ export class EntryDraftSession implements OnDestroy {
   /** The stored draft and the published copy, followed while the entry is open. */
   private storedDraft: Record<string, any> | null = null;
   readonly publishedCopy = signal<Record<string, any> | null>(null);
+  /** Whether it waits for a review or for its time (docs/features/content.html#review). */
+  readonly review = signal<EntryReview | null>(null);
+  /** The stored draft's own mark, which approving compares. */
+  readonly storedVersion = signal('');
   /**
    * Where the entry is being changed, for which page's Publish takes it (VE-D72):
    * a page's id for a card that goes out with that page, null for a card only
@@ -1409,6 +1414,8 @@ export class EntryDraftSession implements OnDestroy {
     this.heldBy.set(null);
     this.lostWords.set(false);
     this.publishedCopy.set(null);
+    this.review.set(null);
+    this.storedVersion.set('');
     this.followsPublished = '';
     this.stopFollowing.push(this.holds.follow(path, (data, pending) => this.draftChanged(data, pending)));
     this.followPublished(id);
@@ -1442,6 +1449,9 @@ export class EntryDraftSession implements OnDestroy {
     if (!data || pending || !me) return;
     const stored = this.storedDraft;
     this.storedDraft = data;
+    this.review.set(reviewOf(data));
+    this.storedVersion.set(versionOf(data));
+    this.wentLiveByItself(data);
     const hold = heldByOther(data, me.uid);
     const was = this.heldBy();
     // The publish function moved the mark and no words: not someone else's save.
@@ -1460,6 +1470,20 @@ export class EntryDraftSession implements OnDestroy {
     }
     void this.settle();
     this.view.refresh();
+  }
+
+  /** The mark of what is on screen once it is saved, or of what someone else holds. */
+  savedVersion(): string {
+    return this.heldBy() ? this.storedVersion() : versionOf({ modifiedAt: this.openedModifiedAt });
+  }
+
+  /** Published for the first time from elsewhere, such as at its scheduled time: it is live from now on here too. */
+  private wentLiveByItself(data: Record<string, any>): void {
+    if (this.publishedId || !data['publishedStatus'] || !data['lastPublishedAt'] || this.deployStatus() === 'pending') return;
+    this.publishedId = this.contentId;
+    this.publishedState.set(deriveContentStatus(data));
+    this.publishedStateKnown.set(true);
+    this.followPublished(this.contentId);
   }
 
   /** They let go while words here were not saved: ask which to keep when theirs differ, else save these. */

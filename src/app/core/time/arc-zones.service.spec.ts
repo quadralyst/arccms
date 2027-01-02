@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLATFORM_ID, signal } from '@angular/core';
+import { PLATFORM_ID, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ArcZones, MEMBER_ZONE_CACHE_KEY, setMemberZone } from './arc-zones.service';
 import { LOCALIZATION_CACHE_KEY, LocalizationService } from '../services/localization.service';
@@ -53,6 +53,14 @@ describe('ArcZones (specs/clock-and-zones-spec.md, T-D9 to T-D11)', () => {
         zones.useMemberZone('+05:30');
         expect(zones.memberChoice()).toBeNull();
         expect(zones.member()).toBe(deviceZone());
+    });
+
+    it('can be read while a page is drawn, where the load it starts may write at once', () => {
+        const mock = localization();
+        mock.load.mockImplementation(async () => { mock.loaded.set(true); return mock.settings(); });
+        const zones = start(mock);
+        expect(computed(() => zones.site())()).toBe('UTC');
+        expect(mock.load).toHaveBeenCalledTimes(1);
     });
 
     it("reads the site's zone once, sharing the language list's read, and is UTC until one is set", async () => {

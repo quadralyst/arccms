@@ -368,6 +368,9 @@ service cloud.firestore {
       // analytics_status — the Analytics connection, read by the admin dashboard and
       // Settings, Analytics; admin only through the catch-all below. Writes are Cloud
       // Function only (Admin SDK bypasses rules).
+      // publishing: the times approved entries go live at. Editors see them over the entry
+      // list; writes are admin only, through the catch-all below.
+      allow read: if settingId == 'publishing' && isEditor();
       // search_status — per-source counts from the reindex tool. Admin read;
       // writes are Cloud Function only.
       allow read: if settingId == 'search_status' && isAdmin();
@@ -894,6 +897,12 @@ service cloud.firestore {
     match /AssistantChanges/{changeId} {
       allow read: if isAdmin();
       allow write: if false;
+    }
+    // Entries approved for their time (docs/features/content.html#schedule). What is in here
+    // gets published, so only the functions read and write it; the editors show what the
+    // draft's own `review` says, which publishes nothing.
+    match /ScheduledPublishes/{entry} {
+      allow read, write: if false;
     }
     // Merchant payments (docs/app/merchant-payments.html). The providers' keys: nobody reads
     // or writes them from a browser, not even an admin. The same for a webhook address's

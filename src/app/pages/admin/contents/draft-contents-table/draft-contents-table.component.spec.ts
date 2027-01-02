@@ -20,9 +20,13 @@ import { DatePipe } from '@angular/common';
 import { HoldService } from '../../../../core/editing/hold.service';
 import { PublishQueueService } from '../publish-queue/publish-queue.service';
 import { DraftContentsService } from '../draft-content-store/draft-contents.service';
+import { ScheduleService } from '../../schedule/schedule.service';
+import { AuthState } from '../../../(auth)/auth.store';
 
 describe('DraftContentsTableComponent', () => {
-    let mockDraftContentsService: { createListIndexes: ReturnType<typeof vi.fn>; listForSearch: ReturnType<typeof vi.fn> };
+    let mockDraftContentsService: { createListIndexes: ReturnType<typeof vi.fn>; listForSearch: ReturnType<typeof vi.fn>; listInReview: ReturnType<typeof vi.fn> };
+    let mockSchedule: Record<'counts' | 'times' | 'plan' | 'approve', ReturnType<typeof vi.fn>>;
+    const admin = signal(true);
     let component: DraftContentsTableComponent;
     let fixture: ComponentFixture<DraftContentsTableComponent>;
     let mockRouter: any;
@@ -69,7 +73,20 @@ describe('DraftContentsTableComponent', () => {
             unsubscribeStore: vi.fn(),
         };
 
+        admin.set(true);
+        mockSchedule = {
+            counts: vi.fn().mockResolvedValue({ toReview: 2, scheduled: 1 }),
+            times: vi.fn().mockResolvedValue({ times: ['09:00'], days: [0, 1, 2, 3, 4, 5, 6], paused: false }),
+            plan: vi.fn().mockResolvedValue({ times: [Date.parse('2027-01-05T09:00:00Z'), Date.parse('2027-01-06T09:00:00Z')], zone: 'UTC', paused: false }),
+            approve: vi.fn(),
+        };
         mockDraftContentsService = {
+            listInReview: vi.fn(async (_type: string, states: string[]) => [
+                { id: 'r1', title: 'First', review: { state: 'pending' }, modifiedAt: new Date('2027-01-01') },
+                { id: 'r2', title: 'Second', review: { state: 'held' }, modifiedAt: new Date('2027-01-02') },
+                { id: 's2', title: 'Later', review: { state: 'approved', publishAt: new Date('2027-01-09') }, modifiedAt: new Date('2027-01-02') },
+                { id: 's1', title: 'Sooner', review: { state: 'approved', publishAt: new Date('2027-01-08') }, modifiedAt: new Date('2027-01-01') },
+            ].filter(({ review }) => states.includes(review.state))),
             createListIndexes: vi.fn().mockResolvedValue(true),
             listForSearch: vi.fn().mockResolvedValue([
                 { id: 'a', title: 'Pricing guide', publishedStatus: true, modifiedAt: new Date('2026-01-02') },
@@ -123,6 +140,8 @@ describe('DraftContentsTableComponent', () => {
                 { provide: DraftContentsStore, useValue: mockDraftContentsStore },
                 { provide: DraftContentsService, useValue: mockDraftContentsService },
                 { provide: ContentsStore, useValue: mockContentsStore },
+                { provide: ScheduleService, useValue: mockSchedule },
+                { provide: AuthState, useValue: { isAdmin: admin, currentUser: () => null } },
                 { provide: ContentTypesStore, useValue: mockContentTypesStore },
                 { provide: Router, useValue: mockRouter },
                 { provide: ActivatedRoute, useValue: mockActivatedRoute },
@@ -1269,6 +1288,91 @@ describe('DraftContentsTableComponent', () => {
             const col = statusColumn();
             expect(col.titleFn({ publishedStatus: true, lastPublishedAt: PUBLISHED_AT, modifiedAt: LATER }))
                 .toContain('not live yet');
+        });
+    });
+
+    describe('What waits for a review or its time (docs/features/content.html#review)', () => {
+        const text = () => fixture.nativeElement.textContent.replace(/\s+/g, ' ');
+        const find = (id: string) => fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+        const settle = async () => { await fixture.whenStable(); fixture.detectChanges(); };
+        const choose = async (value: string) => { component.onStatusFilterChange({ target: { value } }); await settle(); };
+        const ids = () => component.draftContentsData().map((row: any) => row.id);
+
+        beforeEach(async () => {
+            component.contentTypeSlug = 'article';
+            fixture.detectChanges();
+            // The counts first, then the times.
+            await vi.waitFor(() => expect(component.times()).not.toBeNull());
+            await settle();
+        });
+
+        it('counts them in the filter, and says when approved entries go live', () => {
+            expect(text()).toContain('To review (2)');
+            expect(text()).toContain('Scheduled (1)');
+            expect(find('publishing-line')!.textContent).toContain('Approved entries go live at 09:00, every day, one at a time.');
+            expect(find('publishing-change')).not.toBeNull();
+        });
+
+        it('says nothing of it on a site where nothing waits, and offers the times to admins only', () => {
+            admin.set(false);
+            fixture.detectChanges();
+            expect(find('publishing-line')).not.toBeNull();
+            expect(find('publishing-change')).toBeNull();
+            component.counts.set({ toReview: 0, scheduled: 0 });
+            fixture.detectChanges();
+            expect(find('publishing-line')).toBeNull();
+        });
+
+        it('lists what waits for a person without an index, and what is scheduled in the order it goes live', async () => {
+            mockDraftContentsStore.getAll.mockClear();
+            await choose('to_review');
+            expect(ids()).toEqual(['r2', 'r1']);
+            expect(text()).toContain('Not published');
+            await choose('scheduled');
+            expect(ids()).toEqual(['s1', 's2']);
+            expect(text()).toContain('Goes live');
+            expect(text()).toContain('Jan 8, 2027');
+            expect(component.columnsShown()).toBe(component.columnsShown());
+            expect(mockDraftContentsStore.getAll).not.toHaveBeenCalled();
+            // The order of the schedule is no order for the whole list.
+            await choose('');
+            expect([component.sortField(), component.sortOrder()]).toEqual(['modifiedAt', 'desc']);
+            expect(mockDraftContentsStore.getAll).toHaveBeenCalledTimes(1);
+        });
+
+        it('searches every entry after a filter that read a part of them', async () => {
+            await choose('scheduled');
+            await choose('');
+            component.searchTerm.set('pric');
+            await component.loadSearchPool();
+            expect(ids()).toEqual(['a', 'c']);
+        });
+
+        it('approves the ticked entries after showing their times, and says which were not', async () => {
+            await choose('to_review');
+            expect(find('approve-bar')).toBeNull();
+            find('select-all')!.click();
+            await settle();
+            expect(find('approve-bar')!.textContent).toContain('2 selected');
+            mockSchedule.approve.mockResolvedValue([{ type: 'article', id: 'r2', at: 1 }, { type: 'article', id: 'r1', why: 'sensitive' }]);
+            await component.approveSelected();
+            const { dialogMessage } = mockMatDialog.open.mock.calls.at(-1)[1].data;
+            expect(dialogMessage).toContain('Second: Jan 5, 2027');
+            expect(dialogMessage).toContain('First: Jan 6, 2027');
+            expect(mockSchedule.approve).toHaveBeenCalledWith([
+                { type: 'article', id: 'r2', version: String(Date.parse('2027-01-02')) }, { type: 'article', id: 'r1', version: String(Date.parse('2027-01-01')) },
+            ]);
+            await settle();
+            expect(find('approve-refused')!.textContent).toContain('First: It is about health, legal or money matters.');
+            expect(component.selected().size).toBe(0);
+        });
+
+        it('approves nothing when the question is not answered with yes', async () => {
+            await choose('to_review');
+            component.selected.set(new Set(['r1']));
+            dialogResult = false;
+            await component.approveSelected();
+            expect(mockSchedule.approve).not.toHaveBeenCalled();
         });
     });
 });

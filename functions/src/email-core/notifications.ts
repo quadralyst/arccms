@@ -110,6 +110,11 @@ export const DEFAULT_NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> 
     category: 'transactional', defaultChannels: { inApp: true, email: false },
     userConfigurable: false, enabled: true,
   },
+  admin_content_not_published: {
+    label: 'Entry not published at its time (admin)', description: 'An approved entry did not go live: it was changed since, or its page could not be published.',
+    category: 'transactional', defaultChannels: { inApp: true, email: false },
+    userConfigurable: false, enabled: true,
+  },
   admin_new_feedback: {
     label: 'New feedback (admin)', description: 'Someone sent feedback with the feedback button.',
     category: 'transactional', defaultChannels: { inApp: true, email: false },

@@ -59,6 +59,12 @@
 
             <arc-site-drift-notice [compact]="true" />
 
+            <button type="button" class="btn btn-outline-primary btn-sm me-2" (click)="scheduleEntry()" data-testid="schedule"
+                [title]="'admin.schedule.schedule_title' | transloco"
+                [disabled]="!!session.heldBy() || isSavingDraft || creating() || session.publishing() || session.nothingToPublish() || !publishForm.valid || !seoForm.valid">
+                <i class="fa-regular fa-clock"></i> <span class="btn-text">{{ 'admin.schedule.schedule' | transloco }}</span>
+            </button>
+
             <button type="button" class="btn btn-primary btn-sm" (click)="directPublishContent()" data-testid="publish"
                 [disabled]="!!session.heldBy() || isSavingDraft || creating() || session.publishing() || session.nothingToPublish() || !publishForm.valid || !seoForm.valid">
                 <i class="fa-solid fa-upload"></i> <span class="btn-text">{{ 'admin.contents.editor.publish' | transloco }}</span>
@@ -72,6 +78,11 @@
     @if(session.heldBy(); as hold){
     <arc-hold-bar [hold]="hold" [lost]="session.lostWords()" (review)="reviewChanges()" (showTheirs)="session.reloadTheirs()" />
     }
+    }
+
+    <!-- It waits for a review, or for its time. The edit-on-page screen shows the bar itself. -->
+    @if(!pageMode && session.review(); as waiting){
+    <arc-review-bar [review]="waiting" [entry]="{ type: contentTypeSlug, id: session.contentId, version: session.storedVersion() }" [off]="isSavingDraft || creating() || session.publishing()" (open)="scheduleEntry()" />
     }
 
     <!-- What did not land, and what is still going on: lines that stay until

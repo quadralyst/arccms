@@ -36,7 +36,7 @@
     <ul>
       <li>The <strong>Content</strong> admin menu (content types, entries, authors) goes, and <code>/admin/contents/...</code>, <code>/admin/authors</code> and <code>/p/...</code> show the not-found page.</li>
       <li>The public content routes (<code>/{type}</code>, <code>/{type}/{slug}</code> and their language-prefixed twins) are not registered.</li>
-      <li>The Cloud Functions in <code>functions/src/features/content.ts</code> are not exported, so a full functions deploy deletes them: <code>processPublishQueue</code>, <code>onSiteSettingsWritten</code>, <code>onContentTypeDeleted</code> and <code>seedStaticPages</code>. The draft search queue, which needs both content and search, goes too.</li>
+      <li>The Cloud Functions in <code>functions/src/features/content.ts</code> are not exported, so a full functions deploy deletes them: <code>processPublishQueue</code>, <code>onSiteSettingsWritten</code>, <code>onContentTypeDeleted</code>, <code>approveEntries</code>, <code>checkEntryLinks</code> and <code>seedStaticPages</code>. The draft search queue, which needs both content and search, goes too.</li>
       <li>The setup wizard does not create the Articles type or the standard pages, and data export offers no content collections.</li>
     </ul>
     <p>Firestore data is not deleted. See <a href="../reference/feature-ids.html">Feature ids</a> for every id.</p>
@@ -139,8 +139,27 @@
         <tr><td>Arrange</td><td>Entry list, for a type in your own order</td><td>Drag entries into the order the site shows them (below)</td></tr>
       </tbody>
     </table>
-    <p>There is no scheduled publishing: an entry goes live when you publish it. An entry that still holds outline text starting with <code>[Replace:</code> (the standard pages start with it) asks before it is published. Restoring a version and publishing a bulk import ask first too, in the admin's own dialog, where focus starts on the button that changes nothing.</p>
+    <p>An entry goes live when you publish it, or by itself at a time you choose (<a href="#schedule">Publish later</a>). An entry that still holds outline text starting with <code>[Replace:</code> (the standard pages start with it) asks before it is published. Restoring a version and publishing a bulk import ask first too, in the admin's own dialog, where focus starts on the button that changes nothing.</p>
     <p>Deleting an entry says what goes with it: for a published entry, its live page comes off the site too, and is taken down first, so a failure deletes nothing and says so.</p>
+    <h3 id="schedule">Publish later</h3>
+    <p><strong>Schedule</strong>, beside <strong>Publish</strong> in both editors, saves the entry and asks when it should go live: <strong>At the next free time</strong>, <strong>At this time</strong> (a day and time you pick, at most a year ahead, on the site's clock) or <strong>Now</strong>. It works for any entry, also one that is live and has changes waiting, and with the <code>mcp</code> feature off.</p>
+    <ul>
+      <li><strong>It is published as you approved it.</strong> When the entry or one of its translations changes before its time, it does not go live: it reads <strong>Not published</strong>, and the bell tells every admin (<code>admin_content_not_published</code>). The bar at the top of the editor says so as soon as you save a change; <strong>Schedule again</strong> approves it as it is now.</li>
+      <li><strong>Change your mind</strong> with <strong>Change</strong> on that bar: pick another time, or <strong>Take out of the schedule</strong>. Publishing, unpublishing or deleting the entry yourself takes it out too.</li>
+      <li><strong>It goes live within about five minutes of its time</strong>, and the date visitors see is that moment. When its page cannot be published it is tried again, three times in all, and then the bell says so.</li>
+    </ul>
+    <h3 id="publishing-times">Publishing times</h3>
+    <p>The next free time comes from the site's publishing times: 09:00 every day until you change them, one entry at each time, so a batch approved together comes out over several days. While something waits or is scheduled, a line over the entry list says when entries go live; an admin presses <strong>Change</strong> there to set up to 12 times a day, the days, and <strong>Pause</strong>. The times are for the whole site, in the site's time zone (Settings, Languages), and stay at the same hour when the clocks change.</p>
+    <p>While publishing is paused, approved entries wait. Those whose time passed meanwhile, or passed more than a day ago because the site was down, move to the next free times, so they never come out all at once. Changing the times moves nothing that already has one.</p>
+    <h3 id="review">Review what an assistant wrote</h3>
+    <p>An entry an <a href="mcp.html#review">AI assistant</a> asks you to look at is <strong>To review</strong> in its list, and the Status filter counts them. Open one and press <strong>Review</strong> on the bar at its top. It shows:</p>
+    <ul>
+      <li>the assistant's note, and a warning when it marked the entry as a health, legal or money topic;</li>
+      <li><strong>Facts and where they come from</strong>, with <strong>Check links</strong>, which asks each page whether it opens. That it opens does not prove that it says so: read it;</li>
+      <li><strong>What is missing, and why</strong>, what the <a href="seo.html">checks</a> would still improve, and published entries with nearly the same title.</li>
+    </ul>
+    <p>Then approve it for a time as above, or press <strong>Send back</strong> and write what should change, which the assistant can read. Sending back changes no words of the entry.</p>
+    <p>To approve many, choose <strong>To review</strong> in the Status filter, tick the entries and press <strong>Approve</strong>. It lists the time each one gets before you say yes. Some are left out, with the reason: a health, legal or money topic (open and approve it by itself), one somebody changed since the list was read, or one with text still to fill in. At most 50 go in one approval.</p>
     <h3 id="summary">The automatic summary</h3>
     <p>While an entry's <strong>Summary</strong> is empty, the editor fills it from the body and keeps it in step as you write. The <strong>Meta description</strong> follows the summary by the same rule, so the summary is also what search engines and shares show until you write either yourself. Once you change one by hand, body edits leave it alone, also after you reopen the entry.</p>
     <ul>
@@ -336,7 +355,7 @@
 
     <h2 id="status-filter">Search and filter a list</h2>
     <p>The search box on an entry list finds entries by title: any part of the title, in any case. It reads the type's entries once and matches them in the browser, because the database cannot search inside a title, so the first search on a large type takes a moment. The Status filter and the sort apply to the matches, and <strong>Clear filters</strong> empties both. When nothing matches, the list says so and offers <strong>Clear filters</strong>; when the list cannot be read, it says so and offers <strong>Retry</strong>.</p>
-    <p>Without a search, the Status filter asks the server, so the rows and the total are right on every page. One filter applies at a time. Published includes a page with unpublished edits, and a filtered list sorts by Last updated.</p>
+    <p>Without a search, the Status filter asks the server, so the rows and the total are right on every page. One filter applies at a time. Published includes a page with unpublished edits, and a filtered list sorts by Last updated. <strong>To review</strong> and <strong>Scheduled</strong> read all their entries at once and need no index; Scheduled opens in the order they go live, with each one's time beside its title.</p>
     <p>Each content type has a collection of its own, so each needs its own pair of database indexes to filter and stay sorted, and they cannot ship in <code>firestore.indexes.json</code>. The first time a type is filtered, the list still shows the right rows, in no particular order, with an alert and a <strong>Create index</strong> button. The button calls <code>createContentListIndexes</code>, which asks Firestore for the pair. They build in a few minutes; choose the filter again after that. Deleting the content type deletes them.</p>
     <p>If the button cannot create them, the alert links to the Firebase console with the index filled in. That link creates one index of the pair, for the sort on screen. Previous and Last read in the other direction, so the alert comes back once with a link to the second.</p>
     <div class="trap"><p>The button needs the functions' service account to hold <code>roles/datastore.indexAdmin</code>. The default service account usually can, through its Editor role; a project that removed that role grants this one.</p></div>
@@ -359,6 +378,8 @@
         <tr><td><code>arc_{slug}/{id}</code></td><td>Published copies, with <code>publishedOn</code> (the first publish), <code>lastPublishedAt</code> (the last) and the deploy status fields. Subcollections <code>translations/{lang}</code>, <code>PublishedHistory</code> (one document per publish) and <code>DeploymentLogs</code>.</td></tr>
         <tr><td><code>Tags_{slug}/{id}</code></td><td>The type's tags (see <a href="authors-and-tags.html">Authors and tags</a>)</td></tr>
         <tr><td><code>_publish_queue/{id}</code></td><td>Queue items, deleted once processed</td></tr>
+        <tr><td><code>ScheduledPublishes/{type~id}</code></td><td>An approved entry and its time, with a fingerprint of the words that were approved. Deleted once it is live. The draft's <code>review</code> shows the same to the editors, and is never published</td></tr>
+        <tr><td><code>Settings/publishing</code></td><td>The publishing times: <code>times</code>, <code>days</code> (0 is Sunday) and <code>paused</code></td></tr>
         <tr><td><code>SitePageTextDrafts/{page}</code>, <code>SitePageText/{page}</code></td><td>The page text of the home page, the static pages and the list pages: the draft, with <code>editing</code> until it is published and its <code>Kept</code> drafts, and the published copy with its <code>History</code> (see <a href="../website/home-page.html#page-text">Areas editors can change</a>)</td></tr>
         <tr><td>Hosting</td><td>The generated pages listed under <a href="#how-publishing-works">How publishing works</a></td></tr>
       </tbody>
@@ -368,6 +389,9 @@
       <thead><tr><th>Cloud Function</th><th>Kind</th><th>Does</th></tr></thead>
       <tbody>
         <tr><td><code>processPublishQueue</code></td><td>Firestore trigger on <code>_publish_queue</code></td><td>Publishes, updates, unpublishes and deletes entries and their pages, removes what was under a deleted draft (<code>purge-draft</code>), applies a new entry order, publishes a page's text (<code>page-text</code>), and rebuilds the home page, a list page whose words were published (<code>list</code>) and the detail pages that show a changed type's entries</td></tr>
+        <tr><td><code>approveEntries</code></td><td>Callable</td><td>Approves entries for a time, sends one back, or takes one out of the schedule. The server finds the free times, and keeps what was approved to compare with</td></tr>
+        <tr><td><code>publishScheduled</code></td><td>Scheduled task, every 5 minutes</td><td>Hands the approved entries whose time has come to <code>processPublishQueue</code>. It reads nothing else when none is due</td></tr>
+        <tr><td><code>checkEntryLinks</code></td><td>Callable</td><td>Says which of the web pages an assistant named as sources open, on public addresses only</td></tr>
         <tr><td><code>onDraftKept</code></td><td>Firestore trigger on <code>Kept</code>, under drafts</td><td>Tells the person an entry or a page was taken over from, and keeps the newest ten drafts</td></tr>
         <tr><td><code>recoverPublishQueue</code></td><td>Scheduled task, every 10 minutes</td><td>Runs again a whole-site republish, home page, list page or <code>items-from</code> rebuild whose run never finished, so the changes it was asked for are not lost</td></tr>
         <tr><td><code>onSiteSettingsWritten</code></td><td>Firestore trigger on <code>Settings</code></td><td>Queues a home page republish when <code>about</code>, <code>site</code>, <code>localization</code> or <code>misc</code> changes, or a whole site republish when an <code>about</code> change shows on other pages through <code>data-arc-site</code></td></tr>
@@ -386,6 +410,8 @@
         <tr><td><code>Kept</code>, under a draft, and its translations</td><td>Admins and editors</td><td>Admins and editors, to add one; never changed or deleted by them</td></tr>
         <tr><td><code>PublishedHistory</code></td><td>Admins</td><td>Cloud Functions only</td></tr>
         <tr><td><code>_publish_queue</code></td><td>Nobody (functions only)</td><td>Admins and editors, to add an item only</td></tr>
+        <tr><td><code>ScheduledPublishes</code></td><td>Nobody (functions only)</td><td>Cloud Functions only, for an admin or an editor who approves</td></tr>
+        <tr><td><code>Settings/publishing</code></td><td>Admins and editors</td><td>Admins</td></tr>
       </tbody>
     </table>
     <p>The Content admin screens are admin only. See <a href="../concepts/roles-and-claims.html">Roles and claims</a>.</p>
@@ -395,6 +421,7 @@
       <thead><tr><th>Symptom</th><th>Cause and fix</th></tr></thead>
       <tbody>
         <tr><td>Published, but the page is not on the site</td><td>Check the status in the editor. <strong>Website publishing off</strong> means the install publishes nothing to Hosting (<code>ARC_HOSTING_SITE=none</code>). On <strong>Not published.</strong>, read the reason on the line, and the detail in the browser console and the <code>processPublishQueue</code> logs; <strong>Publish again</strong> re-queues the publish. If <code>processPublishQueue</code> is not deployed, nothing happens at all.</td></tr>
+        <tr><td>An approved entry did not go live</td><td>Open it: the bar at its top says why. It was changed after it was approved, it still has text marked <code>[Replace:</code>, or its page failed three times (see the <code>processPublishQueue</code> logs). <strong>Goes live</strong> with a time in the past means publishing is paused, or the scheduled function does not run (<a href="../reference/cloud-functions.html">Cloud Functions</a>).</td></tr>
         <tr><td>All generated pages vanished after a deploy</td><td>A hosting-only deploy dropped them. Run <code>npm run seed:dev</code> or <code>npm run seed:prod</code>.</td></tr>
         <tr><td>An old <code>?preview=true</code> link on the live site shows the published version</td><td>Hosting serves the static file for a published address before the app loads, whatever the query string. Use <strong>Live Preview</strong> in the editor: its window always shows the draft (<a href="#live-preview">Live preview</a>).</td></tr>
         <tr><td>The preview says <strong>Waiting for the editor</strong> or <strong>Editor closed</strong> and does not change</td><td>The editor that opened it was closed or reloaded. Press <strong>Live Preview</strong> in the editor again: the same window carries on live. A browser that blocks pop-ups for the admin needs them allowed once.</td></tr>

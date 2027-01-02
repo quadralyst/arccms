@@ -5,6 +5,7 @@ import { arcDocument } from '../arc-config.js';
 import { isFeatureOn } from '../feature-flags.js';
 import { removeCollectionEntries } from '../search/writer.js';
 import { deleteContentListIndexes } from './contentListIndexes.js';
+import { forgetScheduledOf } from '../publishQueue/schedule/collection.js';
 import { PAGE_TEXT_DRAFTS, PAGE_TEXT_PUBLISHED } from '../pages/page-text-store.js';
 import { PAGE_TEXT_ID, pageTextId } from '../shared/page-text.js';
 
@@ -35,6 +36,7 @@ export const onContentTypeDeleted = onDocumentDeleted(
             deleteCollection(`Tags_${slug}`),
             deleteContentListIndexes(getDraftCollectionName(slug)),
             deleteListPageText(slug),
+            forgetScheduledOf(slug),
         ]);
         // Nothing watches these collections' writes (specs/feature-flags-spec.md 6.5),
         // so their search entries go here.

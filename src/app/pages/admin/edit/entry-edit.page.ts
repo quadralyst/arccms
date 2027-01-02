@@ -32,6 +32,8 @@ import { HasUnsavedChanges } from '../../../guards/unsaved-changes.guard';
 import type { EditState } from './edit-state';
 import { EditStateComponent } from './page-status.component';
 import { HoldBarComponent } from '../hold/hold-bar.component';
+import type { EntryReview } from '../schedule/entry-review';
+import { ReviewBarComponent } from '../schedule/review-bar.component';
 import { viewOnlyPage } from '../hold/review.service';
 import type { EditingHold } from '../../../core/editing/hold';
 import { PagePanel } from './page-panel';
@@ -103,7 +105,7 @@ export function editFrameUrl(type: string, id: string, key: string): string {
 @Component({
     selector: 'arc-entry-edit-page',
     standalone: true,
-    imports: [CreateContentComponent, EditStateComponent, HoldBarComponent, TranslocoPipe, SelectionMenuComponent, MapPickerComponent],
+    imports: [CreateContentComponent, EditStateComponent, HoldBarComponent, ReviewBarComponent, TranslocoPipe, SelectionMenuComponent, MapPickerComponent],
     template: `
     <div class="arc-ed-strip" role="region" [attr.aria-label]="'admin.edit_page.strip' | transloco" data-testid="edit-strip">
         @if (!richOn()) {
@@ -146,11 +148,15 @@ export function editFrameUrl(type: string, id: string, key: string): string {
         <button type="button" class="arc-ed-btn" (click)="toForm()" [disabled]="busy()" [title]="'admin.edit_page.form_title' | transloco" data-testid="edit-form">{{ 'admin.edit_page.form' | transloco }}</button>
         <button type="button" class="arc-ed-btn" (click)="panel.toggle()" [class.arc-ed-on]="panel.open()"
             [attr.aria-expanded]="panel.open()" aria-controls="arc-ed-panel" data-testid="edit-settings">{{ 'admin.edit_page.page_settings' | transloco }}</button>
+        <button type="button" class="arc-ed-btn" (click)="schedule()" [disabled]="publishOff()" [title]="'admin.schedule.schedule_title' | transloco" data-testid="edit-schedule">{{ 'admin.schedule.schedule' | transloco }}</button>
         <button type="button" class="arc-ed-btn arc-ed-primary" (click)="publish()" [disabled]="publishOff()" data-testid="edit-publish">{{ 'admin.contents.editor.publish' | transloco }}</button>
         <button type="button" class="arc-ed-btn" (click)="close()" [title]="'common.actions.close' | transloco" data-testid="edit-close">{{ 'common.actions.close' | transloco }}</button>
     </div>
     @if (heldBy(); as hold) {
     <arc-hold-bar [hold]="hold" [lost]="lostWords()" (review)="review()" (showTheirs)="editor?.session?.reloadTheirs()" />
+    }
+    @if (waiting(); as reviewed) {
+    <arc-review-bar [review]="reviewed" [entry]="{ type: type, id: currentId(), version: storedVersion() }" [off]="busy() || status() === 'publishing'" (open)="schedule()" />
     }
     <div class="arc-ed-stage">
         @if (frameUrl) {
@@ -319,6 +325,9 @@ export default class EntryEditPage implements AfterViewInit, HasUnsavedChanges {
     /** Someone else holds the entry: the page is looked at, not changed (VE-D79). */
     readonly heldBy = signal<EditingHold | null>(null);
     readonly lostWords = signal(false);
+    /** It waits for a review, or for its time (docs/features/content.html#review). */
+    readonly waiting = signal<EntryReview | null>(null);
+    readonly storedVersion = signal('');
     /** Ends the page's being only looked at. */
     private endViewOnly: (() => void) | null = null;
     readonly busy = signal(false);
@@ -411,7 +420,7 @@ export default class EntryEditPage implements AfterViewInit, HasUnsavedChanges {
     }
 
     /** The entry being edited: its id once written, '' before. */
-    private currentId(): string {
+    protected currentId(): string {
         return this.editor?.contentId || this.entryId;
     }
 
@@ -482,6 +491,8 @@ export default class EntryEditPage implements AfterViewInit, HasUnsavedChanges {
         this.stateKnown.set(!this.entryId || session.entryRead());
         this.entryTitle.set(this.editor?.pageTitle ?? '');
         this.readHold();
+        this.waiting.set(session.review());
+        this.storedVersion.set(session.storedVersion());
         this.busy.set(session.isSavingDraft || session.creating());
         // A line the editor must act on is in the panel: it opens on it.
         const alerting = failed || !!session.publishProblem();
@@ -1727,6 +1738,10 @@ export default class EntryEditPage implements AfterViewInit, HasUnsavedChanges {
 
     publish(): void {
         void this.editor?.directPublishContent();
+    }
+
+    schedule(): void {
+        void this.editor?.scheduleEntry();
     }
 
     /**

@@ -39,6 +39,16 @@ tableColumns: TableColumn[] = [
 ];
 ```
 
+## Ticking rows
+
+Bind `selected` to let rows be ticked, for something done to many at once. Leave it `null` and there are no boxes.
+
+```html
+<app-global-table [data]="rows()" [columns]="columns" [selected]="ticked()" (selectedChange)="ticked.set($event)" />
+```
+
+`selected` is a `Set` of what `trackByFn` names the rows (their `id`). A click on a box never opens the row. The box in the header ticks the rows on screen; rows ticked on another page stay ticked.
+
 ## Configuration (TableColumn)
 
 | Property | Type | Description |
