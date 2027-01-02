@@ -1,5 +1,8 @@
 # ArcCMS Content Pipeline: Build Spec (Claude-generated content, reviewed, scheduled)
 
+**Replaced 2027-01-02 by `specs/mcp-server-spec.md`. Kept as the record of the first plan; do not
+build from it.**
+
 **Status:** discussion completed 2026-09-23. Nothing built. Phases are built one at a time; each
 ends with a report, a deploy of functions and rules to the dev project, and a browser check at
 localhost:5173 before the next starts.
